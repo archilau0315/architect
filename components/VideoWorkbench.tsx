@@ -60,6 +60,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
   const [restoreRequest, setRestoreRequest] = useState<{ task: VideoTask; nonce: number } | null>(null);
   const [playerTask, setPlayerTask] = useState<VideoTask | null>(null);
+  const [viewHint, setViewHint] = useState<string | null>(null);
   const closedPlayerRef = useRef<string | null>(null);
   const draftRef = useRef<SceneDraft | null>(null);
 
@@ -70,6 +71,22 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       /* ignore */
     }
   }, [panels]);
+
+  useEffect(() => {
+    if (!viewHint) return;
+    const timer = setTimeout(() => setViewHint(null), 3000);
+    return () => clearTimeout(timer);
+  }, [viewHint]);
+
+  // 画布依赖项目数据：没有项目时打开左侧面板并提示，而不是让按钮看起来失灵
+  const handleCanvasTab = useCallback(() => {
+    if (!projectId) {
+      setPanels((prev) => ({ ...prev, left: true }));
+      setViewHint('请先在左侧选择或新建项目 / Select or create a project first');
+      return;
+    }
+    setCenterView('canvas');
+  }, [projectId]);
 
   // 窗口变窄时自动收起浮层，避免遮挡画布；变宽后不强行打开，尊重用户选择
   useEffect(() => {
@@ -295,11 +312,10 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
           </button>
           <button
             type="button"
-            onClick={() => setCenterView('canvas')}
-            disabled={!projectId}
-            className={`${tabClass(centerView === 'canvas')} disabled:opacity-30`}
+            onClick={handleCanvasTab}
+            className={`${tabClass(centerView === 'canvas')} ${projectId ? '' : 'opacity-60'}`}
             aria-pressed={centerView === 'canvas'}
-            title={projectId ? '分镜画布 / Storyboard canvas' : '请先选择项目 / Select a project first'}
+            title="分镜画布 / Storyboard canvas"
           >
             <span className="sm:hidden">画布</span>
             <span className="hidden sm:inline">画布 / Canvas</span>
@@ -307,11 +323,13 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         </div>
 
         <div className="ml-auto flex items-center gap-2 min-w-0">
-          {centerView === 'canvas' && (
+          {viewHint ? (
+            <span className="text-[10px] text-amber-300/90 hidden sm:inline truncate">{viewHint}</span>
+          ) : centerView === 'canvas' ? (
             <span className="text-[10px] text-[var(--vw-text-3)] hidden sm:inline truncate">
               拖动节点排布，双击载入生成面板
             </span>
-          )}
+          ) : null}
           <button
             type="button"
             onClick={toggleRight}

@@ -5,6 +5,7 @@ import { videoBlobService } from '../services/videoBlobService.ts';
 import { downloadProVideo, downloadStandardVideo } from '../services/videoDownloadManager.ts';
 import { fetchRestoredVideoUrl } from '../services/videoRestoreService.ts';
 import { STORAGE_KEY, loadWorkbenchState, clearPendingReloadRef, saveWorkbenchStateSoon } from '../services/videoWorkbenchStorage.ts';
+import { useMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
 import { parseSupportedDurations, calculateAutoDuration } from '../services/videoDurationUtils.ts';
 import { scheduleWatermarkPreload } from '../services/videoPreloadService.ts';
 import { useVideoGenerationTask } from '../hooks/useVideoGenerationTask.ts';
@@ -43,6 +44,7 @@ export interface VideoGeneratorProps {
 
 const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange, activeTaskId, onLinkTask, restoreRequest }) => {
   const t = getTranslation(language);
+  const magicSchoolEnabled = useMagicSchoolEnabled();
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
   const [prompt, setPrompt] = useState('');
   const [assets, setAssets] = useState<string[]>([]);
@@ -434,6 +436,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
           videoInputRef={videoInputRef}
           handleVideoUpload={handleVideoUpload}
           selectedEngine={selectedEngine}
+          magicEnabled={magicSchoolEnabled}
           referenceVideos={referenceVideos}
           removeVideo={removeVideo}
           capabilities={capabilities}

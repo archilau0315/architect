@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜画布切换可用性修复与 Magic 模型冻结显示
+
+- 模块：`components/VideoWorkbench.tsx`、`components/video/VideoControlsPanel.tsx`、`components/VideoGenerator.tsx`、`App.tsx`
+- 变更：
+  - 画布按钮不再在无项目时“禁用得像坏了”：点击后自动展开左侧项目面板并提示“请先选择或新建项目”，有项目时正常切换。
+  - 顶栏新增 3 秒临时提示位，用于说明画布无法打开的原因。
+  - 魔法学校开启后，视频引擎选择冻结，不再显示 Seedance 下拉，改为锁定态 `Magic · Agnes · 720P · 4/5s`。
+  - 顶部模型名在开关开启时统一显示 `Magic`。
+- 验证：`npm run build` 通过（1827 模块，6.45s）。
+- 备注：开关状态通过 `magicSchoolChannel` 订阅，切换后视频组件不重挂载。
+
 ## 2026-11-30｜清理未挂载的魔法学校弹窗与极简工作室
 
 - 模块：`components/MagicSchool.tsx`、`components/video-studio/*`、`services/magicCanvasService.ts`、`components/VideoWorkbench.tsx`

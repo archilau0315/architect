@@ -790,7 +790,7 @@ const App: React.FC = () => {
       onToggleDeveloper={handleToggleDeveloper}
       onToggleSystemVisible={() => setIsSystemVisible(!isSystemVisible)}
       onOpenSettings={() => setIsSettingsOpen(true)}
-      currentModelName={magicSchoolEnabled ? 'Agnes 3.0 · Trial' : dynamicModelName}
+      currentModelName={magicSchoolEnabled ? 'Magic' : dynamicModelName}
       modelStatus={modelStatus}
       dailyUsage={dailyUsed}
       balance={totalBalance}
