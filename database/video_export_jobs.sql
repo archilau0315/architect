@@ -75,3 +75,25 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
   FROM INFORMATION_SCHEMA.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'fps');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 监控与告警（P1-5）：任务耗时、失败段号、失败阶段
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `duration_ms` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT ''本次执行耗时毫秒'' AFTER `fps`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'duration_ms');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `failed_segment` TINYINT UNSIGNED DEFAULT NULL COMMENT ''失败段号(从1开始)'' AFTER `duration_ms`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'failed_segment');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `error_stage` VARCHAR(24) DEFAULT NULL COMMENT ''失败阶段'' AFTER `failed_segment`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'error_stage');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

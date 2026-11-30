@@ -759,3 +759,15 @@
   - UI：导出弹窗扩展为规格选择 + 配额显示 + 最近记录，水印选择逻辑不变；非会员也会进入弹窗（自动带水印），主画布布局未改。
 - 验证：匿名 1080P 返回 403；720P 竖屏 9:16 4M 导出成功，ffprobe 输出 720x1280 / 30fps；历史接口返回规格与文件大小；usage limit=3、remaining=3；`npm run build` 通过；线上入口 `assets/index-Dz6GBfiP.js`、`assets/index-CzC3Z7NH.css` 均 200。
 - 备注：旧任务缺规格字段时按 720P/16:9 兼容；规格与配额逻辑拆分到 `videoExportSpec.js` 子模块，主服务文件降至 766 行；测试任务、测试片段与导出文件已清理。
+
+## 2026-11-30｜P1-5 监控指标与告警
+
+- 模块：`backend/services/videoExportMonitor.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`
+- 变更：
+  - 任务表新增 `duration_ms`、`failed_segment`、`error_stage`（幂等 ALTER），任务结束记录本次执行耗时；失败时记录第几段、哪个阶段，错误文案形如「第 2/2 段：下载失败 HTTP 404」。
+  - 新增 `GET /api/video-merge/stats?days=7`：成功率、平均/P95 耗时、平均文件大小、失败原因 Top 5、队列长度、处理中数量、磁盘水位。
+  - 连续失败告警：30 分钟内失败 ≥3 次发送邮件（1 小时内不重复），磁盘告警逻辑迁入监控模块。
+  - 导出弹窗历史标题旁显示「近 7 天成功率 · 平均耗时」，不改主布局。
+  - 磁盘检查、失败告警、指标统计拆分为 `videoExportMonitor.js`，主服务文件 716 行。
+- 验证：成功任务 duration_ms=1387、无失败段；坏地址任务 failed_segment=2、error_stage=downloading、错误含段号；stats 返回 successRate=50、avgDurationMs=1387、topErrors 正确；usage used=1（失败不计额度）；前端首页与新资源均 200。
+- 备注：监控指标以 JSON 接口输出，可直接被外部监控抓取；测试任务、测试片段与导出文件已清理。

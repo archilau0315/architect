@@ -57,6 +57,24 @@ export interface ExportUsage {
   resetAt: string;
 }
 
+/** 近 N 天导出指标 */
+export interface ExportStats {
+  windowDays: number;
+  total: number;
+  done: number;
+  failed: number;
+  cancelled: number;
+  /** 成功率（百分比，暂无样本时 null） */
+  successRate: number | null;
+  avgDurationMs: number;
+  p95DurationMs: number;
+  avgFileSize: number;
+  topErrors: { reason: string; count: number }[];
+  queueLength: number;
+  activeCount: number;
+  disk: { status: string; freeBytes: number | null; totalBytes: number | null };
+}
+
 export const DEFAULT_EXPORT_SPEC: ExportSpec = { resolution: '720p', aspect: '16:9', bitrate: 2500 };
 
 const SESSION_KEY = 'architect-invite-session';
@@ -115,6 +133,13 @@ export const getExportUsage = async (): Promise<ExportUsage> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/usage`, { headers: authHeaders() });
   if (!res.ok) throw new Error(await readError(res));
   return res.json() as Promise<ExportUsage>;
+};
+
+/** 查询近 N 天导出指标（成功率/耗时/失败原因） */
+export const getExportStats = async (days = 7): Promise<ExportStats> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/stats?days=${days}`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportStats>;
 };
 
 /** 查询导出历史（最近的任务列表） */

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   DEFAULT_EXPORT_SPEC,
   downloadMergeJob,
+  getExportStats,
   getExportUsage,
   listExportJobs,
   saveVideoBlob
@@ -10,6 +11,7 @@ import type {
   ExportAspect,
   ExportResolution,
   ExportSpec,
+  ExportStats,
   ExportUsage,
   MergeJob
 } from '../../services/videoExportService';
@@ -71,6 +73,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 }) => {
   const [spec, setSpec] = useState<ExportSpec>(DEFAULT_EXPORT_SPEC);
   const [usage, setUsage] = useState<ExportUsage | null>(null);
+  const [stats, setStats] = useState<ExportStats | null>(null);
   const [history, setHistory] = useState<MergeJob[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,10 +83,12 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     let alive = true;
     void Promise.all([
       getExportUsage().catch(() => null),
+      getExportStats().catch(() => null),
       listExportJobs(6).catch(() => [] as MergeJob[])
-    ]).then(([nextUsage, nextHistory]) => {
+    ]).then(([nextUsage, nextStats, nextHistory]) => {
       if (!alive) return;
       setUsage(nextUsage);
+      setStats(nextStats);
       setHistory(nextHistory);
       setLoadingHistory(false);
     });
@@ -222,6 +227,11 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 最近导出记录 */}
         <div className="space-y-1.5 pt-1 border-t border-white/10">
           <p className="text-[10px] text-white/40">最近导出 / Recent exports</p>
+          {stats && stats.successRate !== null && (
+            <p className="text-[10px] text-emerald-300/70">
+              近 {stats.windowDays} 天成功率 {stats.successRate}% · 平均 {Math.max(1, Math.round(stats.avgDurationMs / 1000))}s
+            </p>
+          )}
           {loadingHistory ? (
             <p className="text-[10px] text-white/30">加载中… / Loading…</p>
           ) : history.length === 0 ? (

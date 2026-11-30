@@ -23,12 +23,23 @@ const {
   getJobRow,
   cancelJob,
   retryJob,
-  diskStatus
+  diskStatus,
+  getStats
 } = require('../services/videoExportJobService');
 
 // 导出盘健康状态，供外部监控探活（不暴露路径）
 router.get('/health', (req, res) => {
   res.json(diskStatus());
+});
+
+// 运行指标：近 N 天成功率、平均/P95 耗时、失败原因 Top、队列与磁盘
+router.get('/stats', async (req, res) => {
+  try {
+    res.json(await getStats(req.query?.days));
+  } catch (err) {
+    console.error('[videoMerge]', err);
+    res.status(500).json({ error: '查询指标失败 / Failed to load stats' });
+  }
 });
 
 // 当日导出配额（前端导出弹窗展示剩余次数）

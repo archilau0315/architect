@@ -6,12 +6,20 @@
 const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
-const os = require('os');
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const db = require('../db');
 const { DEFAULT_SPEC, normalizeSpec, specFromRow, specDims, getQuota } = require('./videoExportSpec');
+const {
+  EXPORT_ROOT,
+  ensureDisk,
+  diskStatus,
+  startDiskMonitor,
+  checkFailureBurst,
+  getStats,
+  setRuntimeMetrics
+} = require('./videoExportMonitor');
 const { verifySession, decodeSession } = require('./sessionToken');
 
 const MIN_SEGMENTS = 2;
@@ -20,10 +28,6 @@ const MAX_SEGMENT_BYTES = 300 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 800 * 1024 * 1024;
 const MAX_ACTIVE = 2;
 const MAX_RETRY = 2;
-const MIN_FREE_BYTES = 2 * 1024 * 1024 * 1024;
-const DISK_WARN_BYTES = 5 * 1024 * 1024 * 1024;
-// 独立导出目录：生产通过 EXPORT_DIR 指向独立目录/数据盘，未配置时退回系统临时目录
-const EXPORT_ROOT = process.env.EXPORT_DIR || path.join(os.tmpdir(), 'kbitai-exports');
 // 与无水印下载权限保持一致：pro / plus / admin / dev
 const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
 const LOGO_CANDIDATES = [
@@ -63,6 +67,9 @@ const runningChildren = new Map();
 const runningRequests = new Map();
 const cancelledJobs = new Set();
 let activeCount = 0;
+// 把实时队列指标交给监控模块，并启动导出盘巡检
+setRuntimeMetrics(() => ({ queueLength: queue.length, activeCount }));
+startDiskMonitor();
 
 /** 全局 validateRequest 会对字符串做 HTML 转义，URL 里的 / 和 & 会变成实体，这里还原 */
 const decodeEntities = (value) => value
@@ -155,82 +162,6 @@ const normalizeUrls = (input) => {
   }
   return urls;
 };
-
-/** 导出盘剩余空间，读不到时返回 null 不阻塞 */
-const getFreeBytes = () => {
-  try {
-    const stat = fs.statfsSync(EXPORT_ROOT);
-    return stat.bavail * stat.bsize;
-  } catch {
-    return null;
-  }
-};
-
-const ensureDisk = () => {
-  const free = getFreeBytes();
-  if (free !== null && free < MIN_FREE_BYTES) {
-    const gb = (free / 1024 / 1024 / 1024).toFixed(1);
-    const err = new Error(`服务器存储空间不足（剩余 ${gb}GB），请稍后重试 / Insufficient storage`);
-    err.status = 503;
-    throw err;
-  }
-};
-
-/** 导出盘健康状态：ok / warning(<5GB) / critical(<2GB) / unknown */
-const diskStatus = () => {
-  let freeBytes = null;
-  let totalBytes = null;
-  try {
-    const stat = fs.statfsSync(EXPORT_ROOT);
-    freeBytes = stat.bavail * stat.bsize;
-    totalBytes = stat.blocks * stat.bsize;
-  } catch {
-    return { status: 'unknown', freeBytes, totalBytes, warnBytes: DISK_WARN_BYTES, blockBytes: MIN_FREE_BYTES };
-  }
-  const status = freeBytes < MIN_FREE_BYTES ? 'critical' : freeBytes < DISK_WARN_BYTES ? 'warning' : 'ok';
-  return { status, freeBytes, totalBytes, warnBytes: DISK_WARN_BYTES, blockBytes: MIN_FREE_BYTES };
-};
-
-const lastDiskAlert = { level: '', at: 0 };
-
-/** 磁盘告警：写日志并邮件通知（同一级别 6 小时内不重复发送） */
-const sendDiskAlert = async (info) => {
-  const to = process.env.ALERT_EMAIL || process.env.SMTP_FROM || '';
-  if (!to) {
-    console.warn('[videoExportJob] 磁盘告警未配置收件人（ALERT_EMAIL / SMTP_FROM）');
-    return;
-  }
-  const gb = (n) => (n / 1024 / 1024 / 1024).toFixed(1);
-  const level = info.status === 'critical' ? '空间不足' : '空间偏低';
-  try {
-    const mail = require('./mailService');
-    await mail.sendEmail(
-      to,
-      `[KBITAI] 导出盘${level}`,
-      `<p>导出目录：${EXPORT_ROOT}</p>`
-        + `<p>剩余：${gb(info.freeBytes)}GB，总计：${gb(info.totalBytes)}GB</p>`
-        + `<p>低于 2GB 时将拒绝新的导出任务，请及时清理 / 扩容。</p>`
-    );
-  } catch (err) {
-    console.warn('[videoExportJob] 磁盘告警邮件发送失败:', err.message);
-  }
-};
-
-const monitorDisk = async () => {
-  const info = diskStatus();
-  if (info.status === 'ok' || info.status === 'unknown' || info.freeBytes === null) return;
-  const now = Date.now();
-  if (lastDiskAlert.level === info.status && now - lastDiskAlert.at < 6 * 3600 * 1000) return;
-  lastDiskAlert.level = info.status;
-  lastDiskAlert.at = now;
-  const gb = (info.freeBytes / 1024 / 1024 / 1024).toFixed(1);
-  console.error(`[videoExportJob] 导出盘${info.status === 'critical' ? '空间不足' : '空间偏低'}：剩余 ${gb}GB（${EXPORT_ROOT}）`);
-  await sendDiskAlert(info);
-};
-
-// 启动 5 秒后检查一次，之后每 30 分钟检查
-setTimeout(() => { void monitorDisk(); }, 5000);
-setInterval(() => { void monitorDisk(); }, 30 * 60 * 1000);
 
 /** 下载远程文件，跟随最多 5 次重定向，onRatio 反馈字节进度；取消时可中断连接 */
 const download = (url, dest, limit, onRatio, jobId, redirects = 0) => new Promise((resolve, reject) => {
@@ -401,6 +332,10 @@ const removeWorkDir = (jobId) => {
 /** 执行单个任务：下载 20 / 转码 65 / 合并 10 / 水印 5，按权重折算总进度 */
 const runJob = async ({ jobId, urls, watermark, spec }) => {
   const workDir = path.join(EXPORT_ROOT, jobId);
+  const startedAt = Date.now();
+  let totalSegments = 0;
+  let currentSegment = 0;
+  let currentStage = 'queued';
   try {
     ensureDisk();
     fs.mkdirSync(workDir, { recursive: true });
@@ -411,6 +346,7 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
       }
     }
     const total = urls.length;
+    totalSegments = total;
     const totalWeight = total * 85 + 10 + (watermark ? 5 : 0);
     let doneWeight = 0;
     let stage = 'queued';
@@ -426,6 +362,7 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
     const setStage = (next) => {
       if (stage === next) return undefined;
       stage = next;
+      currentStage = next;
       return flush(true);
     };
 
@@ -440,6 +377,7 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
         throw err;
       }
       const base = i * 85;
+      currentSegment = i + 1;
       const input = path.join(workDir, `src_${i}.mp4`);
       const normalized = path.join(workDir, `seg_${i}.mp4`);
       const normalizedTmp = path.join(workDir, `seg_${i}.tmp.mp4`);
@@ -511,19 +449,30 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
       progress: 100,
       file_path: output,
       file_size: stat.size,
+      duration_ms: Date.now() - startedAt,
+      failed_segment: null,
+      error_stage: null,
       error: null
     });
   } catch (err) {
     console.error('[videoExportJob]', jobId, err.message);
+    const duration = Date.now() - startedAt;
     if (err.cancelled) {
-      await updateJob(jobId, { status: 'cancelled', stage: 'cancelled', error: null });
+      await updateJob(jobId, { status: 'cancelled', stage: 'cancelled', error: null, duration_ms: duration });
     } else {
       removeWorkDir(jobId);
+      const segInfo = currentSegment > 0 && totalSegments > 0
+        ? `第 ${currentSegment}/${totalSegments} 段：`
+        : '';
       await updateJob(jobId, {
         status: 'failed',
         stage: 'failed',
-        error: String(err.message || err).slice(0, 500)
+        error: `${segInfo}${String(err.message || err)}`.slice(0, 500),
+        failed_segment: currentSegment || null,
+        error_stage: currentStage,
+        duration_ms: duration
       });
+      await checkFailureBurst();
     }
   }
 };
@@ -762,5 +711,6 @@ module.exports = {
   cancelJob,
   retryJob,
   diskStatus,
+  getStats,
   EXPORT_ROOT
 };
