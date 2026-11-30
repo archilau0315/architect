@@ -6,6 +6,7 @@ import { WatermarkUtils } from '../services/watermarkService.ts';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { videoBlobService } from '../services/videoBlobService.ts';
 import { incrementDownloadCount, requestProDownloadPermission } from '../services/videoDownloadPolicy.ts';
+import { useVideoGenerationTask } from '../hooks/useVideoGenerationTask.ts';
 import { UserTier, Language } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
 
@@ -48,15 +49,12 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     'SeeDance-2.0F': 'doubao-seedance-2-0-fast',
     'SeeDance-2.0': 'doubao-seedance-2-0',
   };
-  const [isGenerating, setIsGenerating] = useState(false);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [previousVideoUrl, setPreviousVideoUrl] = useState<string | null>(null);
   const [watermarkedVideoUrl, setWatermarkedVideoUrl] = useState<string | null>(null);
   const [isWatermarkProcessing, setIsWatermarkProcessing] = useState(false);
   const [showEngineDropdown, setShowEngineDropdown] = useState(false); // [Bug修复] 补充缺失的状态声明
   const [lastVideoRef, setLastVideoRef] = useState<any>(null);
-  const [progress, setProgress] = useState(0);
-  const [statusText, setStatusText] = useState('解算引擎运行中');
   const [referenceVideos, setReferenceVideos] = useState<string[]>([]);
 
   // 根据用户等级决定预览视频源
@@ -66,7 +64,6 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   const shouldShowWatermarkOverlay = isDeveloper; // 仅付费用户显示叠加层作为视觉提示
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -412,71 +409,20 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     setWatermarkedVideoUrl(null);
   };
 
-  const handleGenerate = async () => {
-    if (isGenerating) {
-      abortControllerRef.current?.abort();
-      // P0 4.3：上游不支持取消，这里只停止等待，不宣称已取消任务
-      setStatusText('已停止等待（上游任务如已创建仍可能继续）');
-      setIsGenerating(false);
-      return;
-    }
-
-    // 视频生成走 PH8 后端代理，扣费由后端统一处理
-
-    // 保存当前视频作为上一次版本，用于撤销
-    if (videoUrl) {
-      setPreviousVideoUrl(videoUrl);
-    }
-
-    setIsGenerating(true);
-    setProgress(0);
-    setStatusText('正在初始化引擎...');
-    setWatermarkedVideoUrl(null);
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    const finalPrompt = (assets.length >= 2
-      ? `[SHOT-BY-SHOT EVOLUTION]: Evolve the scene through the ${assets.length} provided reference assets. `
-      : `[MOTION GENERATION]: Generate motion from single reference. `) + (prompt || "Architectural cinematic flythrough, hyper-realistic.");
-
-    try {
-      const result = await GeminiService.generateVideo(
-        finalPrompt,
-        assets,
-        aspectRatio,
-        instructions,
-        controller.signal,
-        lastVideoRef,
-        engineToModelId[selectedEngine] || selectedEngine,
-        (p) => {
-          setProgress(p);
-          // 根据进度更新状态文本
-          if (p < 15) {
-            setStatusText('正在分析场景...');
-          } else if (p < 35) {
-            setStatusText('正在构建3D模型...');
-          } else if (p < 55) {
-           setStatusText('正在计算光影...');
-          } else if (p < 75) {
-            setStatusText('正在渲染帧序列...');
-          } else if (p < 95) {
-            setStatusText('正在合成视频...');
-          } else {
-            setStatusText('即将完成...');
-          }
-        },
-        { resolution: videoResolution, duration: displayDuration, camerafixed: cameraFixed, seed: videoSeed }
-      );
-      setProgress(100);
-      
-      // [关键] 先显示视频结果给用户，确保用户一定看到成果
+  // P0 4.6：生成/轮询/水印/错误语义统一交给任务 Hook，视图与状态名保持不变
+  const { isGenerating, progress, statusText, start } = useVideoGenerationTask({
+    onStart: () => {
+      if (videoUrl) setPreviousVideoUrl(videoUrl);
+      setWatermarkedVideoUrl(null);
+    },
+    onResult: (result, finalPrompt) => {
       blobUrlRef.current = result.url.startsWith('blob:') ? result.url : null;
       if (result.url.startsWith('blob:')) {
         videoBlobService.markAsPersistent(result.url);
       }
       setVideoUrl(result.url);
       setLastVideoRef(result.videoRef);
-      
+
       // [立即保存] 确保切换窗口时状态已持久化
       setTimeout(() => {
         try {
@@ -487,107 +433,30 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
           console.warn('[VideoGenerator] ⚠️ localStorage 保存失败:', e);
         }
       }, 0);
-      
-      // 通知父组件写入聊天气泡（必须在setVideoUrl之后）
+
       if (onVideoGenerated) {
-        try { onVideoGenerated({ url: result.url, prompt: finalPrompt, videoRef: result.videoRef }); } catch(e) { console.warn('[VideoGenerator] onVideoGenerated回调失败(非致命):', e); }
+        try { onVideoGenerated({ url: result.url, prompt: finalPrompt, videoRef: result.videoRef }); } catch (e) { console.warn('[VideoGenerator] onVideoGenerated回调失败(非致命):', e); }
       }
-      
       console.log('[VideoGenerator] ✅ 视频生成成功，已显示给用户');
+    },
+    onWatermarked: (url) => setWatermarkedVideoUrl(url)
+  });
 
-      // 水印处理：完全非致命，失败不影响已显示的视频
-      setTimeout(async () => {
-        try {
-          // 添加超时控制（30秒）
-          const timeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('水印处理超时')), 30000)
-          );
-          
-          const { VideoWatermarkUtils } = await import('../services/videoWatermarkService');
-          const watermarkResult = await Promise.race([
-            VideoWatermarkUtils.addWatermark(result.url),
-            timeoutPromise
-          ]);
-          
-          if (watermarkResult.objectUrl.startsWith('blob:')) {
-            videoBlobService.markAsPersistent(watermarkResult.objectUrl);
-          }
-          setWatermarkedVideoUrl(watermarkResult.objectUrl);
-          console.log('[VideoGenerator] ✅ 水印添加成功');
-        } catch (error: unknown) {
-          // 水印失败 = 仅影响无水印下载，视频本身已正常显示
-          console.warn('[VideoGenerator] ⚠️ 水印添加失败(非致命，视频已正常显示):', (error as Error)?.message || error);
-          setWatermarkedVideoUrl(null); // 标记无水印版本
-        }
-      }, 1000);
+  const handleGenerate = async () => {
+    const finalPrompt = (assets.length >= 2
+      ? `[SHOT-BY-SHOT EVOLUTION]: Evolve the scene through the ${assets.length} provided reference assets. `
+      : `[MOTION GENERATION]: Generate motion from single reference. `) + (prompt || "Architectural cinematic flythrough, hyper-realistic.");
 
-      // [扣费已由后端PH8代理 deductBalance 统一处理]
-      // 前端查询并展示本次生成的真实 Token/费用信息
-      setTimeout(async () => {
-        try {
-          let userId = 'guest';
-          try {
-            const sessionData = localStorage.getItem('architect-invite-session');
-            if (sessionData) {
-              const parsed = JSON.parse(sessionData);
-              userId = parsed.userId || parsed.email || 'guest';
-            }
-          } catch (e) { /* 获取用户ID失败不影响主流程 */ }
-
-          const result = await Ph8UsageService.getLatestUsage(userId);
-          if (result.success && result.data) {
-            console.log('[VideoGenerator] 🎬 PH8视频费用(后端已扣)', {
-              requestId: result.data.request_id,
-              actualCost: result.data.actual_cost,
-              pointsCost: result.data.points_cost,
-              tokens: { prompt: result.data.prompt_tokens, completion: result.data.completion_tokens, total: result.data.total_tokens },
-              model: result.data.model_id
-            });
-          }
-        } catch (err) {
-          console.warn('[VideoGenerator] 获取视频费用日志失败(非致命):', err);
-        }
-      }, 800);
-    } catch (err: any) {
-      console.error('[VideoGenerator] ❌ 视频生成失败:', err?.message || err);
-      console.error('[VideoGenerator] 错误详情:', JSON.stringify(err, Object.getOwnPropertyNames(err)));
-
-      const isStopped = err?.name === 'AbortError' || err?.code === 'VIDEO_STOPPED';
-      if (isStopped) {
-        console.log('[VideoGenerator] 用户停止等待');
-        setStatusText('已停止等待');
-      } else {
-        const errorHint = err?.message || err?.error?.message || '未知错误';
-        const taskId = err?.taskId as string | undefined;
-        const isTimeout = err?.code === 'VIDEO_TASK_TIMEOUT';
-
-        // 结果未知时保留任务 ID，避免任务记录凭空消失
-        if (taskId) {
-          try {
-            localStorage.setItem('ARCHITECT_VIDEO_PENDING_TASK', JSON.stringify({
-              taskId,
-              model: engineToModelId[selectedEngine] || selectedEngine,
-              createdAt: Date.now()
-            }));
-          } catch (e) { /* 本地保存失败不影响提示 */ }
-          console.warn('[VideoGenerator] 任务结果未知，已保留任务 ID:', taskId);
-        }
-
-        const isNetwork = errorHint.includes('fetch') || errorHint.includes('network') || errorHint.includes('timeout');
-        const isPH8 = errorHint.includes('ph8') || errorHint.includes('502') || errorHint.includes('503');
-        
-        let detailMsg = '';
-        if (isNetwork) detailMsg = '\n\n可能原因：网络连接不稳定，请检查网络后重试';
-        else if (isPH8) detailMsg = '\n\n可能原因：视频服务暂时繁忙，请稍后重试';
-        else if (errorHint.includes('Watermark') || errorHint.includes('watermark')) detailMsg = '\n\n注意：视频已生成成功，仅水印处理失败';
-        else if (errorHint.includes('balance') || errorHint.includes('积分')) detailMsg = '\n\n可能原因：积分余额不足';
-
-        const taskMsg = taskId ? `\n\n任务 ID：${taskId}\n结果可能仍在上游处理，请稍后再查看。` : '';
-        alert(`${isTimeout ? '任务超时' : '视频生成失败'}：${errorHint}${detailMsg}${taskMsg}\n\n详细信息请查看 F12 控制台`);
-      }
-    } finally {
-      setIsGenerating(false);
-    }
+    await start({
+      prompt,
+      finalPrompt,
+      assets,
+      aspectRatio,
+      instructions,
+      lastVideoRef,
+      modelId: engineToModelId[selectedEngine] || selectedEngine,
+      videoOptions: { resolution: videoResolution, duration: displayDuration, camerafixed: cameraFixed, seed: videoSeed }
+    });
   };
 
   const handleLocalReset = () => {

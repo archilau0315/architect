@@ -81,4 +81,12 @@
 - 验证：`npm run build` 通过。
 - 备注：`VideoGenerator.tsx` 仍约 1078 行，超过 800 行阈值。完整拆分需要把生成流程抽成任务 Hook、把视图拆成子组件，属于 JSX 结构调整，按项目规则需单独评审并做页面回归后再继续。
 
+## 2026-11-30｜P0 4.6 拆分：生成任务 Hook
+
+- 模块：`hooks/useVideoGenerationTask.ts`（新增）、`components/VideoGenerator.tsx`
+- 变更：把提交、进度文案、停止等待、水印调度、错误提示、任务 ID 留存、费用日志查询整体搬到 `useVideoGenerationTask`；组件只保留结果落库、`setVideoUrl`/`setLastVideoRef`、`onVideoGenerated` 回写和本地状态保存。JSX、样式、文案与状态名均未改动。
+- 验证：`npm run build` 通过（1792 modules，产物正常）；`VideoGenerator.tsx` 由 1078 行降到 955 行，Hook 163 行。
+- 备注：剩余体积主要来自上传/参数/预览等 JSX。按确认的方案，本批只拆逻辑 Hook，视图子组件拆分留待后续单独评审，避免改动 DOM 结构。
+
+
 
