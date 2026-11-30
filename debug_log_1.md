@@ -227,3 +227,16 @@
 - 验证：`npm run build` 通过（1815 模块，仅原有大 chunk 提示）；`npx tsc --noEmit` 与 gemini 相关文件无任何报错（剩余 11 条均在 `architect/backend/debug_ph8_server.js`、`monitor_ph8.js`，属既有）。
 - 行数：core 503、imageUtils 155、imagePrompt 522、imageService 605、videoService 600、chatService 516、门面 84，均 ≤800。
 - 备注：本轮未部署；`backend/routes/ph8.js`（1746 行）的计费拆分留待后续单独批次。
+
+## 2026-11-30｜P0 4.6 拆分：ph8.js 计费逻辑服务化
+
+- 模块：`backend/routes/ph8.js`、`backend/services/ph8BillingService.js`（新增）、`backend/services/ph8ResponseBillingService.js`（新增）、`backend/services/ph8VideoBillingService.js`（新增）、`backend/services/ph8RequestContext.js`（新增）
+- 变更：
+  - 计费相关代码整体移出路由：用量解析、用户信息、余额预检、图像计费（`/images/generations` 与 `/v1/images/generations` 两个历史变体）、JSON/二进制响应记账、代理失败/超时记账。
+  - 视频计费独立成模块：POST（任务创建）按估算 token 扣费并回写已扣金额 + 写任务台账；GET（轮询完成）按真实 usage 幂等结算（只补差额/退款）。
+  - 路由公共上下文（日志、脱敏、认证放行、请求类型/模型推断、用户解析、HTML 解码、日志脱敏）抽到 `ph8RequestContext.js`。
+  - `ph8.js` 由 1746 行降至 691 行，只保留路由编排；新模块 465 / 214 / 382 / 264 行，均 ≤500。
+  - 计费口径、金额、错误码、事务与幂等语义保持不变；接口路径与响应结构不变；未改前端。
+- 重要说明（历史行为保留）：通配路由的通用 JSON 分支原代码引用了未声明的 `totalTokens`，运行到 `recordUsage` 前必然抛 `ReferenceError`，该分支实际从未记账/扣费。本轮按“等价迁移”原则复刻该结果并加注释，未擅自修复；如需恢复该分支计费（会改变实际扣费），须单独评审。
+- 验证：`node --check` 通过（ph8.js 及 4 个新服务）；`node -e require('./backend/routes/ph8.js')` 模块加载成功（仅因未加载 .env 出现既有的 DB 环境变量 FATAL 提示，不影响语法/引用校验）。
+- 备注：本轮未部署，仅提交代码；部署时需同步上传 4 个新服务文件与 `routes/ph8.js`，并重启 `kbitai-api`。
