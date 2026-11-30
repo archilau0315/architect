@@ -21,6 +21,8 @@ interface StoryboardCanvasProps {
   refreshKey?: number;
   onSelectScene: (scene: VideoScene | null) => void;
   onUseScene: (scene: VideoScene) => void;
+  /** 满高铺满父容器（P0 工作台骨架使用），默认保持原 560px 卡片形态 */
+  fill?: boolean;
 }
 
 interface DragState {
@@ -42,7 +44,7 @@ const DEFAULT_VIEW: CanvasView = { scale: 1, offsetX: 24, offsetY: 0 };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
-  projectId, selectedSceneId, refreshKey = 0, onSelectScene, onUseScene
+  projectId, selectedSceneId, refreshKey = 0, onSelectScene, onUseScene, fill = false
 }) => {
   const [scenes, setScenes] = useState<VideoScene[]>([]);
   const [positions, setPositions] = useState<PositionMap>({});
@@ -262,8 +264,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   const contentHeight = Math.max(bounds.maxY + 200, 420);
 
   return (
-    <div className="bg-white/[0.03] rounded-2xl border border-white/[0.06] overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06]">
+    <div className={fill
+      ? 'h-full flex flex-col bg-[var(--vw-bg-canvas)] overflow-hidden'
+      : 'bg-white/[0.03] rounded-2xl border border-white/[0.06] overflow-hidden'}>
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] bg-[var(--vw-bg-panel)]">
         <div className="flex items-center gap-2 min-w-0">
           <LayoutGrid size={12} className="text-white/35" />
           <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">画布 / Canvas</span>
@@ -290,7 +294,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
 
       <div
         ref={viewportRef}
-        className={`relative h-[560px] overflow-hidden ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`${fill ? 'flex-1 min-h-0' : 'h-[560px]'} relative overflow-hidden ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{
           backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.055) 1px, transparent 0)',
           backgroundSize: '22px 22px'

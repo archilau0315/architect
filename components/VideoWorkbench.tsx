@@ -1,4 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PanelLeft, PanelRight } from 'lucide-react';
 import VideoGenerator from './VideoGenerator.tsx';
 import type { VideoGeneratorProps } from './VideoGenerator.tsx';
 import ProjectScenePanel from './ProjectScenePanel.tsx';
@@ -8,11 +9,12 @@ import StoryboardCanvas from './video/canvas/StoryboardCanvas.tsx';
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
+import '../src/styles/videoWorkbenchTokens.css';
 
 /**
- * 视频工作台三栏布局（P1-B / P2）
- * 左：项目/分镜；中：生成面板或分镜画布（顶部切换，生成面板保持挂载不丢状态）；右：可复用资产。
- * 小屏隐藏左右栏，主生成面板保持全宽，原行为不变。
+ * 视频工作台 P0 骨架：顶栏 + 主工作区 + 可折叠浮动面板。
+ * 画布占满主区；左大纲、右资产以浮层呈现，不再挤占画布宽度。
+ * 生成面板保持常驻挂载，切换视图不丢状态。
  */
 
 interface VideoWorkbenchProps extends Omit<VideoGeneratorProps, 'appliedPrompt'> {
@@ -22,13 +24,45 @@ interface VideoWorkbenchProps extends Omit<VideoGeneratorProps, 'appliedPrompt'>
 
 type CenterView = 'generate' | 'canvas';
 
+const PANEL_PREF_KEY = 'video-ui-panels-v1';
+
+interface PanelPrefs {
+  left: boolean;
+  right: boolean;
+}
+
+const readPanelPrefs = (): PanelPrefs => {
+  try {
+    const raw = localStorage.getItem(PANEL_PREF_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PanelPrefs>;
+      return { left: Boolean(parsed.left), right: Boolean(parsed.right) };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { left: window.innerWidth >= 1536, right: window.innerWidth >= 1280 };
+};
+
 export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...generatorProps }) => {
   const [projectId, setProjectId] = useState<number | null>(null);
   const [selectedScene, setSelectedScene] = useState<VideoScene | null>(null);
   const [appliedPrompt, setAppliedPrompt] = useState<{ text: string; nonce: number } | null>(null);
   const [sceneRefreshKey, setSceneRefreshKey] = useState(0);
   const [centerView, setCenterView] = useState<CenterView>('generate');
+  const [panels, setPanels] = useState<PanelPrefs>(readPanelPrefs);
   const draftRef = useRef<SceneDraft | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PANEL_PREF_KEY, JSON.stringify(panels));
+    } catch {
+      /* ignore */
+    }
+  }, [panels]);
+
+  const toggleLeft = useCallback(() => setPanels((prev) => ({ ...prev, left: !prev.left })), []);
+  const toggleRight = useCallback(() => setPanels((prev) => ({ ...prev, right: !prev.right })), []);
 
   const handleDraftChange = useCallback((draft: SceneDraft) => {
     draftRef.current = draft;
@@ -63,69 +97,137 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   }, [selectedScene, projectId]);
 
   const tabClass = (active: boolean) =>
-    `px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all ${
+    `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
       active ? 'bg-blue-500/20 text-blue-300' : 'text-white/40 hover:text-white/70'
     }`;
 
+  // 生成视图在桌面端为大纲/资产留出空间，避免被浮动面板遮挡
+  const generatePadding = [
+    'px-4 py-4 sm:px-6',
+    panels.left ? 'lg:pl-[276px]' : 'lg:pl-6',
+    panels.right ? 'lg:pr-[316px]' : 'lg:pr-6'
+  ].join(' ');
+
+  const leftPanel = (
+    <ProjectScenePanel
+      onUseScene={handleUseScene}
+      onProjectChange={setProjectId}
+      onSceneChange={setSelectedScene}
+      getDraft={getDraft}
+      refreshKey={sceneRefreshKey}
+      externalSelectedSceneId={selectedScene?.sceneId ?? null}
+    />
+  );
+
+  const rightPanel = <AssetPanel projectId={projectId} sceneId={selectedScene?.sceneId ?? null} />;
+
   return (
-    <div className="flex items-start gap-4 w-full">
-      <aside className="hidden lg:block w-[220px] xl:w-[240px] shrink-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
-        <ProjectScenePanel
-          onUseScene={handleUseScene}
-          onProjectChange={setProjectId}
-          onSceneChange={setSelectedScene}
-          getDraft={getDraft}
-          refreshKey={sceneRefreshKey}
-          externalSelectedSceneId={selectedScene?.sceneId ?? null}
-        />
-      </aside>
+    <div className="video-workbench relative w-full h-screen overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
+      {/* 顶栏 */}
+      <header className="vw-topbar relative z-40 h-12 flex items-center gap-2 px-3">
+        <button
+          type="button"
+          onClick={toggleLeft}
+          className="vw-icon-btn"
+          data-active={panels.left}
+          title="项目与分镜 / Project & Scenes"
+          aria-label="切换项目与分镜面板"
+        >
+          <PanelLeft size={15} />
+        </button>
 
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
-            <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')}>
-              生成 / Generate
-            </button>
-            <button
-              type="button"
-              onClick={() => setCenterView('canvas')}
-              disabled={!projectId}
-              className={`${tabClass(centerView === 'canvas')} disabled:opacity-30`}
-              title={projectId ? '分镜画布 / Storyboard canvas' : '请先选择项目 / Select a project first'}
-            >
-              画布 / Canvas
-            </button>
-          </div>
+        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)]">
+          <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')}>
+            生成 / Generate
+          </button>
+          <button
+            type="button"
+            onClick={() => setCenterView('canvas')}
+            disabled={!projectId}
+            className={`${tabClass(centerView === 'canvas')} disabled:opacity-30`}
+            title={projectId ? '分镜画布 / Storyboard canvas' : '请先选择项目 / Select a project first'}
+          >
+            画布 / Canvas
+          </button>
+        </div>
+
+        <div className="ml-auto flex items-center gap-2 min-w-0">
           {centerView === 'canvas' && (
-            <span className="text-[10px] text-white/25 hidden sm:inline">拖动节点排布，双击载入生成面板</span>
+            <span className="text-[10px] text-[var(--vw-text-3)] hidden sm:inline truncate">
+              拖动节点排布，双击载入生成面板
+            </span>
           )}
+          <button
+            type="button"
+            onClick={toggleRight}
+            className="vw-icon-btn"
+            data-active={panels.right}
+            title="资产面板 / Assets"
+            aria-label="切换资产面板"
+          >
+            <PanelRight size={15} />
+          </button>
+        </div>
+      </header>
+
+      {/* 主工作区 */}
+      <div className="relative h-[calc(100vh-3rem)]">
+        {/* 生成视图（保持挂载，切换不丢状态） */}
+        <div className={`absolute inset-0 overflow-y-auto custom-scrollbar ${centerView === 'generate' ? '' : 'hidden'}`}>
+          <div className={generatePadding}>
+            <VideoGenerator
+              key={resetKey}
+              {...generatorProps}
+              appliedPrompt={appliedPrompt}
+              onDraftChange={handleDraftChange}
+              activeTaskId={selectedScene?.taskId ?? null}
+              onLinkTask={selectedScene ? handleLinkTask : undefined}
+            />
+          </div>
         </div>
 
-        <div className={centerView === 'generate' ? 'block' : 'hidden'}>
-          <VideoGenerator
-            key={resetKey}
-            {...generatorProps}
-            appliedPrompt={appliedPrompt}
-            onDraftChange={handleDraftChange}
-            activeTaskId={selectedScene?.taskId ?? null}
-            onLinkTask={selectedScene ? handleLinkTask : undefined}
-          />
-        </div>
-
+        {/* 画布满高视图 */}
         {centerView === 'canvas' && (
-          <StoryboardCanvas
-            projectId={projectId}
-            selectedSceneId={selectedScene?.sceneId ?? null}
-            refreshKey={sceneRefreshKey}
-            onSelectScene={handleCanvasSelect}
-            onUseScene={handleCanvasOpen}
-          />
+          <div className="absolute inset-0">
+            <StoryboardCanvas
+              projectId={projectId}
+              selectedSceneId={selectedScene?.sceneId ?? null}
+              refreshKey={sceneRefreshKey}
+              onSelectScene={handleCanvasSelect}
+              onUseScene={handleCanvasOpen}
+              fill
+            />
+          </div>
+        )}
+
+        {/* 左浮动面板 */}
+        {panels.left && (
+          <>
+            <div
+              className="absolute inset-0 z-30 bg-black/50 lg:hidden"
+              onClick={toggleLeft}
+              aria-hidden="true"
+            />
+            <aside className="vw-panel absolute z-30 left-0 top-0 bottom-0 w-[min(86vw,300px)] lg:left-3 lg:top-3 lg:bottom-3 lg:w-[260px] lg:rounded-[var(--vw-radius-panel)] overflow-y-auto custom-scrollbar p-3">
+              {leftPanel}
+            </aside>
+          </>
+        )}
+
+        {/* 右浮动面板 */}
+        {panels.right && (
+          <>
+            <div
+              className="absolute inset-0 z-30 bg-black/50 lg:hidden"
+              onClick={toggleRight}
+              aria-hidden="true"
+            />
+            <aside className="vw-panel absolute z-30 right-0 top-0 bottom-0 w-[min(86vw,320px)] lg:right-3 lg:top-3 lg:bottom-3 lg:w-[300px] lg:rounded-[var(--vw-radius-panel)] overflow-y-auto custom-scrollbar p-3">
+              {rightPanel}
+            </aside>
+          </>
         )}
       </div>
-
-      <aside className="hidden xl:block w-[240px] shrink-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
-        <AssetPanel projectId={projectId} sceneId={selectedScene?.sceneId ?? null} />
-      </aside>
     </div>
   );
 };

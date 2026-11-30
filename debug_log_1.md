@@ -308,3 +308,14 @@
   - 自测脚本打印实际使用模型名。
 - 实测：连续两次自测 22 项全通过，AI 导演 `model=agnes-3.0-flash, degraded=false`；此前偶发 45s 超时已由 90s 超时+重试覆盖。
 - 备注：生产部署时需确认服务器 `.env` 存在 `AGNES_API_KEYS`，并保证 Nginx 对规划接口的读超时不低于 120s。
+
+## 2026-11-30｜视频工作台 P0：布局骨架与设计令牌
+
+- 模块：`components/VideoWorkbench.tsx`、`components/video/canvas/StoryboardCanvas.tsx`、`src/styles/videoWorkbenchTokens.css`（新增）
+- 变更：
+  - VideoWorkbench 改为「顶栏 + 主工作区 + 可折叠浮动面板」骨架：顶栏承载视图切换与面板开关；左大纲、右资产改为浮层，不再占画布宽度；面板开关状态本地记忆（video-ui-panels-v1）。
+  - 生成面板保持常驻挂载，桌面端按面板开关动态留白，避免浮层遮挡。
+  - StoryboardCanvas 新增 `fill` 属性，画布在画布视图下满高显示；默认仍为 560px 卡片形态，原调用方不受影响。
+  - 新增作用域设计令牌（.video-workbench），统一画布、面板、描边、文字层级等颜色与圆角。
+- 验证：`tsc --noEmit` 改动文件零报错；`npm run build` 通过。
+- 备注：P0 仅调整布局与样式，未改动接口、计费、生成逻辑；小屏面板以遮罩抽屉呈现，Escape 关闭等交互留待 P1。

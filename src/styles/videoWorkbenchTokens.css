@@ -1,0 +1,52 @@
+/* 视频工作台 P0 设计令牌（作用域限定 .video-workbench，避免影响其它页面） */
+.video-workbench {
+  --vw-bg-canvas: #0b0d11;
+  --vw-bg-panel: #14171c;
+  --vw-bg-float: rgba(20, 23, 28, 0.94);
+  --vw-border: rgba(255, 255, 255, 0.08);
+  --vw-border-strong: rgba(255, 255, 255, 0.14);
+  --vw-text: rgba(255, 255, 255, 0.88);
+  --vw-text-2: rgba(255, 255, 255, 0.55);
+  --vw-text-3: rgba(255, 255, 255, 0.32);
+  --vw-accent: #3b82f6;
+  --vw-success: #10b981;
+  --vw-warning: #f59e0b;
+  --vw-danger: #f43f5e;
+  --vw-radius-card: 16px;
+  --vw-radius-panel: 20px;
+  --vw-radius-control: 10px;
+  --vw-shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.video-workbench .vw-topbar {
+  background: var(--vw-bg-float);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--vw-border);
+}
+
+.video-workbench .vw-panel {
+  background: var(--vw-bg-panel);
+  border: 1px solid var(--vw-border);
+  box-shadow: var(--vw-shadow-panel);
+}
+
+.video-workbench .vw-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--vw-text-2);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.video-workbench .vw-icon-btn:hover {
+  color: var(--vw-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.video-workbench .vw-icon-btn[data-active='true'] {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.18);
+}
