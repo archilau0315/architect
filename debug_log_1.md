@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜消除 API 域名 /favicon.ico 404
+
+- 模块：服务器 Nginx `api.kbitai.com.cn.conf`
+- 变更：`location = /favicon.ico` 内加 `return 204;`（原来无 root 也无返回，直接 404），关闭该请求的日志记录。
+- 验证：`nginx -t` 通过、reload 成功；`https://api.kbitai.com.cn/favicon.ico` 返回 204；`/api/agnes/status` 仍为 401 正常。
+- 备注：配置备份 `/root/kb_backup_nginx/api.kbitai.com.cn.conf.bak2`。
+
 ## 2026-11-30｜后台管理页 Tailwind 本地化 + 401 自动回登录
 
 - 模块：`backend/admin/*.html`、新增 `backend/admin/vendor/tailwind-3.4.17.js`
