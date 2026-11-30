@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AVATAR_KEY } from '../constants.ts';
 import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
+import MagicSchoolPolicy from './MagicSchoolPolicy.tsx';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LayoutProps {
@@ -475,6 +476,9 @@ const Layout: React.FC<LayoutProps> = ({
                 />
               </button>
             </div>
+            {magicSchoolEnabled && (
+              <MagicSchoolPolicy language={preferences?.language} />
+            )}
           </div>
         )}
 

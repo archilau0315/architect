@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校政策与额度展示（侧栏）
+
+- 模块：新增 `components/MagicSchoolPolicy.tsx`；`components/Layout.tsx`
+- 变更：魔法学校开启后，开关下方常驻一行「今日剩余 X 张图 · Y 秒视频 + 查看规则」；点开为中英双语政策卡片，含免费试用、图片/视频额度、视频规格、每日重置、失败退回、额度用尽引导；额度读取现有 `/api/agnes/status`，未登录提示登录，支持手动刷新。
+- 验证：`npm run build` 通过；dist 已部署，入口 `assets/index-CzeXDbqI.js`，首页 200。
+- 备注：额度文案取服务端 `imageLimit/videoLimit`，改环境变量后无需改代码。
+
 ## 2026-11-30｜修复生图 400：参考图被 HTML 转义
 
 - 模块：`services/geminiImageService.ts`、`backend/services/agnesService.js`
