@@ -81,6 +81,10 @@ function normalizeRefImages(value) {
   let total = 0;
   for (const item of value) {
     if (typeof item !== 'string' || !(item.startsWith('data:image/') || /^https?:\/\//i.test(item))) {
+      logger.warn('[Agnes] 参考图格式无效', {
+        type: typeof item,
+        prefix: typeof item === 'string' ? item.slice(0, 40) : String(item)
+      });
       throw createError(400, 'INVALID_IMAGE_INPUT', '参考图必须是图片地址或 Base64');
     }
     total += item.length;

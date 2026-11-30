@@ -63,14 +63,16 @@ export async function generateImage(
     const uniqueRefs = Array.from(new Set(rawRefs)).slice(0, 4);
     const refImages: string[] = [];
     for (const ref of uniqueRefs) {
-      if (ref.startsWith('data:image/')) {
-        try {
-          refImages.push(await compressImage(ref, 1024, 0.9));
-        } catch {
-          refImages.push(ref);
-        }
-      } else if (/^https?:\/\//i.test(ref)) {
+      if (/^https?:\/\//i.test(ref)) {
         refImages.push(ref);
+        continue;
+      }
+      // 本地图（data / blob / 相对路径）统一压成 data:image，Agnes 只认 Data URI 或公网地址
+      try {
+        const converted = await compressImage(ref, 1024, 0.9);
+        if (/^data:image\//i.test(converted)) refImages.push(converted);
+      } catch {
+        // 单张转换失败不影响其余参考图
       }
     }
 
