@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜补齐画布组件的亮色样式
+
+- 模块：`src/styles/videoWorkbenchTokens.css`
+- 变更：
+  - 覆盖画布卡片与节点的深色十六进制底（`#16181d`、`#1a2030`、`#1a1a2e`），亮色下统一为白底。
+  - 补 `bg-white/5`、`/6`、`/8`、`/10` 这类无括号白色透明底的亮色映射。
+  - 画布点阵由白点改为深色点，亮色下可见。
+  - Magic 锁定行的紫色文字在亮色下加深，避免看不清。
+- 验证：`npm run build` 通过（7.54s）。
+- 备注：仍走作用域映射，未改动任何组件结构。
+
 ## 2026-11-30｜视频页适配亮色模式，Magic 文案统一
 
 - 模块：`src/styles/videoWorkbenchTokens.css`、`components/Layout.tsx`、`components/video/VideoControlsPanel.tsx`

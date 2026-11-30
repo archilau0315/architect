@@ -58,10 +58,34 @@
 }
 
 .light-mode .video-workbench [class*="bg-[#1a1a2e]"],
+.light-mode .video-workbench [class*="bg-[#16181d]"],
+.light-mode .video-workbench [class*="bg-[#1a2030]"],
 .light-mode .video-workbench [class*="bg-[#0a0a0f]"],
 .light-mode .video-workbench [class*="bg-[#0d0d12]"],
 .light-mode .video-workbench [class*="bg-[#111"] {
   background-color: #ffffff !important;
+}
+
+/* 无括号写法的白色透明底（bg-white/5、bg-white/8 等） */
+.light-mode .video-workbench [class*="bg-white/8"],
+.light-mode .video-workbench [class*="bg-white/10"],
+.light-mode .video-workbench [class*="bg-white/6"],
+.light-mode .video-workbench [class*="bg-white/5"] {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+/* 画布点阵：深色用白点，亮色改深点，否则看不见 */
+.light-mode .video-workbench [role="region"][aria-label*="画布"] {
+  background-image: radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.14) 1px, transparent 0) !important;
+}
+
+/* Magic 锁定行的紫色文字在亮色下加深，保证可读 */
+.light-mode .video-workbench [class*="text-[#d8b4fe]"] {
+  color: #7c3aed !important;
+}
+
+.light-mode .video-workbench [class*="text-[#c4b5fd]"] {
+  color: #8b5cf6 !important;
 }
 
 .light-mode .video-workbench [class*="border-white"] {
