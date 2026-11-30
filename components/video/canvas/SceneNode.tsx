@@ -27,6 +27,8 @@ export interface SceneNodeProps {
   y: number;
   selected: boolean;
   dragging: boolean;
+  /** 缩放层级：概览只留标题，编辑显示元信息，细节追加提示词摘要 */
+  density?: 'overview' | 'edit' | 'detail';
   onSelect: (scene: VideoScene) => void;
   onOpen: (scene: VideoScene) => void;
   onDelete: (scene: VideoScene) => void;
@@ -34,7 +36,7 @@ export interface SceneNodeProps {
 }
 
 export const SceneNode: React.FC<SceneNodeProps> = memo(({
-  scene, index, x, y, selected, dragging, onSelect, onOpen, onDelete, onDragStart
+  scene, index, x, y, selected, dragging, density = 'edit', onSelect, onOpen, onDelete, onDragStart
 }) => {
   const meta = statusMeta(scene.status);
   const cost = Number(scene.estimatedCost) || 0;
@@ -48,6 +50,7 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
       } ${dragging ? 'cursor-grabbing shadow-[0_12px_32px_rgba(0,0,0,0.45)]' : 'cursor-grab'}`}
       style={{ left: x, top: y, width: SCENE_NODE_WIDTH, height: SCENE_NODE_HEIGHT }}
       data-scene-node="true"
+      data-scene-id={scene.sceneId}
       onPointerDown={(e) => onDragStart(e, scene)}
       onClick={(e) => { e.stopPropagation(); onSelect(scene); }}
       onDoubleClick={(e) => { e.stopPropagation(); onOpen(scene); }}
@@ -68,7 +71,7 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
         <span className={`absolute left-2 top-2 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold ${meta.cls}`}>
           {meta.label}
         </span>
-        <div className="absolute right-1.5 top-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className={`absolute right-1.5 top-1.5 flex items-center gap-1 transition-opacity ${density === 'overview' ? 'hidden' : 'opacity-0 group-hover:opacity-100'}`}>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onOpen(scene); }}
@@ -95,13 +98,18 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
             {scene.title || `镜头 ${index + 1}`}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[9px] text-white/35">
-          <span className="truncate max-w-[140px]">{scene.model || '默认模型 / Default'}</span>
-          <span className="flex items-center gap-0.5 shrink-0">
-            <Coins size={9} />
-            ¥{cost.toFixed(2)}
-          </span>
-        </div>
+        {density === 'detail' && scene.prompt && (
+          <p className="truncate text-[9px] text-white/40">{scene.prompt}</p>
+        )}
+        {density !== 'overview' && (
+          <div className="flex items-center justify-between text-[9px] text-white/35">
+            <span className="truncate max-w-[140px]">{scene.model || '默认模型 / Default'}</span>
+            <span className="flex items-center gap-0.5 shrink-0">
+              <Coins size={9} />
+              ¥{cost.toFixed(2)}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

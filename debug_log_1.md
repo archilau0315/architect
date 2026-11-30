@@ -319,3 +319,18 @@
   - 新增作用域设计令牌（.video-workbench），统一画布、面板、描边、文字层级等颜色与圆角。
 - 验证：`tsc --noEmit` 改动文件零报错；`npm run build` 通过。
 - 备注：P0 仅调整布局与样式，未改动接口、计费、生成逻辑；小屏面板以遮罩抽屉呈现，Escape 关闭等交互留待 P1。
+
+## 2026-11-30｜视频工作台 P1：画布手势与性能优化
+
+- 模块：`components/video/canvas/StoryboardCanvas.tsx`、`SceneNode.tsx`、新增 `CanvasToolbar.tsx`、`hooks/useCanvasKeyboard.ts`、`hooks/useSceneCanvasLayout.ts`
+- 手势：
+  - 平移：空格 + 左键拖拽 / 鼠标中键拖拽；普通滚轮平移画布，Ctrl/⌘ + 滚轮以光标为锚点缩放（0.25–2.5）。
+  - 框选：空白处左键拖拽框选，选中后左侧/右侧同步首个分镜；Delete 批量删除（二次确认），Esc 取消选中，`0` 适配视图。
+  - 外部选中与画布多选兼容：多选时不会被单选中状态覆盖。
+- 性能：
+  - 拖拽期间只写节点 DOM translate，不触发 React 状态更新；松手后一次性提交坐标并防抖保存。
+  - 节点超过 80 个时按视口裁剪渲染；视口尺寸用 ResizeObserver 跟踪。
+  - 缩放层级语义：≤60% 概览（隐藏元信息与操作、省 2 行渲染），60–120% 编辑，≥120% 展示提示词摘要。
+  - 键盘/工具条逻辑拆分为独立模块，StoryboardCanvas 保持单文件 <600 行。
+- 验证：`tsc --noEmit` 改动文件零报错；`npm run build` 通过。
+- 备注：交互语义有变化——空白左键拖拽由“平移”改为“框选”，平移改为空格/中键；首次进入无保存视图时自动适配内容。

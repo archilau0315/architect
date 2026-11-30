@@ -1,18 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, RefreshCw, Loader2, LayoutGrid } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { listScenes, deleteScene, updateScenePositions } from '../../../services/videoWorkbenchApi.ts';
 import type { VideoScene } from '../../../services/videoWorkbenchApi.ts';
-import { buildScenePositions, getContentBounds } from '../../../hooks/useSceneCanvasLayout.ts';
+import {
+  buildScenePositions,
+  computeFitView,
+  getContentBounds,
+  getVisibleSceneIds,
+  CANVAS_MIN_SCALE,
+  CANVAS_MAX_SCALE,
+  SCENE_NODE_WIDTH,
+  SCENE_NODE_HEIGHT
+} from '../../../hooks/useSceneCanvasLayout.ts';
 import type { PositionMap } from '../../../hooks/useSceneCanvasLayout.ts';
+import { useCanvasKeyboard } from '../../../hooks/useCanvasKeyboard.ts';
 import { loadCanvasView, saveCanvasView } from '../../../services/videoCanvasStorage.ts';
 import type { CanvasView } from '../../../services/videoCanvasStorage.ts';
 import SceneNode from './SceneNode.tsx';
 import SceneLinkLayer from './SceneLinkLayer.tsx';
+import CanvasToolbar from './CanvasToolbar.tsx';
 
 /**
- * 轻量分镜画布（P2）
- * 只读消费 P1-B 分镜数据：自动顺序连线 + 拖拽排布 + 选中/载入/删除。
- * 不提供批量运行、自由连线和时间线。
+ * 分镜画布（P1）
+ * 手势：空格/中键拖拽平移、Ctrl/⌘+滚轮缩放、空白拖拽框选、0 适配视图、Esc/Delete 操作选中。
+ * 性能：拖拽期间只改 DOM transform，松手后一次性提交坐标；节点超过 80 个时按视口裁剪。
  */
 
 interface StoryboardCanvasProps {
@@ -31,6 +42,9 @@ interface DragState {
   startY: number;
   originX: number;
   originY: number;
+  nextX: number;
+  nextY: number;
+  el: HTMLElement | null;
 }
 
 interface PanState {
@@ -40,7 +54,16 @@ interface PanState {
   originY: number;
 }
 
+interface MarqueeState {
+  startX: number;
+  startY: number;
+  currentX: number;
+  currentY: number;
+  moved: boolean;
+}
+
 const DEFAULT_VIEW: CanvasView = { scale: 1, offsetX: 24, offsetY: 0 };
+const CULL_THRESHOLD = 80;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
@@ -49,10 +72,13 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   const [scenes, setScenes] = useState<VideoScene[]>([]);
   const [positions, setPositions] = useState<PositionMap>({});
   const [view, setView] = useState<CanvasView>(DEFAULT_VIEW);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [panning, setPanning] = useState(false);
+  const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [localRefresh, setLocalRefresh] = useState(0);
 
@@ -60,18 +86,43 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   const viewRef = useRef(view);
   const positionsRef = useRef(positions);
   const scenesRef = useRef(scenes);
+  const selectedRef = useRef(selectedIds);
   const dragRef = useRef<DragState | null>(null);
   const panRef = useRef<PanState | null>(null);
+  const marqueeRef = useRef<MarqueeState | null>(null);
+  const suppressClickRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
 
   viewRef.current = view;
   positionsRef.current = positions;
   scenesRef.current = scenes;
+  selectedRef.current = selectedIds;
 
-  // 切换项目：恢复该项目的缩放/平移
+  const fitView = useCallback(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    setView(computeFitView(scenesRef.current, positionsRef.current, el.clientWidth, el.clientHeight));
+  }, []);
+
+  // 视口尺寸（适配视图与视口裁剪使用）
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const update = () => setViewportSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // 切换项目：恢复缩放/平移；无记录时等分镜加载完成后自动适配
   useEffect(() => {
     if (!projectId) return;
-    setView(loadCanvasView(projectId) || DEFAULT_VIEW);
+    setSelectedIds(new Set());
+    setMarquee(null);
+    const saved = loadCanvasView(projectId);
+    if (saved) setView(saved);
+    else setView(DEFAULT_VIEW);
   }, [projectId]);
 
   // 拉取分镜并在缺失坐标时自动排布
@@ -87,8 +138,15 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     listScenes(projectId, controller.signal)
       .then((list) => {
         if (controller.signal.aborted) return;
+        const next = buildScenePositions(list);
         setScenes(list);
-        setPositions(buildScenePositions(list));
+        setPositions(next);
+        if (!loadCanvasView(projectId)) {
+          requestAnimationFrame(() => {
+            const el = viewportRef.current;
+            if (el) setView(computeFitView(list, next, el.clientWidth, el.clientHeight));
+          });
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError((err as Error).message);
@@ -98,6 +156,17 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
       });
     return () => controller.abort();
   }, [projectId, refreshKey, localRefresh]);
+
+  // 外部选中（左侧列表/检查器）同步到画布高亮；不覆盖多选
+  useEffect(() => {
+    if (selectedSceneId === null) {
+      if (selectedRef.current.size === 0) return;
+      setSelectedIds(new Set());
+      return;
+    }
+    if (selectedRef.current.has(selectedSceneId)) return;
+    setSelectedIds(new Set([selectedSceneId]));
+  }, [selectedSceneId]);
 
   // 缩放/平移偏好按项目本地保存
   useEffect(() => {
@@ -132,36 +201,52 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
   }, []);
 
+  const selectSingle = useCallback((scene: VideoScene) => {
+    setSelectedIds(new Set([scene.sceneId]));
+    onSelectScene(scene);
+  }, [onSelectScene]);
+
   const handleNodeDragStart = (e: React.PointerEvent, scene: VideoScene) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const pos = positionsRef.current[scene.sceneId];
     if (!pos) return;
+    const el = (e.currentTarget as HTMLElement);
     dragRef.current = {
       sceneId: scene.sceneId,
       startX: e.clientX,
       startY: e.clientY,
       originX: pos.x,
-      originY: pos.y
+      originY: pos.y,
+      nextX: pos.x,
+      nextY: pos.y,
+      el
     };
     setDraggingId(scene.sceneId);
-    onSelectScene(scene);
+    selectSingle(scene);
   };
 
-  // 节点拖拽
+  // 节点拖拽：移动期间只改 transform，松手后提交一次坐标（避免全量重渲染）
   useEffect(() => {
     if (draggingId === null) return;
     const handleMove = (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
       const scale = viewRef.current.scale || 1;
-      const nextX = Math.max(0, drag.originX + (e.clientX - drag.startX) / scale);
-      const nextY = Math.max(0, drag.originY + (e.clientY - drag.startY) / scale);
-      setPositions((prev) => ({ ...prev, [drag.sceneId]: { x: nextX, y: nextY } }));
+      const dx = (e.clientX - drag.startX) / scale;
+      const dy = (e.clientY - drag.startY) / scale;
+      drag.nextX = Math.max(0, drag.originX + dx);
+      drag.nextY = Math.max(0, drag.originY + dy);
+      if (drag.el) drag.el.style.translate = `${dx}px ${dy}px`;
     };
     const handleUp = () => {
+      const drag = dragRef.current;
       dragRef.current = null;
       setDraggingId(null);
+      if (!drag) return;
+      if (drag.el) drag.el.style.translate = '';
+      if (drag.nextX === drag.originX && drag.nextY === drag.originY) return;
+      setPositions((prev) => ({ ...prev, [drag.sceneId]: { x: drag.nextX, y: drag.nextY } }));
       scheduleSave();
     };
     window.addEventListener('pointermove', handleMove);
@@ -172,7 +257,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     };
   }, [draggingId, scheduleSave]);
 
-  // 背景平移
+  // 平移（空格 + 左键 / 中键）
   useEffect(() => {
     if (!panning) return;
     const handleMove = (e: PointerEvent) => {
@@ -196,44 +281,56 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     };
   }, [panning]);
 
-  // 滚轮缩放（以光标为锚点）
+  // 滚轮：Ctrl/⌘ 缩放（以光标为锚点），普通滚轮平移
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const rect = el.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      setView((prev) => {
-        const nextScale = clamp(prev.scale * (e.deltaY > 0 ? 0.9 : 1.1), 0.4, 1.8);
-        const ratio = nextScale / prev.scale;
-        return {
-          scale: nextScale,
-          offsetX: cx - (cx - prev.offsetX) * ratio,
-          offsetY: cy - (cy - prev.offsetY) * ratio
-        };
-      });
+      if (e.ctrlKey || e.metaKey) {
+        const rect = el.getBoundingClientRect();
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        setView((prev) => {
+          const nextScale = clamp(prev.scale * (e.deltaY > 0 ? 0.9 : 1.1), CANVAS_MIN_SCALE, CANVAS_MAX_SCALE);
+          const ratio = nextScale / prev.scale;
+          return {
+            scale: nextScale,
+            offsetX: cx - (cx - prev.offsetX) * ratio,
+            offsetY: cy - (cy - prev.offsetY) * ratio
+          };
+        });
+        return;
+      }
+      setView((prev) => ({ ...prev, offsetX: prev.offsetX - e.deltaX, offsetY: prev.offsetY - e.deltaY }));
     };
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
   }, []);
 
-  const handleBackgroundPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest('[data-scene-node]')) return;
-    panRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: viewRef.current.offsetX,
-      originY: viewRef.current.offsetY
-    };
-    setPanning(true);
-  };
+  const deleteScenes = useCallback(async (ids: number[]) => {
+    if (!projectId || ids.length === 0) return;
+    const label = ids.length === 1
+      ? `删除分镜「${scenesRef.current.find((s) => s.sceneId === ids[0])?.title || '未命名分镜'}」？历史任务记录会保留。`
+      : `删除选中的 ${ids.length} 个分镜？历史任务记录会保留。`;
+    if (!window.confirm(label)) return;
+    try {
+      await Promise.all(ids.map((id) => deleteScene(projectId, id)));
+      setScenes((prev) => prev.filter((s) => !ids.includes(s.sceneId)));
+      setSelectedIds(new Set());
+      onSelectScene(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }, [projectId, onSelectScene]);
+
+  const handleDelete = useCallback((scene: VideoScene) => {
+    void deleteScenes([scene.sceneId]);
+  }, [deleteScenes]);
 
   const zoomBy = (factor: number) => {
     setView((prev) => {
-      const nextScale = clamp(prev.scale * factor, 0.4, 1.8);
+      const nextScale = clamp(prev.scale * factor, CANVAS_MIN_SCALE, CANVAS_MAX_SCALE);
       const ratio = nextScale / prev.scale;
       const cx = (viewportRef.current?.clientWidth || 800) / 2;
       const cy = (viewportRef.current?.clientHeight || 560) / 2;
@@ -245,63 +342,139 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     });
   };
 
-  const handleDelete = async (scene: VideoScene) => {
-    if (!projectId) return;
-    const name = scene.title || '未命名分镜';
-    if (!window.confirm(`删除分镜「${name}」？历史任务记录会保留。`)) return;
-    try {
-      await deleteScene(projectId, scene.sceneId);
-      setScenes((prev) => prev.filter((s) => s.sceneId !== scene.sceneId));
-      if (selectedSceneId === scene.sceneId) onSelectScene(null);
-    } catch (err) {
-      setError((err as Error).message);
+  // 键盘：空格平移、0 适配、Esc 取消选中、Delete 批量删除
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    onSelectScene(null);
+  }, [onSelectScene]);
+  const deleteSelected = useCallback(() => {
+    if (selectedRef.current.size === 0) return;
+    void deleteScenes(Array.from(selectedRef.current));
+  }, [deleteScenes]);
+  const spaceHeld = useCanvasKeyboard({ onFit: fitView, onDeleteSelected: deleteSelected, onClearSelection: clearSelection });
+
+  const handleBackgroundPointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('[data-scene-node]')) return;
+    if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+      e.preventDefault();
+      panRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: viewRef.current.offsetX,
+        originY: viewRef.current.offsetY
+      };
+      setPanning(true);
+      return;
     }
+    if (e.button !== 0) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    suppressClickRef.current = false;
+    marqueeRef.current = {
+      startX: e.clientX - rect.left,
+      startY: e.clientY - rect.top,
+      currentX: e.clientX - rect.left,
+      currentY: e.clientY - rect.top,
+      moved: false
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setMarquee({ left: marqueeRef.current.startX, top: marqueeRef.current.startY, width: 0, height: 0 });
   };
 
+  const handleBackgroundPointerMove = (e: React.PointerEvent) => {
+    const state = marqueeRef.current;
+    if (!state) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    state.currentX = e.clientX - rect.left;
+    state.currentY = e.clientY - rect.top;
+    if (!state.moved && Math.hypot(state.currentX - state.startX, state.currentY - state.startY) > 4) {
+      state.moved = true;
+    }
+    if (!state.moved) return;
+    suppressClickRef.current = true;
+    setMarquee({
+      left: Math.min(state.startX, state.currentX),
+      top: Math.min(state.startY, state.currentY),
+      width: Math.abs(state.currentX - state.startX),
+      height: Math.abs(state.currentY - state.startY)
+    });
+  };
+
+  const handleBackgroundPointerUp = () => {
+    const state = marqueeRef.current;
+    marqueeRef.current = null;
+    setMarquee(null);
+    if (!state || !state.moved) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const scale = viewRef.current.scale || 1;
+    const toWorld = (x: number, y: number) => ({
+      x: (x - viewRef.current.offsetX) / scale,
+      y: (y - viewRef.current.offsetY) / scale
+    });
+    const start = toWorld(Math.min(state.startX, state.currentX), Math.min(state.startY, state.currentY));
+    const end = toWorld(Math.max(state.startX, state.currentX), Math.max(state.startY, state.currentY));
+    const hits = scenesRef.current.filter((scene) => {
+      const pos = positionsRef.current[scene.sceneId];
+      if (!pos) return false;
+      return pos.x < end.x && pos.x + SCENE_NODE_WIDTH > start.x && pos.y < end.y && pos.y + SCENE_NODE_HEIGHT > start.y;
+    });
+    if (hits.length === 0) {
+      setSelectedIds(new Set());
+      onSelectScene(null);
+      return;
+    }
+    setSelectedIds(new Set(hits.map((s) => s.sceneId)));
+    onSelectScene(hits[0]);
+  };
+
+  const scale = view.scale || 1;
+  const density = scale <= 0.6 ? 'overview' : scale >= 1.2 ? 'detail' : 'edit';
   const orderedIds = scenes.map((scene) => scene.sceneId);
   const bounds = getContentBounds(scenes, positions);
   const contentWidth = Math.max(bounds.maxX + 240, 900);
   const contentHeight = Math.max(bounds.maxY + 200, 420);
+  const visibleIds = scenes.length > CULL_THRESHOLD
+    ? getVisibleSceneIds(scenes, positions, view, viewportSize.width, viewportSize.height)
+    : null;
+
+  const cursorClass = panning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : 'cursor-crosshair';
 
   return (
     <div className={fill
       ? 'h-full flex flex-col bg-[var(--vw-bg-canvas)] overflow-hidden'
       : 'bg-white/[0.03] rounded-2xl border border-white/[0.06] overflow-hidden'}>
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] bg-[var(--vw-bg-panel)]">
-        <div className="flex items-center gap-2 min-w-0">
-          <LayoutGrid size={12} className="text-white/35" />
-          <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">画布 / Canvas</span>
-          <span className="text-[10px] text-white/25">{scenes.length} 个分镜</span>
-          {saveState === 'saving' && <span className="text-[10px] text-white/30">保存中…</span>}
-          {saveState === 'error' && <span className="text-[10px] text-red-400/80">坐标保存失败</span>}
-        </div>
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button type="button" onClick={() => zoomBy(0.9)} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="缩小">
-            <ZoomOut size={12} />
-          </button>
-          <span className="w-9 text-center text-[10px] text-white/40 font-mono">{Math.round(view.scale * 100)}%</span>
-          <button type="button" onClick={() => zoomBy(1.1)} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="放大">
-            <ZoomIn size={12} />
-          </button>
-          <button type="button" onClick={() => setView(DEFAULT_VIEW)} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="重置视图">
-            <Maximize2 size={12} />
-          </button>
-          <button type="button" onClick={() => setLocalRefresh((v) => v + 1)} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="刷新分镜">
-            <RefreshCw size={12} />
-          </button>
-        </div>
-      </div>
+      <CanvasToolbar
+        sceneCount={scenes.length}
+        selectedCount={selectedIds.size}
+        saveState={saveState}
+        scale={view.scale}
+        onZoomOut={() => zoomBy(0.9)}
+        onZoomIn={() => zoomBy(1.1)}
+        onFit={fitView}
+        onRefresh={() => setLocalRefresh((v) => v + 1)}
+      />
 
       <div
         ref={viewportRef}
-        className={`${fill ? 'flex-1 min-h-0' : 'h-[560px]'} relative overflow-hidden ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`${fill ? 'flex-1 min-h-0' : 'h-[560px]'} relative overflow-hidden overscroll-contain ${cursorClass}`}
         style={{
           backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.055) 1px, transparent 0)',
           backgroundSize: '22px 22px'
         }}
         onPointerDown={handleBackgroundPointerDown}
+        onPointerMove={handleBackgroundPointerMove}
+        onPointerUp={handleBackgroundPointerUp}
         onClick={(e) => {
-          if (!(e.target as HTMLElement).closest('[data-scene-node]')) onSelectScene(null);
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          if (!(e.target as HTMLElement).closest('[data-scene-node]')) {
+            setSelectedIds(new Set());
+            onSelectScene(null);
+          }
         }}
       >
         <div
@@ -316,6 +489,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
           {scenes.map((scene, index) => {
             const pos = positions[scene.sceneId];
             if (!pos) return null;
+            if (visibleIds && !visibleIds.has(scene.sceneId)) return null;
             return (
               <SceneNode
                 key={scene.sceneId}
@@ -323,9 +497,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
                 index={index}
                 x={pos.x}
                 y={pos.y}
-                selected={scene.sceneId === selectedSceneId}
+                selected={selectedIds.has(scene.sceneId)}
                 dragging={scene.sceneId === draggingId}
-                onSelect={onSelectScene}
+                density={density}
+                onSelect={selectSingle}
                 onOpen={onUseScene}
                 onDelete={handleDelete}
                 onDragStart={handleNodeDragStart}
@@ -333,6 +508,13 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
             );
           })}
         </div>
+
+        {marquee && (
+          <div
+            className="absolute rounded-md border border-blue-400/60 bg-blue-400/10 pointer-events-none"
+            style={{ left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height }}
+          />
+        )}
 
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/20">
@@ -360,8 +542,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/20">
-          拖动节点排布 · 双击载入 · 滚轮缩放 / Drag · Double-click · Wheel
+        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/20 text-right">
+          空格/中键拖拽平移 · Ctrl+滚轮缩放 · 拖拽框选 · 0 适配 · 双击载入
+          <br />
+          Space/Middle drag · Ctrl+Wheel zoom · Drag to select · 0 Fit
         </div>
       </div>
     </div>

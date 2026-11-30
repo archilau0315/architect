@@ -1,4 +1,5 @@
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
+import type { CanvasView } from '../services/videoCanvasStorage.ts';
 
 /**
  * 分镜画布布局计算（P2）
@@ -7,6 +8,8 @@ import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 
 export const SCENE_NODE_WIDTH = 216;
 export const SCENE_NODE_HEIGHT = 150;
+export const CANVAS_MIN_SCALE = 0.25;
+export const CANVAS_MAX_SCALE = 2.5;
 const GAP_X = 84;
 const START_X = 48;
 const START_Y = 96;
@@ -56,4 +59,57 @@ export const getContentBounds = (scenes: VideoScene[], positions: PositionMap) =
     maxY = Math.max(maxY, pos.y + SCENE_NODE_HEIGHT);
   });
   return { minX, minY, maxX, maxY };
+};
+
+/** 计算铺满视口的视图（用于初始加载与「适配视图」快捷键 0） */
+export const computeFitView = (
+  scenes: VideoScene[],
+  positions: PositionMap,
+  viewportWidth: number,
+  viewportHeight: number,
+  padding = 72
+): CanvasView => {
+  if (scenes.length === 0 || viewportWidth <= 0 || viewportHeight <= 0) {
+    return { scale: 1, offsetX: 24, offsetY: 0 };
+  }
+  const { minX, minY, maxX, maxY } = getContentBounds(scenes, positions);
+  const contentWidth = Math.max(maxX - minX, 1);
+  const contentHeight = Math.max(maxY - minY, 1);
+  const scale = Math.min(
+    (viewportWidth - padding * 2) / contentWidth,
+    (viewportHeight - padding * 2) / contentHeight,
+    1
+  );
+  const nextScale = Math.min(CANVAS_MAX_SCALE, Math.max(CANVAS_MIN_SCALE, scale));
+  return {
+    scale: nextScale,
+    offsetX: (viewportWidth - contentWidth * nextScale) / 2 - minX * nextScale,
+    offsetY: (viewportHeight - contentHeight * nextScale) / 2 - minY * nextScale
+  };
+};
+
+/** 视口裁剪：只返回当前视野内（含 margin）的分镜，节点较多时使用 */
+export const getVisibleSceneIds = (
+  scenes: VideoScene[],
+  positions: PositionMap,
+  view: CanvasView,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 240
+): Set<number> => {
+  const scale = view.scale || 1;
+  const worldLeft = (-view.offsetX - margin) / scale;
+  const worldTop = (-view.offsetY - margin) / scale;
+  const worldRight = (viewportWidth - view.offsetX + margin) / scale;
+  const worldBottom = (viewportHeight - view.offsetY + margin) / scale;
+  const ids = new Set<number>();
+  scenes.forEach((scene) => {
+    const pos = positions[scene.sceneId];
+    if (!pos) return;
+    if (pos.x + SCENE_NODE_WIDTH >= worldLeft && pos.x <= worldRight
+      && pos.y + SCENE_NODE_HEIGHT >= worldTop && pos.y <= worldBottom) {
+      ids.add(scene.sceneId);
+    }
+  });
+  return ids;
 };

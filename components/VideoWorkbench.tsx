@@ -64,6 +64,24 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const toggleLeft = useCallback(() => setPanels((prev) => ({ ...prev, left: !prev.left })), []);
   const toggleRight = useCallback(() => setPanels((prev) => ({ ...prev, right: !prev.right })), []);
 
+  // F 专注模式（收起两侧浮层）；Esc 关闭浮层
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+      }
+      if (e.key === 'Escape') {
+        setPanels((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      } else if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        setPanels((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const handleDraftChange = useCallback((draft: SceneDraft) => {
     draftRef.current = draft;
   }, []);
