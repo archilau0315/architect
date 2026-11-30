@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜后台全站 401 自动回登录
+
+- 模块：新增 `backend/admin/vendor/admin-guard.js`；dashboard/users/payments/models/logs/beta 六个页面引入
+- 变更：全局包装 `window.fetch`，任意接口 401 时清除 `admin_token/admin_user` 并跳 `index.html`；登录页自身不跳转。
+- 验证：线上 `admin-guard.js` 200；payments.html 已含引用；仅登录页与重置密码页未引入。
+- 备注：管理端 JWT 有效期 24 小时，401 属正常过期，重新登录即可。
+
 ## 2026-11-30｜消除 API 域名 /favicon.ico 404
 
 - 模块：服务器 Nginx `api.kbitai.com.cn.conf`
