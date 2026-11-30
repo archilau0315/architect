@@ -129,6 +129,13 @@ app.use('/api/ph8', ph8BalanceRoutes);
 const videoTaskRoutes = require('./routes/videoTasks');
 app.use('/api/ph8/video-tasks', videoTaskRoutes);
 app.use('/api/ph8-openai/video-tasks', videoTaskRoutes);
+// P1-B 项目/分镜/资产路由同样必须先于通用 /api/ph8 加载
+const videoProjectRoutes = require('./routes/videoProjects');
+const videoAssetRoutes = require('./routes/videoAssets');
+app.use('/api/ph8/video-projects', videoProjectRoutes);
+app.use('/api/ph8-openai/video-projects', videoProjectRoutes);
+app.use('/api/ph8/video-assets', videoAssetRoutes);
+app.use('/api/ph8-openai/video-assets', videoAssetRoutes);
 // [修复] /api/ph8/openai/v1 专用挂载必须在通用 /api/ph8 之前，
 // 确保 images/generations 等专用路由优先命中，而不是被通配符 /* 拦截
 app.use('/api/ph8/openai/v1', ph8Routes);

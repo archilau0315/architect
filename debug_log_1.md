@@ -131,3 +131,15 @@
   - `vite.config.ts` 增加 `/aitools/architect/api/ph8/video-tasks` 专用代理指向 `api.kbitai.com.cn`，排在通用 `/api/ph8` 之前，避免被 wellai 通配捕获。
 - 验证：`npm run build` 通过（1800 模块，仅原有大 chunk 提示）；未部署。
 - 备注：后端路由与建表脚本尚未上线，生产环境需先部署后端并执行 `database/video_tasks_p1a.sql`，前端任务列表才会返回数据；未部署时列表自动降级为空并提示“暂不可用”，不影响生成主流程。
+
+## 2026-11-30｜P1-B 数据与后端（项目 / 分镜 / 可复用资产）
+
+- 模块：`database/video_projects_p1b.sql`（新增）、`database/schema.sql`、`backend/services/videoWorkbenchUtils.js`、`videoProjectService.js`、`videoSceneService.js`、`videoAssetService.js`、`backend/routes/videoProjects.js`、`videoAssets.js`、`backend/server.js`、`vite.config.ts`
+- 变更：
+  - 新增 4 张表：`kbit_video_projects`（项目）、`kbit_video_scenes`（分镜）、`kbit_video_assets`（可复用资产，软删除）、`kbit_video_scene_assets`（分镜引用资产关系）。主键用 BIGINT，与任务台账既有 `project_id/storyboard_id` 类型对齐；资产只存存储引用，拒绝 Base64。
+  - 新增服务层：项目 CRUD/归档、分镜 CRUD/重排（版本号自增）、资产登记/更新/软删除/引用与取消引用；所有读写都带 `user_id` 条件，跨用户访问返回 404。
+  - 新增路由：`/api/ph8/video-projects`（含 `/:projectId/scenes`、`/scenes/reorder`）、`/api/ph8/video-assets`（含 `/scene/:sceneId`、`/:assetId/link`）；身份复用 P1-A 的 Session 解析，挂在通用 `/api/ph8` 之前。
+  - `vite.config.ts` 增加 `video-projects`、`video-assets` 开发代理，指向 `api.kbitai.com.cn`。
+  - 本轮不动 UI（按评审结论，前端后续采用三栏布局）。
+- 验证：`node --check` 全部通过；本地 MySQL 冒烟测试全部通过（建表、项目隔离、分镜自动排序/重排/版本号、资产 Base64 拦截、引用关系、软删除可追踪、删除分镜）；`npm run build` 通过。
+- 备注：生产需部署后端并执行 `database/video_projects_p1b.sql`；本轮未部署。
