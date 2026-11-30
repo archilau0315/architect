@@ -57,8 +57,8 @@ const resolvePlayableTasks = async (taskIds: string[]): Promise<VideoTask[]> => 
   return results.filter((task): task is VideoTask => Boolean(task && isSucceededStatus(task.status) && task.resultUrl));
 };
 
-/** 会员等级可导出无水印成片 */
-const NO_WATERMARK_TIERS = ['basic', 'pro', 'plus', 'beta', 'dev'];
+/** 拥有无水印导出权限的会员等级（与无水印下载权限一致） */
+const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
 
 export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...generatorProps }) => {
   const [projectId, setProjectId] = useState<number | null>(null);
@@ -71,6 +71,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [restoreRequest, setRestoreRequest] = useState<{ task: VideoTask; nonce: number } | null>(null);
   const [playerTask, setPlayerTask] = useState<VideoTask | null>(null);
   const [playlist, setPlaylist] = useState<VideoTask[]>([]);
+  const [pendingExport, setPendingExport] = useState<VideoTask[] | null>(null);
   const [sequenceBusy, setSequenceBusy] = useState<'play' | 'export' | null>(null);
   const [viewHint, setViewHint] = useState<string | null>(null);
   const closedPlayerRef = useRef<string | null>(null);
@@ -245,7 +246,27 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     }
   }, [sequenceBusy]);
 
-  // 画布拼接导出：后端按顺序统一规格后 concat，会员默认无水印
+  // 执行拼接导出（后端会按用户权限再次校验，无权限时强制加水印）
+  const runExport = useCallback(async (tasks: VideoTask[], withWatermark: boolean) => {
+    setSequenceBusy('export');
+    try {
+      const blob = await mergeVideoSequence({
+        urls: tasks.map((task) => task.resultUrl as string),
+        watermark: withWatermark
+      });
+      saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
+      setViewHint(withWatermark
+        ? '已拼接（含平台水印）并开始下载 / Exported with watermark'
+        : '已拼接并开始下载 / Exported without watermark');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setViewHint(`拼接失败 / Export failed: ${message}`);
+    } finally {
+      setSequenceBusy(null);
+    }
+  }, []);
+
+  // 画布拼接导出：有权限的会员弹窗自选水印，其他用户直接带水印导出
   const handleExportSequence = useCallback(async (taskIds: string[]) => {
     if (taskIds.length < 2 || sequenceBusy) return;
     setSequenceBusy('export');
@@ -255,21 +276,21 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         setViewHint('至少需要 2 段成片才能拼接 / Need at least 2 finished clips');
         return;
       }
-      const blob = await mergeVideoSequence({
-        urls: tasks.map((task) => task.resultUrl as string),
-        watermark: !canExportNoWatermark
-      });
-      saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
-      setViewHint(canExportNoWatermark
-        ? '已拼接并开始下载 / Exported, download started'
-        : '已拼接（含平台水印）并开始下载 / Exported with watermark');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setViewHint(`拼接失败 / Export failed: ${message}`);
+      if (!canExportNoWatermark) {
+        await runExport(tasks, true);
+        return;
+      }
+      setPendingExport(tasks);
     } finally {
       setSequenceBusy(null);
     }
-  }, [sequenceBusy, canExportNoWatermark]);
+  }, [sequenceBusy, canExportNoWatermark, runExport]);
+
+  const chooseExport = useCallback((withWatermark: boolean) => {
+    const tasks = pendingExport;
+    setPendingExport(null);
+    if (tasks) void runExport(tasks, withWatermark);
+  }, [pendingExport, runExport]);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -456,6 +477,52 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
                 onClose={handleClosePlayer}
                 className={`bottom-3 ${panels.right ? 'right-3 lg:right-[316px]' : 'right-3'}`}
               />
+            )}
+
+            {/* 会员导出水印选择：仅具备无水印权限时出现 */}
+            {pendingExport && (
+              <div
+                className="fixed inset-0 z-[130] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label="导出设置 / Export options"
+              >
+                <div className="vw-panel w-full max-w-sm rounded-2xl p-4 space-y-3">
+                  <p className="text-[13px] font-semibold text-white/90">导出设置 / Export options</p>
+                  <p className="text-[11px] leading-relaxed text-white/50">
+                    你拥有无水印导出权限，请选择本次导出版本。共 {pendingExport.length} 段。
+                    <br />
+                    Choose the version to export. {pendingExport.length} clips.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => chooseExport(true)}
+                      className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10"
+                    >
+                      带水印
+                      <br />
+                      <span className="text-[9px] font-normal text-white/40">With watermark</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => chooseExport(false)}
+                      className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
+                    >
+                      无水印
+                      <br />
+                      <span className="text-[9px] font-normal text-blue-200/60">No watermark</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPendingExport(null)}
+                    className="w-full px-3 py-1.5 rounded-lg text-[10px] text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
+                  >
+                    取消 / Cancel
+                  </button>
+                </div>
+              </div>
             )}
           </>
         )}

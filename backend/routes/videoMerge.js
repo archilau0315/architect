@@ -12,12 +12,15 @@ const fs = require('fs');
 const os = require('os');
 const http = require('http');
 const https = require('https');
+const db = require('../db');
 
 const MIN_SEGMENTS = 2;
 const MAX_SEGMENTS = 20;
 const MAX_SEGMENT_BYTES = 300 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 800 * 1024 * 1024;
 const MAX_ACTIVE = 2;
+// 与无水印下载权限保持一致：pro / plus / admin / dev
+const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
 const LOGO_CANDIDATES = [
   '/www/wwwroot/kbitai.com.cn/public/LOGOkbitwater.png',
   '/www/wwwroot/kbitai.com.cn/aitools/architect/LOGOkbitwater.png',
@@ -55,6 +58,37 @@ const decodeEntities = (value) => value
   .replace(/&apos;|&#39;/g, "'")
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>');
+
+/** 从 x-session-token 解析用户身份（与视频任务路由一致） */
+const resolveSessionUser = (req) => {
+  const token = req.headers['x-session-token'];
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const data = token.trim().startsWith('{')
+      ? JSON.parse(token)
+      : JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
+    const userId = data.user_id || data.userId || data.email;
+    return userId ? { userId } : null;
+  } catch {
+    return null;
+  }
+};
+
+/** 服务端校验无水印权限，避免前端参数被绕过 */
+const canExportWithoutWatermark = async (req) => {
+  const user = resolveSessionUser(req);
+  if (!user) return false;
+  try {
+    const [rows] = await db.query(
+      'SELECT user_tier FROM `kbit_users` WHERE id = ? OR email = ? LIMIT 1',
+      [user.userId, user.userId]
+    );
+    const tier = String(rows?.[0]?.user_tier || 'free').toLowerCase();
+    return NO_WATERMARK_TIERS.includes(tier);
+  } catch {
+    return false;
+  }
+};
 
 const isPrivateHost = (host) => {
   if (!host) return true;
@@ -155,7 +189,10 @@ const normalize = async (input, output) => {
 router.post('/', async (req, res) => {
   const urls = (Array.isArray(req.body?.urls) ? req.body.urls : [])
     .map((item) => (typeof item === 'string' ? decodeEntities(item) : item));
-  const watermark = req.body?.watermark !== false;
+  // 只有具备无水印权限的会员才能去掉水印，其余一律加水印
+  const watermark = req.body?.watermark === false
+    ? !(await canExportWithoutWatermark(req))
+    : true;
 
   if (urls.length < MIN_SEGMENTS || urls.length > MAX_SEGMENTS) {
     return res.status(400).json({ error: `请提供 ${MIN_SEGMENTS}-${MAX_SEGMENTS} 段视频 / Provide ${MIN_SEGMENTS}-${MAX_SEGMENTS} clips` });

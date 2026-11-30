@@ -2,7 +2,7 @@
  * 画布成片拼接导出
  * 后端 FFmpeg 合并（统一分辨率后 concat），前端只负责请求与保存文件。
  */
-import { getApiBase } from './videoTaskApi.ts';
+import { getApiBase, getSessionToken } from './videoTaskApi.ts';
 
 export interface MergeSequenceOptions {
   urls: string[];
@@ -12,9 +12,14 @@ export interface MergeSequenceOptions {
 
 /** 请求后端拼接，返回 MP4 Blob；失败抛出可读信息 */
 export const mergeVideoSequence = async ({ urls, watermark, signal }: MergeSequenceOptions): Promise<Blob> => {
+  const token = getSessionToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  // 后端据此校验无水印权限，未登录/无权限会被强制加水印
+  if (token) headers['x-session-token'] = token;
+
   const res = await fetch(`${getApiBase()}/api/video-merge`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({ urls, watermark }),
     signal
   });

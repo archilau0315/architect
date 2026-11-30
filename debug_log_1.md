@@ -685,3 +685,14 @@
   - 后端自动定位宝塔 FFmpeg（/www/server/ffmpeg/ffmpeg-6.1），修复全局 HTML 转义导致 URL 变实体的问题。
 - 验证：`npm run build` 通过；服务器 node --check 通过；实测两段 3s+2s 素材合并为 5.04s、1280x720、含音轨、带水印，HTTP 200。
 - 备注：未改动服务器已有 watermark.js；新增挂载行插在 server.js 的 /api/watermark 之后。
+
+## 2026-11-30｜导出水印改为按会员权限自选
+
+- 模块：`components/VideoWorkbench.tsx`、`services/videoExportService.ts`、`backend/routes/videoMerge.js`
+- 变更：
+  - 前端：pro/plus/admin/dev 会员点击「导出」先弹出水印选择（带水印 / 无水印 / 取消）；其他用户直接导出带水印版本。
+  - 前端：导出请求携带 `x-session-token`，供后端校验权限。
+  - 后端：根据会话解析用户并查 `kbit_users.user_tier`，无权限时强制加水印，防止绕过前端参数。
+  - 无水印权限列表与无水印下载权限对齐：pro / plus / admin / dev（basic 不具备）。
+- 验证：无 token 请求 watermark=false 与 true 输出文件完全一致（强制水印）；plus 会员 watermark=false 输出为无水印版本（109599 → 89139 字节）。HTTP 200。
+- 备注：线上入口 assets/index-Cln-ySBB.js；服务器已重启 kbitai-api。
