@@ -18,6 +18,64 @@
   --vw-shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 
+/* 亮色模式：工作台原本按深色设计，这里统一映射为亮色，避免整页发暗 */
+.light-mode .video-workbench {
+  --vw-bg-canvas: #f4f6f9;
+  --vw-bg-panel: #ffffff;
+  --vw-bg-float: rgba(255, 255, 255, 0.96);
+  --vw-border: rgba(15, 23, 42, 0.08);
+  --vw-border-strong: rgba(15, 23, 42, 0.14);
+  --vw-text: rgba(15, 23, 42, 0.9);
+  --vw-text-2: rgba(15, 23, 42, 0.62);
+  --vw-text-3: rgba(15, 23, 42, 0.42);
+  --vw-shadow-panel: 0 10px 30px rgba(15, 23, 42, 0.1);
+  color: var(--vw-text);
+}
+
+.light-mode .video-workbench [class*="text-white/9"],
+.light-mode .video-workbench [class*="text-white/8"] {
+  color: rgba(15, 23, 42, 0.92) !important;
+}
+
+.light-mode .video-workbench [class*="text-white/7"],
+.light-mode .video-workbench [class*="text-white/6"] {
+  color: rgba(15, 23, 42, 0.74) !important;
+}
+
+.light-mode .video-workbench [class*="text-white/5"],
+.light-mode .video-workbench [class*="text-white/4"],
+.light-mode .video-workbench [class*="text-white/3"],
+.light-mode .video-workbench [class*="text-white/2"] {
+  color: rgba(15, 23, 42, 0.5) !important;
+}
+
+.light-mode .video-workbench [class*="bg-white/[0.0"] {
+  background-color: rgba(15, 23, 42, 0.035) !important;
+}
+
+.light-mode .video-workbench [class*="bg-white/[0.1"] {
+  background-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+.light-mode .video-workbench [class*="bg-[#1a1a2e]"],
+.light-mode .video-workbench [class*="bg-[#0a0a0f]"],
+.light-mode .video-workbench [class*="bg-[#0d0d12]"],
+.light-mode .video-workbench [class*="bg-[#111"] {
+  background-color: #ffffff !important;
+}
+
+.light-mode .video-workbench [class*="border-white"] {
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+.light-mode .video-workbench [class*="placeholder-white"]::placeholder {
+  color: rgba(15, 23, 42, 0.38) !important;
+}
+
+.light-mode .video-workbench .vw-icon-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
 .video-workbench .vw-topbar {
   background: var(--vw-bg-float);
   backdrop-filter: blur(12px);

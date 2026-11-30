@@ -1,5 +1,14 @@
 # 调试日志
 
+## 2026-11-30｜视频页适配亮色模式，Magic 文案统一
+
+- 模块：`src/styles/videoWorkbenchTokens.css`、`components/Layout.tsx`、`components/video/VideoControlsPanel.tsx`
+- 变更：
+  - 视频工作台增加 `.light-mode` 令牌与工具类映射：画布、面板、浮层、文字、边框、输入占位全部由深色转亮色，避免亮色模式下整页发暗。
+  - 侧栏开关高亮标签由 `Agnes` 改为 `Magic`；视频引擎锁定行去掉 Agnes 字样，只保留 `Magic · 720P · 4/5s`。
+- 验证：`npm run build` 通过（6.51s）。
+- 备注：亮色适配采用作用域内统一映射，个别深色自定义色块若仍偏暗，可单独点名再修。
+
 ## 2026-11-30｜画布切换可用性修复与 Magic 模型冻结显示
 
 - 模块：`components/VideoWorkbench.tsx`、`components/video/VideoControlsPanel.tsx`、`components/VideoGenerator.tsx`、`App.tsx`

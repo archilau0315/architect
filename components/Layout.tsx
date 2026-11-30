@@ -456,7 +456,7 @@ const Layout: React.FC<LayoutProps> = ({
                     className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide"
                     style={{ background: 'rgba(168,85,247,0.28)', color: '#e9d5ff' }}
                   >
-                    Agnes
+                    Magic
                   </span>
                 )}
               </span>
