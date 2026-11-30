@@ -18,8 +18,8 @@ const MAX_PROJECTS = 5;
 interface BatchExportModalProps {
   canNoWatermark: boolean;
   onClose: () => void;
-  /** ok 为已提交项目数，failed 为成片不足或提交失败的项目数 */
-  onSubmitted: (ok: number, failed: number) => void;
+  /** ok 为已提交项目数，failed 为成片不足或提交失败的项目数，jobIds 为已提交任务 ID */
+  onSubmitted: (ok: number, failed: number, jobIds: string[]) => void;
 }
 
 interface ProjectRow {
@@ -87,6 +87,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
     setHint(null);
     let ok = 0;
     const failures: string[] = [];
+    const jobIds: string[] = [];
     for (const row of rows.filter((item) => selected.has(item.project.projectId))) {
       try {
         const scenes = await listScenes(row.project.projectId);
@@ -100,11 +101,12 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
           failures.push(`${row.project.name}：可用成片不足 2 段`);
           continue;
         }
-        await createMergeJob({
+        const job = await createMergeJob({
           urls: tasks.map((task) => task!.resultUrl as string),
           watermark,
           spec
         });
+        jobIds.push(job.jobId);
         ok += 1;
       } catch (error) {
         failures.push(`${row.project.name}：${error instanceof Error ? error.message : String(error)}`);
@@ -115,7 +117,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
       setHint(failures.join('；') || '提交失败 / Submit failed');
       return;
     }
-    onSubmitted(ok, failures.length);
+    onSubmitted(ok, failures.length, jobIds);
   };
 
   const disableSubmit = submitting || selected.size === 0;

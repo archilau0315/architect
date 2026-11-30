@@ -35,8 +35,47 @@ type CenterView = 'generate' | 'canvas';
 type InspectorTab = 'props' | 'assets' | 'tasks';
 
 const PANEL_PREF_KEY = 'video-ui-panels-v1';
-/** 导出任务 ID 缓存：刷新页面后可继续轮询，完成后自动下载 */
+/** 旧版单任务缓存：保留读写以兼容历史版本 */
 const EXPORT_JOB_KEY = 'video-export-job-v1';
+/** 多任务缓存：数组末位为主任务，其余任务后台并行轮询 */
+const EXPORT_JOBS_KEY = 'video-export-jobs-v2';
+const MAX_TRACKED_JOBS = 10;
+/** 后台任务轮询间隔 */
+const BACKGROUND_POLL_MS = 3500;
+
+/** 读取待跟踪任务：优先多任务缓存，否则兼容旧版单任务 */
+const readTrackedJobs = (): string[] => {
+  try {
+    const raw = localStorage.getItem(EXPORT_JOBS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        return parsed.filter((id): id is string => typeof id === 'string' && id.length > 0);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  const legacy = localStorage.getItem(EXPORT_JOB_KEY);
+  return legacy ? [legacy] : [];
+};
+
+/** 写入任务列表（去重、限长），并同步旧版单任务键 */
+const writeTrackedJobs = (ids: string[]): string[] => {
+  const unique = Array.from(new Set(ids.filter(Boolean))).slice(-MAX_TRACKED_JOBS);
+  try {
+    if (unique.length === 0) {
+      localStorage.removeItem(EXPORT_JOBS_KEY);
+      localStorage.removeItem(EXPORT_JOB_KEY);
+    } else {
+      localStorage.setItem(EXPORT_JOBS_KEY, JSON.stringify(unique));
+      localStorage.setItem(EXPORT_JOB_KEY, unique[unique.length - 1]);
+    }
+  } catch {
+    /* ignore */
+  }
+  return unique;
+};
 
 interface ExportJobState {
   jobId: string;
@@ -104,11 +143,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [showExportHistory, setShowExportHistory] = useState(false);
   const [sequenceBusy, setSequenceBusy] = useState<'play' | 'export' | null>(null);
   const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
+  const [trackedJobs, setTrackedJobs] = useState<string[]>([]);
   const [viewHint, setViewHint] = useState<string | null>(null);
   const closedPlayerRef = useRef<string | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const pollFailuresRef = useRef(0);
   const activeJobRef = useRef<string | null>(null);
+  const trackedJobsRef = useRef<string[]>([]);
+  const downloadingRef = useRef<Set<string>>(new Set());
   const exportStartRef = useRef(0);
   const draftRef = useRef<SceneDraft | null>(null);
   const canExportNoWatermark = NO_WATERMARK_TIERS.includes(String(generatorProps.userTier || 'free').toLowerCase())
@@ -281,6 +323,24 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     }
   }, [sequenceBusy]);
 
+  // 导出任务列表：末位为主任务（进度卡/主轮询），其余任务后台并行轮询
+  const syncTrackedJobs = useCallback((ids: string[]) => {
+    trackedJobsRef.current = writeTrackedJobs(ids);
+    setTrackedJobs(trackedJobsRef.current);
+  }, []);
+
+  const addTrackedJobs = useCallback((jobIds: string[]) => {
+    const merged = [...trackedJobsRef.current];
+    jobIds.filter(Boolean).forEach((id) => {
+      if (!merged.includes(id)) merged.push(id);
+    });
+    syncTrackedJobs(merged);
+  }, [syncTrackedJobs]);
+
+  const removeTrackedJob = useCallback((jobId: string) => {
+    syncTrackedJobs(trackedJobsRef.current.filter((id) => id !== jobId));
+  }, [syncTrackedJobs]);
+
   // 轮询导出任务：完成后自动下载；网络抖动最多重试 5 次
   const pollExportJob = useCallback(async (jobId: string) => {
     if (activeJobRef.current !== jobId) return;
@@ -300,15 +360,25 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       if (job.status === 'done') {
         const blob = await downloadMergeJob(jobId);
         saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
-        localStorage.removeItem(EXPORT_JOB_KEY);
-        activeJobRef.current = null;
-        setExportJob(null);
-        setSequenceBusy(null);
+        removeTrackedJob(jobId);
         setViewHint('导出完成，已开始下载 / Export finished');
+        // 还有其它任务时自动接续为主任务，保持进度卡与下载不中断
+        const next = trackedJobsRef.current[trackedJobsRef.current.length - 1];
+        if (next) {
+          pollFailuresRef.current = 0;
+          exportStartRef.current = Date.now();
+          activeJobRef.current = next;
+          setExportJob({ jobId: next, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
+          void pollExportJob(next);
+        } else {
+          activeJobRef.current = null;
+          setExportJob(null);
+          setSequenceBusy(null);
+        }
         return;
       }
       if (job.status === 'failed' || job.status === 'cancelled') {
-        localStorage.removeItem(EXPORT_JOB_KEY);
+        removeTrackedJob(jobId);
         setSequenceBusy(null);
         setViewHint(job.status === 'failed'
           ? `导出失败 / Export failed: ${job.error || '未知错误 / Unknown error'}`
@@ -320,7 +390,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       if (activeJobRef.current !== jobId) return;
       pollFailuresRef.current += 1;
       if (pollFailuresRef.current >= 5) {
-        localStorage.removeItem(EXPORT_JOB_KEY);
+        removeTrackedJob(jobId);
         activeJobRef.current = null;
         setExportJob(null);
         setSequenceBusy(null);
@@ -330,22 +400,61 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       }
       pollTimerRef.current = window.setTimeout(() => { void pollExportJob(jobId); }, 3000);
     }
-  }, []);
+  }, [removeTrackedJob]);
 
-  // 刷新页面后恢复未完成的导出任务
+  // 刷新页面后恢复所有未完成的导出任务（末位为主任务）
   useEffect(() => {
-    const jobId = localStorage.getItem(EXPORT_JOB_KEY);
-    if (!jobId) return undefined;
+    const jobs = readTrackedJobs();
+    trackedJobsRef.current = jobs;
+    setTrackedJobs(jobs);
+    const primary = jobs[jobs.length - 1];
+    if (!primary) return undefined;
     pollFailuresRef.current = 0;
-    activeJobRef.current = jobId;
+    activeJobRef.current = primary;
     exportStartRef.current = Date.now();
     setSequenceBusy('export');
-    setExportJob({ jobId, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
-    void pollExportJob(jobId);
+    setExportJob({ jobId: primary, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
+    void pollExportJob(primary);
     return () => {
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     };
   }, [pollExportJob]);
+
+  // 后台任务并行轮询：完成后自动下载并移出列表，失败则提示并移出
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const active = activeJobRef.current;
+      const pending = trackedJobsRef.current.filter((id) => id !== active && !downloadingRef.current.has(id));
+      if (pending.length === 0) return;
+      void (async () => {
+        for (const jobId of pending) {
+          try {
+            const job = await getMergeJob(jobId);
+            if (activeJobRef.current === jobId) continue;
+            if (job.status === 'done') {
+              downloadingRef.current.add(jobId);
+              try {
+                const blob = await downloadMergeJob(jobId);
+                saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
+                setViewHint('后台导出完成，已开始下载 / Background export finished');
+              } finally {
+                downloadingRef.current.delete(jobId);
+                if (activeJobRef.current !== jobId) removeTrackedJob(jobId);
+              }
+            } else if (job.status === 'failed' || job.status === 'cancelled') {
+              removeTrackedJob(jobId);
+              setViewHint(job.status === 'failed'
+                ? `导出失败 / Export failed: ${job.error || '未知错误 / Unknown error'}`
+                : '导出已取消 / Export cancelled');
+            }
+          } catch {
+            /* 网络抖动：下一轮继续 */
+          }
+        }
+      })();
+    }, BACKGROUND_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [removeTrackedJob]);
 
   // 提交后台导出任务并轮询进度（后端会按会员等级再次校验规格与水印权限）
   const runExport = useCallback(async (
@@ -381,7 +490,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         intro,
         outro
       });
-      localStorage.setItem(EXPORT_JOB_KEY, job.jobId);
+      addTrackedJobs([job.jobId]);
       activeJobRef.current = job.jobId;
       setExportJob({
         jobId: job.jobId,
@@ -400,7 +509,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       setSequenceBusy(null);
       setViewHint(`提交导出失败 / Failed to start export: ${message}`);
     }
-  }, [pollExportJob]);
+  }, [pollExportJob, addTrackedJobs]);
 
   // 取消导出：终止后端任务并清理本地轮询
   const handleCancelExport = useCallback(async () => {
@@ -413,11 +522,11 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     } catch {
       /* 网络异常时仍在本地清理，后端会在重启/清理时回收 */
     }
-    localStorage.removeItem(EXPORT_JOB_KEY);
+    removeTrackedJob(jobId);
     setExportJob(null);
     setSequenceBusy(null);
     setViewHint('已取消导出 / Export cancelled');
-  }, [exportJob]);
+  }, [exportJob, removeTrackedJob]);
 
   // 重试失败的导出任务（复用原任务与源地址）
   const handleRetryExport = useCallback(async () => {
@@ -438,23 +547,23 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     try {
       await retryMergeJob(jobId);
       activeJobRef.current = jobId;
-      localStorage.setItem(EXPORT_JOB_KEY, jobId);
+      addTrackedJobs([jobId]);
       void pollExportJob(jobId);
     } catch (error) {
       setSequenceBusy(null);
       const message = error instanceof Error ? error.message : String(error);
       setViewHint(`重试失败 / Retry failed: ${message}`);
     }
-  }, [exportJob, pollExportJob]);
+  }, [exportJob, pollExportJob, addTrackedJobs]);
 
   // 关闭失败提示
   const handleDismissExport = useCallback(() => {
+    if (exportJob?.jobId) removeTrackedJob(exportJob.jobId);
     activeJobRef.current = null;
     if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
-    localStorage.removeItem(EXPORT_JOB_KEY);
     setExportJob(null);
     setSequenceBusy(null);
-  }, []);
+  }, [exportJob, removeTrackedJob]);
 
   // 预计剩余时间（按已完成比例估算，仅作参考）
   const exportEta = (() => {
@@ -464,6 +573,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     return remaining >= 3 ? `约 ${remaining}s` : '';
   })();
   const exportFinished = exportJob?.status === 'failed' || exportJob?.status === 'cancelled';
+  /** 除当前主任务外仍在进行的导出任务数 */
+  const extraJobCount = exportJob ? trackedJobs.filter((id) => id !== exportJob.jobId).length : 0;
 
   // 画布拼接导出：统一进入导出设置（规格/配额/历史），无权限时由后端强制水印
   const handleExportSequence = useCallback(async (taskIds: string[]) => {
@@ -505,7 +616,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     void retryMergeJob(jobId)
       .then(() => {
         activeJobRef.current = jobId;
-        localStorage.setItem(EXPORT_JOB_KEY, jobId);
+        addTrackedJobs([jobId]);
         void pollExportJob(jobId);
       })
       .catch((error) => {
@@ -514,7 +625,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         const message = error instanceof Error ? error.message : String(error);
         setViewHint(`重试失败 / Retry failed: ${message}`);
       });
-  }, [pollExportJob]);
+  }, [pollExportJob, addTrackedJobs]);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -800,6 +911,18 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
               )}
             </div>
           </div>
+          {extraJobCount > 0 && (
+            <div className="flex items-center justify-between text-[10px] text-white/35">
+              <span>另有 {extraJobCount} 个任务进行中 / {extraJobCount} more running</span>
+              <button
+                type="button"
+                onClick={() => setShowExportHistory(true)}
+                className="px-2 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-white/55"
+              >
+                查看记录 / View
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -808,8 +931,18 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         <BatchExportModal
           canNoWatermark={canExportNoWatermark}
           onClose={() => setShowBatchExport(false)}
-          onSubmitted={(ok, failed) => {
+          onSubmitted={(ok, failed, jobIds) => {
             setShowBatchExport(false);
+            addTrackedJobs(jobIds);
+            const primary = jobIds[jobIds.length - 1];
+            if (primary) {
+              pollFailuresRef.current = 0;
+              exportStartRef.current = Date.now();
+              activeJobRef.current = primary;
+              setSequenceBusy('export');
+              setExportJob({ jobId: primary, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
+              void pollExportJob(primary);
+            }
             setShowExportHistory(true);
             setViewHint(failed > 0
               ? `已提交 ${ok} 个导出任务，${failed} 个未能提交 / ${ok} queued, ${failed} failed`
