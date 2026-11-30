@@ -2,10 +2,13 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { GeminiService, DEFAULT_SYSTEM_PRESETS } from '../services/geminiService.ts';
-import { WatermarkUtils } from '../services/watermarkService.ts';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { videoBlobService } from '../services/videoBlobService.ts';
-import { incrementDownloadCount, requestProDownloadPermission } from '../services/videoDownloadPolicy.ts';
+import { downloadProVideo, downloadStandardVideo } from '../services/videoDownloadManager.ts';
+import { fetchRestoredVideoUrl } from '../services/videoRestoreService.ts';
+import { STORAGE_KEY, loadWorkbenchState, clearPendingReloadRef, saveWorkbenchStateSoon } from '../services/videoWorkbenchStorage.ts';
+import { parseSupportedDurations, calculateAutoDuration } from '../services/videoDurationUtils.ts';
+import { scheduleWatermarkPreload } from '../services/videoPreloadService.ts';
 import { useVideoGenerationTask } from '../hooks/useVideoGenerationTask.ts';
 import { UserTier, Language } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
@@ -24,8 +27,6 @@ interface VideoGeneratorProps {
   language?: Language;
   onBusyStateChange?: (busy: boolean) => void;
 }
-
-const STORAGE_KEY = 'ARCHITECT_VIDEO_WORKBENCH_V2';
 
 const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange }) => {
   const t = getTranslation(language);
@@ -93,22 +94,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   }, [referenceVideos]);
 
   // 预加载 FFmpeg 和 Logo 以加快水印处理速度（动态导入，避免WASM加载失败导致组件崩溃）
-  useEffect(() => {
-    const loadResourcesAsync = async () => {
-      try {
-        const { VideoWatermarkUtils: VWU } = await import('../services/videoWatermarkService');
-        await Promise.all([
-          VWU.loadFFmpeg(),
-          VWU.preloadLogo('/public/LOGOkbitwater.png')
-        ]);
-        console.log('[资源预加载] FFmpeg 和 Logo 预加载完成');
-      } catch (e: unknown) {
-        console.warn('[资源预加载] FFmpeg/WASM 加载失败(非致命):', (e as Error)?.message || e);
-      }
-    };
-    const timer = setTimeout(loadResourcesAsync, 2000);
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(() => scheduleWatermarkPreload(2000), []);
 
   const capabilities = useMemo(() => GeminiService.getVideoModelCapabilities(assets.length, useThirdPartyGateway), [assets.length, useThirdPartyGateway]);
 
@@ -120,165 +106,48 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     };
   }, [capabilities, selectedEngine]);
 
-  const supportedDurations = useMemo(() => {
-    const durStr = currentEngineDetails.duration || '5-15s';
-    if (durStr.includes('-')) {
-      const match = durStr.match(/(\d+)/);
-      if (match) return [parseInt(match[1])];
-    }
-    return durStr.split(/\s*\/\s*/).map((s: string) => parseInt(s.replace(/[^0-9]/g, ''))).filter((n: number) => n > 0);
-  }, [currentEngineDetails]);
+  const supportedDurations = useMemo(() => parseSupportedDurations(currentEngineDetails.duration), [currentEngineDetails]);
 
-  const autoCalculatedDuration = useMemo(() => {
-    if (supportedDurations.length === 0) return 5;
-    if (prompt.length < 20) return Math.min(supportedDurations[0], 5);
-    if (assets.length >= 3) return supportedDurations[supportedDurations.length - 1] || 10;
-    const mid = Math.floor(supportedDurations.length / 2);
-    return supportedDurations[mid] || 8;
-  }, [supportedDurations, prompt.length, assets.length]);
+  const autoCalculatedDuration = useMemo(() => calculateAutoDuration(supportedDurations, prompt.length, assets.length), [supportedDurations, prompt.length, assets.length]);
 
   const displayDuration = videoDuration === -1 ? autoCalculatedDuration : videoDuration;
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const data = JSON.parse(saved);
-        setPrompt(data.prompt || '');
-        setAssets(data.assets || []);
-        setOriginalAssets(data.originalAssets || data.assets || []); // 兼容旧数据
-        setLockedAssets(data.lockedAssets || (data.assets || []).map(() => true)); // 兼容旧数据，默认全锁
-        setAspectRatio(data.aspectRatio || '16:9');
-        if (data.selectedEngine) setSelectedEngine(data.selectedEngine);
-        if (data.videoResolution) setVideoResolution(data.videoResolution);
-        if (typeof data.videoDuration === 'number') setVideoDuration(data.videoDuration);
-        if (typeof data.cameraFixed === 'boolean') setCameraFixed(data.cameraFixed);
-        if (data.videoSeed !== undefined) setVideoSeed(data.videoSeed);
-
-        // 恢复视频 URL（如果是 blob URL，需要检查是否仍然有效）
-        if (data.videoUrl) {
-          // 检查 blob URL 是否仍然有效（通过 videoBlobService）
-          if (data.videoUrl.startsWith('blob:')) {
-            const isValid = videoBlobService.ensureValid(data.videoUrl) !== null;
-            if (isValid) {
-              setVideoUrl(data.videoUrl);
-            } else {
-              console.warn('[VideoGenerator] Blob URL 已失效，尝试使用 videoRef 重新获取');
-              // 如果有 videoRef，尝试从服务器重新获取视频
-              if (data.lastVideoRef) {
-                console.log('[VideoGenerator] 尝试重新获取视频:', data.lastVideoRef);
-                // 标记需要重新加载
-                sessionStorage.setItem('RELOAD_VIDEO_REF', data.lastVideoRef);
-                // 清除失效的 videoUrl
-                const newData = { ...data };
-                delete newData.videoUrl;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
-              } else {
-                console.warn('[VideoGenerator] Blob URL 已失效且无 videoRef，无法恢复');
-                // 清除失效的 videoUrl
-                const newData = { ...data };
-                delete newData.videoUrl;
-                delete newData.lastVideoRef;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
-              }
-            }
-          } else {
-            // 非 blob URL（如服务器 URL）直接恢复
-            setVideoUrl(data.videoUrl);
-          }
-        }
-        if (data.lastVideoRef) setLastVideoRef(data.lastVideoRef);
-
-        // 恢复水印视频 URL
-        if (data.watermarkedVideoUrl) {
-          if (data.watermarkedVideoUrl.startsWith('blob:')) {
-            const isValid = videoBlobService.ensureValid(data.watermarkedVideoUrl) !== null;
-            if (isValid) {
-              setWatermarkedVideoUrl(data.watermarkedVideoUrl);
-            }
-          } else {
-            setWatermarkedVideoUrl(data.watermarkedVideoUrl);
-          }
-        }
-      } catch (e) { console.error("Restore workbench failed", e); }
+    const { snapshot, pendingReloadRef } = loadWorkbenchState();
+    if (snapshot) {
+      setPrompt(snapshot.prompt);
+      setAssets(snapshot.assets);
+      setOriginalAssets(snapshot.originalAssets);
+      setLockedAssets(snapshot.lockedAssets);
+      setAspectRatio(snapshot.aspectRatio);
+      if (snapshot.selectedEngine) setSelectedEngine(snapshot.selectedEngine);
+      if (snapshot.videoResolution) setVideoResolution(snapshot.videoResolution);
+      if (typeof snapshot.videoDuration === 'number') setVideoDuration(snapshot.videoDuration);
+      if (typeof snapshot.cameraFixed === 'boolean') setCameraFixed(snapshot.cameraFixed);
+      if (snapshot.videoSeed !== undefined) setVideoSeed(snapshot.videoSeed);
+      if (snapshot.videoUrl) setVideoUrl(snapshot.videoUrl);
+      if (snapshot.watermarkedVideoUrl) setWatermarkedVideoUrl(snapshot.watermarkedVideoUrl);
+      if (snapshot.lastVideoRef) setLastVideoRef(snapshot.lastVideoRef);
     }
 
     // 检查是否需要重新加载视频（blob URL 失效后）
-    const reloadVideoRef = sessionStorage.getItem('RELOAD_VIDEO_REF');
-    if (reloadVideoRef && !videoUrl) {
-      console.log('[VideoGenerator] 检测到需要重新加载视频:', reloadVideoRef);
-      // 设置加载状态
+    if (pendingReloadRef) {
       setIsGenerating(true);
       setProgress(90);
       setStatusText('正在恢复视频...');
-      
-      // 调用重新获取视频的函数
-      restoreVideoFromRef(reloadVideoRef);
+      restoreVideoFromRef(pendingReloadRef);
     }
   }, []);
 
   // 从 videoRef 重新获取视频
   const restoreVideoFromRef = async (videoRef: string) => {
     try {
-      console.log('[VideoGenerator] 开始重新获取视频:', videoRef);
-      
-      // 使用 PH8 网关获取视频（与 geminiService.getProxiedUrl 保持一致的路径格式）
-      // [修复] 增加端口 3000 判定，局域网 IP 访问 dev 也走 /aitools/architect 代理
-      const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.port === '3000';
-      const apiBase = isDev ? '/aitools/architect' : `${window.location.origin}`;
-      const proxiedUrl = `${apiBase}/api/ph8/openai/v1/videos/${videoRef}`;
-      console.log('[VideoGenerator] 请求URL:', proxiedUrl, `(环境: ${isDev ? '开发' : '生产'})`);
-      
-      const response = await fetch(proxiedUrl);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      
-      const statusData = await response.json();
-      console.log('[VideoGenerator] 获取视频状态:', statusData);
-      
-      // 尝试从响应中获取视频 URL
-      let videoUrl = statusData.url || 
-                     statusData.video_url || 
-                     statusData.content_url ||
-                     statusData.output?.url ||
-                     statusData.data?.url;
-      
-      // 检查 URL 是否有效（排除 your-domain 等占位符）
-      const isValidUrl = videoUrl && 
-        !videoUrl.includes('your-domain') && 
-        !videoUrl.includes('example.com') &&
-        videoUrl.startsWith('http');
-      
-      // 如果 URL 无效，直接通过后端下载内容
-      if (!isValidUrl) {
-        console.log('[VideoGenerator] 视频 URL 无效，通过后端下载...', { videoUrl });
-        const contentUrl = `${apiBase}/api/ph8/openai/v1/videos/${videoRef}/content`;
-        const contentResponse = await fetch(contentUrl);
-        if (contentResponse.ok) {
-          const arrayBuffer = await contentResponse.arrayBuffer();
-          const contentType = contentResponse.headers.get('content-type') || 'video/mp4';
-          const blob = new Blob([arrayBuffer], { type: contentType });
-          const objectUrl = URL.createObjectURL(blob);
-          videoBlobService.markAsPersistent(objectUrl);
-          setVideoUrl(objectUrl);
-          console.log('[VideoGenerator] 成功下载并恢复视频:', objectUrl);
-        } else {
-          throw new Error('无法获取视频内容');
-        }
-      } else {
-        console.log('[VideoGenerator] 成功恢复视频:', videoUrl);
-        setVideoUrl(videoUrl);
-        if (videoUrl.startsWith('blob:')) {
-          videoBlobService.markAsPersistent(videoUrl);
-        }
-      }
-      
-      // 清除重新加载标记
-      sessionStorage.removeItem('RELOAD_VIDEO_REF');
+      const restoredUrl = await fetchRestoredVideoUrl(videoRef);
+      setVideoUrl(restoredUrl);
+      clearPendingReloadRef();
     } catch (error) {
       console.error('[VideoGenerator] 重新获取视频失败:', error);
-      sessionStorage.removeItem('RELOAD_VIDEO_REF');
+      clearPendingReloadRef();
     } finally {
       setIsGenerating(false);
       setProgress(0);
@@ -311,30 +180,9 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   }, [aspectRatio]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // localStorage 防抖写入
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  
-  useEffect(() => {
-    // 清除之前的定时器
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    
-    // 300ms 防抖写入
-    saveTimeoutRef.current = setTimeout(() => {
-      try {
-        const data = { prompt, assets, originalAssets, lockedAssets, aspectRatio, selectedEngine, videoUrl, watermarkedVideoUrl, lastVideoRef, videoResolution, videoDuration, cameraFixed, videoSeed };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch (e) {
-        console.warn("LocalStorage Quota Exceeded. State maintained in RAM only.");
-      }
-    }, 300);
-    
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, [prompt, assets, aspectRatio, selectedEngine, videoUrl, watermarkedVideoUrl, lastVideoRef, videoResolution, videoDuration, cameraFixed, videoSeed]);
+  useEffect(() => saveWorkbenchStateSoon(() => ({
+    prompt, assets, originalAssets, lockedAssets, aspectRatio, selectedEngine, videoUrl, watermarkedVideoUrl, lastVideoRef, videoResolution, videoDuration, cameraFixed, videoSeed
+  })), [prompt, assets, aspectRatio, selectedEngine, videoUrl, watermarkedVideoUrl, lastVideoRef, videoResolution, videoDuration, cameraFixed, videoSeed]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []) as File[];
@@ -478,85 +326,20 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     if (!videoUrl) return;
 
     if (isPro) {
-      // 服务端权限验证：身份只由 Session 解析，失败不降级放行
-      try {
-        const permission = await requestProDownloadPermission();
-        if (!permission.allowed) {
-          window.alert(permission.message || '权限不足，请升级套餐');
-          return;
-        }
-        console.log('[Video Download] 服务端授权通过');
-      } catch (serverErr) {
-        console.warn('[Video Download] 后端验证失败:', serverErr);
-        window.alert('下载权限校验失败，请稍后重试');
-        return;
-      }
-
-      const confirmed = window.confirm('【版权合规声明】本视频仅限个人/合法使用。\n确认下载无水印高清原片？');
-      if (!confirmed) return;
-
-      WatermarkUtils.logDownload({ imageId: Date.now().toString(), type: 'pro' });
-      incrementDownloadCount();
-
-      const link = document.createElement('a');
-      link.href = videoUrl;
-      link.download = `Architect_Motion_PRO_${Date.now()}.mp4`;
-      link.click();
-    } else {
-      WatermarkUtils.logDownload({ imageId: Date.now().toString(), type: 'standard' });
-      
-      const confirmMessages: Record<Language, string> = {
-        'zh-CN': "【标准下载】\n将为您生成带水印的视频版本。\n处理时间约需 10-30 秒，请耐心等待。\n\n确认下载带水印版本？",
-        'en-US': "【Standard Download】\nA watermarked version will be generated for you.\nProcessing time is about 10-30 seconds, please wait.\n\nConfirm download watermarked version?",
-        'ja-JP': "【スタンダードダウンロード】\n透かし付きバージョンを生成します。\n処理時間は10-30秒程度かかりますので、お待ちください。\n\n透かし付きバージョンをダウンロードしますか？",
-        'ko-KR': "【표준 다운로드】\n워터마크가 있는 버전이 생성됩니다.\n처리 시간은 약 10-30초입니다. 기다려주세요.\n\n워터마크 버전 다운로드 확인?",
-        'es-ES': "【Descarga Estándar】\nSe generará una versión con marca de agua.\nEl tiempo de procesamiento es de aproximadamente 10-30 segundos.\n\n¿Confirmar descarga de la versión con marca de agua?",
-        'fr-FR': "【Téléchargement Standard】\nUne version avec filigrane sera générée pour vous.\nLe temps de traitement est d'environ 10-30 secondes.\n\nConfirmer le téléchargement de la version avec filigrane ?",
-        'de-DE': "【Standard-Download】\nEs wird eine Version mit Wasserzeichen generiert.\nDie Verarbeitungszeit beträgt etwa 10-30 Sekunden.\n\nWatermark-Version herunterladen bestätigen?",
-        'ru-RU': "【Стандартная загрузка】\nБудет сгенерирована версия с водяным знаком.\nВремя обработки около 10-30 секунд.\n\nПодтвердить загрузку версии с водяным знаком?",
-      };
-      const confirmed = window.confirm(confirmMessages[language]);
-      if (!confirmed) return;
-      
-      try {
-        setIsWatermarkProcessing(true);
-
-        // 标准下载必须使用带水印的版本
-        if (watermarkedVideoUrl) {
-          // 使用预先生成的水印视频
-          const link = document.createElement('a');
-          link.href = watermarkedVideoUrl;
-          link.download = `Architect_Motion_STD_${Date.now()}.mp4`;
-          link.click();
-        } else {
-          // 动态生成水印视频
-          const { VideoWatermarkUtils } = await import('../services/videoWatermarkService');
-          const result = await VideoWatermarkUtils.addWatermark(
-            videoUrl,
-            '/public/LOGOkbitwater.png',
-            (progress) => {
-              console.log('水印处理进度:', progress);
-            }
-          );
-          
-          // 保存水印视频URL供后续使用
-          setWatermarkedVideoUrl(result.objectUrl);
-          
-          // 下载带水印的视频
-          const link = document.createElement('a');
-          link.href = result.objectUrl;
-          link.download = `Architect_Motion_STD_${Date.now()}.mp4`;
-          link.click();
-        }
-      } catch (error) {
-        // P0 4.5：水印失败不得回退下载原片
-        console.warn('[Video Download] 水印处理失败:', error);
-        window.alert('水印生成失败，请稍后重试。为保证版权合规，不会提供无水印原片。');
-        return;
-      } finally {
-        setIsWatermarkProcessing(false);
-      }
+      const result = await downloadProVideo(videoUrl);
+      if (!result.ok && result.message) window.alert(result.message);
+      return;
     }
+
+    const result = await downloadStandardVideo({
+      videoUrl,
+      watermarkedVideoUrl,
+      language,
+      onWatermarkStart: () => setIsWatermarkProcessing(true),
+      onWatermarkEnd: () => setIsWatermarkProcessing(false),
+      onWatermarked: (url) => setWatermarkedVideoUrl(url)
+    });
+    if (!result.ok && result.message) window.alert(result.message);
   };
 
   const AssetSlot = ({ current, isLocked, onToggleLock, onUpload, index, style, onRemove }: any) => {

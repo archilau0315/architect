@@ -90,3 +90,20 @@
 
 
 
+
+## 2026-11-30｜P0 4.6 拆分：下载与视频恢复服务
+
+- 模块：`services/videoDownloadManager.ts`（新增）、`services/videoRestoreService.ts`（新增）、`components/VideoGenerator.tsx`
+- 变更：把下载（无水印授权、带水印下载、水印失败不回退原片、多语言确认文案）抽到 `videoDownloadManager`；把“用任务 ID 换回视频地址”抽到 `videoRestoreService`。组件只保留按钮事件与提示状态，界面与文案未改动。
+- 验证：`npm run build` 通过；组件由 955 行降到 840 行。
+- 备注：水印失败时仍提示“无法生成无水印版本”，不会偷偷给出原片，避免绕过水印。
+
+## 2026-11-30｜P0 4.6 拆分：工作台存储、时长推算与资源预加载
+
+- 模块：`services/videoWorkbenchStorage.ts`（新增）、`services/videoDurationUtils.ts`（新增）、`services/videoPreloadService.ts`（新增）、`components/VideoGenerator.tsx`
+- 变更：
+  - 工作台快照的读取、blob 失效清理、待恢复标记、300ms 防抖写入抽到 `videoWorkbenchStorage`，组件只把结果写进 state。
+  - 时长文案解析与“自动时长”推算抽到 `videoDurationUtils`。
+  - FFmpeg/Logo 延时预加载抽到 `videoPreloadService`，仍保持动态 import，避免 WASM 加载失败拖垮组件。
+- 验证：`npm run build` 通过（1797 modules，水印服务仍为独立 chunk）；`VideoGenerator.tsx` 840 行降到 791 行，低于 800 行阈值，JSX、样式、文案与状态名均未改动。
+- 备注：视图子组件拆分仍未执行（按已确认方案留待单独评审）；P0 4.2 多图/参考视频仍等待上游协议确认。
