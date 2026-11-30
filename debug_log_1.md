@@ -844,3 +844,14 @@
   - 导出弹窗新增「片头片尾」区块：分别上传、更换、移除；主画布布局未动。
 - 验证：线上 3 秒片头 + 2 个片段（3s/2s）+ 2 秒片尾 → done，成片时长 10.03s、1280×720、含音轨；`intro_name/outro_name` 正确落库，封面同时生成；20 秒片头创建任务返回 400「片头不能超过 15 秒」。
 - 备注：测试任务、测试片段、_edges/_covers 文件已清理，任务表计数 0；已删除线上 `assets/*.map` 避免源码公开。
+
+## 2026-11-30｜P1-3 批量导出（多项目）上线
+
+- 模块：`components/video/BatchExportModal.tsx`（新增）、`components/ProjectScenePanel.tsx`、`components/VideoWorkbench.tsx`、`components/video/ExportOptionsModal.tsx`
+- 变更：
+  - 左侧项目下拉框旁新增「批量导出」小按钮（Layers 图标），仅新增入口，不改面板其他布局。
+  - 新增批量导出弹窗：列出项目与可导出分镜数（task_id 非空），仅 ≥2 段的项目可勾选，单次最多 5 个；支持分辨率/比例/码率/转场，不含 BGM/字幕/封面/片头尾。
+  - 提交时逐个项目复用 `getVideoTask` 过滤成片，再调用现有 `POST /api/video-merge/jobs`，每个项目一个独立任务；配额按次在后端扣减，队列仍由后端 `MAX_ACTIVE=2` 控制。
+  - 提交完成后提示「已提交 N 个导出任务」并打开现有导出记录（新增 `historyOnly` 只读模式），可查看进度并下载；不新建任务中心。
+- 验证：`npm run lint` 仅剩既有 `architect/backend/debug_ph8_server.js` 等脚本报错（与本次无关）；清空 dist 后 `npm run build` 成功；已上传前端，线上 `index-BZx0ah9M.js` 含批量导出文案，首页与资源 200。
+- 备注：线上数据库目前仅 1 个项目且 0 个分镜关联成片，无法执行真实批量导出（需先生成成片），端到端导出待有可播放分镜后复测；本次未写入任何测试数据。

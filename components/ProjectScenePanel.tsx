@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save, Sparkles } from 'lucide-react';
+import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save, Sparkles, Layers } from 'lucide-react';
 import { listProjects, createProject, listScenes, createScene, deleteScene, reorderScenes, updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoProject, VideoScene } from '../services/videoWorkbenchApi.ts';
 import AIDirectorDialog from './AIDirectorDialog.tsx';
@@ -23,11 +23,13 @@ interface ProjectScenePanelProps {
   getDraft?: () => SceneDraft | null;
   /** 递增时重新拉取当前项目的分镜（保留选中项） */
   refreshKey?: number;
+  /** 打开批量导出弹窗（多个项目各生成一条成片） */
+  onBatchExport?: () => void;
   /** 外部（画布）选中的分镜 ID，用于同步左侧高亮；不传则完全由本栏自管 */
   externalSelectedSceneId?: number | null;
 }
 
-export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft, refreshKey = 0, externalSelectedSceneId }) => {
+export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft, refreshKey = 0, externalSelectedSceneId, onBatchExport }) => {
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [scenes, setScenes] = useState<VideoScene[]>([]);
@@ -222,16 +224,28 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
         </div>
       )}
 
-      <select
-        value={projectId ?? ''}
-        onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)}
-        className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 outline-none focus:border-blue-500/40"
-      >
-        {projects.length === 0 && <option value="">暂无项目 / No projects</option>}
-        {projects.map((p) => (
-          <option key={p.projectId} value={p.projectId} className="bg-[#16181d]">{p.name}</option>
-        ))}
-      </select>
+      <div className="flex items-center gap-1.5">
+        <select
+          value={projectId ?? ''}
+          onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)}
+          className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 outline-none focus:border-blue-500/40"
+        >
+          {projects.length === 0 && <option value="">暂无项目 / No projects</option>}
+          {projects.map((p) => (
+            <option key={p.projectId} value={p.projectId} className="bg-[#16181d]">{p.name}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={onBatchExport}
+          disabled={projects.length === 0}
+          className="shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-30"
+          title="批量导出 / Batch export"
+          aria-label="批量导出多个项目"
+        >
+          <Layers size={13} />
+        </button>
+      </div>
 
       <div className="flex items-center justify-between pt-1">
         <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">分镜 / Scenes</span>

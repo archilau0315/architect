@@ -52,26 +52,28 @@ interface ExportOptionsModalProps {
   onCancel: () => void;
   /** 重试历史任务（由父组件接管轮询） */
   onRetry: (jobId: string) => void;
+  /** 仅展示导出记录（批量导出提交后打开），隐藏规格与上传区 */
+  historyOnly?: boolean;
 }
 
-const RESOLUTIONS: { value: ExportResolution; label: string }[] = [
+export const RESOLUTIONS: { value: ExportResolution; label: string }[] = [
   { value: '720p', label: '720P' },
   { value: '1080p', label: '1080P' }
 ];
 
-const ASPECTS: { value: ExportAspect; label: string; en: string }[] = [
+export const ASPECTS: { value: ExportAspect; label: string; en: string }[] = [
   { value: '16:9', label: '横屏 16:9', en: 'Landscape' },
   { value: '9:16', label: '竖屏 9:16', en: 'Portrait' },
   { value: '1:1', label: '方形 1:1', en: 'Square' }
 ];
 
-const BITRATES: { value: number; label: string }[] = [
+export const BITRATES: { value: number; label: string }[] = [
   { value: 2500, label: '标准 2.5M' },
   { value: 4000, label: '高清 4M' },
   { value: 6000, label: '超清 6M' }
 ];
 
-const TRANSITIONS: { value: ExportTransition; label: string; en: string }[] = [
+export const TRANSITIONS: { value: ExportTransition; label: string; en: string }[] = [
   { value: 'none', label: '无转场', en: 'None' },
   { value: 'fade', label: '淡入淡出', en: 'Fade' },
   { value: 'dissolve', label: '叠化', en: 'Dissolve' }
@@ -85,7 +87,7 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: '已取消 / Cancelled'
 };
 
-const optionClass = (active: boolean) =>
+export const optionClass = (active: boolean) =>
   `px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
     active
       ? 'bg-blue-500/20 text-blue-200 border-blue-400/40'
@@ -97,7 +99,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   canNoWatermark,
   onConfirm,
   onCancel,
-  onRetry
+  onRetry,
+  historyOnly = false
 }) => {
   const [spec, setSpec] = useState<ExportSpec>(DEFAULT_EXPORT_SPEC);
   const [usage, setUsage] = useState<ExportUsage | null>(null);
@@ -127,7 +130,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     void Promise.all([
       getExportUsage().catch(() => null),
       getExportStats().catch(() => null),
-      listExportJobs(6).catch(() => [] as MergeJob[])
+      listExportJobs(historyOnly ? 10 : 6).catch(() => [] as MergeJob[])
     ]).then(([nextUsage, nextStats, nextHistory]) => {
       if (!alive) return;
       setUsage(nextUsage);
@@ -136,7 +139,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
       setLoadingHistory(false);
     });
     return () => { alive = false; };
-  }, []);
+  }, [historyOnly]);
 
   const patchSpec = (patch: Partial<ExportSpec>) => setSpec((prev) => ({ ...prev, ...patch }));
 
@@ -279,12 +282,13 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     >
       <div className="vw-panel w-full max-w-md max-h-[86vh] overflow-y-auto custom-scrollbar rounded-2xl p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[13px] font-semibold text-white/90">导出设置 / Export options</p>
+          <p className="text-[13px] font-semibold text-white/90">{historyOnly ? '导出记录 / Export history' : '导出设置 / Export options'}</p>
           <span className="text-[10px] text-white/40 shrink-0">
             {usage ? `今日剩余 ${usage.remaining}/${usage.limit} 次` : '配额读取中…'}
           </span>
         </div>
 
+        <div className={historyOnly ? 'hidden' : 'space-y-3'}>
         {/* 分辨率 */}
         <div className="space-y-1.5">
           <p className="text-[10px] text-white/40">分辨率 / Resolution</p>
@@ -597,6 +601,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             <span className="text-[9px] font-normal text-blue-200/60">Start export (with watermark)</span>
           </button>
         )}
+
+        </div>
 
         {/* 最近导出记录 */}
         <div className="space-y-1.5 pt-1 border-t border-white/10">

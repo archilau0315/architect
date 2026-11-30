@@ -17,6 +17,7 @@ import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
 import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
 import type { ExportBgmRequest, ExportCoverRequest, ExportEdgeRequest, ExportSpec, ExportSubtitleRequest } from '../services/videoExportService.ts';
 import { ExportOptionsModal } from './video/ExportOptionsModal.tsx';
+import { BatchExportModal } from './video/BatchExportModal.tsx';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -99,6 +100,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [playerTask, setPlayerTask] = useState<VideoTask | null>(null);
   const [playlist, setPlaylist] = useState<VideoTask[]>([]);
   const [pendingExport, setPendingExport] = useState<VideoTask[] | null>(null);
+  const [showBatchExport, setShowBatchExport] = useState(false);
+  const [showExportHistory, setShowExportHistory] = useState(false);
   const [sequenceBusy, setSequenceBusy] = useState<'play' | 'export' | null>(null);
   const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
   const [viewHint, setViewHint] = useState<string | null>(null);
@@ -533,6 +536,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       getDraft={getDraft}
       refreshKey={sceneRefreshKey}
       externalSelectedSceneId={selectedScene?.sceneId ?? null}
+      onBatchExport={() => setShowBatchExport(true)}
     />
   );
 
@@ -797,6 +801,35 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             </div>
           </div>
         </div>
+      )}
+
+      {/* 批量导出：多个项目各生成一条成片，提交后打开导出记录查看进度 */}
+      {showBatchExport && (
+        <BatchExportModal
+          canNoWatermark={canExportNoWatermark}
+          onClose={() => setShowBatchExport(false)}
+          onSubmitted={(ok, failed) => {
+            setShowBatchExport(false);
+            setShowExportHistory(true);
+            setViewHint(failed > 0
+              ? `已提交 ${ok} 个导出任务，${failed} 个未能提交 / ${ok} queued, ${failed} failed`
+              : `已提交 ${ok} 个导出任务 / ${ok} export jobs queued`);
+          }}
+        />
+      )}
+
+      {showExportHistory && (
+        <ExportOptionsModal
+          historyOnly
+          clipCount={0}
+          canNoWatermark={canExportNoWatermark}
+          onConfirm={() => {}}
+          onCancel={() => setShowExportHistory(false)}
+          onRetry={(jobId) => {
+            setShowExportHistory(false);
+            handleHistoryRetry(jobId);
+          }}
+        />
       )}
     </div>
   );
