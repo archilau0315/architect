@@ -133,7 +133,7 @@ npm start              # 或使用 PM2：pm2 start ecosystem.config.js
 .
 ├── App.tsx                  # 应用入口与三大模块调度
 ├── index.tsx                # React 挂载
-├── components/              # UI 组件（图像生成、重绘、视频、对话等）
+├── components/              # UI 组件（图像生成、重绘、视频、对话、魔法学校视频工作室等）
 ├── services/                # 业务服务层（AI、水印、API、用量、视频等）
 ├── src/
 │   ├── store/               # Redux Toolkit 状态（各 slice）

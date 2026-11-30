@@ -4,6 +4,8 @@ interface MagicSchoolProps {
   isOpen: boolean;
   onClose: () => void;
   language?: string;
+  /** 进入 Agnes 视频工作室（P2） */
+  onOpenStudio?: () => void;
 }
 
 interface TrialQuota {
@@ -78,7 +80,8 @@ const COPY = {
     empty: '生成结果会显示在这里',
     failed: '生成失败',
     network: '网络错误，请稍后重试',
-    download: '下载视频'
+    download: '下载视频',
+    openStudio: '进入视频工作室'
   },
   en: {
     title: 'Magic School',
@@ -112,7 +115,8 @@ const COPY = {
     empty: 'Generated results will appear here',
     failed: 'Generation failed',
     network: 'Network error, please try again',
-    download: 'Download video'
+    download: 'Download video',
+    openStudio: 'Open Video Studio'
   }
 };
 
@@ -134,7 +138,7 @@ function getSessionToken(): string {
   }
 }
 
-const MagicSchool: React.FC<MagicSchoolProps> = ({ isOpen, onClose, language }) => {
+const MagicSchool: React.FC<MagicSchoolProps> = ({ isOpen, onClose, language, onOpenStudio }) => {
   const t = language === 'en' ? COPY.en : COPY.zh;
   const [mode, setMode] = useState<'image' | 'video'>('image');
   const [status, setStatus] = useState<TrialStatus | null>(null);
@@ -382,6 +386,16 @@ const MagicSchool: React.FC<MagicSchoolProps> = ({ isOpen, onClose, language }) 
               </button>
             ))}
           </div>
+
+          {mode === 'video' && onOpenStudio && (
+            <button
+              onClick={onOpenStudio}
+              className="w-full py-2 rounded-xl text-xs font-semibold border transition-colors hover:bg-white/5"
+              style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+            >
+              {t.openStudio}
+            </button>
+          )}
 
           {statusError && (
             <div className="text-sm px-4 py-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300">

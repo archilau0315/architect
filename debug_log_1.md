@@ -1,5 +1,19 @@
 # 调试日志
 
+## 2026-11-30｜P2：视频工作室三区重构 + Agnes 通道接入
+
+- 模块：`components/video-studio/*`（新增 8 个文件）、`App.tsx`、`components/MagicSchool.tsx`、`README.md`
+- 变更：
+  - 新增 `VideoStudio`：顶栏 + 单主舞台 + 底部输入坞 + 胶片条，生成按钮唯一，参数改为右侧抽屉（移动端底部抽屉）。
+  - 新增 `ParamsDrawer`：模型规格行、文生视频/首尾帧分段切换、画幅与时长 chips；首尾帧模式隐藏画幅并提示画幅跟随图片。
+  - 新增 `useVideoTask`：创建 → 2 秒轮询 → 完成/失败/超时，历史 12 条落 `localStorage`；单次轮询失败继续重试。
+  - 新增 `useVideoDraft`：记住提示词、模式、画幅、时长与首尾帧。
+  - `App.tsx` 增加灰度开关 `magic-school-video-ui`：开启时视频页渲染 `VideoStudio`，关闭回原 `VideoWorkbench`，旧 UI 完整保留。
+  - `MagicSchool` 视频页签新增“进入视频工作室 / Open Video Studio”，点击写入开关并跳转视频页。
+  - README 模块说明补充视频工作室。
+- 验证：`npm run build` 通过（1837 模块，6.42s）；旧工作台代码零改动。
+- 备注：工作室依赖后端 `/api/agnes/status`，未部署前会提示登录或额度不可用；水印与画布沉淀未纳入 P2。
+
 ## 2026-11-30｜P1-1～P1-3：模型注册表、Provider 适配层、对话流式与首尾帧
 
 - 模块：`config/models.registry.ts`（新增）、`services/agnesProvider.ts`（新增）、`services/apiService.ts`、`services/chatService.ts`、`services/geminiCore.ts`、`backend/services/agnesService.js`、`backend/routes/agnes.js`
