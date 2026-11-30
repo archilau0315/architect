@@ -36,6 +36,8 @@ export interface MergeJob {
   aspect?: ExportAspect;
   bitrate?: number;
   fps?: number;
+  /** 转场：none / fade / dissolve（P1-2） */
+  transition?: ExportTransition;
   fileSize?: number;
   createdAt?: string | null;
   /** 是否含背景音乐（P1-2） */
@@ -60,11 +62,15 @@ export interface ExportBgmRequest {
 /** 导出规格：分辨率 × 画面比例 × 码率，帧率固定 30 */
 export type ExportResolution = '720p' | '1080p';
 export type ExportAspect = '16:9' | '9:16' | '1:1';
+/** 段间转场：none 直接拼接 / fade 淡入淡出 / dissolve 叠化 */
+export type ExportTransition = 'none' | 'fade' | 'dissolve';
 export interface ExportSpec {
   resolution: ExportResolution;
   aspect: ExportAspect;
   /** 视频码率 kbps */
   bitrate: number;
+  /** 转场类型，默认 none */
+  transition: ExportTransition;
 }
 
 /** 当日导出配额 */
@@ -99,7 +105,7 @@ export interface ExportStats {
   disk: { status: string; freeBytes: number | null; totalBytes: number | null };
 }
 
-export const DEFAULT_EXPORT_SPEC: ExportSpec = { resolution: '720p', aspect: '16:9', bitrate: 2500 };
+export const DEFAULT_EXPORT_SPEC: ExportSpec = { resolution: '720p', aspect: '16:9', bitrate: 2500, transition: 'none' };
 
 const SESSION_KEY = 'architect-invite-session';
 

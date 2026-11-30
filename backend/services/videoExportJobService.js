@@ -328,6 +328,7 @@ const jobPayload = (row) => ({
   aspect: row.aspect || DEFAULT_SPEC.aspect,
   bitrate: Number(row.bitrate_kbps) || DEFAULT_SPEC.bitrate_kbps,
   fps: Number(row.fps) || DEFAULT_SPEC.fps,
+  transition: row.transition || DEFAULT_SPEC.transition,
   bgm: Boolean(row.bgm_path),
   bgmName: row.bgm_name || null,
   bgmVolume: row.bgm_path ? clampVolume(row.bgm_volume) : null,
@@ -436,7 +437,49 @@ const runJob = async ({ jobId, urls, watermark, spec, bgm }) => {
     await flush(true);
 
     const merged = path.join(workDir, 'merged.mp4');
-    await run(['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', merged]);
+    const transition = spec.transition && spec.transition !== 'none' && total > 1 ? spec.transition : 'none';
+    if (transition === 'none') {
+      await run(['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', merged]);
+    } else {
+      // 转场：视频 xfade + 音频 acrossfade，需重新编码；offset 按累计时长递减转场时长
+      const TRANSITION_SEC = 0.5;
+      const durations = [];
+      for (let i = 0; i < total; i += 1) {
+        durations.push((await probeDurationMs(path.join(workDir, `seg_${i}.mp4`))) / 1000);
+      }
+      const args = ['-y'];
+      durations.forEach((_, i) => args.push('-i', path.join(workDir, `seg_${i}.mp4`)));
+      const filters = [];
+      let vLabel = '[0:v]';
+      let aLabel = '[0:a]';
+      let elapsed = durations[0];
+      for (let i = 1; i < total; i += 1) {
+        const offset = Math.max(0, elapsed - TRANSITION_SEC);
+        filters.push(`${vLabel}[${i}:v]xfade=transition=${transition}:duration=${TRANSITION_SEC}:offset=${offset.toFixed(3)}[v${i}]`);
+        filters.push(`${aLabel}[${i}:a]acrossfade=d=${TRANSITION_SEC}:c1=tri:c2=tri[a${i}]`);
+        vLabel = `[v${i}]`;
+        aLabel = `[a${i}]`;
+        elapsed = elapsed + durations[i] - TRANSITION_SEC;
+      }
+      const bitrate = spec.bitrate_kbps || DEFAULT_SPEC.bitrate_kbps;
+      args.push(
+        '-filter_complex', filters.join(';'),
+        '-map', vLabel, '-map', aLabel,
+        '-c:v', 'libx264', '-preset', 'veryfast',
+        '-b:v', `${bitrate}k`, '-maxrate', `${Math.round(bitrate * 1.2)}k`, '-bufsize', `${bitrate * 2}k`,
+        '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
+        '-movflags', '+faststart', merged
+      );
+      await runWithProgress(args, {
+        jobId,
+        totalMs: Math.max(1, elapsed * 1000),
+        onRatio: (ratio) => {
+          doneWeight = total * 85 + ratio * 10;
+          flush();
+        }
+      });
+    }
     doneWeight = total * 85 + 10;
 
     let output = merged;
@@ -568,10 +611,10 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
 
   const jobId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   await db.query(
-    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`,`bgm_path`,`bgm_name`,`bgm_volume`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`,`transition`,`bgm_path`,`bgm_name`,`bgm_volume`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0,
-      JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps,
+      JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps, spec.transition || 'none',
       bgm?.path || null, bgm?.name || null, bgm ? clampVolume(bgm.volume) : 0
     ]
   );
@@ -589,6 +632,7 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
     aspect: spec.aspect,
     bitrate: spec.bitrate_kbps,
     fps: spec.fps,
+    transition: spec.transition || 'none',
     bgm: Boolean(bgm),
     bgmName: bgm?.name || null,
     bgmVolume: bgm ? clampVolume(bgm.volume) : null,
@@ -700,6 +744,7 @@ const retryJob = async (jobId, ownerKey) => {
     aspect: spec.aspect,
     bitrate: spec.bitrate_kbps,
     fps: spec.fps,
+    transition: spec.transition || 'none',
     bgm: Boolean(bgm),
     bgmName: bgm?.name || null,
     bgmVolume: bgm ? clampVolume(bgm.volume) : null,

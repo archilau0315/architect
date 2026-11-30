@@ -795,3 +795,14 @@
   - 历史任务重试/服务重启恢复时沿用原 BGM；文件过期则按无 BGM 重试并回写数据库。
 - 验证：线上匿名上传 BGM 成功；创建含 BGM 任务 → done，成片 ffprobe 同时含 video/audio，时长 3.97s；数据库 `bgm_name=p12_bgm.mp3`、`bgm_volume=30`；前端首页与 `assets/index-CYa61zYa.js` 均 200；PM2 online。
 - 备注：测试任务、测试片段、BGM 文件与导出目录已清理；远端 assets 仅保留当前构建产物。
+
+## 2026-11-30｜P1-2 段间转场上线
+
+- 模块：`backend/services/videoExportSpec.js`、`backend/services/videoExportJobService.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`
+- 变更：
+  - 新增转场选项 `none / fade / dissolve`（默认 none），0.5 秒时长，仅 2 段及以上生效。
+  - 拼接阶段分流：none 继续用 concat 直接拷贝；有转场时用 `xfade` 视频 + `acrossfade` 音频链式合成，重新编码并按规格码率输出，进度按实际时长上报。
+  - 任务表新增 `transition`（幂等 ALTER）；创建/重试/恢复均回传转场类型。
+  - 导出弹窗新增「转场」三选一，默认无转场；不改变主画布布局。
+- 验证：线上创建 2×2 秒片段 + fade 转场 → done，成片时长 3.54 秒（4s - 0.5s 转场），ffprobe 含 video/audio，DB `transition=fade`；前端 `assets/index-Cnl2GUGm.js` 与页面均 200；PM2 online。
+- 备注：测试任务、片段、导出目录已清理；远端 assets 仅保留本次构建文件。

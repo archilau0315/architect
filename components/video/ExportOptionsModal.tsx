@@ -15,6 +15,7 @@ import type {
   ExportResolution,
   ExportSpec,
   ExportStats,
+  ExportTransition,
   ExportUsage,
   MergeJob
 } from '../../services/videoExportService';
@@ -50,6 +51,12 @@ const BITRATES: { value: number; label: string }[] = [
   { value: 2500, label: '标准 2.5M' },
   { value: 4000, label: '高清 4M' },
   { value: 6000, label: '超清 6M' }
+];
+
+const TRANSITIONS: { value: ExportTransition; label: string; en: string }[] = [
+  { value: 'none', label: '无转场', en: 'None' },
+  { value: 'fade', label: '淡入淡出', en: 'Fade' },
+  { value: 'dissolve', label: '叠化', en: 'Dissolve' }
 ];
 
 const STATUS_LABEL: Record<string, string> = {
@@ -205,6 +212,24 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                 type="button"
                 onClick={() => patchSpec({ bitrate: item.value })}
                 className={optionClass(spec.bitrate === item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 转场（默认无，兼容现有成片） */}
+        <div className="space-y-1.5">
+          <p className="text-[10px] text-white/40">转场 / Transition</p>
+          <div className="flex flex-wrap gap-1.5">
+            {TRANSITIONS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => patchSpec({ transition: item.value })}
+                className={optionClass(spec.transition === item.value)}
+                title={item.en}
               >
                 {item.label}
               </button>

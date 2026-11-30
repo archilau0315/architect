@@ -12,7 +12,9 @@ const SPEC_MATRIX = {
 };
 const ASPECTS = ['16:9', '9:16', '1:1'];
 const BITRATE_OPTIONS = [1500, 2500, 4000, 6000];
-const DEFAULT_SPEC = { resolution: '720p', aspect: '16:9', bitrate_kbps: 2500, fps: 30 };
+// 转场：none 直接拼接（默认，兼容现有成片），fade 淡入淡出，dissolve 叠化
+const TRANSITIONS = ['none', 'fade', 'dissolve'];
+const DEFAULT_SPEC = { resolution: '720p', aspect: '16:9', bitrate_kbps: 2500, fps: 30, transition: 'none' };
 const RESOLUTION_RANK = { '720p': 0, '1080p': 1 };
 // free / basic 最高 720P，pro / plus 及以上可导出 1080P
 const TIER_MAX_RESOLUTION = { free: '720p', basic: '720p', pro: '1080p', plus: '1080p', admin: '1080p', dev: '1080p' };
@@ -34,7 +36,8 @@ const normalizeSpec = (input, tier = 'free') => {
     err.status = 403;
     throw err;
   }
-  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps };
+  const transition = TRANSITIONS.includes(input?.transition) ? input.transition : DEFAULT_SPEC.transition;
+  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps, transition };
 };
 
 /** 从数据库行还原规格，重试/恢复时沿用原参数 */
@@ -44,7 +47,8 @@ const specFromRow = (row) => {
   const bitrate = BITRATE_OPTIONS.includes(Number(row?.bitrate_kbps))
     ? Number(row.bitrate_kbps)
     : DEFAULT_SPEC.bitrate_kbps;
-  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps };
+  const transition = TRANSITIONS.includes(row?.transition) ? row.transition : DEFAULT_SPEC.transition;
+  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps, transition };
 };
 
 const specDims = (spec) => {
