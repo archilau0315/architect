@@ -1,0 +1,113 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Maximize2, Minimize2, X, Play } from 'lucide-react';
+import type { VideoTask } from '../../services/videoTaskApi.ts';
+
+interface FloatingPlayerProps {
+  task: VideoTask;
+  onClose: () => void;
+  /** 由外层根据右侧面板开合决定避让位置 */
+  className?: string;
+}
+
+/** 画布浮动播放器：小窗可拖动，点击放大进入剧场模式，Esc 退出 */
+export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, className = '' }) => {
+  const [expanded, setExpanded] = useState(false);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [expanded]);
+
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const maxX = window.innerWidth - 300;
+      const maxY = window.innerHeight - 220;
+      const nextX = Math.min(Math.max(drag.originX + (e.clientX - drag.startX), -maxX), 24);
+      const nextY = Math.min(Math.max(drag.originY + (e.clientY - drag.startY), -maxY), 24);
+      setOffset({ x: nextX, y: nextY });
+    };
+    const up = () => { dragRef.current = null; };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+  }, []);
+
+  const title = task.prompt?.slice(0, 40) || '生成结果 / Result';
+
+  return (
+    <>
+      {!expanded && (
+        <div
+          className={`vw-panel absolute z-[34] w-[280px] rounded-2xl overflow-hidden ${className}`}
+          style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+        >
+          <div
+            className="flex items-center gap-1.5 px-2 py-1.5 cursor-move select-none border-b border-[var(--vw-border)]"
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button')) return;
+              dragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                originX: offset.x,
+                originY: offset.y
+              };
+            }}
+          >
+            <Play size={10} className="text-blue-300 shrink-0" />
+            <span className="text-[10px] text-white/60 truncate flex-1">{title}</span>
+            <button type="button" onClick={() => setExpanded(true)} className="vw-icon-btn !w-6 !h-6" title="剧场模式">
+              <Maximize2 size={11} />
+            </button>
+            <button type="button" onClick={onClose} className="vw-icon-btn !w-6 !h-6" title="关闭">
+              <X size={11} />
+            </button>
+          </div>
+          <video
+            src={task.resultUrl || undefined}
+            controls
+            playsInline
+            className="block w-full aspect-video bg-black"
+          />
+        </div>
+      )}
+
+      {expanded && (
+        <div className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
+            <span className="text-[11px] text-white/60 truncate">{title}</span>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => setExpanded(false)} className="vw-icon-btn" title="返回小窗">
+                <Minimize2 size={14} />
+              </button>
+              <button type="button" onClick={onClose} className="vw-icon-btn" title="关闭">
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 flex items-center justify-center p-4 min-h-0">
+            <video
+              src={task.resultUrl || undefined}
+              controls
+              autoPlay
+              playsInline
+              className="max-w-full max-h-full rounded-xl bg-black"
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default FloatingPlayer;

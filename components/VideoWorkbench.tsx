@@ -7,10 +7,12 @@ import type { SceneDraft } from './ProjectScenePanel.tsx';
 import AssetPanel from './AssetPanel.tsx';
 import SceneInspector from './video/SceneInspector.tsx';
 import VideoTaskList from './VideoTaskList.tsx';
+import FloatingPlayer from './video/FloatingPlayer.tsx';
 import StoryboardCanvas from './video/canvas/StoryboardCanvas.tsx';
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
+import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -56,6 +58,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [panels, setPanels] = useState<PanelPrefs>(readPanelPrefs);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
   const [restoreRequest, setRestoreRequest] = useState<{ task: VideoTask; nonce: number } | null>(null);
+  const [playerTask, setPlayerTask] = useState<VideoTask | null>(null);
+  const closedPlayerRef = useRef<string | null>(null);
   const draftRef = useRef<SceneDraft | null>(null);
 
   useEffect(() => {
@@ -124,6 +128,32 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     setRestoreRequest({ task, nonce: Date.now() });
     setCenterView('generate');
   }, []);
+
+  // 画布视图：选中已关联且生成成功的分镜时，自动弹出浮动播放器
+  useEffect(() => {
+    if (centerView !== 'canvas') return;
+    const taskId = selectedScene?.taskId;
+    if (!taskId || taskId === closedPlayerRef.current) {
+      setPlayerTask(null);
+      return;
+    }
+    const controller = new AbortController();
+    getVideoTask(taskId, controller.signal)
+      .then((task) => {
+        if (controller.signal.aborted || !task) return;
+        if (!isSucceededStatus(task.status) || !task.resultUrl) return;
+        setPlayerTask(task);
+      })
+      .catch(() => {
+        /* 静默失败，不打扰画布操作 */
+      });
+    return () => controller.abort();
+  }, [centerView, selectedScene?.taskId]);
+
+  const handleClosePlayer = useCallback(() => {
+    closedPlayerRef.current = playerTask?.taskId || null;
+    setPlayerTask(null);
+  }, [playerTask]);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -293,6 +323,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
               <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
               任务坞 / Tasks
             </button>
+
+            {playerTask && (
+              <FloatingPlayer
+                task={playerTask}
+                onClose={handleClosePlayer}
+                className={`bottom-3 ${panels.right ? 'right-3 lg:right-[316px]' : 'right-3'}`}
+              />
+            )}
           </>
         )}
 
