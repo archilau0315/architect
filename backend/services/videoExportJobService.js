@@ -32,6 +32,8 @@ const MAX_SEGMENTS = 20;
 const MAX_SEGMENT_BYTES = 300 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 800 * 1024 * 1024;
 const MAX_ACTIVE = 2;
+/** 同一用户同时排队/处理中的任务上限（批量导出单次最多 5 个项目） */
+const MAX_ACTIVE_PER_OWNER = 5;
 const MAX_RETRY = 2;
 // 与无水印下载权限保持一致：pro / plus / admin / dev
 const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
@@ -713,12 +715,21 @@ const pump = () => {
   }
 };
 
-const findActiveByOwner = async (ownerKey) => {
+const countActiveByOwner = async (ownerKey) => {
   const [rows] = await db.query(
-    "SELECT job_id FROM `kbit_video_export_jobs` WHERE owner_key = ? AND status IN ('queued','processing') LIMIT 1",
+    "SELECT COUNT(*) AS total FROM `kbit_video_export_jobs` WHERE owner_key = ? AND status IN ('queued','processing')",
     [ownerKey]
   );
-  return rows.length > 0;
+  return Number(rows[0]?.total || 0);
+};
+
+/** 同归属排队上限校验：超出则拒绝，避免单个用户占满队列 */
+const assertOwnerQueueRoom = async (ownerKey) => {
+  if (await countActiveByOwner(ownerKey) >= MAX_ACTIVE_PER_OWNER) {
+    const err = new Error(`排队任务过多（最多 ${MAX_ACTIVE_PER_OWNER} 个），请等待完成 / Too many queued exports (max ${MAX_ACTIVE_PER_OWNER})`);
+    err.status = 429;
+    throw err;
+  }
 };
 
 /** 片头片尾时长上限（毫秒） */
@@ -740,7 +751,7 @@ const assertEdgeDuration = async (edge, label) => {
   }
 };
 
-/** 创建任务：同归属同时只允许 1 个进行中，其余排队；按会员等级校验当日配额与规格 */
+/** 创建任务：同归属允许排队（最多 5 个），全局并发由 MAX_ACTIVE 控制；按会员等级校验当日配额与规格 */
 const createJob = async ({
   urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC,
   bgm = null, subtitle = null, cover = null, intro = null, outro = null
@@ -748,11 +759,7 @@ const createJob = async ({
   ensureDisk();
   await assertEdgeDuration(intro, '片头');
   await assertEdgeDuration(outro, '片尾');
-  if (await findActiveByOwner(ownerKey)) {
-    const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
-    err.status = 429;
-    throw err;
-  }
+  await assertOwnerQueueRoom(ownerKey);
   const quota = await getQuota(ownerKey, tier);
   if (quota.remaining <= 0) {
     const err = new Error(`今日导出次数已用完（${quota.limit} 次），明日重置 / Daily export limit reached`);
@@ -864,11 +871,7 @@ const retryJob = async (jobId, ownerKey) => {
     err.status = 409;
     throw err;
   }
-  if (await findActiveByOwner(ownerKey)) {
-    const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
-    err.status = 429;
-    throw err;
-  }
+  await assertOwnerQueueRoom(ownerKey);
   let urls = [];
   try { urls = JSON.parse(row.urls_json || '[]'); } catch { urls = []; }
   if (!Array.isArray(urls) || urls.length < MIN_SEGMENTS) {
