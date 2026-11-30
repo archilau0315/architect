@@ -3,8 +3,14 @@ const db = require('./db');
 
 async function createAdmin() {
   const username = 'admin';
-  const password = '100422lyf';
+  // 不再内置默认密码：通过 ADMIN_PASSWORD 环境变量或命令行参数传入
+  const password = process.env.ADMIN_PASSWORD || process.argv[2];
   const role = 'super';
+
+  if (!password || password.length < 12) {
+    console.error('请提供至少 12 位的管理员密码：ADMIN_PASSWORD=xxx node create-admin.js');
+    process.exit(1);
+  }
 
   console.log(`正在创建管理员账号...`);
   console.log(`用户名: ${username}`);

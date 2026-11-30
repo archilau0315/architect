@@ -916,3 +916,13 @@
   - JWT_SECRET 与本地开发环境相同。
   - 前端 assets 未配置长期缓存头（文件名已带哈希）。
 - 备注：管理员密码、数据库备份、密钥轮换需确认后执行；API 证书后续由宝塔每日 17:07 自动续签。
+
+## 2026-11-30 23:50｜管理员密码、JWT 密钥与数据库备份整改
+
+- 模块：服务器 `admins` 表、服务器 `.env`、`/www/server/backup/kbitai_db_backup.sh`、`backend/create-admin.js`、`DOCS/DEPLOY.md`
+- 变更：
+  - admin 账号密码轮换为随机强密码，已验证新密码可登录、旧默认密码失效（密码不入库、不写入日志）。
+  - 线上 JWT_SECRET 轮换为 64 位随机值，与本地开发环境不同；PM2 已重启，health 200。注意：旧登录态全部失效，需重新登录。
+  - 新增数据库备份脚本：每日 03:30 `mysqldump --single-transaction` 全库 gzip 备份至 `/www/backup/database/mysql/kbitai0302/`，保留 7 天；已手动执行一次，产出约 6.5MB。
+  - `create-admin.js` 移除硬编码默认密码，改为 `ADMIN_PASSWORD` 环境变量或命令行参数，且要求至少 12 位。
+- 备注：上线检查清单仅剩「前端 assets 长期缓存头」一项部分通过（文件名已带哈希，影响较小）。
