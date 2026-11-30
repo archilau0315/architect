@@ -472,7 +472,7 @@ const PasswordReset: React.FC<PasswordResetProps> = ({ onBack }) => {
         </div>
 
         <p className="text-center text-slate-600 text-xs mt-6">
-          本应用仅限邀请注册、内部试用，不向公众提供服务
+          注册即可免费试用魔法学校模型，充值后升级为正式用户
         </p>
       </div>
     </div>

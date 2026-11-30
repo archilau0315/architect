@@ -4,6 +4,7 @@ import Layout from './components/Layout.tsx';
 import ConversationView from './components/ConversationView.tsx';
 import VideoWorkbench from './components/VideoWorkbench.tsx';
 import SettingsPanel from './components/SettingsPanel.tsx';
+import MagicSchool from './components/MagicSchool.tsx';
 import InviteVerify from './components/InviteVerify.tsx';
 import { VersionRecord, UserPreferences, CustomModel, CreativeDomain, UserTier, ConversationMode, AppTab } from './types.ts';
 import { GeminiService, DEFAULT_SYSTEM_PRESETS, getProxiedUrl } from './services/geminiService.ts';
@@ -80,6 +81,7 @@ const App: React.FC = () => {
   const [versionHistory, setVersionHistory] = useState<VersionRecord[]>([]);
   const [currentInstructions, setCurrentInstructions] = useState(DEFAULT_SYSTEM_PRESETS);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMagicSchoolOpen, setIsMagicSchoolOpen] = useState(false);
   
   const [preferences, setPreferences] = useState<UserPreferences>({
     promptFontSize: 18,
@@ -784,6 +786,7 @@ const App: React.FC = () => {
       onToggleDeveloper={handleToggleDeveloper}
       onToggleSystemVisible={() => setIsSystemVisible(!isSystemVisible)}
       onOpenSettings={() => setIsSettingsOpen(true)}
+      onOpenMagicSchool={() => setIsMagicSchoolOpen(true)}
       currentModelName={dynamicModelName}
       modelStatus={modelStatus}
       dailyUsage={dailyUsed}
@@ -890,6 +893,12 @@ const App: React.FC = () => {
         onToggleTokenMonitor={handleToggleTokenMonitor}
         usePromptEnhance={usePromptEnhance}
         onTogglePromptEnhance={handleTogglePromptEnhance}
+      />
+
+      <MagicSchool
+        isOpen={isMagicSchoolOpen}
+        onClose={() => setIsMagicSchoolOpen(false)}
+        language={preferences.language}
       />
     </Layout>
     {toast && (

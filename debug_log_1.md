@@ -1,5 +1,17 @@
 # 调试日志
 
+## 2026-11-30｜取消内测门槛，开放直接注册与魔法学校入口
+
+- 模块：`backend/controllers/authController.js`、`backend/server.js`、`backend/routes/invite.js`、`components/InviteVerify.tsx`、`components/MagicSchool.tsx`、`components/Layout.tsx`、`App.tsx`、`components/SettingsPanel.tsx`、`components/PasswordReset.tsx`、主站 `index.html`、`index01.html`、`aitools/index.html`
+- 变更：
+  - 新增 `POST /api/auth/register`：无需邀请码，权益与内测注册一致（beta 等级、每日 200 积分、赠送 1000 积分、10 天有效期）。
+  - 注册页改为首屏直接注册；促销链接 `?invite=CODE` / `?code=CODE` 仍走邀请码注册；登录页保留。
+  - 修复邀请码注册响应的未定义变量报错，去掉与赠送积分重复的充值调用，积分日志类型改为 `bonus`。
+  - 侧栏新增“魔法学校”入口与图片试用面板：读取 `/api/agnes/status`，调用 `/api/agnes/images/generations`，支持模型、尺寸、数量与额度展示，中英双语。
+  - 主站三处“内测中/Beta”改为“已上线/Live”，CTA 链接统一到 `/aitools/architect/`。
+- 验证：`npm run build` 通过（1826 模块，7.51s）。
+- 备注：线上需在服务器 `.env` 设置 `AGNES_ENABLED=true` 并重启 `kbitai-api`，魔法学校入口才可生成；未部署。
+
 ## 2026-11-30｜Agnes 学习试用通道（图片）
 
 - 模块：`backend/services/agnesService.js`、`backend/services/trialQuotaService.js`、`backend/routes/agnes.js`、`backend/server.js`、`database/agnes_trial.sql`

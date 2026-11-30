@@ -169,6 +169,9 @@ app.use('/api/agnes', agnesRoutes);
 // 用户登录
 app.post('/api/auth/login', validateLoginRequest, authController.login);
 
+// 用户注册（无需邀请码）
+app.post('/api/auth/register', authController.register);
+
 // 请求密码重置
 app.post('/api/auth/forgot-password', authController.forgotPassword);
 

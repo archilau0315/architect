@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
-const ph8TokenService = require('../services/ph8TokenService');
 // [安全修复] 导入管理员认证中间件
 const { verifyAdminToken } = require('../middleware/adminAuth');
 
@@ -121,7 +120,6 @@ router.post('/register', async (req, res) => {
     const isBeta = userTier === 'beta';
     const initialTotalEarned = isBeta ? (inviteCode.points_bonus || 1000) : 0;
     const initialDailyQuota = 200;
-    const tierExpiresAt = isBeta ? `DATE_ADD(NOW(), INTERVAL 10 DAY)` : NULL;
 
     await db.query(
       `INSERT INTO kbit_users (email, password_hash, nickname, user_tier, total_earned, total_points, daily_quota, daily_used, daily_reset_at, tier_expires_at, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, CURDATE(), ${isBeta ? 'DATE_ADD(NOW(), INTERVAL 10 DAY)' : 'NULL'}, 1, NOW(), NOW())`,
@@ -145,22 +143,12 @@ router.post('/register', async (req, res) => {
       await db.query('UPDATE invite_codes SET status = ? WHERE code = ?', ['used', code]);
     }
     
-    // 只有 beta 用户需要记录邀请奖励日志和充值 PH8 余额
+    // 只有 beta 用户需要记录邀请奖励日志（积分已在创建用户时写入）
     if (isBeta) {
-      // 记录积分日志
       await db.query(
         'INSERT INTO point_logs (user_id, amount, type, description) VALUES (?, ?, ?, ?)',
-        [userId, inviteCode.points_bonus, 'invite', '邀请码注册赠送']
+        [userId, inviteCode.points_bonus, 'bonus', '邀请码注册赠送']
       );
-      
-      // 同时充值 PH8 余额（邀请码赠送的积分也作为 PH8 余额）
-      try {
-        await ph8TokenService.rechargeBalance(userId, inviteCode.points_bonus);
-        console.log(`[Invite] 用户 ${userId}(${email}) PH8 余额充值成功: ${inviteCode.points_bonus} 积分`);
-      } catch (err) {
-        console.error('[Invite] PH8 余额充值失败:', err);
-        // 不影响注册流程，只记录错误
-      }
     }
     
     res.json({ 
@@ -169,8 +157,9 @@ router.post('/register', async (req, res) => {
       user: {
         userId,
         email,
+        nickname: nickname || email.split('@')[0],
         tier: userTier,
-        totalPoints: initialDailyPoints + initialPurchasedPoints + initialBonusPoints
+        totalPoints: initialTotalEarned
       }
     });
   } catch (err) {

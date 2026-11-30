@@ -23,6 +23,7 @@ interface LayoutProps {
   onToggleSystemVisible: () => void;
   isSystemVisible?: boolean;
   onOpenSettings: () => void;
+  onOpenMagicSchool?: () => void;
   currentModelName: string;
   modelStatus: 'connected' | 'assigning' | 'error';
   dailyUsage?: number;
@@ -185,7 +186,7 @@ const TreeNode: React.FC<{
 const Layout: React.FC<LayoutProps> = ({
   children, activeTab, onTabChange, currentDomain, onDomainChange, onDomainDoubleClick,
   isDeveloper, isDeveloperMode = false, userTier = 'free',
-  onToggleDeveloper, onToggleSystemVisible, isSystemVisible = false, onOpenSettings,
+  onToggleDeveloper, onToggleSystemVisible, isSystemVisible = false, onOpenSettings, onOpenMagicSchool,
   currentModelName, modelStatus, dailyUsage = 0, balance = 0,
   activeSessionId = '', onSessionChange,
   preferences, onPreferencesChange,
@@ -425,6 +426,25 @@ const Layout: React.FC<LayoutProps> = ({
               }}>
               <Plus className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-90" strokeWidth={2} />
               {t.main.newConversation}
+            </button>
+          </div>
+        )}
+
+        {/* ── Magic School trial entry ── */}
+        {!collapsed && onOpenMagicSchool && (
+          <div className="px-3 pb-1 shrink-0">
+            <button onClick={onOpenMagicSchool}
+              className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl
+                text-[12px] font-semibold tracking-widest uppercase
+                transition-all duration-200 active:scale-[0.97]"
+              style={{
+                border: '1px solid color-mix(in srgb, #a855f7 40%, transparent)',
+                background: 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(99,102,241,0.10))',
+                color: '#c4b5fd'
+              }}
+              title={preferences?.language === 'en' ? 'Magic School · Free trial' : '魔法学校 · 学习试用'}>
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
+              {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
             </button>
           </div>
         )}
