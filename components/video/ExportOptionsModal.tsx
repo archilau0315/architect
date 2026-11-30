@@ -227,9 +227,11 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 最近导出记录 */}
         <div className="space-y-1.5 pt-1 border-t border-white/10">
           <p className="text-[10px] text-white/40">最近导出 / Recent exports</p>
-          {stats && stats.successRate !== null && (
+          {stats && (stats.successRateExcludingSource ?? stats.successRate) !== null && (
             <p className="text-[10px] text-emerald-300/70">
-              近 {stats.windowDays} 天成功率 {stats.successRate}% · 平均 {Math.max(1, Math.round(stats.avgDurationMs / 1000))}s
+              近 {stats.windowDays} 天成功率 {stats.successRateExcludingSource ?? stats.successRate}% · 平均{' '}
+              {Math.max(1, Math.round(stats.avgDurationMs / 1000))}s
+              {stats.sourceFailed > 0 ? ` · 源文件失效 ${stats.sourceFailed} 次` : ''}
             </p>
           )}
           {loadingHistory ? (

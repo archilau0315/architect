@@ -771,3 +771,15 @@
   - 磁盘检查、失败告警、指标统计拆分为 `videoExportMonitor.js`，主服务文件 716 行。
 - 验证：成功任务 duration_ms=1387、无失败段；坏地址任务 failed_segment=2、error_stage=downloading、错误含段号；stats 返回 successRate=50、avgDurationMs=1387、topErrors 正确；usage used=1（失败不计额度）；前端首页与新资源均 200。
 - 备注：监控指标以 JSON 接口输出，可直接被外部监控抓取；测试任务、测试片段与导出文件已清理。
+
+## 2026-11-30｜P1-5 补充：接入现有监控与有效成功率
+
+- 模块：`backend/services/videoExportMonitor.js`、`backend/services/videoExportJobService.js`、`backend/services/monitoringService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`
+- 变更：
+  - 导出结果接入现有监控中间件：任务结束写入 `monitoring_logs`（endpoint=`video-merge:export:分辨率`，含耗时、成功标记、错误信息），并累计导出指标。
+  - 新增失败分类 `error_type`：`source` 源文件失效（404/超时/非法地址等）与 `system` 系统故障（FFmpeg/存储等）。
+  - 指标新增 `successRateExcludingSource`、`sourceFailed`、`systemFailed`，目标口径排除源文件失效。
+  - 告警：连续系统失败 3 次/30 分钟保持邮件；新增成功率低于 95%（近 20 个有效样本）邮件告警，6 小时去重；源文件失效不触发运维告警。
+  - 导出弹窗成功率改用有效成功率口径，并显示源文件失效次数。
+- 验证：成功任务 error_type 为空；404 任务为 source、坏视频为 system；stats 返回 successRate=33.3、successRateExcludingSource=50、sourceFailed=1、systemFailed=1；`monitoring_logs` 新增 3 条导出记录；线上前端资源与接口均正常。
+- 备注：测试任务、监控记录、测试片段与导出文件已清理。

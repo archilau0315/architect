@@ -26,6 +26,8 @@ export interface MergeJob {
   /** 已完成段数 */
   done: number;
   error?: string | null;
+  /** 失败类型：source 源文件失效 / system 系统故障 */
+  errorType?: 'source' | 'system' | null;
   downloadUrl?: string | null;
   /** 导出规格（P1） */
   watermark?: boolean;
@@ -66,6 +68,10 @@ export interface ExportStats {
   cancelled: number;
   /** 成功率（百分比，暂无样本时 null） */
   successRate: number | null;
+  /** 排除源文件失效后的成功率（目标口径） */
+  successRateExcludingSource: number | null;
+  sourceFailed: number;
+  systemFailed: number;
   avgDurationMs: number;
   p95DurationMs: number;
   avgFileSize: number;

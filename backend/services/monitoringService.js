@@ -14,6 +14,15 @@ class MonitoringService {
       uptime: 0
     };
     this.startTime = Date.now();
+    // 导出任务指标：done 成功、failed 系统失败、sourceFailed 源文件失效
+    this.exportMetrics = {
+      total: 0,
+      done: 0,
+      failed: 0,
+      sourceFailed: 0,
+      totalDuration: 0,
+      averageDuration: 0
+    };
   }
 
   // 记录API调用
@@ -60,9 +69,39 @@ class MonitoringService {
     return this.metrics;
   }
 
+  // 记录导出任务结果：写入 monitoring_logs，并累计导出指标
+  async recordExportJob({ durationMs = 0, success = true, errorType = null, resolution = '', error = '' } = {}) {
+    const metrics = this.exportMetrics;
+    metrics.total++;
+    metrics.totalDuration += durationMs;
+    metrics.averageDuration = Math.round(metrics.totalDuration / metrics.total);
+    if (success) metrics.done++;
+    else if (errorType === 'source') metrics.sourceFailed++;
+    else metrics.failed++;
+
+    try {
+      await db.query(
+        'INSERT INTO monitoring_logs (type, endpoint, method, status_code, duration_ms, user_id, error_message, success, timestamp) VALUES (?,?,?,?,?,?,?,?,?)',
+        [
+          'api',
+          `video-merge:export${resolution ? `:${resolution}` : ''}`,
+          'JOB',
+          success ? 200 : 500,
+          durationMs,
+          'system',
+          success ? null : String(error || '').slice(0, 500),
+          success ? 1 : 0,
+          new Date()
+        ]
+      );
+    } catch (error) {
+      console.error('Failed to record export monitoring:', error.message);
+    }
+  }
+
   // 获取当前监控数据
   getMetrics() {
-    return this.metrics;
+    return { ...this.metrics, export: { ...this.exportMetrics } };
   }
 
   // 重置监控数据
@@ -75,6 +114,14 @@ class MonitoringService {
       memoryUsage: 0,
       cpuUsage: 0,
       uptime: 0
+    };
+    this.exportMetrics = {
+      total: 0,
+      done: 0,
+      failed: 0,
+      sourceFailed: 0,
+      totalDuration: 0,
+      averageDuration: 0
     };
   }
 }

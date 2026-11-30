@@ -16,7 +16,8 @@ const {
   ensureDisk,
   diskStatus,
   startDiskMonitor,
-  checkFailureBurst,
+  classifyError,
+  recordOutcome,
   getStats,
   setRuntimeMetrics
 } = require('./videoExportMonitor');
@@ -313,6 +314,7 @@ const jobPayload = (row) => ({
   total: Number(row.total_segments) || 0,
   done: Number(row.done_segments) || 0,
   error: row.error || null,
+  errorType: row.error_type || null,
   watermark: Boolean(row.watermark),
   resolution: row.resolution || DEFAULT_SPEC.resolution,
   aspect: row.aspect || DEFAULT_SPEC.aspect,
@@ -443,17 +445,20 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
     }
 
     const stat = fs.statSync(output);
+    const duration = Date.now() - startedAt;
     await updateJob(jobId, {
       status: 'done',
       stage: 'done',
       progress: 100,
       file_path: output,
       file_size: stat.size,
-      duration_ms: Date.now() - startedAt,
+      duration_ms: duration,
       failed_segment: null,
       error_stage: null,
+      error_type: null,
       error: null
     });
+    await recordOutcome({ jobId, status: 'done', durationMs: duration, resolution: spec.resolution });
   } catch (err) {
     console.error('[videoExportJob]', jobId, err.message);
     const duration = Date.now() - startedAt;
@@ -464,15 +469,24 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
       const segInfo = currentSegment > 0 && totalSegments > 0
         ? `第 ${currentSegment}/${totalSegments} 段：`
         : '';
+      const errorMessage = `${segInfo}${String(err.message || err)}`.slice(0, 500);
+      const errorType = classifyError(errorMessage);
       await updateJob(jobId, {
         status: 'failed',
         stage: 'failed',
-        error: `${segInfo}${String(err.message || err)}`.slice(0, 500),
+        error: errorMessage,
+        error_type: errorType,
         failed_segment: currentSegment || null,
         error_stage: currentStage,
         duration_ms: duration
       });
-      await checkFailureBurst();
+      await recordOutcome({
+        jobId,
+        status: 'failed',
+        durationMs: duration,
+        error: errorMessage,
+        resolution: spec.resolution
+      });
     }
   }
 };

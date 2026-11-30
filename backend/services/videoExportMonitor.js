@@ -99,12 +99,16 @@ const startDiskMonitor = () => {
 
 const lastFailureAlert = { at: 0 };
 
-/** 连续失败告警：30 分钟内失败 ≥3 次时邮件通知（1 小时内不重复） */
+/** 源文件失效类错误（不计入系统成功率，也不触发运维告警） */
+const SOURCE_ERROR_RE = /下载失败|Download failed|下载超时|Download timeout|重定向|Invalid redirect|视频地址不合法|Invalid video URL|超过大小限制|Clip too large|HTTP 4\d\d|HTTP 5\d\d/;
+const classifyError = (message = '') => (SOURCE_ERROR_RE.test(String(message)) ? 'source' : 'system');
+
+/** 连续失败告警：30 分钟内系统失败 ≥3 次时邮件通知（1 小时内不重复） */
 const checkFailureBurst = async () => {
   if (Date.now() - lastFailureAlert.at < 3600 * 1000) return;
   try {
     const [rows] = await db.query(
-      "SELECT error FROM `kbit_video_export_jobs` WHERE status = 'failed' AND updated_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE) ORDER BY updated_at DESC LIMIT 5"
+      "SELECT error FROM `kbit_video_export_jobs` WHERE status = 'failed' AND (error_type IS NULL OR error_type <> 'source') AND updated_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE) ORDER BY updated_at DESC LIMIT 5"
     );
     if (rows.length < 3) return;
     lastFailureAlert.at = Date.now();
@@ -126,16 +130,61 @@ const checkFailureBurst = async () => {
   }
 };
 
+const lastRateAlert = { at: 0 };
+
+/** 成功率下跌告警：近 20 个有效结果（排除源文件失效）成功率 <95% 时邮件（6 小时去重） */
+const checkSuccessRateDrop = async () => {
+  if (Date.now() - lastRateAlert.at < 6 * 3600 * 1000) return;
+  try {
+    const [rows] = await db.query(
+      "SELECT status FROM `kbit_video_export_jobs` WHERE status IN ('done','failed') AND (error_type IS NULL OR error_type <> 'source') AND updated_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR) ORDER BY updated_at DESC LIMIT 20"
+    );
+    if (rows.length < 20) return;
+    const done = rows.filter((row) => row.status === 'done').length;
+    const rate = Number(((done / rows.length) * 100).toFixed(1));
+    if (rate >= 95) return;
+    lastRateAlert.at = Date.now();
+    const { queueLength, activeCount } = runtimeMetrics();
+    console.error(`[videoExportMonitor] 成功率下跌：近 ${rows.length} 个任务成功率 ${rate}%`);
+    const to = process.env.ALERT_EMAIL || process.env.SMTP_FROM || '';
+    if (!to) return;
+    const mail = require('./mailService');
+    await mail.sendEmail(
+      to,
+      '[KBITAI] 导出成功率下跌',
+      `<p>近 ${rows.length} 个有效导出任务成功率 ${rate}%（目标 ≥95%，不含源文件失效）。</p>`
+        + `<p>队列长度：${queueLength}，处理中：${activeCount}</p>`
+    );
+  } catch (err) {
+    console.warn('[videoExportMonitor] 成功率告警发送失败:', err.message);
+  }
+};
+
+/** 任务结束后统一上报：写入现有监控表，并按需触发告警 */
+const recordOutcome = async ({ jobId, status, durationMs = 0, error = '', resolution = '' }) => {
+  const errorType = status === 'failed' ? classifyError(error) : null;
+  try {
+    const monitoring = require('./monitoringService');
+    await monitoring.recordExportJob({ durationMs, success: status === 'done', errorType, resolution, error });
+  } catch (err) {
+    console.warn('[videoExportMonitor] 导出监控上报失败:', err.message);
+  }
+  if (status === 'failed' && errorType !== 'source') await checkFailureBurst();
+  if (status === 'done' || (status === 'failed' && errorType !== 'source')) await checkSuccessRateDrop();
+};
+
 /** 近 N 天导出指标：成功率、平均/P95 耗时、失败原因 Top、队列与磁盘水位 */
 const getStats = async (days = 7) => {
   const safeDays = Math.min(Math.max(Number(days) || 7, 1), 30);
   const [rows] = await db.query(
-    'SELECT status, duration_ms, error, file_size FROM `kbit_video_export_jobs` WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)',
+    'SELECT status, duration_ms, error, error_type, file_size FROM `kbit_video_export_jobs` WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)',
     [safeDays]
   );
   const done = rows.filter((row) => row.status === 'done');
   const failed = rows.filter((row) => row.status === 'failed');
   const cancelled = rows.filter((row) => row.status === 'cancelled');
+  const sourceFailed = failed.filter((row) => row.error_type === 'source').length;
+  const systemFailed = failed.length - sourceFailed;
   const durations = done
     .map((row) => Number(row.duration_ms) || 0)
     .filter((n) => n > 0)
@@ -161,13 +210,18 @@ const getStats = async (days = 7) => {
 
   const { queueLength, activeCount } = runtimeMetrics();
   const settled = done.length + failed.length;
+  const validSettled = done.length + systemFailed;
   return {
     windowDays: safeDays,
     total: rows.length,
     done: done.length,
     failed: failed.length,
     cancelled: cancelled.length,
+    sourceFailed,
+    systemFailed,
     successRate: settled > 0 ? Number(((done.length / settled) * 100).toFixed(1)) : null,
+    // 目标口径：排除源文件失效后的成功率
+    successRateExcludingSource: validSettled > 0 ? Number(((done.length / validSettled) * 100).toFixed(1)) : null,
     avgDurationMs: avg,
     p95DurationMs: p95,
     avgFileSize: done.length
@@ -186,6 +240,8 @@ module.exports = {
   ensureDisk,
   diskStatus,
   startDiskMonitor,
+  classifyError,
+  recordOutcome,
   checkFailureBurst,
   getStats,
   setRuntimeMetrics
