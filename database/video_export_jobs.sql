@@ -84,6 +84,21 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'transition');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 字幕（P1-2）：上传的 SRT 文件路径与显示名
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `subtitle_path` VARCHAR(512) DEFAULT NULL COMMENT ''字幕文件路径''',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'subtitle_path');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `subtitle_name` VARCHAR(128) DEFAULT NULL COMMENT ''字幕显示名''',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'subtitle_name');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 监控与告警（P1-5）：任务耗时、失败段号、失败阶段
 SET @ddl = (SELECT IF(COUNT(*) = 0,
   'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `duration_ms` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT ''本次执行耗时毫秒'' AFTER `fps`',

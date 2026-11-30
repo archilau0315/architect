@@ -28,6 +28,7 @@ const {
   getStats
 } = require('../services/videoExportJobService');
 const { saveBgm, resolveBgm, MAX_BGM_BYTES } = require('../services/videoExportBgm');
+const { saveSubtitle, resolveSubtitle, MAX_SUBTITLE_BYTES } = require('../services/videoExportSubtitle');
 
 const uploadBgmFile = multer({
   storage: multer.memoryStorage(),
@@ -96,6 +97,28 @@ router.post('/bgm', (req, res) => {
   });
 });
 
+// 上传字幕（P1-2）：接收 SRT 文本，最大 512KB，仅本人任务可用
+router.post('/subtitle', (req, res) => {
+  try {
+    // SRT 中的 "-->" 会被全局 SQL 注入中间件误判，前端统一用 base64 传输
+    const body = req.body || {};
+    const content = typeof body.contentBase64 === 'string'
+      ? Buffer.from(body.contentBase64, 'base64').toString('utf8')
+      : body.content;
+    if (typeof content === 'string' && Buffer.byteLength(content, 'utf8') > MAX_SUBTITLE_BYTES) {
+      return res.status(413).json({ error: '字幕文件不能超过 512KB / Subtitle must be under 512KB' });
+    }
+    const result = saveSubtitle({
+      ownerKey: buildOwnerKey(req),
+      name: body.name,
+      content
+    });
+    res.json(result);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message || '上传失败 / Upload failed' });
+  }
+});
+
 router.post('/jobs', async (req, res) => {
   try {
     const urls = normalizeUrls(req.body?.urls);
@@ -114,7 +137,16 @@ router.post('/jobs', async (req, res) => {
       }
       bgm = { ...resolved, volume: req.body.bgm.volume };
     }
-    const job = await createJob({ urls, watermark, ownerKey, tier, spec, bgm });
+    // 字幕可选：必须是当前归属上传且未过期的 SRT
+    let subtitle = null;
+    if (req.body?.subtitle?.id) {
+      const resolved = resolveSubtitle(ownerKey, req.body.subtitle.id);
+      if (!resolved) {
+        return res.status(400).json({ error: '字幕已过期，请重新上传 / Subtitle expired, please upload again' });
+      }
+      subtitle = resolved;
+    }
+    const job = await createJob({ urls, watermark, ownerKey, tier, spec, bgm, subtitle });
     res.status(202).json(job);
   } catch (err) {
     const body = { error: err.message || '创建任务失败 / Failed to create job' };

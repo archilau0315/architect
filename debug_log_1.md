@@ -806,3 +806,16 @@
   - 导出弹窗新增「转场」三选一，默认无转场；不改变主画布布局。
 - 验证：线上创建 2×2 秒片段 + fade 转场 → done，成片时长 3.54 秒（4s - 0.5s 转场），ffprobe 含 video/audio，DB `transition=fade`；前端 `assets/index-Cnl2GUGm.js` 与页面均 200；PM2 online。
 - 备注：测试任务、片段、导出目录已清理；远端 assets 仅保留本次构建文件。
+
+## 2026-11-30｜P1-2 SRT 字幕烧录上线
+
+- 模块：`backend/services/videoExportSubtitle.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`、`components/VideoWorkbench.tsx`
+- 变更：
+  - 新增 `POST /api/video-merge/subtitle`：接收 SRT（≤512KB、24 小时有效），按归属隔离保存；因 SRT 的 `-->` 会被全局 SQL 注入中间件误判，前端统一 base64 传输、后端解码。
+  - 任务表新增 `subtitle_path / subtitle_name`（幂等 ALTER）；创建、重试、重启恢复均保留字幕。
+  - 合成顺序：拼接/转场 → 烧录字幕 → 水印 → BGM；字幕用 libass，底部居中白字黑边，服务器字体 `assets/fonts/NotoSansSC-Regular.otf`（Noto Sans SC），英文/中文均可正常显示。
+  - 进度权重调整：每段 80，拼接 10，字幕/水印/BGM 各 5，避免新增阶段后进度越界。
+  - 导出弹窗新增「字幕」选择/更换/移除；不改主画布布局。
+  - 修复字幕引入的回归：水印阶段输入输出曾指向同一文件，改为独立输出 `output_wm.mp4`。
+- 验证：线上上传 SRT → 创建任务（subtitle=true）→ done；成片 4.06s、含 video/audio，截图正常；libass 日志确认 `fontselect: (Noto Sans SC, 400, 0) -> NotoSansSC-Regular`；前端 `assets/index-hJe6cxS1.js` 与页面均 200；PM2 online。
+- 备注：测试任务、字幕、片段与导出目录已清理；远端 assets 仅保留本次构建文件。

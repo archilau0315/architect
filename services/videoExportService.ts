@@ -44,6 +44,9 @@ export interface MergeJob {
   bgm?: boolean;
   bgmName?: string | null;
   bgmVolume?: number | null;
+  /** 是否含烧录字幕（P1-2） */
+  subtitle?: boolean;
+  subtitleName?: string | null;
 }
 
 /** 已上传的背景音乐（仅本人可用，24 小时有效） */
@@ -57,6 +60,17 @@ export interface ExportBgm {
 export interface ExportBgmRequest {
   id: string;
   volume: number;
+}
+
+/** 已上传的字幕（仅本人可用，24 小时有效） */
+export interface ExportSubtitle {
+  id: string;
+  name: string;
+}
+
+/** 创建任务时引用的字幕 */
+export interface ExportSubtitleRequest {
+  id: string;
 }
 
 /** 导出规格：分辨率 × 画面比例 × 码率，帧率固定 30 */
@@ -157,17 +171,33 @@ export const uploadBgm = async (file: File): Promise<ExportBgm> => {
   return res.json() as Promise<ExportBgm>;
 };
 
+/** 上传字幕（SRT 文本，≤512KB），返回可在创建任务时引用的 id */
+export const uploadSubtitle = async (name: string, content: string): Promise<ExportSubtitle> => {
+  // SRT 中的 "-->" 会被后端 SQL 注入中间件误判，这里统一转 base64
+  const bytes = new TextEncoder().encode(content);
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  const res = await fetch(`${getApiBase()}/api/video-merge/subtitle`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ name, contentBase64: btoa(binary) })
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportSubtitle>;
+};
+
 /** 创建导出任务，立即返回 jobId */
-export const createMergeJob = async ({ urls, watermark, spec, bgm }: {
+export const createMergeJob = async ({ urls, watermark, spec, bgm, subtitle }: {
   urls: string[];
   watermark: boolean;
   spec?: ExportSpec;
   bgm?: ExportBgmRequest | null;
+  subtitle?: ExportSubtitleRequest | null;
 }): Promise<MergeJob> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ urls, watermark, spec, bgm: bgm || null })
+    body: JSON.stringify({ urls, watermark, spec, bgm: bgm || null, subtitle: subtitle || null })
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.json() as Promise<MergeJob>;

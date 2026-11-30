@@ -6,7 +6,8 @@ import {
   getExportUsage,
   listExportJobs,
   saveVideoBlob,
-  uploadBgm
+  uploadBgm,
+  uploadSubtitle
 } from '../../services/videoExportService';
 import type {
   ExportAspect,
@@ -15,6 +16,8 @@ import type {
   ExportResolution,
   ExportSpec,
   ExportStats,
+  ExportSubtitle,
+  ExportSubtitleRequest,
   ExportTransition,
   ExportUsage,
   MergeJob
@@ -29,8 +32,13 @@ interface ExportOptionsModalProps {
   clipCount: number;
   /** 是否拥有无水印 + 1080P 权限 */
   canNoWatermark: boolean;
-  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm 为背景音乐（可选） */
-  onConfirm: (options: { watermark: boolean; spec: ExportSpec; bgm: ExportBgmRequest | null }) => void;
+  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm/subtitle 为可选的音乐与字幕 */
+  onConfirm: (options: {
+    watermark: boolean;
+    spec: ExportSpec;
+    bgm: ExportBgmRequest | null;
+    subtitle: ExportSubtitleRequest | null;
+  }) => void;
   onCancel: () => void;
   /** 重试历史任务（由父组件接管轮询） */
   onRetry: (jobId: string) => void;
@@ -92,6 +100,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const [bgmVolume, setBgmVolume] = useState(30);
   const [bgmUploading, setBgmUploading] = useState(false);
   const [bgmHint, setBgmHint] = useState<string | null>(null);
+  const [subtitle, setSubtitle] = useState<ExportSubtitle | null>(null);
+  const [subtitleUploading, setSubtitleUploading] = useState(false);
+  const [subtitleHint, setSubtitleHint] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -126,6 +137,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
   const can1080p = canNoWatermark;
   const bgmPayload: ExportBgmRequest | null = bgm ? { id: bgm.id, volume: bgmVolume } : null;
+  const subtitlePayload: ExportSubtitleRequest | null = subtitle ? { id: subtitle.id } : null;
+  const uploading = bgmUploading || subtitleUploading;
 
   // 选择背景音乐：先上传拿到 id，再随任务提交；仅支持 mp3/m4a/wav
   const handlePickBgm = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -144,6 +157,31 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
       setBgmHint(error instanceof Error ? error.message : String(error));
     } finally {
       setBgmUploading(false);
+    }
+  };
+
+  // 选择字幕：读取 SRT 文本后上传，仅支持 .srt
+  const handlePickSubtitle = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/\.srt$/i.test(file.name)) {
+      setSubtitleHint('仅支持 .srt 文件 / SRT only');
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      setSubtitleHint('字幕不能超过 512KB / Subtitle must be under 512KB');
+      return;
+    }
+    setSubtitleUploading(true);
+    setSubtitleHint(null);
+    try {
+      const text = await file.text();
+      setSubtitle(await uploadSubtitle(file.name, text));
+    } catch (error) {
+      setSubtitleHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSubtitleUploading(false);
     }
   };
 
@@ -237,6 +275,49 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           </div>
         </div>
 
+        {/* 字幕（可选，SRT 烧录） */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-white/40">字幕 / Subtitles</p>
+            <span className="text-[9px] text-white/30 shrink-0">srt · ≤512KB</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label
+              className={`${optionClass(Boolean(subtitle))} cursor-pointer shrink-0 ${
+                subtitleUploading ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            >
+              {subtitleUploading ? '上传中… / Uploading' : subtitle ? '更换 / Replace' : '选择字幕 / Choose'}
+              <input
+                type="file"
+                accept=".srt"
+                className="hidden"
+                onChange={(event) => { void handlePickSubtitle(event); }}
+              />
+            </label>
+            {subtitle ? (
+              <>
+                <span className="text-[10px] text-white/60 truncate flex-1" title={subtitle.name}>{subtitle.name}</span>
+                <button
+                  type="button"
+                  onClick={() => { setSubtitle(null); setSubtitleHint(null); }}
+                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                >
+                  移除 / Remove
+                </button>
+              </>
+            ) : (
+              <span className="text-[10px] text-white/30">不添加 / None</span>
+            )}
+          </div>
+          {subtitleHint && <p className="text-[10px] text-amber-300/90 break-words">{subtitleHint}</p>}
+          {subtitle && (
+            <p className="text-[9px] leading-relaxed text-white/30">
+              底部居中白字黑边，时间轴按成片自动对齐 / Burned in bottom-center with outline.
+            </p>
+          )}
+        </div>
+
         {/* 背景音乐（可选，仅支持本人上传） */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -306,8 +387,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload })}
-              disabled={bgmUploading}
+              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+              disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
               带水印
@@ -316,8 +397,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload })}
-              disabled={bgmUploading}
+              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+              disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
               无水印
@@ -328,8 +409,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload })}
-            disabled={bgmUploading}
+            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+            disabled={uploading}
             className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >
             开始导出（含水印）
