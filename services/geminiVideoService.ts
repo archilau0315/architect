@@ -6,7 +6,7 @@ import {
 } from "./geminiCore.ts";
 import { listVideoEngines, getMultiImageRatios, resolveVideoCapability, validateVideoRequest } from "./videoCapabilities.ts";
 import { isMagicSchoolEnabled } from "./magicSchoolChannel.ts";
-import { createAgnesVideo, getAgnesVideo } from "./agnesProvider.ts";
+import { createAgnesVideo, getAgnesVideo, getApiBase } from "./agnesProvider.ts";
 
 const AGNES_POLL_MS = 2000;
 const AGNES_TIMEOUT_MS = 5 * 60 * 1000;
@@ -52,7 +52,9 @@ async function generateAgnesVideoCompat(params: {
     const remote = await getAgnesVideo(created.videoId, created.model, signal);
     if (remote.url && AGNES_OK.has(remote.status)) {
       onProgress?.(100);
-      return { url: remote.url, videoRef: created.videoId };
+      // 走同域代理：上游视频域无 CORS 头，前端 ffmpeg 取不到数据就无法加水印
+      const proxied = `${getApiBase()}/api/agnes/videos/proxy?url=${encodeURIComponent(remote.url)}`;
+      return { url: proxied, videoRef: created.videoId };
     }
     if (AGNES_FAIL.has(remote.status)) {
       const failed: any = new Error(remote.error || '视频生成失败');

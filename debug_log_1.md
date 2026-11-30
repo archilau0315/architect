@@ -1,5 +1,15 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校图片/视频强制水印
+
+- 模块：`backend/services/agnesService.js`、`backend/routes/agnes.js`、`services/geminiVideoService.ts`、`services/agnesProvider.ts`、`components/ConversationView.tsx`
+- 变更：
+  1. 试用生图在服务端用 jimp 叠加 LOGOkbitwater（右下角、宽 15%）后再返回 base64，前端无法绕过；兼容 jimp v0/v1 API。
+  2. 新增 `/api/agnes/videos/proxy` 同域视频代理（仅允许 agnes-ai.space/com），魔法学校视频 URL 改走代理，解决上游无 CORS 导致前端 ffmpeg 加水印失败的问题。
+  3. 魔法学校图片已由后端带水印，对话页跳过客户端二次叠加，避免双水印。
+- 验证：`node --check` 通过、`npm run build` 通过；服务器 jimp 合成实测 OK（127×126 Logo，输出 1.2MB PNG）；接口 401/400 正常；dist 已部署 `index-ueA4I_Cs.js`。
+- 备注：水印策略为“试用强制、付费可去”，付费通道未改动。
+
 ## 2026-11-30｜魔法学校政策样式适配明暗主题
 
 - 模块：`components/MagicSchoolPolicy.tsx`

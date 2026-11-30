@@ -7,10 +7,17 @@ import InpaintEditor from './InpaintEditor.tsx';
 import { VideoPlayer } from './VideoPlayer.tsx';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { WatermarkUtils } from '../services/watermarkService.ts';
+import { isMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
 import { videoBlobService } from '../services/videoBlobService.ts';
 import { getTranslation } from '../i18n/locales.ts';
 import type { Language } from '../i18n/locales.ts';
 import { MessageCircle, Image, Video, Download, RefreshCw, Copy, StopCircle, UserCircle, Palette, X, Lock, LockOpen } from 'lucide-react';
+
+/** 魔法学校图片已由后端强制加水印，前端不再叠加，避免双水印 */
+async function watermarkIfNeeded(url: string): Promise<string> {
+  if (isMagicSchoolEnabled()) return url;
+  try { return (await WatermarkUtils.addWatermark(url)).dataUrl; } catch { return url; }
+}
 
 
 
@@ -911,8 +918,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
         }
         const wmList1: string[] = [];
         for (const url of imgList) {
-          try { wmList1.push((await WatermarkUtils.addWatermark(url)).dataUrl); }
-          catch { wmList1.push(url); }
+          wmList1.push(await watermarkIfNeeded(url));
         }
         updateLast({ type: 'image', images: imgList, watermarkedImages: wmList1, seeds: seedList, text: undefined, rerunPayload: payload });
       }
@@ -1007,7 +1013,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
       const seedListUpscale = Array.isArray(imgResult) ? [] : (imgResult?.seeds || []);
       const wmList: string[] = [];
       for (const url of imgList) {
-        try { wmList.push((await WatermarkUtils.addWatermark(url)).dataUrl); } catch { wmList.push(url); }
+        wmList.push(await watermarkIfNeeded(url));
       }
       updateLast({ type: 'image', images: imgList, watermarkedImages: wmList, seeds: seedListUpscale, text: undefined, rerunPayload: {
         text: '[HIFI-EVOLUTION]: Enhance texture and clarity while maintaining 100% structural fidelity.',
@@ -1041,8 +1047,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
       const seedListInpaint = Array.isArray(imgResult2) ? [] : (imgResult2?.seeds || []);
       const wmList2: string[] = [];
       for (const url of imgList2) {
-        try { wmList2.push((await WatermarkUtils.addWatermark(url)).dataUrl); }
-        catch { wmList2.push(url); }
+        wmList2.push(await watermarkIfNeeded(url));
       }
       updateLast({ type: 'image', images: imgList2, watermarkedImages: wmList2, seeds: seedListInpaint, text: undefined });
     } catch (err: any) {

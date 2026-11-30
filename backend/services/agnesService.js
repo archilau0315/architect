@@ -1,4 +1,10 @@
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
+const JimpPkg = require('jimp');
+// 兼容 jimp v0（Jimp.MIME_PNG / getBufferAsync）与 v1（JimpMime / getBuffer）
+const Jimp = JimpPkg.Jimp || JimpPkg;
+const JIMP_PNG = (JimpPkg.JimpMime && JimpPkg.JimpMime.png) || Jimp.MIME_PNG || 'image/png';
 const { logger } = require('./loggerService');
 const keyPool = require('./agnesKeyPool');
 
@@ -189,6 +195,68 @@ function normalizeImages(data) {
   }));
 }
 
+/** 水印 Logo：优先环境变量，其次生产常见路径 */
+const LOGO_CANDIDATES = [
+  process.env.WATERMARK_LOGO_PATH,
+  '/www/wwwroot/kbitai.com.cn/public/LOGOkbitwater.png',
+  '/www/wwwroot/kbitai.com.cn/aitools/architect/LOGOkbitwater.png',
+  path.join(__dirname, '../../public/LOGOkbitwater.png')
+].filter(Boolean);
+
+let logoPromise = null;
+
+function loadLogo() {
+  if (!logoPromise) {
+    logoPromise = (async () => {
+      for (const file of LOGO_CANDIDATES) {
+        try {
+          if (!fs.existsSync(file)) continue;
+          return await Jimp.read(file);
+        } catch (_) {
+          // 继续尝试下一个路径
+        }
+      }
+      throw new Error('水印 Logo 未找到');
+    })();
+    logoPromise.catch(() => { logoPromise = null; });
+  }
+  return logoPromise;
+}
+
+/**
+ * 试用图片强制叠加右下角 Logo 水印（宽 15%，最小 80px）。
+ * 水印失败不阻断生成，仅记录日志。
+ */
+async function watermarkBase64(base64) {
+  const logo = await loadLogo();
+  const img = await Jimp.read(Buffer.from(base64, 'base64'));
+  const logoW = Math.max(80, Math.round(img.bitmap.width * 0.15));
+  const mark = logo.clone();
+  if (Jimp.AUTO !== undefined) mark.resize(logoW, Jimp.AUTO);
+  else mark.resize({ w: logoW });
+  const margin = Math.max(10, Math.round(img.bitmap.width * 0.03));
+  img.composite(
+    mark,
+    Math.max(0, img.bitmap.width - mark.bitmap.width - margin),
+    Math.max(0, img.bitmap.height - mark.bitmap.height - margin)
+  );
+  const buffer = typeof img.getBufferAsync === 'function'
+    ? await img.getBufferAsync(JIMP_PNG)
+    : await img.getBuffer(JIMP_PNG);
+  return buffer.toString('base64');
+}
+
+async function inlineAndWatermark(item) {
+  const inlined = await inlineImageBase64(item);
+  if (!inlined.b64_json) return inlined;
+  try {
+    return { ...inlined, b64_json: await watermarkBase64(inlined.b64_json), mime_type: 'image/png' };
+  } catch (error) {
+    logger.warn('[Agnes] 水印添加失败，返回原图', { message: error.message });
+    return inlined;
+  }
+}
+
 /**
  * 调用 Agnes 图片生成接口。
  * 多 Key 时依次尝试：429 冷却该 Key、401/403 摘除该 Key，再换下一个 Key。
@@ -231,7 +299,7 @@ async function generateImage(options = {}) {
       if (normalized.length === 0) {
         throw createError(502, 'AGNES_EMPTY_RESULT', 'Agnes 未返回图片');
       }
-      const images = await Promise.all(normalized.map(inlineImageBase64));
+      const images = await Promise.all(normalized.map(inlineAndWatermark));
 
       return {
         model,

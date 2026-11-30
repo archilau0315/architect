@@ -1,4 +1,5 @@
 const express = require('express');
+const axios = require('axios');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const agnesService = require('../services/agnesService');
@@ -290,6 +291,43 @@ router.post('/videos', requireTrialUser, async (req, res) => {
       message: error.message
     });
     fail(res, error);
+  }
+});
+
+// 视频同域代理：上游视频域不带 CORS 头，前端加水印与播放都需要同域地址
+const AGNES_MEDIA_HOST = /(^|\.)agnes-ai\.(space|com)$/i;
+
+router.get('/videos/proxy', async (req, res) => {
+  const target = typeof req.query.url === 'string' ? req.query.url : '';
+  let parsed = null;
+  try { parsed = new URL(target); } catch (_) { parsed = null; }
+
+  if (!parsed || parsed.protocol !== 'https:' || !AGNES_MEDIA_HOST.test(parsed.hostname)) {
+    return res.status(400).json({ success: false, error: 'INVALID_VIDEO_URL', message: '视频地址无效' });
+  }
+
+  try {
+    const upstream = await axios.get(target, {
+      responseType: 'stream',
+      timeout: 120000,
+      maxContentLength: Infinity,
+      maxBodyLength: Infinity
+    });
+    res.status(200);
+    res.setHeader('Content-Type', upstream.headers['content-type'] || 'video/mp4');
+    if (upstream.headers['content-length']) {
+      res.setHeader('Content-Length', upstream.headers['content-length']);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    upstream.data.pipe(res);
+    upstream.data.on('error', () => res.destroy());
+  } catch (error) {
+    logger.warn('[Agnes] 视频代理失败', { message: error.message });
+    if (!res.headersSent) {
+      res.status(502).json({ success: false, error: 'VIDEO_PROXY_FAILED', message: '视频读取失败' });
+    } else {
+      res.destroy();
+    }
   }
 });
 
