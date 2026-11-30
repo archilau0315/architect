@@ -637,6 +637,17 @@
   white-space: nowrap;
 }
 
+.vs-toast.is-info {
+  background: rgba(72, 187, 120, 0.14);
+  border-color: rgba(72, 187, 120, 0.4);
+  color: #d4f5e2;
+}
+
+.vs-ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .vs-spin {
   animation: vs-spin 0.9s linear infinite;
 }

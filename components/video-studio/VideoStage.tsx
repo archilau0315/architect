@@ -2,7 +2,7 @@
  * 主舞台（P2）：空态 / 排队 / 进度 / 播放 / 失败，一屏只有一个工作区。
  */
 import React from 'react';
-import { AlertCircle, Download, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertCircle, Download, LayoutGrid, Play, RefreshCw, Sparkles } from 'lucide-react';
 import type { StudioTask } from './useVideoTask.ts';
 import type { StudioStrings } from './strings.ts';
 
@@ -10,14 +10,25 @@ interface VideoStageProps {
   task: StudioTask | null;
   t: StudioStrings;
   errorText?: string;
+  saving?: boolean;
   onRetry: () => void;
   onRegenerate: () => void;
+  onSaveToCanvas?: () => void;
   onUseExample?: (text: string) => void;
 }
 
 const EXAMPLE_TEXT = '清晨的混凝土庭院，镜头缓慢推进，光影流动';
 
-const VideoStage: React.FC<VideoStageProps> = ({ task, t, errorText, onRetry, onRegenerate, onUseExample }) => {
+const VideoStage: React.FC<VideoStageProps> = ({
+  task,
+  t,
+  errorText,
+  saving,
+  onRetry,
+  onRegenerate,
+  onSaveToCanvas,
+  onUseExample,
+}) => {
   const status = task?.status || 'idle';
   const busy = status === 'queued' || status === 'generating';
 
@@ -48,6 +59,12 @@ const VideoStage: React.FC<VideoStageProps> = ({ task, t, errorText, onRetry, on
       <div className="vs-stage vs-stage--result">
         <video className="vs-video" src={task.url} controls autoPlay loop playsInline />
         <div className="vs-result-actions">
+          {onSaveToCanvas && (
+            <button type="button" className="vs-ghost-btn" onClick={onSaveToCanvas} disabled={saving}>
+              <LayoutGrid size={16} aria-hidden />
+              {saving ? t.saving : t.saveToCanvas}
+            </button>
+          )}
           <a className="vs-ghost-btn" href={task.url} download target="_blank" rel="noreferrer">
             <Download size={16} aria-hidden />
             {t.download}

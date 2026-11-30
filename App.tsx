@@ -91,6 +91,8 @@ const App: React.FC = () => {
       return false;
     }
   });
+  // 从工作室跳画布：退出工作室并让工作台直接打开画布视图
+  const [videoWorkbenchView, setVideoWorkbenchView] = useState<{ view: 'generate' | 'canvas'; nonce: number } | null>(null);
   
   const [preferences, setPreferences] = useState<UserPreferences>({
     promptFontSize: 18,
@@ -145,6 +147,17 @@ const App: React.FC = () => {
     } catch {
       /* ignore */
     }
+    setVideoStudioEnabled(false);
+  }, []);
+
+  // 工作室 → 画布：关闭工作室并打开工作台画布视图
+  const handleOpenCanvasFromStudio = useCallback(() => {
+    try {
+      localStorage.removeItem('magic-school-video-ui');
+    } catch {
+      /* ignore */
+    }
+    setVideoWorkbenchView({ view: 'canvas', nonce: Date.now() });
     setVideoStudioEnabled(false);
   }, []);
   const [isSystemVisible, setIsSystemVisible] = useState(false);
@@ -207,7 +220,9 @@ const App: React.FC = () => {
           const userInfoUrl = getProxiedUrl('https://api.kbitai.com.cn/api/ph8/user-info');
           const response = await fetch(userInfoUrl, {
             headers: {
-              ...(inviteSession ? { 'X-Session-Token': Buffer.from(inviteSession).toString('base64') } : {})
+              ...(inviteSession
+                ? { 'X-Session-Token': btoa(unescape(encodeURIComponent(inviteSession))) }
+                : {})
             }
           });
           const data = await response.json();
@@ -839,6 +854,7 @@ const App: React.FC = () => {
           language={preferences.language}
           onBack={() => setActiveTab('chat')}
           onExitStudio={handleExitVideoStudio}
+          onOpenCanvas={handleOpenCanvasFromStudio}
           onBusyStateChange={(busy) => {
             if (busy) {
               setModelStatus('assigning');
@@ -870,6 +886,7 @@ const App: React.FC = () => {
             }
           }}
           resetKey={videoKey}
+          initialView={videoWorkbenchView}
         />
         )
       ) : (

@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜画布沉淀、画布跳转与 Buffer 缺陷修复
+
+- 模块：`services/magicCanvasService.ts`（新增）、`components/video-studio/*`、`components/VideoWorkbench.tsx`、`App.tsx`
+- 变更：
+  - 修复 `App.tsx` 初始化用 `Buffer.from(...).toString('base64')` 导致浏览器报 `Buffer is not defined`、用户等级与余额拿不到的问题，改为 `btoa(unescape(encodeURIComponent(...)))`。
+  - 新增 `saveVideoToCanvas`：把工作室成片写入默认项目「魔法学校」，自动建项目/建分镜，params 带 mode、seconds、aspectRatio、url、videoId、channel。
+  - 舞台成片操作区新增“存入画布”，保存中禁用并提示；成功/失败提示改为绿色/红色两种样式。
+  - 顶栏新增“查看画布”：退出工作室并让 `VideoWorkbench` 直接打开画布视图（新增 `initialView` 属性，仅响应 nonce 变化）。
+- 验证：`npm run build` 通过（1838 模块，6.45s）。
+- 备注：线上 `/api/agnes/status` 仍为 404（curl 实测），魔法学校与工作室生成需等后端上线；`/api/ph8/*` 正常，画布沉淀可用。
+
 ## 2026-11-30｜P3：任务续跑、快捷键、错误文案与移动端收口
 
 - 模块：`components/video-studio/*`（6 个文件）

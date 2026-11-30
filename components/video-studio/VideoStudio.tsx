@@ -4,8 +4,9 @@
  * 仅使用 Agnes 试用通道，额度由后端 /api/agnes/status 下发。
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, MoreHorizontal, Settings2 } from 'lucide-react';
+import { ArrowLeft, LayoutGrid, MoreHorizontal, Settings2 } from 'lucide-react';
 import { getAgnesStatus, type AgnesStatus } from '../../services/agnesProvider.ts';
+import { saveVideoToCanvas } from '../../services/magicCanvasService.ts';
 import { getStudioStrings, describeStudioError } from './strings.ts';
 import { useVideoDraft } from './useVideoDraft.ts';
 import { useVideoTask } from './useVideoTask.ts';
@@ -19,6 +20,7 @@ interface VideoStudioProps {
   language?: string;
   onBack?: () => void;
   onExitStudio?: () => void;
+  onOpenCanvas?: () => void;
   onBusyStateChange?: (busy: boolean) => void;
 }
 
@@ -30,7 +32,13 @@ const prettyModel = (model?: string) => {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 };
 
-const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudio, onBusyStateChange }) => {
+const VideoStudio: React.FC<VideoStudioProps> = ({
+  language,
+  onBack,
+  onExitStudio,
+  onOpenCanvas,
+  onBusyStateChange,
+}) => {
   const t = useMemo(() => getStudioStrings(language), [language]);
   const { draft, patchDraft } = useVideoDraft();
   const { task, history, generate, cancel, selectTask } = useVideoTask();
@@ -38,8 +46,9 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
   const [status, setStatus] = useState<AgnesStatus | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; kind: 'info' | 'error' } | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
+  const [savingCanvas, setSavingCanvas] = useState(false);
 
   const busy = task?.status === 'queued' || task?.status === 'generating';
 
@@ -50,7 +59,7 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
       setAuthRequired(false);
     } catch (error) {
       if ((error as { status?: number })?.status === 401) setAuthRequired(true);
-      else setToast(describeStudioError(error as { code?: string; status?: number; message?: string }, t));
+      else setToast({ text: describeStudioError(error as { code?: string; status?: number; message?: string }, t), kind: 'error' });
     }
   }, [t]);
 
@@ -101,11 +110,11 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
 
   const handleGenerate = useCallback(() => {
     if (!draft.prompt.trim()) {
-      setToast(t.promptRequired);
+      setToast({ text: t.promptRequired, kind: 'error' });
       return;
     }
     if (draft.mode === 'keyframe' && !draft.firstFrame && !draft.lastFrame) {
-      setToast(t.keyframeHint);
+      setToast({ text: t.keyframeHint, kind: 'error' });
       return;
     }
     generate({
@@ -132,6 +141,29 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
     });
   }, [task, draft, generate, status]);
 
+  // 结果沉淀到画布（默认项目「魔法学校」）
+  const handleSaveToCanvas = useCallback(async () => {
+    if (!task || !task.url || savingCanvas) return;
+    setSavingCanvas(true);
+    try {
+      await saveVideoToCanvas({
+        prompt: task.prompt,
+        mode: task.mode,
+        seconds: task.seconds,
+        aspectRatio: task.aspectRatio,
+        model: status?.defaultVideoModel || draft.model,
+        videoId: task.videoId,
+        url: task.url,
+      });
+      setToast({ text: t.saved, kind: 'info' });
+    } catch (error) {
+      const unauthorized = error instanceof Error && error.message === 'UNAUTHORIZED';
+      setToast({ text: unauthorized ? t.errAuth : t.saveFailed, kind: 'error' });
+    } finally {
+      setSavingCanvas(false);
+    }
+  }, [task, savingCanvas, status, draft.model, t]);
+
   // 快捷键：⌘/Ctrl + Enter 生成，Esc 收起菜单
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -156,6 +188,17 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
         <h1 className="vs-topbar__title">{t.title}</h1>
         <span className="vs-topbar__badge">Agnes</span>
         <div className="vs-topbar__actions">
+          {onOpenCanvas && (
+            <button
+              type="button"
+              className="vs-icon-btn"
+              onClick={onOpenCanvas}
+              aria-label={t.openCanvas}
+              title={t.openCanvas}
+            >
+              <LayoutGrid size={18} aria-hidden />
+            </button>
+          )}
           <button
             type="button"
             className="vs-icon-btn"
@@ -207,6 +250,8 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
                 ? describeStudioError({ code: task.errorCode || undefined, message: task.error }, t)
                 : undefined
             }
+            saving={savingCanvas}
+            onSaveToCanvas={task?.status === 'completed' ? handleSaveToCanvas : undefined}
             onRetry={handleRetry}
             onRegenerate={handleGenerate}
             onUseExample={(text) => patchDraft({ prompt: text })}
@@ -243,10 +288,14 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
         videoSeconds={videoSeconds}
         aspectRatios={aspectRatios}
         modelLabel={modelLabel}
-        onError={setToast}
+        onError={(message) => setToast({ text: message, kind: 'error' })}
       />
 
-      {toast && <div className="vs-toast" role="status">{toast}</div>}
+      {toast && (
+        <div className={`vs-toast${toast.kind === 'info' ? ' is-info' : ''}`} role="status">
+          {toast.text}
+        </div>
+      )}
     </div>
   );
 };

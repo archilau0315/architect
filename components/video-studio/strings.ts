@@ -45,6 +45,10 @@ export interface StudioStrings {
   frameTooLarge: string;
   frameTypeInvalid: string;
   saveToCanvas: string;
+  saving: string;
+  saved: string;
+  saveFailed: string;
+  openCanvas: string;
   errQueueFull: string;
   errRateLimited: string;
   errBusy: string;
@@ -96,6 +100,10 @@ const zh: StudioStrings = {
   frameTooLarge: '图片不能超过 4MB',
   frameTypeInvalid: '请选择图片文件',
   saveToCanvas: '存入画布',
+  saving: '保存中…',
+  saved: '已存入画布',
+  saveFailed: '保存失败，请稍后重试',
+  openCanvas: '查看画布',
   errQueueFull: '免费视频排队已满，请稍后再试',
   errRateLimited: '请求过于频繁，请稍后再试',
   errBusy: '服务繁忙，请稍后再试',
@@ -147,6 +155,10 @@ const en: StudioStrings = {
   frameTooLarge: 'Image must be under 4MB',
   frameTypeInvalid: 'Please choose an image file',
   saveToCanvas: 'Save to canvas',
+  saving: 'Saving…',
+  saved: 'Saved to canvas',
+  saveFailed: 'Save failed, please retry',
+  openCanvas: 'View canvas',
   errQueueFull: 'Free video queue is full, try again later',
   errRateLimited: 'Too many requests, try again later',
   errBusy: 'Service busy, try again later',

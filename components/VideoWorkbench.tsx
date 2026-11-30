@@ -25,6 +25,8 @@ import '../src/styles/videoWorkbenchTokens.css';
 interface VideoWorkbenchProps extends Omit<VideoGeneratorProps, 'appliedPrompt'> {
   /** 递增时重挂载生成面板（对应原 key={videoKey}） */
   resetKey?: number;
+  /** P3：从视频工作室跳转时指定中心视图 */
+  initialView?: { view: 'generate' | 'canvas'; nonce: number } | null;
 }
 
 type CenterView = 'generate' | 'canvas';
@@ -50,7 +52,7 @@ const readPanelPrefs = (): PanelPrefs => {
   return { left: window.innerWidth >= 1536, right: window.innerWidth >= 1280 };
 };
 
-export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...generatorProps }) => {
+export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, initialView, ...generatorProps }) => {
   const [projectId, setProjectId] = useState<number | null>(null);
   const [selectedScene, setSelectedScene] = useState<VideoScene | null>(null);
   const [appliedPrompt, setAppliedPrompt] = useState<{ text: string; nonce: number } | null>(null);
@@ -70,6 +72,11 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       /* ignore */
     }
   }, [panels]);
+
+  // P3：从工作室跳转时切到指定视图（只响应 nonce 变化，不影响用户后续手动切换）
+  useEffect(() => {
+    if (initialView?.nonce) setCenterView(initialView.view);
+  }, [initialView?.nonce]);
 
   // 窗口变窄时自动收起浮层，避免遮挡画布；变宽后不强行打开，尊重用户选择
   useEffect(() => {
