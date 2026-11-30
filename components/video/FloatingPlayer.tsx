@@ -49,7 +49,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
     <>
       {!expanded && (
         <div
-          className={`vw-panel absolute z-[34] w-[280px] rounded-2xl overflow-hidden ${className}`}
+          className={`vw-panel absolute z-[34] w-[280px] max-w-[calc(100vw-24px)] rounded-2xl overflow-hidden ${className}`}
           style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
         >
           <div

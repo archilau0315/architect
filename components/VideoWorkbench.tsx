@@ -248,9 +248,9 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   );
 
   return (
-    <div className="video-workbench relative w-full h-screen overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
+    <div className="video-workbench relative flex flex-col w-full h-screen supports-[height:100dvh]:h-[100dvh] overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
       {/* 顶栏 */}
-      <header className="vw-topbar relative z-40 h-12 flex items-center gap-2 px-3">
+      <header className="vw-topbar relative z-40 h-12 shrink-0 flex items-center gap-2 px-3">
         <button
           type="button"
           onClick={toggleLeft}
@@ -264,7 +264,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)]">
           <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')}>
-            生成 / Generate
+            <span className="sm:hidden">生成</span>
+            <span className="hidden sm:inline">生成 / Generate</span>
           </button>
           <button
             type="button"
@@ -273,7 +274,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             className={`${tabClass(centerView === 'canvas')} disabled:opacity-30`}
             title={projectId ? '分镜画布 / Storyboard canvas' : '请先选择项目 / Select a project first'}
           >
-            画布 / Canvas
+            <span className="sm:hidden">画布</span>
+            <span className="hidden sm:inline">画布 / Canvas</span>
           </button>
         </div>
 
@@ -297,7 +299,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       </header>
 
       {/* 主工作区 */}
-      <div className="relative h-[calc(100vh-3rem)]">
+      <div className="relative flex-1 min-h-0">
         {/* 生成视图（保持挂载，切换不丢状态） */}
         <div className={`absolute inset-0 overflow-y-auto custom-scrollbar ${centerView === 'generate' ? '' : 'hidden'}`}>
           <div className={generatePadding}>

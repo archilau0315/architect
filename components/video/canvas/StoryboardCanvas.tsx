@@ -92,6 +92,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   const marqueeRef = useRef<MarqueeState | null>(null);
   const suppressClickRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
+  const touchRef = useRef<{
+    active: Map<number, { x: number; y: number }>;
+    pinch: { startDist: number; startScale: number; startMidX: number; startMidY: number } | null;
+  }>({ active: new Map(), pinch: null });
 
   viewRef.current = view;
   positionsRef.current = positions;
@@ -355,6 +359,30 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
 
   const handleBackgroundPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('[data-scene-node]')) return;
+    // 触屏：单指平移，双指捏合缩放
+    if (e.pointerType === 'touch') {
+      const el = e.currentTarget as HTMLElement;
+      touchRef.current.active.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      el.setPointerCapture(e.pointerId);
+      const points = Array.from(touchRef.current.active.values());
+      if (points.length === 1) {
+        panRef.current = {
+          startX: points[0].x,
+          startY: points[0].y,
+          originX: viewRef.current.offsetX,
+          originY: viewRef.current.offsetY
+        };
+      } else if (points.length === 2) {
+        panRef.current = null;
+        touchRef.current.pinch = {
+          startDist: Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) || 1,
+          startScale: viewRef.current.scale,
+          startMidX: (points[0].x + points[1].x) / 2,
+          startMidY: (points[0].y + points[1].y) / 2
+        };
+      }
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && spaceHeld)) {
       e.preventDefault();
       panRef.current = {
@@ -382,6 +410,37 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   };
 
   const handleBackgroundPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      const touch = touchRef.current;
+      if (!touch.active.has(e.pointerId)) return;
+      touch.active.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const points = Array.from(touch.active.values());
+      if (touch.pinch && points.length >= 2) {
+        const dist = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) || 1;
+        const rect = viewportRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const midX = (points[0].x + points[1].x) / 2 - rect.left;
+        const midY = (points[0].y + points[1].y) / 2 - rect.top;
+        const nextScale = clamp(touch.pinch.startScale * (dist / touch.pinch.startDist), CANVAS_MIN_SCALE, CANVAS_MAX_SCALE);
+        setView((prev) => {
+          const ratio = nextScale / (prev.scale || 1);
+          return {
+            scale: nextScale,
+            offsetX: midX - (midX - prev.offsetX) * ratio,
+            offsetY: midY - (midY - prev.offsetY) * ratio
+          };
+        });
+        return;
+      }
+      const pan = panRef.current;
+      if (pan && points.length === 1) {
+        const dx = e.clientX - pan.startX;
+        const dy = e.clientY - pan.startY;
+        if (Math.hypot(dx, dy) > 4) suppressClickRef.current = true;
+        setView((prev) => ({ ...prev, offsetX: pan.originX + dx, offsetY: pan.originY + dy }));
+      }
+      return;
+    }
     const state = marqueeRef.current;
     if (!state) return;
     const rect = viewportRef.current?.getBoundingClientRect();
@@ -401,7 +460,22 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
     });
   };
 
-  const handleBackgroundPointerUp = () => {
+  const handleBackgroundPointerUp = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      const touch = touchRef.current;
+      touch.active.delete(e.pointerId);
+      if (touch.active.size < 2) touch.pinch = null;
+      const rest = Array.from(touch.active.values());
+      panRef.current = rest.length === 1
+        ? {
+          startX: rest[0].x,
+          startY: rest[0].y,
+          originX: viewRef.current.offsetX,
+          originY: viewRef.current.offsetY
+        }
+        : null;
+      return;
+    }
     const state = marqueeRef.current;
     marqueeRef.current = null;
     setMarquee(null);
@@ -458,7 +532,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
 
       <div
         ref={viewportRef}
-        className={`${fill ? 'flex-1 min-h-0' : 'h-[560px]'} relative overflow-hidden overscroll-contain ${cursorClass}`}
+        className={`${fill ? 'flex-1 min-h-0' : 'h-[560px]'} relative overflow-hidden overscroll-contain touch-none ${cursorClass}`}
         style={{
           backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.055) 1px, transparent 0)',
           backgroundSize: '22px 22px'
@@ -466,6 +540,9 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
         onPointerDown={handleBackgroundPointerDown}
         onPointerMove={handleBackgroundPointerMove}
         onPointerUp={handleBackgroundPointerUp}
+        onPointerCancel={handleBackgroundPointerUp}
+        role="region"
+        aria-label="分镜画布 / Storyboard canvas"
         onClick={(e) => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
@@ -542,7 +619,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/20 text-right">
+        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/20 text-right hidden sm:block">
           空格/中键拖拽平移 · Ctrl+滚轮缩放 · 拖拽框选 · 0 适配 · 双击载入
           <br />
           Space/Middle drag · Ctrl+Wheel zoom · Drag to select · 0 Fit

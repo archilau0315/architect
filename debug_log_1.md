@@ -364,3 +364,14 @@
   - 任务坞每 15 秒静默刷新，仅在画布视图挂载；后端未部署时自动降级为空。
 - 验证：`npm run build` 通过；改动文件无类型错误。
 - 备注：原「任务坞」入口按钮已由状态条替代；右侧「任务」页签保留。
+
+## 2026-11-30｜视频工作台 P3：响应式、触屏手势与可访问性收尾
+
+- 模块：`components/VideoWorkbench.tsx`、`components/video/canvas/StoryboardCanvas.tsx`、`SceneNode.tsx`、`CanvasToolbar.tsx`、`components/video/TaskDock.tsx`、`FloatingPlayer.tsx`、`src/styles/videoWorkbenchTokens.css`
+- 变更：
+  - 布局：工作台根节点改为 flex 列 + 100dvh（兼容移动端地址栏），主区自适应用剩余高度；顶栏窄屏显示「生成/画布」短标签，避免溢出。
+  - 触屏：画布单指拖动平移、双指捏合缩放（0.25–2.5，以双指中点为锚），触摸时禁用页面滚动；画布与任务坞/播放器均限制最大宽度适配手机。
+  - 可访问性：统一 focus-visible 焦点环；分镜节点支持 Tab 聚焦、Enter 选中并带 aria-label/aria-pressed；画布工具按钮补 aria-label；坐标保存状态加 aria-live。
+  - 空/加载态：任务坞首次加载显示加载中，空数据不再一直转圈；画布操作提示在手机隐藏。
+- 验证：`npm run build` 通过；改动文件无类型错误。
+- 备注：移动端定位为「查看 + 轻编辑」，框选依赖鼠标/键盘；触摸手势为平移与缩放。

@@ -31,6 +31,7 @@ export const TaskDock: React.FC<TaskDockProps> = ({
 }) => {
   const [tasks, setTasks] = useState<VideoTask[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,6 +41,8 @@ export const TaskDock: React.FC<TaskDockProps> = ({
         if (!cancelled) setTasks(list);
       } catch {
         /* 后端未部署时静默降级 */
+      } finally {
+        if (!cancelled) setLoaded(true);
       }
     };
     void load();
@@ -114,7 +117,7 @@ export const TaskDock: React.FC<TaskDockProps> = ({
         <span className="text-white/30">{summary.total}</span>
         {summary.running > 0 && <span className="text-blue-300/90">进行中 {summary.running}</span>}
         {summary.done > 0 && <span className="text-emerald-300/80">完成 {summary.done}</span>}
-        {summary.total === 0 && <Loader2 size={9} className="animate-spin text-white/20" />}
+        {summary.total === 0 && !loaded && <Loader2 size={9} className="animate-spin text-white/20" />}
         <span className="ml-auto text-white/35">{expanded ? <ChevronDown size={12} /> : <ChevronUp size={12} />}</span>
       </button>
     </div>

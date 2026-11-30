@@ -50,3 +50,14 @@
   color: #93c5fd;
   background: rgba(59, 130, 246, 0.18);
 }
+
+/* 键盘可访问性：统一焦点环，避免依赖浏览器默认样式 */
+.video-workbench :focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.65);
+  outline-offset: 2px;
+}
+
+.video-workbench button,
+.video-workbench [role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}

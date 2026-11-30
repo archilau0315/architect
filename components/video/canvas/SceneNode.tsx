@@ -51,6 +51,16 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
       style={{ left: x, top: y, width: SCENE_NODE_WIDTH, height: SCENE_NODE_HEIGHT }}
       data-scene-node="true"
       data-scene-id={scene.sceneId}
+      role="button"
+      tabIndex={0}
+      aria-label={`分镜 ${index + 1}：${scene.title || '未命名'}`}
+      aria-pressed={selected}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onSelect(scene);
+        }
+      }}
       onPointerDown={(e) => onDragStart(e, scene)}
       onClick={(e) => { e.stopPropagation(); onSelect(scene); }}
       onDoubleClick={(e) => { e.stopPropagation(); onOpen(scene); }}
