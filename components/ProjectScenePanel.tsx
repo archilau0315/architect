@@ -23,9 +23,11 @@ interface ProjectScenePanelProps {
   getDraft?: () => SceneDraft | null;
   /** 递增时重新拉取当前项目的分镜（保留选中项） */
   refreshKey?: number;
+  /** 外部（画布）选中的分镜 ID，用于同步左侧高亮；不传则完全由本栏自管 */
+  externalSelectedSceneId?: number | null;
 }
 
-export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft, refreshKey = 0 }) => {
+export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft, refreshKey = 0, externalSelectedSceneId }) => {
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [scenes, setScenes] = useState<VideoScene[]>([]);
@@ -41,6 +43,12 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
   const callbacksRef = useRef({ onProjectChange, onSceneChange });
   const prevProjectRef = useRef<number | null>(null);
   useEffect(() => { callbacksRef.current = { onProjectChange, onSceneChange }; });
+
+  // 画布选中分镜时同步左侧高亮
+  useEffect(() => {
+    if (externalSelectedSceneId === undefined) return;
+    setSelectedSceneId((prev) => (prev === externalSelectedSceneId ? prev : externalSelectedSceneId));
+  }, [externalSelectedSceneId]);
 
   // 首次加载项目
   useEffect(() => {

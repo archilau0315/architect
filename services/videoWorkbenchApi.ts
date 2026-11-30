@@ -33,6 +33,9 @@ export interface VideoScene {
   version: number;
   taskId: string | null;
   coverUrl: string;
+  /** 画布坐标；null 表示按顺序自动排布（P2） */
+  canvasX?: number | null;
+  canvasY?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -150,6 +153,18 @@ export const reorderScenes = async (projectId: number, orderedIds: number[]): Pr
   const data = await request<{ scenes?: VideoScene[] }>(
     `/api/ph8/video-projects/${projectId}/scenes/reorder`,
     { method: 'POST', body: { orderedIds } }
+  );
+  return Array.isArray(data.scenes) ? data.scenes : [];
+};
+
+/** 批量保存画布坐标（P2）：不递增分镜版本，不触发全量刷新 */
+export const updateScenePositions = async (
+  projectId: number,
+  positions: Array<{ sceneId: number; x: number; y: number }>
+): Promise<VideoScene[]> => {
+  const data = await request<{ scenes?: VideoScene[] }>(
+    `/api/ph8/video-projects/${projectId}/scenes/positions`,
+    { method: 'PATCH', body: { positions } }
   );
   return Array.isArray(data.scenes) ? data.scenes : [];
 };

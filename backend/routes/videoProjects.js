@@ -19,7 +19,8 @@ const fail = (res, error) => {
     SCENE_NOT_FOUND: [404, 'SCENE_NOT_FOUND', '分镜不存在或无权访问'],
     OUTLINE_REQUIRED: [400, 'OUTLINE_REQUIRED', '请提供创作大纲'],
     ORDER_REQUIRED: [400, 'ORDER_REQUIRED', '请提供分镜顺序'],
-    INVALID_ORDER: [400, 'INVALID_ORDER', '分镜顺序参数不合法']
+    INVALID_ORDER: [400, 'INVALID_ORDER', '分镜顺序参数不合法'],
+    POSITIONS_REQUIRED: [400, 'POSITIONS_REQUIRED', '请提供分镜坐标']
   };
   const [status, code, message] = map[error] || [400, 'INVALID_REQUEST', '请求参数不合法'];
   return res.status(status).json({ error: { code, message } });
@@ -161,6 +162,22 @@ router.post('/:projectId/scenes/reorder', requireUser, async (req, res) => {
   } catch (err) {
     logger.error('[VideoScenes] 重排失败', { error: err.message });
     res.status(500).json({ error: { code: 'SCENE_REORDER_FAILED', message: '分镜重排失败' } });
+  }
+});
+
+// 批量保存画布坐标（P2；必须先于 /:sceneId 精确匹配，且不递增 version）
+router.patch('/:projectId/scenes/positions', requireUser, async (req, res) => {
+  try {
+    const result = await sceneService.updateScenePositions(
+      req.taskUser.userId,
+      req.params.projectId,
+      req.body?.positions
+    );
+    if (result.error) return fail(res, result.error);
+    res.json({ scenes: result.scenes });
+  } catch (err) {
+    logger.error('[VideoScenes] 保存画布坐标失败', { error: err.message });
+    res.status(500).json({ error: { code: 'SCENE_POSITIONS_FAILED', message: '保存画布坐标失败' } });
   }
 });
 

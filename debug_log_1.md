@@ -250,3 +250,14 @@
 - 影响：通配路由的 JSON 响应将恢复设计行为——按 PH8 返回费用或图像 token 估算正常写入用量并扣费。
 - 验证：`node --check` 通过；`require('./backend/routes/ph8.js')` 加载成功；`ph8.js` 706 行、`ph8ResponseBillingService.js` 319 行。
 - 备注：本轮未部署。
+
+## 2026-11-30｜P2 轻量分镜画布（第一批）
+
+- 模块：`components/VideoWorkbench.tsx`、`components/ProjectScenePanel.tsx`、`components/video/canvas/StoryboardCanvas.tsx`（新增）、`components/video/canvas/SceneNode.tsx`（新增）、`components/video/canvas/SceneLinkLayer.tsx`（新增）、`hooks/useSceneCanvasLayout.ts`（新增）、`services/videoCanvasStorage.ts`（新增）、`services/videoWorkbenchApi.ts`、`backend/services/videoSceneService.js`、`backend/routes/videoProjects.js`、`database/video_canvas_p2.sql`（新增）、`database/schema.sql`
+- 变更：
+  - 数据：分镜表新增 `canvas_x`/`canvas_y` 两列，空值表示按 `order_index` 自动排布；新增 `database/video_canvas_p2.sql` 增量脚本，`schema.sql` 同步。
+  - 后端：分镜序列化补 `canvasX`/`canvasY`；新增 `updateScenePositions()` 与 `PATCH /:projectId/scenes/positions`，只写坐标、不递增 `version`，避免拖拽触发全量刷新；该路由注册在 `/:sceneId` 之前。
+  - 前端：中栏顶部新增「生成 / 画布」切换，生成面板保持挂载（hidden）不丢状态；画布按 order_index 自动顺序连线，支持节点拖拽排布（800ms 防抖保存）、滚轮缩放、背景平移、缩放/平移按项目存 localStorage、点击选中（同步左侧高亮与右侧资产）、双击载入生成面板、失败/状态标签、删除二次确认。
+  - 新增模块均 ≤500 行：StoryboardCanvas 约 340、SceneNode 约 120、SceneLinkLayer 约 48、useSceneCanvasLayout 约 52、videoCanvasStorage 约 44。
+- 验证：`node --check` 后端两个文件通过；`npx tsc --noEmit` 新增/改动文件无报错（仅既有 `backend/debug_ph8_server.js`、`monitor_ph8.js` 报错）；`npm run build` 通过（1820 模块，仅原有大 chunk 提示）。
+- 备注：第一批不做批量运行、自由连线、返修与成片，留待第二批评审；画布视图下底部任务列表随生成面板一并隐藏；本轮未部署，上线需执行 `video_canvas_p2.sql` 并上传前后端文件。

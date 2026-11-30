@@ -9,7 +9,7 @@ const { assertProjectOwner } = require('./videoProjectService');
 
 const SCENE_FIELDS = `id, project_id, user_id, order_index, title, shot_note, prompt, model,
   params_json, estimated_cost, actual_cost, status, review_status, version, task_id, cover_url,
-  created_at, updated_at`;
+  canvas_x, canvas_y, created_at, updated_at`;
 
 const SCENE_STATUS = ['draft', 'ready', 'queued', 'generating', 'succeeded', 'failed', 'cancelled'];
 const REVIEW_STATUS = ['pending', 'approved', 'rejected'];
@@ -33,6 +33,8 @@ const serialize = (row) => {
     version: Number(row.version) || 1,
     taskId: row.task_id || null,
     coverUrl: row.cover_url || '',
+    canvasX: row.canvas_x === null || row.canvas_x === undefined ? null : Number(row.canvas_x),
+    canvasY: row.canvas_y === null || row.canvas_y === undefined ? null : Number(row.canvas_y),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -154,6 +156,43 @@ async function deleteScene(sceneId, userId) {
   }
 }
 
+/**
+ * 批量保存画布坐标（P2）
+ * 只更新 canvas_x / canvas_y，不递增 version，避免拖动时触发全量刷新。
+ */
+async function updateScenePositions(userId, projectId, positions = []) {
+  const project = await assertProjectOwner(projectId, userId);
+  if (!project) return { error: 'PROJECT_NOT_FOUND' };
+  if (!Array.isArray(positions) || positions.length === 0) return { error: 'POSITIONS_REQUIRED' };
+
+  const items = positions.map((item) => ({
+    sceneId: clampInt(item?.sceneId, 1, Number.MAX_SAFE_INTEGER, 0),
+    x: clampInt(item?.x, 0, 100000, 0),
+    y: clampInt(item?.y, 0, 100000, 0)
+  })).filter((item) => item.sceneId);
+
+  if (items.length === 0) return { error: 'POSITIONS_REQUIRED' };
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const item of items) {
+      await conn.query(
+        `UPDATE kbit_video_scenes SET canvas_x = ?, canvas_y = ?
+         WHERE id = ? AND project_id = ? AND user_id = ?`,
+        [item.x, item.y, item.sceneId, project, String(userId)]
+      );
+    }
+    await conn.commit();
+    return { scenes: await listScenes(userId, project) };
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
 /** 重排分镜：按传入数组顺序写入 order_index */
 async function reorderScenes(userId, projectId, orderedIds = []) {
   const project = await assertProjectOwner(projectId, userId);
@@ -189,5 +228,6 @@ module.exports = {
   listScenes,
   updateScene,
   deleteScene,
-  reorderScenes
+  reorderScenes,
+  updateScenePositions
 };
