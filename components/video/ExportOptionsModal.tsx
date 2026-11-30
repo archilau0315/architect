@@ -9,6 +9,7 @@ import {
   saveVideoBlob,
   uploadBgm,
   uploadCover,
+  uploadEdge,
   uploadSubtitle
 } from '../../services/videoExportService';
 import type {
@@ -17,6 +18,8 @@ import type {
   ExportBgmRequest,
   ExportCover,
   ExportCoverRequest,
+  ExportEdge,
+  ExportEdgeRequest,
   ExportResolution,
   ExportSpec,
   ExportStats,
@@ -36,13 +39,15 @@ interface ExportOptionsModalProps {
   clipCount: number;
   /** 是否拥有无水印 + 1080P 权限 */
   canNoWatermark: boolean;
-  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm/subtitle/cover 为可选的音乐、字幕与封面 */
+  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm/subtitle/cover/intro/outro 为可选项 */
   onConfirm: (options: {
     watermark: boolean;
     spec: ExportSpec;
     bgm: ExportBgmRequest | null;
     subtitle: ExportSubtitleRequest | null;
     cover: ExportCoverRequest | null;
+    intro: ExportEdgeRequest | null;
+    outro: ExportEdgeRequest | null;
   }) => void;
   onCancel: () => void;
   /** 重试历史任务（由父组件接管轮询） */
@@ -112,6 +117,10 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const [coverUploading, setCoverUploading] = useState(false);
   const [coverHint, setCoverHint] = useState<string | null>(null);
   const [coverBusyId, setCoverBusyId] = useState<string | null>(null);
+  const [intro, setIntro] = useState<ExportEdge | null>(null);
+  const [outro, setOutro] = useState<ExportEdge | null>(null);
+  const [edgeUploading, setEdgeUploading] = useState<'intro' | 'outro' | null>(null);
+  const [edgeHint, setEdgeHint] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -148,7 +157,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const bgmPayload: ExportBgmRequest | null = bgm ? { id: bgm.id, volume: bgmVolume } : null;
   const subtitlePayload: ExportSubtitleRequest | null = subtitle ? { id: subtitle.id } : null;
   const coverPayload: ExportCoverRequest | null = cover ? { id: cover.id } : null;
-  const uploading = bgmUploading || subtitleUploading || coverUploading;
+  const introPayload: ExportEdgeRequest | null = intro ? { id: intro.id } : null;
+  const outroPayload: ExportEdgeRequest | null = outro ? { id: outro.id } : null;
+  const uploading = bgmUploading || subtitleUploading || coverUploading || Boolean(edgeUploading);
 
   // 选择背景音乐：先上传拿到 id，再随任务提交；仅支持 mp3/m4a/wav
   const handlePickBgm = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -230,6 +241,32 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
       setHint(error instanceof Error ? error.message : String(error));
     } finally {
       setCoverBusyId(null);
+    }
+  };
+
+  // 选择片头/片尾：mp4/mov/m4v/webm，≤30MB，时长由后端校验（≤15 秒）
+  const handlePickEdge = async (kind: 'intro' | 'outro', event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/\.(mp4|mov|m4v|webm)$/i.test(file.name)) {
+      setEdgeHint('仅支持 mp4 / mov / m4v / webm');
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      setEdgeHint('片头片尾不能超过 30MB / Must be under 30MB');
+      return;
+    }
+    setEdgeUploading(kind);
+    setEdgeHint(null);
+    try {
+      const uploaded = await uploadEdge(file);
+      if (kind === 'intro') setIntro(uploaded);
+      else setOutro(uploaded);
+    } catch (error) {
+      setEdgeHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setEdgeUploading(null);
     }
   };
 
@@ -467,6 +504,57 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           )}
         </div>
 
+        {/* 片头片尾（可选，用户上传，自动统一规格后拼接） */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-white/40">片头片尾 / Intro &amp; Outro</p>
+            <span className="text-[9px] text-white/30 shrink-0">mp4 · ≤30MB · ≤15s</span>
+          </div>
+          <div className="space-y-1.5">
+            {([
+              { kind: 'intro' as const, label: '片头 / Intro', value: intro },
+              { kind: 'outro' as const, label: '片尾 / Outro', value: outro }
+            ]).map(({ kind, label, value }) => (
+              <div key={kind} className="flex items-center gap-2">
+                <label
+                  className={`${optionClass(Boolean(value))} cursor-pointer shrink-0 ${
+                    edgeUploading === kind ? 'opacity-50 pointer-events-none' : ''
+                  }`}
+                >
+                  {edgeUploading === kind
+                    ? '上传中… / Uploading'
+                    : value
+                      ? (kind === 'intro' ? '更换片头 / Replace' : '更换片尾 / Replace')
+                      : label}
+                  <input
+                    type="file"
+                    accept=".mp4,.mov,.m4v,.webm,video/mp4,video/quicktime,video/webm"
+                    className="hidden"
+                    onChange={(event) => { void handlePickEdge(kind, event); }}
+                  />
+                </label>
+                <span className="text-[10px] text-white/50 truncate flex-1" title={value?.name || ''}>
+                  {value ? value.name : '不添加 / None'}
+                </span>
+                {value && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (kind === 'intro') setIntro(null);
+                      else setOutro(null);
+                      setEdgeHint(null);
+                    }}
+                    className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                  >
+                    移除 / Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {edgeHint && <p className="text-[10px] text-amber-300/90 break-words">{edgeHint}</p>}
+        </div>
+
         <p className="text-[10px] leading-relaxed text-white/40">
           共 {clipCount} 段，帧率 30fps。{canNoWatermark ? '请选择本次导出版本。' : '当前账号导出将自动添加水印。'}
           <br />
@@ -478,7 +566,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
+              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
               disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
@@ -488,7 +576,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
+              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
               disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
@@ -500,7 +588,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
+            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
             disabled={uploading}
             className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >

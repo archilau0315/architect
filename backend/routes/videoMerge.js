@@ -30,6 +30,7 @@ const {
 const { saveBgm, resolveBgm, MAX_BGM_BYTES } = require('../services/videoExportBgm');
 const { saveSubtitle, resolveSubtitle, MAX_SUBTITLE_BYTES } = require('../services/videoExportSubtitle');
 const { saveCover, resolveCover, MAX_COVER_BYTES } = require('../services/videoExportCover');
+const { saveEdge, resolveEdge, MAX_EDGE_BYTES } = require('../services/videoExportEdge');
 
 const uploadBgmFile = multer({
   storage: multer.memoryStorage(),
@@ -39,6 +40,11 @@ const uploadBgmFile = multer({
 const uploadCoverFile = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_COVER_BYTES }
+}).single('file');
+
+const uploadEdgeFile = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_EDGE_BYTES }
 }).single('file');
 
 // 导出盘健康状态，供外部监控探活（不暴露路径）
@@ -150,6 +156,31 @@ router.post('/cover', (req, res) => {
   });
 });
 
+// 上传片头/片尾（P1-2）：mp4 / mov / m4v / webm，最大 30MB，仅本人任务可用
+router.post('/edge', (req, res) => {
+  uploadEdgeFile(req, res, (err) => {
+    if (err) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+      return res.status(tooLarge ? 413 : 400).json({
+        error: tooLarge
+          ? '片头片尾不能超过 30MB / Intro/outro must be under 30MB'
+          : (err.message || '上传失败 / Upload failed')
+      });
+    }
+    try {
+      const result = saveEdge({
+        ownerKey: buildOwnerKey(req),
+        buffer: req.file?.buffer,
+        mime: req.file?.mimetype,
+        originalName: req.file?.originalname
+      });
+      res.json(result);
+    } catch (error) {
+      res.status(error.status || 500).json({ error: error.message || '上传失败 / Upload failed' });
+    }
+  });
+});
+
 router.post('/jobs', async (req, res) => {
   try {
     const urls = normalizeUrls(req.body?.urls);
@@ -186,7 +217,22 @@ router.post('/jobs', async (req, res) => {
       }
       cover = resolved;
     }
-    const job = await createJob({ urls, watermark, ownerKey, tier, spec, bgm, subtitle, cover });
+    // 片头片尾可选：必须是当前归属上传且未过期的视频（时长上限在创建任务时校验）
+    let intro = null;
+    let outro = null;
+    if (req.body?.intro?.id) {
+      intro = resolveEdge(ownerKey, req.body.intro.id);
+      if (!intro) {
+        return res.status(400).json({ error: '片头已过期，请重新上传 / Intro expired, please upload again' });
+      }
+    }
+    if (req.body?.outro?.id) {
+      outro = resolveEdge(ownerKey, req.body.outro.id);
+      if (!outro) {
+        return res.status(400).json({ error: '片尾已过期，请重新上传 / Outro expired, please upload again' });
+      }
+    }
+    const job = await createJob({ urls, watermark, ownerKey, tier, spec, bgm, subtitle, cover, intro, outro });
     res.status(202).json(job);
   } catch (err) {
     const body = { error: err.message || '创建任务失败 / Failed to create job' };

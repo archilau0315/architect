@@ -831,3 +831,16 @@
   - 重试/服务重启恢复时沿用用户上传的封面；上传文件过期则回到自动首帧。
 - 验证：线上上传 800×450 测试图 → 创建任务 → done，封面下载 200（JPEG ffd8ff，800×450）；不传封面 → done，自动首帧封面 200（1280×720）；任务 `coverSource` 分别 upload/auto；PM2 online。
 - 备注：测试任务、测试片段、封面与导出目录已清理，任务表计数 0；远端 assets 仅保留本次构建产物。
+
+## 2026-11-30｜P1-2 片头片尾（用户上传）上线
+
+- 模块：`backend/services/videoExportEdge.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`、`components/VideoWorkbench.tsx`
+- 变更：
+  - 新增 `POST /api/video-merge/edge`：mp4 / mov / m4v / webm，≤30MB，按归属隔离保存，24 小时有效。
+  - 任务表新增 `intro_path / intro_name / outro_path / outro_name`（幂等 ALTER）。
+  - 创建任务时用 ffprobe 校验片头片尾时长，超过 15 秒直接返回 400，不进入队列。
+  - 拼接流程：片头先统一规格（分辨率/比例/帧率/立体声）排最前，普通片段按画布顺序，片尾排最后；转场模式下同样按该顺序处理。
+  - 进度权重把片头片尾计入（每段 80），断点续传跳过已成型文件；重试/重启恢复时沿用未过期的片头片尾。
+  - 导出弹窗新增「片头片尾」区块：分别上传、更换、移除；主画布布局未动。
+- 验证：线上 3 秒片头 + 2 个片段（3s/2s）+ 2 秒片尾 → done，成片时长 10.03s、1280×720、含音轨；`intro_name/outro_name` 正确落库，封面同时生成；20 秒片头创建任务返回 400「片头不能超过 15 秒」。
+- 备注：测试任务、测试片段、_edges/_covers 文件已清理，任务表计数 0；已删除线上 `assets/*.map` 避免源码公开。

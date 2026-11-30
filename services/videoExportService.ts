@@ -51,6 +51,11 @@ export interface MergeJob {
   coverSource?: 'auto' | 'upload' | null;
   /** 封面下载地址（仅已完成任务） */
   coverUrl?: string | null;
+  /** 片头片尾（P1-2） */
+  intro?: boolean;
+  introName?: string | null;
+  outro?: boolean;
+  outroName?: string | null;
 }
 
 /** 已上传的背景音乐（仅本人可用，24 小时有效） */
@@ -86,6 +91,18 @@ export interface ExportCover {
 
 /** 创建任务时引用的封面；不传则自动截取成片首帧 */
 export interface ExportCoverRequest {
+  id: string;
+}
+
+/** 已上传的片头/片尾视频（仅本人可用，24 小时有效） */
+export interface ExportEdge {
+  id: string;
+  name: string;
+  size?: number;
+}
+
+/** 创建任务时引用的片头或片尾 */
+export interface ExportEdgeRequest {
   id: string;
 }
 
@@ -215,19 +232,43 @@ export const uploadCover = async (file: File): Promise<ExportCover> => {
   return res.json() as Promise<ExportCover>;
 };
 
+/** 上传片头/片尾视频（mp4/mov/m4v/webm，≤30MB），返回可在创建任务时引用的 id */
+export const uploadEdge = async (file: File): Promise<ExportEdge> => {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${getApiBase()}/api/video-merge/edge`, {
+    method: 'POST',
+    headers: authHeaders(false),
+    body: form
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportEdge>;
+};
+
 /** 创建导出任务，立即返回 jobId */
-export const createMergeJob = async ({ urls, watermark, spec, bgm, subtitle, cover }: {
+export const createMergeJob = async ({ urls, watermark, spec, bgm, subtitle, cover, intro, outro }: {
   urls: string[];
   watermark: boolean;
   spec?: ExportSpec;
   bgm?: ExportBgmRequest | null;
   subtitle?: ExportSubtitleRequest | null;
   cover?: ExportCoverRequest | null;
+  intro?: ExportEdgeRequest | null;
+  outro?: ExportEdgeRequest | null;
 }): Promise<MergeJob> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ urls, watermark, spec, bgm: bgm || null, subtitle: subtitle || null, cover: cover || null })
+    body: JSON.stringify({
+      urls,
+      watermark,
+      spec,
+      bgm: bgm || null,
+      subtitle: subtitle || null,
+      cover: cover || null,
+      intro: intro || null,
+      outro: outro || null
+    })
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.json() as Promise<MergeJob>;

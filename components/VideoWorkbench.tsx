@@ -15,7 +15,7 @@ import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
 import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
 import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
-import type { ExportBgmRequest, ExportCoverRequest, ExportSpec, ExportSubtitleRequest } from '../services/videoExportService.ts';
+import type { ExportBgmRequest, ExportCoverRequest, ExportEdgeRequest, ExportSpec, ExportSubtitleRequest } from '../services/videoExportService.ts';
 import { ExportOptionsModal } from './video/ExportOptionsModal.tsx';
 import '../src/styles/videoWorkbenchTokens.css';
 
@@ -351,7 +351,9 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     spec: ExportSpec,
     bgm: ExportBgmRequest | null,
     subtitle: ExportSubtitleRequest | null,
-    cover: ExportCoverRequest | null
+    cover: ExportCoverRequest | null,
+    intro: ExportEdgeRequest | null,
+    outro: ExportEdgeRequest | null
   ) => {
     setSequenceBusy('export');
     pollFailuresRef.current = 0;
@@ -372,7 +374,9 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         spec,
         bgm,
         subtitle,
-        cover
+        cover,
+        intro,
+        outro
       });
       localStorage.setItem(EXPORT_JOB_KEY, job.jobId);
       activeJobRef.current = job.jobId;
@@ -480,10 +484,12 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     bgm: ExportBgmRequest | null;
     subtitle: ExportSubtitleRequest | null;
     cover: ExportCoverRequest | null;
+    intro: ExportEdgeRequest | null;
+    outro: ExportEdgeRequest | null;
   }) => {
     const tasks = pendingExport;
     setPendingExport(null);
-    if (tasks) void runExport(tasks, options.watermark, options.spec, options.bgm, options.subtitle, options.cover);
+    if (tasks) void runExport(tasks, options.watermark, options.spec, options.bgm, options.subtitle, options.cover, options.intro, options.outro);
   }, [pendingExport, runExport]);
 
   // 历史任务重试：关闭弹窗并接管轮询，后端复用原任务与源地址
