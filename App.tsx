@@ -3,12 +3,11 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Layout from './components/Layout.tsx';
 import ConversationView from './components/ConversationView.tsx';
 import VideoWorkbench from './components/VideoWorkbench.tsx';
-import VideoStudio from './components/video-studio/VideoStudio.tsx';
 import SettingsPanel from './components/SettingsPanel.tsx';
-import MagicSchool from './components/MagicSchool.tsx';
 import InviteVerify from './components/InviteVerify.tsx';
 import { VersionRecord, UserPreferences, CustomModel, CreativeDomain, UserTier, ConversationMode, AppTab } from './types.ts';
 import { GeminiService, DEFAULT_SYSTEM_PRESETS, getProxiedUrl } from './services/geminiService.ts';
+import { useMagicSchoolEnabled } from './services/magicSchoolChannel.ts';
 // [优化修复] 统一使用 geminiService 导出的 getProxiedUrl，消除与 apiService 的重复
 
 const DEV_MODE_KEY = 'architect-dev-mode-enabled-v121';
@@ -82,18 +81,9 @@ const App: React.FC = () => {
   const [versionHistory, setVersionHistory] = useState<VersionRecord[]>([]);
   const [currentInstructions, setCurrentInstructions] = useState(DEFAULT_SYSTEM_PRESETS);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isMagicSchoolOpen, setIsMagicSchoolOpen] = useState(false);
-  // P2 灰度开关：开启后视频页使用 Agnes 极简工作室，关闭即回到原工作台
-  const [videoStudioEnabled, setVideoStudioEnabled] = useState(() => {
-    try {
-      return localStorage.getItem('magic-school-video-ui') === '1';
-    } catch {
-      return false;
-    }
-  });
-  // 从工作室跳画布：退出工作室并让工作台直接打开画布视图
-  const [videoWorkbenchView, setVideoWorkbenchView] = useState<{ view: 'generate' | 'canvas'; nonce: number } | null>(null);
-  
+  // 魔法学校开关：仅影响请求通道与顶部模型标识，不重挂载任何窗口
+  const magicSchoolEnabled = useMagicSchoolEnabled();
+
   const [preferences, setPreferences] = useState<UserPreferences>({
     promptFontSize: 18,
     chatFontSize: 15,
@@ -129,37 +119,6 @@ const App: React.FC = () => {
     setPendingVideoMessage(result);
   };
 
-  // 从魔法学校进入 Agnes 视频工作室（P2 灰度）
-  const handleOpenVideoStudio = useCallback(() => {
-    try {
-      localStorage.setItem('magic-school-video-ui', '1');
-    } catch {
-      /* 存储不可用时仅本次生效 */
-    }
-    setVideoStudioEnabled(true);
-    setIsMagicSchoolOpen(false);
-    setActiveTab('video');
-  }, []);
-
-  const handleExitVideoStudio = useCallback(() => {
-    try {
-      localStorage.removeItem('magic-school-video-ui');
-    } catch {
-      /* ignore */
-    }
-    setVideoStudioEnabled(false);
-  }, []);
-
-  // 工作室 → 画布：关闭工作室并打开工作台画布视图
-  const handleOpenCanvasFromStudio = useCallback(() => {
-    try {
-      localStorage.removeItem('magic-school-video-ui');
-    } catch {
-      /* ignore */
-    }
-    setVideoWorkbenchView({ view: 'canvas', nonce: Date.now() });
-    setVideoStudioEnabled(false);
-  }, []);
   const [isSystemVisible, setIsSystemVisible] = useState(false);
   const [useThirdPartyGateway, setUseThirdPartyGateway] = useState(true);
   const [usePromptEnhance, setUsePromptEnhance] = useState(true);
@@ -831,8 +790,7 @@ const App: React.FC = () => {
       onToggleDeveloper={handleToggleDeveloper}
       onToggleSystemVisible={() => setIsSystemVisible(!isSystemVisible)}
       onOpenSettings={() => setIsSettingsOpen(true)}
-      onOpenMagicSchool={() => setIsMagicSchoolOpen(true)}
-      currentModelName={dynamicModelName}
+      currentModelName={magicSchoolEnabled ? 'Agnes 3.0 · Trial' : dynamicModelName}
       modelStatus={modelStatus}
       dailyUsage={dailyUsed}
       balance={totalBalance}
@@ -849,22 +807,6 @@ const App: React.FC = () => {
     >
       {/* ── 动态漫游导演工作台（video tab）── */}
       {activeTab === 'video' ? (
-        videoStudioEnabled ? (
-        <VideoStudio
-          language={preferences.language}
-          onBack={() => setActiveTab('chat')}
-          onExitStudio={handleExitVideoStudio}
-          onOpenCanvas={handleOpenCanvasFromStudio}
-          onBusyStateChange={(busy) => {
-            if (busy) {
-              setModelStatus('assigning');
-              setDynamicModelName('Mage-Video');
-            } else {
-              setModelStatus('connected');
-            }
-          }}
-        />
-        ) : (
         <VideoWorkbench
           instructions={currentInstructions}
           onReset={() => { setVideoKey(k => k + 1); }}
@@ -886,9 +828,7 @@ const App: React.FC = () => {
             }
           }}
           resetKey={videoKey}
-          initialView={videoWorkbenchView}
         />
-        )
       ) : (
       /* ── Gemini-style conversation ── */
       <ConversationView
@@ -958,12 +898,6 @@ const App: React.FC = () => {
         onTogglePromptEnhance={handleTogglePromptEnhance}
       />
 
-      <MagicSchool
-        isOpen={isMagicSchoolOpen}
-        onClose={() => setIsMagicSchoolOpen(false)}
-        language={preferences.language}
-        onOpenStudio={handleOpenVideoStudio}
-      />
     </Layout>
     {toast && (
       <div style={{position:'fixed',bottom:'2rem',left:'50%',transform:'translateX(-50%)',background:'rgba(30,30,40,0.95)',color:'#fff',padding:'0.75rem 1.5rem',borderRadius:'0.75rem',zIndex:9999,boxShadow:'0 4px 24px rgba(0,0,0,0.4)',fontSize:'14px',maxWidth:'90vw',textAlign:'center'}}>

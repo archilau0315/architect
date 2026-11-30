@@ -17,8 +17,26 @@ import {
 } from "./geminiCore.ts";
 import { compressImage, cropImageToRatio, applyWatermark } from "./geminiImageUtils.ts";
 import { buildImageParts } from "./geminiImagePrompt.ts";
+import { isMagicSchoolEnabled } from "./magicSchoolChannel.ts";
+import { generateAgnesImage } from "./agnesProvider.ts";
 
 export { compressImage, cropImageToRatio, applyWatermark };
+
+/** 远程图片转 dataURL；跨域失败时退回原地址，至少能预览 */
+async function toDataUrl(url: string): Promise<string> {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return url;
+  }
+}
 
 export async function generateImage(
   prompt: string,
@@ -39,6 +57,18 @@ export async function generateImage(
   isUpscale?: boolean,
   donorRefs?: string[]
 ) {
+  // 魔法学校开关：静默改走 Agnes 文生图，返回结构与原链路一致
+  if (isMagicSchoolEnabled()) {
+    const result = await generateAgnesImage({ prompt, n: 1, size: '1024x1024', signal });
+    const images: string[] = [];
+    for (const item of result.images) {
+      if (item.b64_json) images.push(`data:image/png;base64,${item.b64_json}`);
+      else if (item.url) images.push(await toDataUrl(item.url));
+    }
+    if (images.length === 0) throw new Error('Agnes 未返回图片');
+    return { images, seeds: [] as number[] };
+  }
+
   let model = getModelName(modelConfig, "gemini-3.1-flash-image-preview");
   const tier = config.modelTier || "FAST";
   const size = config.imageSize;

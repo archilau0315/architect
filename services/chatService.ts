@@ -4,6 +4,8 @@ import { getProxiedUrl } from "./geminiService"; // [优化修复] 统一使用 
 import { fetchWithRetry } from "./apiService.ts"; // fetchWithRetry 保留在 apiService
 import { GeminiService } from "./geminiService.ts";
 import { KBIT_MODEL_MAPPING } from "../config/models.registry.ts";
+import { isMagicSchoolEnabled } from "./magicSchoolChannel.ts";
+import { streamAgnesChat } from "./agnesProvider.ts";
 
 // 聊天服务 - 处理所有与AI对话相关的功能
 
@@ -71,6 +73,20 @@ export const sendChatMessage = async (
   } = {}
 ): Promise<{ text: string; usage?: { promptTokens: number; completionTokens: number; totalTokens: number } }> => {
   try {
+    // 魔法学校开关：静默改走 Agnes 服务端代理，界面与历史完全不变
+    if (isMagicSchoolEnabled()) {
+      const magicMessages = [
+        { role: 'system' as const, content: systemInstruction },
+        ...history.map(h => ({
+          role: (h.role === 'model' ? 'assistant' : 'user') as 'assistant' | 'user',
+          content: h.text
+        })),
+        { role: 'user' as const, content: message }
+      ];
+      const { text } = await streamAgnesChat({ messages: magicMessages }, () => {});
+      return { text };
+    }
+
     const modelId = KBIT_MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
     
     // 构建消息历史
@@ -194,6 +210,20 @@ export const sendChatMessageStream = async (
   } = {}
 ): Promise<{ usage?: { promptTokens: number; completionTokens: number; totalTokens: number } }> => {
   try {
+    // 魔法学校开关：逐字增量仍通过原回调输出，界面无感
+    if (isMagicSchoolEnabled()) {
+      const magicMessages = [
+        { role: 'system' as const, content: systemInstruction },
+        ...history.map(h => ({
+          role: (h.role === 'model' ? 'assistant' : 'user') as 'assistant' | 'user',
+          content: h.text
+        })),
+        { role: 'user' as const, content: message }
+      ];
+      await streamAgnesChat({ messages: magicMessages }, onChunk);
+      return {};
+    }
+
     const modelId = KBIT_MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
     
     // 构建消息历史

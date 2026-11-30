@@ -1,5 +1,18 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校改为全局开关，三链路静默切 Agnes
+
+- 模块：`services/magicSchoolChannel.ts`（新增）、`components/Layout.tsx`、`App.tsx`、`services/chatService.ts`、`services/geminiImageService.ts`、`services/geminiVideoService.ts`
+- 变更：
+  - 侧栏“魔法学校”由按钮改为行内开关，开启高亮并显示 Agnes 标识；状态存 `magic-school-enabled`，刷新与跨标签页保持。
+  - 移除魔法学校弹窗入口与视频页自动替换新工作室的逻辑，视频页固定使用原工作台，三个窗口不重挂载。
+  - 对话：`sendChatMessage` / `sendChatMessageStream` 在开关开启时改调 `streamAgnesChat`，历史与回调不变。
+  - 生图：`generateImage` 开关开启时改调 `generateAgnesImage`，返回同结构 `{ images, seeds }`；远程图转 dataURL，失败退回原地址。
+  - 视频：`generateVideo` 开关开启时走 `createAgnesVideo` + 2 秒轮询，返回 `{ url, videoRef }`，进度回调沿用；超时/失败码与原链路一致。
+  - 顶部模型名在开关开启时显示 `Agnes 3.0 · Trial`。
+- 验证：`npm run build` 通过（1828 模块，6.67s，未使用的弹窗与工作室被 tree-shaking）。
+- 备注：`MagicSchool.tsx` 与 `components/video-studio/*` 暂未挂载，文件保留待后续决定；Agnes 生图暂不携带参考图，视频首尾帧取前两张参考图。
+
 ## 2026-11-30｜画布沉淀、画布跳转与 Buffer 缺陷修复
 
 - 模块：`services/magicCanvasService.ts`（新增）、`components/video-studio/*`、`components/VideoWorkbench.tsx`、`App.tsx`

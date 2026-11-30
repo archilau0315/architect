@@ -7,6 +7,7 @@ import {
   Building2, Sparkles
 } from 'lucide-react';
 import { AVATAR_KEY } from '../constants.ts';
+import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LayoutProps {
@@ -23,7 +24,6 @@ interface LayoutProps {
   onToggleSystemVisible: () => void;
   isSystemVisible?: boolean;
   onOpenSettings: () => void;
-  onOpenMagicSchool?: () => void;
   currentModelName: string;
   modelStatus: 'connected' | 'assigning' | 'error';
   dailyUsage?: number;
@@ -186,12 +186,13 @@ const TreeNode: React.FC<{
 const Layout: React.FC<LayoutProps> = ({
   children, activeTab, onTabChange, currentDomain, onDomainChange, onDomainDoubleClick,
   isDeveloper, isDeveloperMode = false, userTier = 'free',
-  onToggleDeveloper, onToggleSystemVisible, isSystemVisible = false, onOpenSettings, onOpenMagicSchool,
+  onToggleDeveloper, onToggleSystemVisible, isSystemVisible = false, onOpenSettings,
   currentModelName, modelStatus, dailyUsage = 0, balance = 0,
   activeSessionId = '', onSessionChange,
   preferences, onPreferencesChange,
 }) => {
   const t = getTranslation(preferences?.language || 'zh-CN');
+  const magicSchoolEnabled = useMagicSchoolEnabled();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
   const [logoLoadError, setLogoLoadError] = useState(false);
@@ -430,22 +431,50 @@ const Layout: React.FC<LayoutProps> = ({
           </div>
         )}
 
-        {/* ── Magic School trial entry ── */}
-        {!collapsed && onOpenMagicSchool && (
+        {/* ── Magic School switch ── */}
+        {!collapsed && (
           <div className="px-3 pb-1 shrink-0">
-            <button onClick={onOpenMagicSchool}
-              className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl
-                text-[12px] font-semibold tracking-widest uppercase
-                transition-all duration-200 active:scale-[0.97]"
+            <div
+              className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-all duration-200"
               style={{
-                border: '1px solid color-mix(in srgb, #a855f7 40%, transparent)',
-                background: 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(99,102,241,0.10))',
-                color: '#c4b5fd'
+                border: magicSchoolEnabled
+                  ? '1px solid color-mix(in srgb, #a855f7 55%, transparent)'
+                  : '1px solid var(--border-color)',
+                background: magicSchoolEnabled
+                  ? 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(99,102,241,0.10))'
+                  : 'transparent'
               }}
-              title={preferences?.language === 'en' ? 'Magic School · Free trial' : '魔法学校 · 学习试用'}>
-              <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
-              {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
-            </button>
+            >
+              <span
+                className="flex items-center gap-2 text-[12px] font-semibold tracking-wider"
+                style={{ color: magicSchoolEnabled ? '#c4b5fd' : 'var(--text-secondary)' }}
+              >
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
+                {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+                {magicSchoolEnabled && (
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide"
+                    style={{ background: 'rgba(168,85,247,0.28)', color: '#e9d5ff' }}
+                  >
+                    Agnes
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={magicSchoolEnabled}
+                aria-label={preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+                onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
+                className="relative w-9 h-5 rounded-full shrink-0 transition-colors duration-200"
+                style={{ background: magicSchoolEnabled ? '#a855f7' : 'rgba(255,255,255,0.16)' }}
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform duration-200"
+                  style={{ transform: magicSchoolEnabled ? 'translateX(16px)' : 'translateX(0)' }}
+                />
+              </button>
+            </div>
           </div>
         )}
 

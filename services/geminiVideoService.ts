@@ -5,6 +5,71 @@ import {
   fetchWithRetry
 } from "./geminiCore.ts";
 import { listVideoEngines, getMultiImageRatios, resolveVideoCapability, validateVideoRequest } from "./videoCapabilities.ts";
+import { isMagicSchoolEnabled } from "./magicSchoolChannel.ts";
+import { createAgnesVideo, getAgnesVideo } from "./agnesProvider.ts";
+
+const AGNES_POLL_MS = 2000;
+const AGNES_TIMEOUT_MS = 5 * 60 * 1000;
+const AGNES_OK = new Set(['success', 'succeeded', 'completed', 'done']);
+const AGNES_FAIL = new Set(['failed', 'error', 'cancelled']);
+
+/**
+ * 魔法学校视频：把 Agnes 异步任务包装成与原视频链路一致的返回值。
+ * 首帧 / 尾帧按顺序取前两张参考图；文本模式保留画幅。
+ */
+async function generateAgnesVideoCompat(params: {
+  prompt: string;
+  assets: string[];
+  aspectRatio: string;
+  signal?: AbortSignal;
+  onProgress?: (progress: number) => void;
+  videoOptions?: { resolution: string; duration: number; camerafixed: boolean; seed: number | null };
+}): Promise<{ url: string; videoRef: string }> {
+  const { prompt, assets, aspectRatio, signal, onProgress, videoOptions } = params;
+  const mode = assets.length > 0 ? 'keyframe' : 'text';
+  const seconds = videoOptions?.duration === 4 || videoOptions?.duration === 5 ? videoOptions.duration : 5;
+
+  const created = await createAgnesVideo({
+    prompt,
+    mode,
+    seconds,
+    aspectRatio: mode === 'text' ? aspectRatio : undefined,
+    firstFrame: assets[0],
+    lastFrame: assets[1],
+    signal
+  });
+  onProgress?.(Math.max(5, Math.min(95, created.progress || 5)));
+
+  const deadline = Date.now() + AGNES_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (signal?.aborted) {
+      const aborted: any = new Error('AbortError');
+      aborted.name = 'AbortError';
+      throw aborted;
+    }
+    await new Promise((resolve) => setTimeout(resolve, AGNES_POLL_MS));
+
+    const remote = await getAgnesVideo(created.videoId, created.model, signal);
+    if (remote.url && AGNES_OK.has(remote.status)) {
+      onProgress?.(100);
+      return { url: remote.url, videoRef: created.videoId };
+    }
+    if (AGNES_FAIL.has(remote.status)) {
+      const failed: any = new Error(remote.error || '视频生成失败');
+      failed.code = 'VIDEO_GENERATION_FAILED';
+      failed.taskId = created.videoId;
+      throw failed;
+    }
+    if (typeof remote.progress === 'number') {
+      onProgress?.(Math.max(5, Math.min(95, remote.progress)));
+    }
+  }
+
+  const timeout: any = new Error('Agnes 视频生成超时');
+  timeout.code = 'VIDEO_TASK_TIMEOUT';
+  timeout.taskId = created.videoId;
+  throw timeout;
+}
 
 /**
  * 视频任务终态错误（P0 4.3）
@@ -108,6 +173,11 @@ export function getVideoModelCapabilities(assetCount: number, _gatewayEnabled: b
 }
 
 export async function generateVideo(prompt: string, assets: string[], aspectRatio: string, instructions: any, signal?: AbortSignal, lastVideo?: any, engineId?: string, onProgress?: (progress: number) => void, videoOptions?: { resolution: string; duration: number; camerafixed: boolean; seed: number | null }) {
+  // 魔法学校开关：静默走 Agnes 异步任务，界面、进度与结果位置不变
+  if (isMagicSchoolEnabled()) {
+    return generateAgnesVideoCompat({ prompt, assets, aspectRatio, signal, onProgress, videoOptions });
+  }
+
   // 确定要使用的模型 ID（实际发送给 API 的模型标识）
   const remoteModelId = engineId || 'doubao-seedance-1-0-pro-fast-251015';
 
