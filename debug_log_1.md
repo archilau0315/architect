@@ -1,5 +1,17 @@
 # 调试日志
 
+## 2026-11-30｜P4 部署：Agnes 试用通道上线
+
+- 模块：后端 `routes/agnes.js`、`services/agnesService.js`、`services/agnesKeyPool.js`、`services/trialQuotaService.js`、`services/taskQueueService.js`、`server.js`、`.env`；前端 `dist`
+- 变更：
+  - 后端 5 个文件上传到 `/www/wwwroot/api.kbitai.com.cn`，`server.js` 增加 `/api/agnes` 挂载。
+  - `.env` 追加 6 个 `AGNES_*` 变量，`AGNES_ENABLED=true`；4 个 Key 均为 51 位。
+  - 新建 `kbit_trial_quotas` 表；`kbit_usage_logs.feature` 枚举补 `trial_image`、`trial_video`。
+  - 前端 189 个资源上传到 `/www/wwwroot/kbitai.com.cn/aitools/architect/`，入口为 `assets/index-BxSV4lq2.js`。
+  - 备份原文件于服务器 `/root/kb_backup_202611301523`。
+- 验证：`/api/agnes/status` 返回 401 JSON（未登录，符合预期）；首页 200；pm2 在线。
+- 备注：`AGNES_TRIAL_DAILY_IMAGES` 与 `AGNES_TRIAL_DAILY_VIDEO_SECONDS` 当前为 0（不限量），上线试运营后需按运营策略收紧。
+
 ## 2026-11-30｜魔法学校视频补齐首帧/尾帧入口与参数收敛
 
 - 模块：`components/video/VideoControlsPanel.tsx`、`components/VideoGenerator.tsx`
