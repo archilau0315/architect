@@ -1,6 +1,49 @@
 import { GoogleGenAI, Type, Modality, ThinkingLevel } from "@google/genai";
 import { CustomModel, CreativeDomain } from "../types.ts";
 import gatewayConfig from "../config/gateway_config.json";
+import { listVideoEngines, getMultiImageRatios, resolveVideoCapability, validateVideoRequest } from "./videoCapabilities.ts";
+
+/**
+ * 按能力配置构造视频请求体（P0 4.1）
+ * 比例、时长、分辨率以 config/video_capabilities.json 为准；不支持时直接抛错，不再静默改写。
+ */
+const buildVideoRequestPayload = (
+  modelId: string,
+  prompt: string,
+  assets: string[],
+  aspectRatio: string,
+  videoOptions?: { resolution: string; duration: number; camerafixed: boolean; seed: number | null }
+) => {
+  const opt = videoOptions || { resolution: '', duration: 5, camerafixed: false, seed: null };
+  const effectiveAssets = assets.filter(Boolean);
+  const capability = resolveVideoCapability(modelId)?.capability;
+  const requestedDuration = opt.duration ?? 5;
+  const requestedResolution = (opt.resolution === '720p' || opt.resolution === '1080p') ? opt.resolution : '1080p';
+  const validated = capability
+    ? validateVideoRequest(capability, {
+        aspectRatio,
+        duration: requestedDuration,
+        resolution: requestedResolution,
+        assetCount: effectiveAssets.length
+      })
+    : { ratio: aspectRatio, duration: requestedDuration, resolution: requestedResolution };
+
+  const payload: Record<string, unknown> = {
+    model: modelId,
+    prompt,
+    duration: validated.duration,
+    resolution: validated.resolution,
+    ratio: validated.ratio,
+    watermark: false
+  };
+  if (opt.camerafixed === true) payload.camerafixed = true;
+  if (typeof opt.seed === 'number' && opt.seed > 0) payload.seed = Math.floor(opt.seed);
+  if (effectiveAssets.length > 0) payload.image = effectiveAssets[0];
+  if (capability && effectiveAssets.length > capability.max_images) {
+    console.warn(`[Video Capability] ${modelId} 最多支持 ${capability.max_images} 张图片，超出的素材不会发送`);
+  }
+  return payload;
+};
 
 /**
  * 获取当前登录用户ID（统一入口，供所有API请求使用）
@@ -2186,129 +2229,20 @@ ${colorMappingDescription}
     };
   },
 
-  getVideoModelCapabilities(assetCount: number, gatewayEnabled: boolean) {
-    // 在商业开发模式下，只显示 Kbit 开头的视频模型
-    let engines: any[] = [];
-
-    // 如果开启了第三方网关，则从配置文件中动态发现视频模型
-    if (gatewayEnabled) {
-      const dynamicEngines: any[] = [];
-      Object.entries(gatewayConfig.models).forEach(([modelId, nodes]: [string, any]) => {
-        // 识别视频模型的逻辑：只包含 Kbit 开头的模型
-        if (modelId.startsWith('Kbit')) {
-          // 对于 KbitVeo-master，即使未激活也要显示
-          const isMasterModel = modelId === 'KbitVeo-master';
-          const node = isMasterModel 
-            ? nodes[0] // 即使未激活也使用第一个节点
-            : nodes.find((n: any) => n.provider !== "Google Cloud" && n.active);
-          
-          // 只有非 master 模型需要检查是否有激活的节点
-          if (!isMasterModel && !node) {
-            return;
-          }
-          
-          // 为不同的 Kbit 模型设置特定的支持比例和时长
-          let supportedRatios: string[] = ['16:9'];
-          let duration: string = '5-15s';
-          
-          if (modelId === 'KbitVeo-speed') {
-            supportedRatios = ['16:9', '9:16', '1:1', '4:3', '3:4'];
-            duration = '5s / 10s';
-          } else if (modelId === 'KbitVeo-normal') {
-            supportedRatios = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
-            duration = '4s / 6s / 8s / 12s';
-          } else if (modelId === 'KbitVeo-standard') {
-            supportedRatios = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
-            duration = '4s / 8s / 12s / 15s';
-          } else if (modelId === 'KbitVeo-pro') {
-            supportedRatios = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
-            duration = '4s / 8s / 12s / 15s';
-          } else if (modelId === 'KbitVeo-master') {
-            supportedRatios = ['16:9', '9:16', '21:9', '4:3', '1:1'];
-            duration = '5-60s';
-          } else if (modelId === 'Kbit-fast') {
-            supportedRatios = ['16:9'];
-            duration = '5-15s';
-          }
-          
-          // 格式化标签（直接作为统一引擎 ID）
-          let engineId: string = modelId;
-          if (modelId === 'KbitVeo-speed') { engineId = 'SeeDance-1.0PF'; }
-          else if (modelId === 'KbitVeo-normal') { engineId = 'SeeDance-1.5'; }
-          else if (modelId === 'KbitVeo-standard') { engineId = 'SeeDance-2.0'; }
-          else if (modelId === 'KbitVeo-pro') { engineId = 'SeeDance-2.0F'; }
-          else if (modelId === 'KbitVeo-master') { engineId = 'SeeDance-Master'; }
-          
-          const descMap: Record<string, string> = {
-            'SeeDance-1.0PF': '单图·最长10s',
-            'SeeDance-1.5': '双图·最长12s',
-            'SeeDance-2.0': '9图+视频·最长15s',
-            'SeeDance-2.0F': '9图+视频·最长15s·快速',
-          };
-          dynamicEngines.push({
-            id: engineId,
-            label: engineId,
-            desc: descMap[engineId] || node?.description || `Gateway: ${node?.provider || 'wellai.cc'}`,
-            supportedRatios: assetCount >= 2 ? ['16:9'] : supportedRatios,
-            duration: duration,
-            supportsVideoUpload: engineId === 'SeeDance-2.0' || engineId === 'SeeDance-2.0F',
-            isFrozen: modelId === 'KbitVeo-master'
-          });
-        }
-      });
-      
-      if (dynamicEngines.length > 0) {
-        engines = dynamicEngines;
-      }
-    }
-
-    // 如果没有找到 Kbit 模型，提供默认的 KbitVeo 模型列表
-    if (engines.length === 0) {
-      engines = [
-        {
-          id: 'SeeDance-1.0PF',
-          label: 'SeeDance-1.0PF',
-          desc: '单图·最长10s',
-          supportedRatios: ['16:9', '9:16', '1:1'],
-          duration: '5s / 10s'
-        },
-        {
-          id: 'SeeDance-1.5',
-          label: 'SeeDance-1.5',
-          desc: '双图·最长12s',
-          supportedRatios: ['16:9', '9:16', '1:1'],
-          duration: '4s / 6s / 8s / 12s'
-        },
-        {
-          id: 'SeeDance-2.0',
-          label: 'SeeDance-2.0',
-          desc: '9图+视频·最长15s',
-          supportedRatios: ['16:9', '9:16', '1:1'],
-          duration: '4s / 8s / 12s / 15s',
-          supportsVideoUpload: true
-        },
-        {
-          id: 'SeeDance-2.0F',
-          label: 'SeeDance-2.0F',
-          desc: '9图+视频·最长15s·快速',
-          supportedRatios: ['16:9', '9:16', '1:1'],
-          duration: '4s / 8s / 12s / 15s',
-          supportsVideoUpload: true
-        },
-      ];
-    }
-
-    // 获取当前默认引擎的支持比例
+  getVideoModelCapabilities(assetCount: number, _gatewayEnabled: boolean) {
+    // 统一读取 config/video_capabilities.json，界面选项与真实请求保持一致
+    const engines = listVideoEngines(assetCount);
     const defaultEngine = engines[0];
-    const supportedRatios = assetCount >= 2 ? ['16:9'] : (defaultEngine?.supportedRatios || ['16:9']);
+    const multiImageRatios = getMultiImageRatios();
+    const supportedRatios = assetCount >= 2 ? multiImageRatios : (defaultEngine?.supportedRatios || ['16:9']);
 
     return {
       engines,
       supportedRatios,
-      engineDetails: engines.reduce((acc: any, engine) => {
+      engineDetails: engines.reduce((acc: Record<string, { supportedRatios: string[]; duration: string }>, engine) => {
         acc[engine.id] = {
-          supportedRatios: assetCount >= 2 ? ['16:9'] : (engine.supportedRatios || ['16:9']),
-          duration: engine.duration || '5-15s'
+          supportedRatios: assetCount >= 2 ? multiImageRatios : (engine.supportedRatios || ['16:9']),
+          duration: engine.duration
         };
         return acc;
       }, {})
@@ -2357,29 +2291,8 @@ ${colorMappingDescription}
           return { url: videoUrl, videoRef: vVideoId };
         };
         
-        // 构建请求体（使用 UI 传入的参数，带默认值兜底）
-        const opt = videoOptions || { resolution: '', duration: 5, camerafixed: false, seed: null };
-        const requestBody: any = {
-          model: remoteModelId,
-          prompt: prompt,
-          duration: opt.duration ?? 5,
-          resolution: (opt.resolution === '720p' || opt.resolution === '1080p') ? opt.resolution : '1080p',
-          ratio: aspectRatio === '9:16' ? '9:16' : aspectRatio === '1:1' ? '1:1' : '16:9',
-          watermark: false
-        };
-        // 镜头固定：默认动态镜头
-        if (opt.camerafixed === true) {
-          requestBody.camerafixed = true;
-        }
-        // 种子值：用于复现生成结果
-        if (typeof opt.seed === 'number' && opt.seed > 0) {
-          requestBody.seed = Math.floor(opt.seed);
-        }
-        
-        // 如果有图片（i2v 模式）
-        if (assets.length > 0 && assets[0]) {
-          requestBody.image = assets[0];
-        }
+        // 构建请求体（比例/时长/分辨率以能力配置为准，不支持时明确报错）
+        const requestBody = buildVideoRequestPayload(remoteModelId, prompt, assets, aspectRatio, videoOptions);
         
         console.log(`[Video Gateway] Request body:`, JSON.stringify({
           model: requestBody.model,
@@ -2637,25 +2550,8 @@ ${colorMappingDescription}
         
         console.log(`[Video Gateway] Model: ${nodeModelId}, Endpoint: ${proxiedUrl}/videos`);
         
-        // 构建请求体
-        const opt = videoOptions || { resolution: '', duration: 5, camerafixed: false, seed: null };
-        const requestBody: any = {
-          model: nodeModelId,
-          prompt: prompt,
-          duration: opt.duration ?? 5,
-          resolution: (opt.resolution === '720p' || opt.resolution === '1080p') ? opt.resolution : '1080p',
-          ratio: aspectRatio === '9:16' ? '9:16' : aspectRatio === '1:1' ? '1:1' : '16:9',
-          watermark: false
-        };
-        if (opt.camerafixed === true) {
-          requestBody.camerafixed = true;
-        }
-        if (typeof opt.seed === 'number' && opt.seed > 0) {
-          requestBody.seed = Math.floor(opt.seed);
-        }
-        if (assets.length > 0 && assets[0]) {
-          requestBody.image = assets[0];
-        }
+        // 构建请求体（比例/时长/分辨率以能力配置为准，不支持时明确报错）
+        const requestBody = buildVideoRequestPayload(nodeModelId, prompt, assets, aspectRatio, videoOptions);
         
         // 创建视频任务
         const createResponse = await fetchWithRetry(`${proxiedUrl}/videos`, {

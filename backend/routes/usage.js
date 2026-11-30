@@ -234,33 +234,28 @@ router.post('/update-tier', async (req, res) => {
  * 5. 如果允许，后端记录本次下载并返回授权码
  */
 router.post('/video-download/check', async (req, res) => {
-  // [安全修复] 优先从 session 获取用户身份，防止前端伪造 userId
+  // P0 4.5：下载身份只认服务端解析的 Session，不再信任请求体 userId
   const sessionToken = req.headers['x-session-token'] || req.body.sessionToken;
-  const bodyUserId = req.body.userId; // 仅作为 fallback
   const { type } = req.body; // type: 'pro' | 'standard'
 
-  // 尝试从 session token 解析真实 userId
   let verifiedUserId = null;
   if (sessionToken) {
     try {
-      // sessionToken 格式: architect-invite-session 存储的 JSON 字符串（base64 或明文）
-      // 前端发送的是原始 session 数据的摘要，我们用 bodyUserId + token 存在性做基本校验
-      // 更严格的方案应使用 JWT，此处做轻量级校验：有 token 说明是已登录用户
+      // sessionToken 为前端 session JSON 的 base64 编码
       const decoded = Buffer.from(sessionToken, 'base64').toString('utf-8');
       const sessionData = JSON.parse(decoded);
       if (sessionData.user_id || sessionData.email) {
         verifiedUserId = sessionData.user_id || sessionData.email;
       }
     } catch (e) {
-      // base64 解析失败，token 可能不是 base64 格式，继续走 fallback
+      // 解析失败视为未登录
     }
   }
 
-  // 使用验证过的 userId，或回退到 bodyUserId（兼容旧版调用）
-  const userId = verifiedUserId || bodyUserId;
+  const userId = verifiedUserId;
 
   if (!userId) {
-    return res.status(401).json({ 
+    return res.status(401).json({
       allowed: false, error: 'UNAUTHORIZED', message: '未提供有效的用户身份信息'
     });
   }
@@ -298,11 +293,11 @@ router.post('/video-download/check', async (req, res) => {
       });
     }
     
-    // 3. 查询今日已使用次数（从数据库）
+    // 3. 查询今日已使用次数（从数据库，使用独立的 video_download 类型，不混算生成次数）
     const today = new Date().toISOString().split('T')[0];
     const [countResult] = await db.query(
       `SELECT COUNT(*) as count FROM kbit_usage_logs 
-       WHERE user_id = ? AND feature = 'video_gen' 
+       WHERE user_id = ? AND feature = 'video_download' 
        AND DATE(created_at) = ?`,
       [userId, today]
     );
@@ -327,7 +322,7 @@ router.post('/video-download/check', async (req, res) => {
     await db.query(
       `INSERT INTO kbit_usage_logs
        (user_id, user_nickname, user_email, request_id, model_id, feature, channel_id, prompt_tokens, completion_tokens, total_tokens, points_cost, actual_cost, status, ip_address, created_at)
-       VALUES (?, ?, ?, ?, 'video-pro', 'video_gen', 'video-download', 0, 0, 1, 1, 0, 'success', '', NOW())`,
+       VALUES (?, ?, ?, ?, 'video-pro', 'video_download', 'video-download', 0, 0, 1, 0, 0, 'success', '', NOW())`,
       [userId, user.nickname || null, user.email || null, requestId]
     );
     
@@ -368,7 +363,7 @@ router.get('/video-download/stats/:userId', async (req, res) => {
     
     const [countResult] = await db.query(
       `SELECT COUNT(*) as count FROM kbit_usage_logs 
-       WHERE user_id = ? AND feature = 'video_gen' 
+       WHERE user_id = ? AND feature = 'video_download' 
        AND DATE(created_at) = ?`,
       [userId, today]
     );

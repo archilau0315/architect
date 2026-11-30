@@ -622,24 +622,30 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     if (!videoUrl) return;
 
     if (isPro) {
-      // ===== 服务端权限验证（双重校验：后端数据库 + 前端localStorage）=====
+      // ===== 服务端权限验证（P0 4.5：身份只由服务端 Session 解析，不再发送请求体 userId）=====
+      let session: string | null = null;
+      try { session = localStorage.getItem('architect-invite-session'); } catch { session = null; }
+      if (!session) {
+        window.alert(t.buttons.unlockOriginal || '请先登录后再下载无水印原片');
+        return;
+      }
+
+      const encodeSession = (value: string): string => {
+        try { return btoa(unescape(encodeURIComponent(value))); } catch { return ''; }
+      };
+      const sessionToken = encodeSession(session);
+
       try {
-        const session = localStorage.getItem('architect-invite-session');
-        let userId = '';
-        if (session) {
-          try { const sd = JSON.parse(session); userId = sd.user_id || sd.email || ''; } catch {}
-        }
         // [修复] 增加端口 3000 判定；dev 统一走 vite 代理相对路径（局域网 IP 亦可访问）
         const apiBase = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.port === '3000'
           ? '/aitools/architect' : 'https://api.kbitai.com.cn';
         const checkRes = await fetch(`${apiBase}/api/usage/video-download/check`, {
           method: 'POST',
-          headers: { 
+          headers: {
             'Content-Type': 'application/json',
-            // [安全修复] 携带 session token，后端用于验证用户身份
-            ...(session ? { 'X-Session-Token': Buffer.from(session).toString('base64') } : {})
+            'X-Session-Token': sessionToken
           },
-          body: JSON.stringify({ userId, type: 'pro', sessionToken: session ? Buffer.from(session).toString('base64') : '' })
+          body: JSON.stringify({ type: 'pro', sessionToken })
         });
         const checkResult = await checkRes.json();
         if (!checkResult.allowed) {
@@ -650,11 +656,10 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
         }
         console.log('[Video Download] 服务端授权通过');
       } catch (serverErr) {
-        console.warn('[Video Download] 后端验证失败，降级到本地:', serverErr);
-        const limits = getDownloadLimits(effectiveTier as UserTier | 'dev');
-        const currentCount = getTodayDownloadCount();
-        if (limits.daily === 0) { window.alert(t.buttons.unlockOriginal); return; }
-        if (currentCount >= limits.daily) { window.alert(`今日额度已用完 (${currentCount}/${limits.daily})`); return; }
+        // 权限只能由服务端决定，校验失败时不再降级放行
+        console.warn('[Video Download] 后端验证失败:', serverErr);
+        window.alert('下载权限校验失败，请稍后重试');
+        return;
       }
 
       const confirmed = window.confirm('【版权合规声明】本视频仅限个人/合法使用。\n确认下载无水印高清原片？');
@@ -714,11 +719,10 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
           link.click();
         }
       } catch (error) {
-        console.warn('[Video Download] 水印处理失败，降级为原始视频下载:', error);
-        const link = document.createElement('a');
-        link.href = videoUrl;
-        link.download = `Architect_Motion_STD_${Date.now()}.mp4`;
-        link.click();
+        // P0 4.5：水印失败不得回退下载原片
+        console.warn('[Video Download] 水印处理失败:', error);
+        window.alert('水印生成失败，请稍后重试。为保证版权合规，不会提供无水印原片。');
+        return;
       } finally {
         setIsWatermarkProcessing(false);
       }

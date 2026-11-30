@@ -40,3 +40,25 @@
 - 变更：新增 Key 池，`AGNES_API_KEYS` 逗号分隔（留空回退 `AGNES_API_KEY`）；按在途请求最少轮询；429 指数冷却（默认 60 秒起、最高 10 分钟）并自动换 Key 重试；401/403 摘除失效 Key；全部冷却时快速返回 `AGNES_BUSY`（503，带 `retryAfterSec`）。`/api/agnes/status` 增加 `keys` 统计（仅数量与脱敏信息）。
 - 验证：离线测试通过（3 Key 轮询 1→2→3、429 后换 Key、401 摘除、冷却到期恢复、全冷却 `AGNES_BUSY` 0 秒返回）；真实单 Key 回归 `/status` 200、生图 200（约 10.7 秒）。
 - 备注：同一账号多 Key 的 RPM 通常不叠加，跨账号 Key 才能提升吞吐；`AGNES_KEY_*` 可调冷却与等待参数。
+
+## 2026-11-30｜P0 4.1 视频模型能力单一事实来源
+
+- 模块：`config/video_capabilities.json`（新增）、`services/videoCapabilities.ts`（新增）、`backend/services/videoCapabilities.js`（新增）、`services/geminiService.ts`、`backend/routes/ph8.js`
+- 变更：把各视频模型的比例、时长、分辨率、素材上限、功能开关和计费估算集中到一份 JSON；前端控件与请求构造、后端校验共用同一份定义。删除 `getVideoModelCapabilities` 中重复的硬编码能力表，以及请求构造里 `ratio === '9:16' ? ... : '16:9'` 的静默改写，改为按配置校验，不支持时返回 `VIDEO_RATIO_UNSUPPORTED` 等明确错误。后端在 POST `/videos` 转发前再次校验，防止绕过前端。
+- 验证：`npm run build` 通过；`npm run lint` 仅剩未跟踪的嵌套目录 `architect/backend/debug_ph8_server.js` 既有报错；后端单元校验：`doubao-seedance-2-0 + 4:3` 返回 `VIDEO_RATIO_UNSUPPORTED`，合法参数返回 null。
+- 备注：`multi_image` 与 `reference_video` 仍标为 false，上游真实协议未确认前不伪造多图/参考视频；界面仍保留上传入口，但只提交模型支持数量的首图。收紧上传入口属于 UI 变更，待评审。配置中的 SeeDance 远端模型 ID 与当前 `gateway_config.json` 一致。
+
+## 2026-11-30｜P0 4.4 视频按任务幂等结算
+
+- 模块：`backend/services/ph8TokenService.js`、`backend/routes/ph8.js`、`database/video_p0_settlement.sql`（新增）、`database/schema.sql`
+- 变更：创建阶段先按估算扣费，成功后把“已扣金额”回写到使用日志；完成阶段不再全额重复扣费，改为 `delta = 实际 - 已扣`，正数补扣、负数退款、零不动作。结算通过 `settled_at` 幂等标记和 `SELECT ... FOR UPDATE` 保证同一任务只结算一次；日志、余额变动在同一事务内提交。新增 `refundBalanceOn`（先冲回当日额度，再回补总积分）、`settleVideoUsage`、`markVideoCharged`。
+- 验证：本地测试三次结算：已扣 0.2/实际 0.35 → 补扣 0.15；重复相同请求 → `already_settled` 余额不变；已扣 0.3/实际 0.1 → 退款 0.2；相等 → 无变动。日志 `settlement_status` 分别为 `settled_topup` / `settled_refund` / `settled_no_change`。
+- 备注：本地 `kbit_users` 缺少代码依赖的 `total_points`、`daily_quota`、`daily_used`、`daily_reset_at`、`total_earned` 字段，已按生产口径本地补齐以便联调（未改仓库脚本）；生产上线前需确认这些字段存在后再执行 `database/video_p0_settlement.sql`。
+
+## 2026-11-30｜P0 4.5 收紧下载身份、额度与水印
+
+- 模块：`backend/routes/usage.js`、`components/VideoGenerator.tsx`、`database/video_p0_settlement.sql`
+- 变更：下载权限接口只接受服务端解析的 Session，删除请求体 `userId` 兜底；无有效 Session 返回 401。下载审计改用独立 `video_download` 类型，不再和 `video_gen` 混算；前端移除“后端校验失败就本地放行”的降级分支。水印处理失败时明确提示并终止，不再回退下载原片。
+- 验证：无 Session、仅伪造请求体 `userId=1` 均返回 401；携带测试用户 Session 返回 `allowed: true`，写入 `feature=video_download` 记录（测试记录已清理）。
+- 备注：Session 仍是前端 localStorage 的 base64 结构，本次只做到“只信服务端解析结果、不接受请求体身份”。更强的防伪需后端签发并校验 JWT，涉及登录链路改造，留待后续专项。
+

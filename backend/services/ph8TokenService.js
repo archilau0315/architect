@@ -87,74 +87,200 @@ async function recordUsage(data) {
   }
 }
 
-async function deductBalance(userId, cost, nickname, email) {
-  try {
-    const points = Math.round(cost * 1000);
-    const userIdStr = String(userId);
-    const isNumericId = !isNaN(userIdStr) && userIdStr.trim() !== '';
-    const queryValue = isNumericId ? parseInt(userIdStr) : userIdStr;
-    const whereCondition = isNumericId ? 'id = ?' : 'email = ?';
+/**
+ * 在指定执行器（连接池或事务连接）上扣减余额
+ * @returns {Promise<{ok: boolean, points?: number, reason?: string}>}
+ */
+async function deductBalanceOn(executor, userId, cost) {
+  const points = Math.round(cost * 1000);
+  if (!Number.isFinite(points) || points <= 0) return { ok: true, points: 0 };
 
-    const [userRows] = await db.query(
-      `SELECT total_earned, total_points, daily_quota, daily_used, daily_reset_at
-       FROM kbit_users WHERE ${whereCondition}`, [queryValue]
-    );
+  const userIdStr = String(userId);
+  const isNumericId = !isNaN(userIdStr) && userIdStr.trim() !== '';
+  const queryValue = isNumericId ? parseInt(userIdStr) : userIdStr;
+  const whereCondition = isNumericId ? 'id = ?' : 'email = ?';
 
-    if (userRows.length === 0) {
-      tokenLog.error('扣减余额失败-用户不存在', { userId });
-      return false;
-    }
+  const [userRows] = await executor.query(
+    `SELECT total_earned, total_points, daily_quota, daily_used, daily_reset_at
+     FROM kbit_users WHERE ${whereCondition}`, [queryValue]
+  );
 
-    const user = userRows[0];
-    let { total_points, daily_quota, daily_used, daily_reset_at } = user;
+  if (userRows.length === 0) {
+    tokenLog.error('扣减余额失败-用户不存在', { userId });
+    return { ok: false, reason: 'USER_NOT_FOUND' };
+  }
 
-    const today = new Date().toISOString().split('T')[0];
-    if (daily_reset_at !== today || daily_reset_at === null) {
-      daily_used = 0;
-      await db.query(`UPDATE kbit_users SET daily_used = 0, daily_reset_at = ? WHERE ${whereCondition}`, [today, queryValue]);
-    }
+  const user = userRows[0];
+  let { total_points, daily_quota, daily_used, daily_reset_at } = user;
 
-    const dailyRemaining = Math.max(0, daily_quota - daily_used);
-    const totalAvailable = (total_points || 0) + dailyRemaining;
+  const today = new Date().toISOString().split('T')[0];
+  if (daily_reset_at !== today || daily_reset_at === null) {
+    daily_used = 0;
+    await executor.query(`UPDATE kbit_users SET daily_used = 0, daily_reset_at = ? WHERE ${whereCondition}`, [today, queryValue]);
+  }
 
-    if (totalAvailable < points) {
-      tokenLog.warn('余额不足-拒绝扣减', {
-        userId,
-        nickname: nickname || '未知',
-        cost,
-        points,
-        dailyRemaining,
-        totalPoints: total_points || 0,
-        totalAvailable
-      });
-      return false;
-    }
+  const dailyRemaining = Math.max(0, daily_quota - daily_used);
+  const totalAvailable = (total_points || 0) + dailyRemaining;
 
-    let deductFromDaily = Math.min(points, dailyRemaining);
-    let deductFromTotal = Math.max(0, points - deductFromDaily);
-    const newDailyUsed = daily_used + deductFromDaily;
-
-    await db.query(
-      `UPDATE kbit_users
-       SET total_points = GREATEST(0, total_points - ?),
-           daily_used = ?,
-           updated_at = NOW()
-       WHERE ${whereCondition}`,
-      [deductFromTotal, newDailyUsed, queryValue]
-    );
-
-    tokenLog.info('余额扣减成功', {
+  if (totalAvailable < points) {
+    tokenLog.warn('余额不足-拒绝扣减', {
       userId,
-      nickname: nickname || '未知',
       cost,
       points,
-      deductFromDaily,
-      deductFromTotal,
-      remainingBalance: (total_points || 0) - deductFromTotal
+      dailyRemaining,
+      totalPoints: total_points || 0,
+      totalAvailable
     });
-    return true;
+    return { ok: false, reason: 'INSUFFICIENT_BALANCE' };
+  }
+
+  const deductFromDaily = Math.min(points, dailyRemaining);
+  const deductFromTotal = Math.max(0, points - deductFromDaily);
+  const newDailyUsed = daily_used + deductFromDaily;
+
+  await executor.query(
+    `UPDATE kbit_users
+     SET total_points = GREATEST(0, total_points - ?),
+         daily_used = ?,
+         updated_at = NOW()
+     WHERE ${whereCondition}`,
+    [deductFromTotal, newDailyUsed, queryValue]
+  );
+
+  tokenLog.info('余额扣减成功', {
+    userId,
+    cost,
+    points,
+    deductFromDaily,
+    deductFromTotal,
+    remainingBalance: (total_points || 0) - deductFromTotal
+  });
+  return { ok: true, points };
+}
+
+async function deductBalance(userId, cost, nickname, email) {
+  try {
+    const result = await deductBalanceOn(db, userId, cost);
+    return result.ok;
   } catch (err) {
     tokenLog.error('余额扣减失败', { error: err.message, userId });
+    return false;
+  }
+}
+
+/**
+ * 在指定执行器上退回积分：先冲回当日额度，剩余部分回补总积分
+ */
+async function refundBalanceOn(executor, userId, cost) {
+  const points = Math.round(cost * 1000);
+  if (!Number.isFinite(points) || points <= 0) return { ok: true, points: 0 };
+
+  const userIdStr = String(userId);
+  const isNumericId = !isNaN(userIdStr) && userIdStr.trim() !== '';
+  const queryValue = isNumericId ? parseInt(userIdStr) : userIdStr;
+  const whereCondition = isNumericId ? 'id = ?' : 'email = ?';
+
+  const [rows] = await executor.query(
+    `SELECT daily_used FROM kbit_users WHERE ${whereCondition}`, [queryValue]
+  );
+  if (rows.length === 0) return { ok: false, reason: 'USER_NOT_FOUND' };
+
+  const dailyUsed = Number(rows[0].daily_used) || 0;
+  const refundDaily = Math.min(points, dailyUsed);
+  const refundTotal = points - refundDaily;
+
+  await executor.query(
+    `UPDATE kbit_users
+     SET daily_used = GREATEST(0, daily_used - ?),
+         total_points = total_points + ?,
+         updated_at = NOW()
+     WHERE ${whereCondition}`,
+    [refundDaily, refundTotal, queryValue]
+  );
+
+  tokenLog.info('余额退回成功', { userId, cost, points, refundDaily, refundTotal });
+  return { ok: true, points };
+}
+
+/**
+ * 视频按任务幂等结算（P0 4.4）
+ * 日志中的 actual_cost 表示“已扣金额”，只对差额补扣或退款；settled_at 非空即视为已结算。
+ * @param {{logId: number, userId: number|string, actualCost: number}} params
+ * @returns {Promise<{status: string, delta?: number, settlementStatus?: string, reason?: string}>}
+ */
+async function settleVideoUsage({ logId, userId, actualCost }) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      'SELECT id, user_id, actual_cost, settled_at FROM kbit_usage_logs WHERE id = ? FOR UPDATE',
+      [logId]
+    );
+    if (rows.length === 0) {
+      await conn.rollback();
+      return { status: 'not_found' };
+    }
+
+    const row = rows[0];
+    if (row.settled_at) {
+      await conn.rollback();
+      tokenLog.info('视频结算已存在，跳过重复结算', { logId });
+      return { status: 'already_settled' };
+    }
+
+    const charged = Number(row.actual_cost) || 0;
+    const actual = Number(actualCost) || 0;
+    const delta = Math.round((actual - charged) * 1000000) / 1000000;
+    let settlementStatus = 'settled_no_change';
+
+    if (delta > 0) {
+      const deducted = await deductBalanceOn(conn, userId || row.user_id, delta);
+      if (!deducted.ok) {
+        await conn.rollback();
+        tokenLog.error('视频差额补扣失败，等待对账', { logId, delta, reason: deducted.reason });
+        return { status: 'failed', reason: deducted.reason };
+      }
+      settlementStatus = 'settled_topup';
+    } else if (delta < 0) {
+      const refunded = await refundBalanceOn(conn, userId || row.user_id, -delta);
+      if (!refunded.ok) {
+        await conn.rollback();
+        tokenLog.error('视频差额退款失败，等待对账', { logId, delta, reason: refunded.reason });
+        return { status: 'failed', reason: refunded.reason };
+      }
+      settlementStatus = 'settled_refund';
+    }
+
+    await conn.query(
+      `UPDATE kbit_usage_logs
+       SET actual_cost = ?, points_cost = ?, settled_at = NOW(), settlement_status = ?
+       WHERE id = ?`,
+      [actual, Math.round(actual * 1000), settlementStatus, logId]
+    );
+    await conn.commit();
+    tokenLog.info('视频结算完成', { logId, charged, actual, delta, settlementStatus });
+    return { status: 'settled', delta, settlementStatus };
+  } catch (err) {
+    try { await conn.rollback(); } catch (_) { /* ignore */ }
+    tokenLog.error('视频结算异常', { logId, error: err.message });
+    return { status: 'failed', reason: err.message };
+  } finally {
+    conn.release();
+  }
+}
+
+/**
+ * 视频创建阶段已发生的扣费，回写到使用日志的“已扣金额”字段
+ */
+async function markVideoCharged(requestId, cost) {
+  try {
+    await db.query(
+      'UPDATE kbit_usage_logs SET actual_cost = ?, points_cost = ? WHERE request_id = ?',
+      [Number(cost) || 0, Math.round((Number(cost) || 0) * 1000), requestId]
+    );
+    return true;
+  } catch (err) {
+    tokenLog.error('回写视频已扣金额失败', { requestId, error: err.message });
     return false;
   }
 }
@@ -319,6 +445,7 @@ async function logApiCall(data) {
 
 module.exports = {
   recordUsage, deductBalance, rechargeBalance, getUserBalance,
+  settleVideoUsage, markVideoCharged, refundBalanceOn,
   getUserUsageStats, getUserUsageHistory, checkTierExpiry, checkUserTierExpiry,
   resetDailyUsage, resetMonthlyUsage, logApiCall
 };

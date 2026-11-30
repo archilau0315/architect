@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-11-30",
+  "note": "视频模型能力的唯一事实来源：前端控件、请求构造和后端校验都读取本文件。未经验证的能力必须标为 false，不得靠界面文案模拟。",
+  "default_engine": "SeeDance-1.0PF",
+  "multi_image_ratios": ["16:9"],
+  "engines": {
+    "SeeDance-1.0PF": {
+      "label": "SeeDance-1.0PF",
+      "desc": "单图·最长10s",
+      "gateway_model": "SeeDance-1.0PF",
+      "remote_model": "doubao-seedance-1-0-pro-fast-251015",
+      "ratios": ["16:9", "9:16", "1:1"],
+      "durations": [5, 10],
+      "resolutions": ["720p", "1080p"],
+      "max_images": 1,
+      "max_reference_videos": 0,
+      "features": {
+        "text_to_video": true,
+        "image_to_video": true,
+        "multi_image": false,
+        "first_last_frame": false,
+        "reference_video": false
+      },
+      "billing": {
+        "estimated_output_tokens": 50000
+      }
+    },
+    "SeeDance-1.5": {
+      "label": "SeeDance-1.5",
+      "desc": "双图·最长12s",
+      "gateway_model": "SeeDance-1.5",
+      "remote_model": "doubao-seedance-1-5-pro-251215",
+      "ratios": ["16:9", "9:16", "1:1"],
+      "durations": [4, 6, 8, 12],
+      "resolutions": ["720p", "1080p"],
+      "max_images": 2,
+      "max_reference_videos": 0,
+      "features": {
+        "text_to_video": true,
+        "image_to_video": true,
+        "multi_image": false,
+        "first_last_frame": false,
+        "reference_video": false
+      },
+      "billing": {
+        "estimated_output_tokens": 50000
+      }
+    },
+    "SeeDance-2.0": {
+      "label": "SeeDance-2.0",
+      "desc": "9图+视频·最长15s",
+      "gateway_model": "SeeDance-2.0",
+      "remote_model": "doubao-seedance-2-0",
+      "ratios": ["16:9", "9:16", "1:1"],
+      "durations": [4, 8, 12, 15],
+      "resolutions": ["720p", "1080p"],
+      "max_images": 9,
+      "max_reference_videos": 3,
+      "features": {
+        "text_to_video": true,
+        "image_to_video": true,
+        "multi_image": false,
+        "first_last_frame": false,
+        "reference_video": false
+      },
+      "billing": {
+        "estimated_output_tokens": 50000
+      }
+    },
+    "SeeDance-2.0F": {
+      "label": "SeeDance-2.0F",
+      "desc": "9图+视频·最长15s·快速",
+      "gateway_model": "SeeDance-2.0F",
+      "remote_model": "doubao-seedance-2-0-fast",
+      "ratios": ["16:9", "9:16", "1:1"],
+      "durations": [4, 8, 12, 15],
+      "resolutions": ["720p", "1080p"],
+      "max_images": 9,
+      "max_reference_videos": 3,
+      "features": {
+        "text_to_video": true,
+        "image_to_video": true,
+        "multi_image": false,
+        "first_last_frame": false,
+        "reference_video": false
+      },
+      "billing": {
+        "estimated_output_tokens": 50000
+      }
+    }
+  }
+}

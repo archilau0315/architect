@@ -5,6 +5,7 @@ const ph8TokenService = require('../services/ph8TokenService');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const imageWatermarkService = require('../services/imageWatermarkService');
+const { isVideoCreateRequest, validateVideoCreateRequest } = require('../services/videoCapabilities');
 
 // 引入结构化日志服务
 const { logger, LogLevel } = require('../services/loggerService');
@@ -1070,6 +1071,21 @@ router.all('/*', requireAuth, async (req, res) => {
   const requestType = getRequestType(fullPath, req.body);
   const model = getModel(req.body, fullPath);
 
+  // P0 4.1：服务端再次校验视频能力参数，不依赖前端限制
+  if (isVideoCreateRequest(req.method, fullPath, req.body)) {
+    const videoValidationError = validateVideoCreateRequest(req.body);
+    if (videoValidationError) {
+      ph8Log.warn('视频参数校验未通过', { requestId, code: videoValidationError.code });
+      return res.status(400).json({
+        error: {
+          code: videoValidationError.code,
+          message: videoValidationError.message,
+          type: 'invalid_request_error'
+        }
+      });
+    }
+  }
+
   // 安全检查：匿名用户处理与额度控制
   if (userId === null || userId === 'anonymous') {
     ph8Log.warn('匿名请求', {
@@ -1317,7 +1333,7 @@ router.all('/*', requireAuth, async (req, res) => {
                 promptTokens: 0,
                 completionTokens: 0,
                 totalTokens: 1,  // 用1表示"1次视频生成"
-                cost: videoCost,
+                cost: 0,  // 先记 0，扣费成功后再回写已扣金额；避免扣费失败却按已扣结算
                 cachedTokens: 0,
                 requestType: 'video',
                 endpoint: fullPath,
@@ -1329,8 +1345,13 @@ router.all('/*', requireAuth, async (req, res) => {
 
               if (videoCost > 0) {
                 try {
-                  await ph8TokenService.deductBalance(vUserId, videoCost, vUserInfo.nickname, vUserInfo.email);
-                  ph8Log.info('视频扣费成功', { requestId, maskedUserId: maskUserId(String(vUserId)), cost: videoCost });
+                  const deducted = await ph8TokenService.deductBalance(vUserId, videoCost, vUserInfo.nickname, vUserInfo.email);
+                  if (deducted) {
+                    await ph8TokenService.markVideoCharged(requestId, videoCost);
+                    ph8Log.info('视频预估扣费成功', { requestId, maskedUserId: maskUserId(String(vUserId)), cost: videoCost });
+                  } else {
+                    ph8Log.error('视频预估扣费未成功，等待完成时按实际费用结算', { requestId, cost: videoCost });
+                  }
                 } catch(deductErr) {
                   ph8Log.error('视频扣费失败', { error: deductErr.message });
                 }
@@ -1429,87 +1450,59 @@ router.all('/*', requireAuth, async (req, res) => {
                     ph8Log.info('视频费用token补充计算', { requestId, model, calculatedCost: actualCost, source: tokenCalc.source });
                   }
 
-                  const points = Math.round((actualCost || 0) * 1000);
                   const finalTotalTokens = fallbackTotalTokens || videoUsage.totalTokens || 1;
 
                   // 提取 PH8 返回的真实模型名，用于更新 model_id
                   const ph8RealModel = videoUsage.modelName || null;
 
-                  // 【核心修复】多策略匹配数据库中的视频 POST 记录
-                  // POST 时将 taskId 存入 model_id 字段（格式 "modelName::taskId"）
-                  // GET 端通过 model_id LIKE '%taskId%' 精确匹配
-                  let updateResult;
-                  
-                  // 先尝试用 model_id LIKE taskId 匹配（最可靠）
+                  // 【P0 4.4】先定位 POST 时写入的日志，再按任务幂等结算（只补差额，不重复全额扣费）
+                  // POST 时将 taskId 存入 model_id 字段（格式 "modelName::taskId"），GET 端用 LIKE 精确匹配
+                  let targetLog = null;
+                  const logColumns = 'SELECT id, user_id, actual_cost, settled_at FROM kbit_usage_logs';
+
                   if (matchTaskId) {
-                    updateResult = await db.query(
-                      `UPDATE kbit_usage_logs SET
-                        prompt_tokens = ?, completion_tokens = ?, total_tokens = ?,
-                        actual_cost = ?, points_cost = ?, model_id = ?
-                      WHERE feature = 'video_gen' AND model_id LIKE ?
-                      ORDER BY created_at DESC LIMIT 1`,
-                      [fallbackPromptTokens, fallbackCompletionTokens,
-                       finalTotalTokens, actualCost || 0, points,
-                       ph8RealModel || model,
-                       `%${matchTaskId}%`]
+                    const [rows] = await db.query(
+                      `${logColumns} WHERE feature = 'video_gen' AND model_id LIKE ? ORDER BY created_at DESC LIMIT 1`,
+                      [`%${matchTaskId}%`]
                     );
-                    
-                    // 如果 LIKE 没匹配到，改用 userId + 最近记录策略匹配
-                    const likeAffected = updateResult?.affectedRows || 0;
-                    if (likeAffected === 0 && vUserId) {
+                    if (rows.length > 0) {
+                      targetLog = rows[0];
+                    } else if (vUserId) {
                       ph8Log.info('视频usage LIKE未命中，改用userId+时间匹配', { requestId, matchTaskId, vUserId });
-                      updateResult = await db.query(
-                        `UPDATE kbit_usage_logs SET
-                          prompt_tokens = ?, completion_tokens = ?, total_tokens = ?,
-                          actual_cost = ?, points_cost = ?, model_id = ?
-                        WHERE user_id = ? AND feature = 'video_gen'
-                        AND (prompt_tokens = 0 OR total_tokens <= 1)
-                        ORDER BY created_at DESC LIMIT 1`,
-                        [fallbackPromptTokens, fallbackCompletionTokens,
-                         finalTotalTokens, actualCost || 0, points,
-                         ph8RealModel || model,
-                         vUserId]
+                      const [fallbackRows] = await db.query(
+                        `${logColumns} WHERE user_id = ? AND feature = 'video_gen' AND settled_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+                        [vUserId]
                       );
+                      if (fallbackRows.length > 0) targetLog = fallbackRows[0];
                     }
                   } else {
-                    // 无 taskId 时回退到原逻辑（可能匹配不到）
-                    updateResult = await db.query(
-                      `UPDATE kbit_usage_logs SET
-                        prompt_tokens = ?, completion_tokens = ?, total_tokens = ?,
-                        actual_cost = ?, points_cost = ?, model_id = ?
-                      WHERE request_id = ? AND feature = 'video_gen'`,
-                      [fallbackPromptTokens, fallbackCompletionTokens,
-                       finalTotalTokens, actualCost || 0, points,
-                       ph8RealModel || model,
-                       requestId]
+                    const [rows] = await db.query(
+                      `${logColumns} WHERE request_id = ? AND feature = 'video_gen'`,
+                      [requestId]
                     );
+                    if (rows.length > 0) targetLog = rows[0];
                   }
 
-                  const affectedRows = updateResult?.affectedRows || 0;
-                  
-                  if (affectedRows === 0 && matchTaskId) {
-                    ph8Log.warn('视频usage未找到匹配记录(可能POST时未写入)', { 
-                      requestId, matchTaskId, endpoint: fullPath 
+                  if (!targetLog) {
+                    ph8Log.warn('视频usage未找到匹配记录(可能POST时未写入)', {
+                      requestId, matchTaskId, endpoint: fullPath
                     });
-                  }
+                  } else {
+                    // token 与真实模型名单独更新，金额由结算函数处理
+                    await db.query(
+                      `UPDATE kbit_usage_logs
+                       SET prompt_tokens = ?, completion_tokens = ?, total_tokens = ?, model_id = ?
+                       WHERE id = ?`,
+                      [fallbackPromptTokens, fallbackCompletionTokens, finalTotalTokens, ph8RealModel || model, targetLog.id]
+                    );
 
-                  // 如果有新的费用需要扣款（POST 时估算为0或过低）
-                  if (actualCost > 0.01 && affectedRows > 0) {
-                    try {
-                      let deductUserInfo = { nickname: '未知用户', email: '' };
-                      try { if (vUserId) deductUserInfo = await getUserInfo(vUserId); } catch(e) {}
-                      await ph8TokenService.deductBalance(vUserId, actualCost, deductUserInfo.nickname, deductUserInfo.email);
-                      ph8Log.info('视频费用补扣成功', { requestId, cost: actualCost });
-                    } catch(deductErr) {
-                      ph8Log.error('视频费用补扣失败', { error: deductErr.message });
-                    }
+                    const settleResult = await ph8TokenService.settleVideoUsage({
+                      logId: targetLog.id,
+                      userId: vUserId || targetLog.user_id,
+                      actualCost: actualCost || 0
+                    });
+                    ph8Log.info('视频结算结果', { requestId, matchTaskId, logId: targetLog.id, ...settleResult });
                   }
-
-                  ph8Log.info('视频usage数据已更新到日志', {
-                    requestId, matchTaskId, affectedRows, prompt: fallbackPromptTokens,
-                    completion: fallbackCompletionTokens, total: finalTotalTokens,
-                    cost: actualCost
-                  });
                 } catch(updateErr) {
                   ph8Log.error('视频日志更新失败', { error: updateErr.message, requestId });
                 }
