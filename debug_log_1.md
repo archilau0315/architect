@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜设置 Agnes 试用每日额度
+
+- 模块：服务器 `/www/wwwroot/api.kbitai.com.cn/.env`
+- 变更：`AGNES_TRIAL_DAILY_IMAGES=20`（每日 20 张）、`AGNES_TRIAL_DAILY_VIDEO_SECONDS=40`（每日 40 秒，约 8 条 5 秒视频）。
+- 验证：`pm2 restart kbitai-api --update-env` 后进程在线，`/api/agnes/status` 返回 401 JSON（未登录）。
+- 备注：额度按用户、按自然日重置；当日超额返回 429。
+
 ## 2026-11-30｜P4 部署：Agnes 试用通道上线
 
 - 模块：后端 `routes/agnes.js`、`services/agnesService.js`、`services/agnesKeyPool.js`、`services/trialQuotaService.js`、`services/taskQueueService.js`、`server.js`、`.env`；前端 `dist`
