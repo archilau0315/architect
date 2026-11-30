@@ -105,37 +105,87 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
     <div className="space-y-4">
       <div className="bg-white/[0.03] p-6 rounded-2xl border border-white/[0.06] space-y-6">
         <div className="space-y-3">
-          <label className="text-[10px] font-medium text-white/30 uppercase tracking-widest">资产序列 / Asset Timeline (Max {maxImages})</label>
-          <div className="grid grid-cols-3 gap-4 w-full py-2 h-auto">
-            {assets.map((img, i) => (
-              <AssetSlot
-                key={`asset-${i}`}
-                index={i}
-                current={img}
-                isLocked={lockedAssets[i] ?? true}
-                onToggleLock={toggleAssetLock}
-                onRemove={() => removeAsset(i)}
-                style={{ animationDelay: `${i * 80}ms` }}
-                aspectRatio={aspectRatio}
-              />
-            ))}
-            {assets.length < maxImages && (
-              <AssetSlot
-                key="add-slot"
-                onUpload={() => fileInputRef.current?.click()}
-                style={{ animationDelay: `${assets.length * 80}ms` }}
-                aspectRatio={aspectRatio}
-              />
-            )}
-          </div>
-          {!multiImageSupported && (
+          <label className="text-[10px] font-medium text-white/30 uppercase tracking-widest">
+            {magicEnabled ? '参考帧 / Frames（首帧 · 尾帧）' : `资产序列 / Asset Timeline (Max ${maxImages})`}
+          </label>
+          {magicEnabled ? (
+            <div className="grid grid-cols-2 gap-3">
+              {[0, 1].map((idx) => {
+                const img = assets[idx];
+                const label = idx === 0 ? '首帧 / First frame' : '尾帧 / Last frame';
+                return (
+                  <div key={idx} className="space-y-1.5">
+                    <span className="text-[10px] text-white/35">{label}</span>
+                    {img ? (
+                      <div className="relative aspect-video rounded-lg overflow-hidden border border-white/10 bg-white/[0.03]">
+                        <img src={img} alt={label} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => removeAsset(idx)}
+                          className="absolute top-1 right-1 w-5 h-5 flex items-center justify-center rounded bg-black/60 text-white/70 hover:text-white"
+                          aria-label={`移除${label}`}
+                        >
+                          <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={idx > assets.length}
+                        onClick={() => fileInputRef.current?.click()}
+                        className={`w-full aspect-video rounded-lg border border-dashed flex flex-col items-center justify-center gap-1 transition-all ${
+                          idx > assets.length
+                            ? 'border-white/10 opacity-30 cursor-not-allowed'
+                            : 'border-white/15 hover:border-white/30 hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <svg className="w-4 h-4 text-white/25" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                        <span className="text-[10px] text-white/30">添加{idx === 0 ? '首帧' : '尾帧'}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-4 w-full py-2 h-auto">
+                {assets.map((img, i) => (
+                  <AssetSlot
+                    key={`asset-${i}`}
+                    index={i}
+                    current={img}
+                    isLocked={lockedAssets[i] ?? true}
+                    onToggleLock={toggleAssetLock}
+                    onRemove={() => removeAsset(i)}
+                    style={{ animationDelay: `${i * 80}ms` }}
+                    aspectRatio={aspectRatio}
+                  />
+                ))}
+                {assets.length < maxImages && (
+                  <AssetSlot
+                    key="add-slot"
+                    onUpload={() => fileInputRef.current?.click()}
+                    style={{ animationDelay: `${assets.length * 80}ms` }}
+                    aspectRatio={aspectRatio}
+                  />
+                )}
+              </div>
+              {!multiImageSupported && (
+                <p className="text-[10px] text-white/25 leading-relaxed">
+                  当前模型仅支持 1 张参考图 / This model supports a single reference image only
+                </p>
+              )}
+            </>
+          )}
+          {magicEnabled && (
             <p className="text-[10px] text-white/25 leading-relaxed">
-              当前模型仅支持 1 张参考图 / This model supports a single reference image only
+              只传首帧也能生成；同时传尾帧则由首帧过渡到尾帧 / First frame alone works; adding a last frame creates a transition
             </p>
           )}
         </div>
 
-        <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" multiple className="hidden" />
+        <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" multiple={!magicEnabled} className="hidden" />
         <input type="file" ref={videoInputRef} onChange={handleVideoUpload} accept="video/mp4,video/quicktime" multiple className="hidden" />
 
         {referenceSupported ? (
@@ -213,30 +263,36 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
             <span className="text-[10px] font-medium text-white/30 uppercase tracking-widest">预计时长</span>
             <span className="text-[11px] font-medium text-blue-400">
               {videoDuration === -1 ? `Auto (~${autoCalculatedDuration}s)` : `${displayDuration}s`}
-              <span className="text-white/25 ml-1.5">| {currentEngineDetails.duration}</span>
+              <span className="text-white/25 ml-1.5">| {magicEnabled ? '4s / 5s' : currentEngineDetails.duration}</span>
             </span>
           </div>
 
-          {/* 比例选择器：仅显示当前引擎支持的比例 */}
-          <div className="space-y-2">
-            <label className="text-[10px] font-medium text-white/30 uppercase tracking-widest">画面比例 / Aspect Ratio</label>
-            <div className="flex flex-wrap gap-2">
-              {currentEngineDetails.supportedRatios.map((ratio: string) => (
-                <button
-                  key={ratio}
-                  type="button"
-                  onClick={() => setAspectRatio(ratio)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all active:scale-95 ${
-                    aspectRatio === ratio
-                      ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 shadow-sm shadow-blue-500/10'
-                      : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20 hover:bg-white/[0.05]'
-                  }`}
-                >
-                  {ratio}
-                </button>
-              ))}
+          {/* 比例选择器：仅显示当前引擎支持的比例；魔法学校首尾帧模式下画幅跟随图片 */}
+          {(!magicEnabled || assets.length === 0) ? (
+            <div className="space-y-2">
+              <label className="text-[10px] font-medium text-white/30 uppercase tracking-widest">画面比例 / Aspect Ratio</label>
+              <div className="flex flex-wrap gap-2">
+                {currentEngineDetails.supportedRatios.map((ratio: string) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => setAspectRatio(ratio)}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all active:scale-95 ${
+                      aspectRatio === ratio
+                        ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 shadow-sm shadow-blue-500/10'
+                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20 hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="text-[10px] text-white/25 leading-relaxed">
+              画幅跟随参考帧，无需选择 / Aspect ratio follows the reference frames
+            </p>
+          )}
         </div>
 
         {/* ===== 高级参数面板（API 可控）===== */}
@@ -247,7 +303,7 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
             <div className="space-y-1.5">
               <span className="text-[9px] text-white/25 font-medium uppercase tracking-wider">清晰度</span>
               <div className="flex gap-1.5">
-                {(['720p', '1080p'] as const).map(r => (
+                {(magicEnabled ? (['720p'] as const) : (['720p', '1080p'] as const)).map(r => (
                   <button key={r} type="button" onClick={() => setVideoResolution(r)}
                     className={`flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition-all active:scale-95 ${
                       videoResolution === r
@@ -258,6 +314,9 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
                   </button>
                 ))}
               </div>
+              {magicEnabled && (
+                <span className="text-[9px] text-white/20">Magic 固定 720P / Fixed at 720P</span>
+              )}
             </div>
             {/* 时长 */}
             <div className="space-y-1.5">
@@ -278,18 +337,21 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
                     {d}s
                   </button>
                 ))}
-                <button type="button" onClick={() => setVideoDuration(-1)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
-                    videoDuration === -1
-                      ? 'bg-purple-500/15 text-purple-400 border border-purple-500/40'
-                      : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20'
-                  }`}>
-                  Auto
-                </button>
+                {!magicEnabled && (
+                  <button type="button" onClick={() => setVideoDuration(-1)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all active:scale-95 ${
+                      videoDuration === -1
+                        ? 'bg-purple-500/15 text-purple-400 border border-purple-500/40'
+                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20'
+                    }`}>
+                    Auto
+                  </button>
+                )}
               </div>
             </div>
           </div>
-          {/* 镜头固定 + 种子值：单行排列 */}
+          {/* 镜头固定 + 种子值：单行排列；Magic 不支持，直接隐藏 */}
+          {!magicEnabled && (
           <div className="flex items-center gap-4 px-1">
             {/* 镜头固定 Toggle */}
             <button type="button" onClick={() => setCameraFixed(v => !v)}
@@ -319,6 +381,7 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
               )}
             </div>
           </div>
+          )}
         </div>
 
         <div className="space-y-3">

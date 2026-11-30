@@ -1,5 +1,17 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校视频补齐首帧/尾帧入口与参数收敛
+
+- 模块：`components/video/VideoControlsPanel.tsx`、`components/VideoGenerator.tsx`
+- 变更：
+  - 魔法学校开启后，参考图区改为“首帧 / 尾帧”两个明确槽位，可只传首帧，也可两张都传做过渡；上传框改为单图选择。
+  - 解除原引擎“最多 1 张图”的限制，魔法模式下实际按 2 张处理并传给后端 keyframe。
+  - 时长只给 4s / 5s（移除 Auto 与 10s）；分辨率锁定 720P 并标注固定值。
+  - 已选参考帧时隐藏画幅选择，提示“画幅跟随参考帧”；镜头固定与种子在魔法模式下隐藏。
+  - 关闭开关后所有原控件与参数立即恢复，互不影响。
+- 验证：`npm run build` 通过（6.80s）。
+- 备注：后端 keyframe 协议为 `first_frame` / `last_frame`（至少一张、不带 aspect_ratio），P1 已实现。
+
 ## 2026-11-30｜补齐画布组件的亮色样式
 
 - 模块：`src/styles/videoWorkbenchTokens.css`

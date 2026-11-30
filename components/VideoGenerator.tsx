@@ -113,8 +113,17 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   );
   const multiImageSupported = engineCapability?.features?.multi_image === true;
   const maxImages = multiImageSupported ? (engineCapability?.max_images || 1) : 1;
+  // 魔法学校：固定支持首帧 + 尾帧两张，不受原引擎单图限制
+  const effectiveMaxImages = magicSchoolEnabled ? 2 : maxImages;
   const referenceSupported = engineCapability?.features?.reference_video === true && (engineCapability?.max_reference_videos || 0) > 0;
-  const effectiveAssets = useMemo(() => assets.slice(0, maxImages), [assets, maxImages]);
+  const effectiveAssets = useMemo(() => assets.slice(0, effectiveMaxImages), [assets, effectiveMaxImages]);
+
+  // 魔法学校只支持 4/5 秒、720P；切入时把不合法参数收敛，避免静默降级
+  useEffect(() => {
+    if (!magicSchoolEnabled) return;
+    setVideoResolution('720p');
+    setVideoDuration((prev) => (prev === 4 || prev === 5 ? prev : 5));
+  }, [magicSchoolEnabled]);
 
   const capabilities = useMemo(() => GeminiService.getVideoModelCapabilities(effectiveAssets.length, useThirdPartyGateway), [effectiveAssets.length, useThirdPartyGateway]);
 
@@ -451,7 +460,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
           fontSize={fontSize}
           videoResolution={videoResolution}
           setVideoResolution={setVideoResolution}
-          supportedDurations={supportedDurations}
+          supportedDurations={magicSchoolEnabled ? [4, 5] : supportedDurations}
           setVideoDuration={setVideoDuration}
           cameraFixed={cameraFixed}
           setCameraFixed={setCameraFixed}
@@ -462,8 +471,8 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
           handleGenerate={handleGenerate}
           isGenerating={isGenerating}
           progress={progress}
-          maxImages={maxImages}
-          multiImageSupported={multiImageSupported}
+          maxImages={effectiveMaxImages}
+          multiImageSupported={multiImageSupported || magicSchoolEnabled}
           referenceSupported={referenceSupported}
         />
 
