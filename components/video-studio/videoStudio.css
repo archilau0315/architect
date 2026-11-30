@@ -207,7 +207,20 @@
   padding: 6px 12px;
   border: 1px dashed var(--vs-line);
   border-radius: 999px;
+  background: transparent;
+  color: var(--vs-muted);
   font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.vs-stage__example:hover:not(:disabled) {
+  color: var(--vs-text);
+  border-color: rgba(124, 140, 255, 0.4);
+}
+
+.vs-stage__example:disabled {
+  cursor: default;
 }
 
 .vs-stage--error {
@@ -635,6 +648,31 @@
 }
 
 @media (max-width: 640px) {
+  .vs-main {
+    padding: 10px;
+  }
+
+  .vs-dock {
+    padding: 10px 10px 8px;
+  }
+
+  .vs-textarea {
+    font-size: 16px;
+  }
+
+  .vs-dock__meta {
+    font-size: 11px;
+  }
+
+  .vs-thumb {
+    width: 84px;
+    height: 50px;
+  }
+
+  .vs-topbar {
+    padding: 8px 10px;
+  }
+
   .vs-drawer {
     top: auto;
     left: 0;

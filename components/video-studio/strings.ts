@@ -45,6 +45,14 @@ export interface StudioStrings {
   frameTooLarge: string;
   frameTypeInvalid: string;
   saveToCanvas: string;
+  errQueueFull: string;
+  errRateLimited: string;
+  errBusy: string;
+  errTimeout: string;
+  errAuth: string;
+  errFrameRequired: string;
+  errNetwork: string;
+  errGeneric: string;
 }
 
 const zh: StudioStrings = {
@@ -88,6 +96,14 @@ const zh: StudioStrings = {
   frameTooLarge: '图片不能超过 4MB',
   frameTypeInvalid: '请选择图片文件',
   saveToCanvas: '存入画布',
+  errQueueFull: '免费视频排队已满，请稍后再试',
+  errRateLimited: '请求过于频繁，请稍后再试',
+  errBusy: '服务繁忙，请稍后再试',
+  errTimeout: '生成超时，请重试',
+  errAuth: '登录状态失效，请重新登录',
+  errFrameRequired: '首尾帧模式至少需要一张图片',
+  errNetwork: '网络异常，请检查连接后重试',
+  errGeneric: '生成失败，请稍后重试',
 };
 
 const en: StudioStrings = {
@@ -131,7 +147,42 @@ const en: StudioStrings = {
   frameTooLarge: 'Image must be under 4MB',
   frameTypeInvalid: 'Please choose an image file',
   saveToCanvas: 'Save to canvas',
+  errQueueFull: 'Free video queue is full, try again later',
+  errRateLimited: 'Too many requests, try again later',
+  errBusy: 'Service busy, try again later',
+  errTimeout: 'Generation timed out, please retry',
+  errAuth: 'Session expired, please sign in again',
+  errFrameRequired: 'At least one frame image is required',
+  errNetwork: 'Network error, check your connection',
+  errGeneric: 'Generation failed, please retry',
 };
 
 export const getStudioStrings = (language?: string): StudioStrings =>
   language === 'en' ? en : zh;
+
+/** 把后端错误码翻译成可操作的提示，避免直接抛原始报错 */
+export const describeStudioError = (
+  error: { code?: string; status?: number; message?: string } | null | undefined,
+  t: StudioStrings
+): string => {
+  switch (error?.code) {
+    case 'AGNES_VIDEO_QUEUE_FULL':
+      return t.errQueueFull;
+    case 'AGNES_RATE_LIMITED':
+      return t.errRateLimited;
+    case 'AGNES_BUSY':
+      return t.errBusy;
+    case 'AGNES_TIMEOUT':
+      return t.errTimeout;
+    case 'UNAUTHORIZED':
+      return t.errAuth;
+    case 'VIDEO_FRAME_REQUIRED':
+      return t.errFrameRequired;
+    case 'AGNES_EMPTY_RESULT':
+      return t.errGeneric;
+    default:
+      if (error?.status === 401) return t.errAuth;
+      if (!error?.status) return t.errNetwork;
+      return error?.message || t.errGeneric;
+  }
+};

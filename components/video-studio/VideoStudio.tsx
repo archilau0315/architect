@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, MoreHorizontal, Settings2 } from 'lucide-react';
 import { getAgnesStatus, type AgnesStatus } from '../../services/agnesProvider.ts';
-import { getStudioStrings } from './strings.ts';
+import { getStudioStrings, describeStudioError } from './strings.ts';
 import { useVideoDraft } from './useVideoDraft.ts';
 import { useVideoTask } from './useVideoTask.ts';
 import VideoStage from './VideoStage.tsx';
@@ -49,9 +49,8 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
       setStatus(next);
       setAuthRequired(false);
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
       if ((error as { status?: number })?.status === 401) setAuthRequired(true);
-      else setToast(message || t.quotaExceeded);
+      else setToast(describeStudioError(error as { code?: string; status?: number; message?: string }, t));
     }
   }, [t]);
 
@@ -133,6 +132,19 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
     });
   }, [task, draft, generate, status]);
 
+  // 快捷键：⌘/Ctrl + Enter 生成，Esc 收起菜单
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && canGenerate) {
+        event.preventDefault();
+        handleGenerate();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canGenerate, handleGenerate]);
+
   return (
     <div className="video-studio">
       <header className="vs-topbar">
@@ -187,7 +199,18 @@ const VideoStudio: React.FC<VideoStudioProps> = ({ language, onBack, onExitStudi
             <h2 className="vs-stage__title">{t.loginRequired}</h2>
           </div>
         ) : (
-          <VideoStage task={task} t={t} onRetry={handleRetry} onRegenerate={handleGenerate} />
+          <VideoStage
+            task={task}
+            t={t}
+            errorText={
+              task?.error
+                ? describeStudioError({ code: task.errorCode || undefined, message: task.error }, t)
+                : undefined
+            }
+            onRetry={handleRetry}
+            onRegenerate={handleGenerate}
+            onUseExample={(text) => patchDraft({ prompt: text })}
+          />
         )}
       </main>
 

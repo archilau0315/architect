@@ -9,11 +9,15 @@ import type { StudioStrings } from './strings.ts';
 interface VideoStageProps {
   task: StudioTask | null;
   t: StudioStrings;
+  errorText?: string;
   onRetry: () => void;
   onRegenerate: () => void;
+  onUseExample?: (text: string) => void;
 }
 
-const VideoStage: React.FC<VideoStageProps> = ({ task, t, onRetry, onRegenerate }) => {
+const EXAMPLE_TEXT = '清晨的混凝土庭院，镜头缓慢推进，光影流动';
+
+const VideoStage: React.FC<VideoStageProps> = ({ task, t, errorText, onRetry, onRegenerate, onUseExample }) => {
   const status = task?.status || 'idle';
   const busy = status === 'queued' || status === 'generating';
 
@@ -65,7 +69,9 @@ const VideoStage: React.FC<VideoStageProps> = ({ task, t, onRetry, onRegenerate 
         <p className="vs-stage__status">
           {isQuota ? t.quotaExceeded : status === 'timeout' ? t.timeout : t.failed}
         </p>
-        {task.error && !isQuota && <p className="vs-stage__hint">{task.error}</p>}
+        {task.error && !isQuota && (
+          <p className="vs-stage__hint">{errorText || task.error}</p>
+        )}
         {!isQuota && (
           <button type="button" className="vs-ghost-btn" onClick={onRetry}>
             <RefreshCw size={16} aria-hidden />
@@ -83,10 +89,15 @@ const VideoStage: React.FC<VideoStageProps> = ({ task, t, onRetry, onRegenerate 
       </div>
       <h2 className="vs-stage__title">{t.emptyTitle}</h2>
       <p className="vs-stage__hint">{t.emptyHint}</p>
-      <p className="vs-stage__example">
+      <button
+        type="button"
+        className="vs-stage__example"
+        onClick={() => onUseExample?.(EXAMPLE_TEXT)}
+        disabled={!onUseExample}
+      >
         <Play size={13} aria-hidden />
         {t.example}
-      </p>
+      </button>
     </div>
   );
 };
