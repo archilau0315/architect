@@ -71,6 +71,24 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     }
   }, [panels]);
 
+  // 窗口变窄时自动收起浮层，避免遮挡画布；变宽后不强行打开，尊重用户选择
+  useEffect(() => {
+    const handleResize = () => {
+      const width = window.innerWidth;
+      setPanels((prev) => {
+        if (width < 1024) {
+          return prev.left || prev.right ? { left: false, right: false } : prev;
+        }
+        if (width < 1280) {
+          return prev.right ? { left: prev.left, right: false } : prev;
+        }
+        return prev;
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const toggleLeft = useCallback(() => setPanels((prev) => ({ ...prev, left: !prev.left })), []);
   const toggleRight = useCallback(() => setPanels((prev) => ({ ...prev, right: !prev.right })), []);
 
@@ -201,17 +219,23 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
   const rightPanel = (
     <div className="space-y-3">
-      <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)] sticky top-0 z-10">
-        <button type="button" onClick={() => setInspectorTab('props')} className={inspectorTabClass(inspectorTab === 'props')}>
+      <div
+        className="flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)] sticky top-0 z-10"
+        role="tablist"
+        aria-label="检查器页签 / Inspector tabs"
+      >
+        <button type="button" role="tab" aria-selected={inspectorTab === 'props'} onClick={() => setInspectorTab('props')} className={inspectorTabClass(inspectorTab === 'props')}>
           属性
         </button>
-        <button type="button" onClick={() => setInspectorTab('assets')} className={inspectorTabClass(inspectorTab === 'assets')}>
+        <button type="button" role="tab" aria-selected={inspectorTab === 'assets'} onClick={() => setInspectorTab('assets')} className={inspectorTabClass(inspectorTab === 'assets')}>
           资产
         </button>
-        <button type="button" onClick={() => setInspectorTab('tasks')} className={inspectorTabClass(inspectorTab === 'tasks')}>
+        <button type="button" role="tab" aria-selected={inspectorTab === 'tasks'} onClick={() => setInspectorTab('tasks')} className={inspectorTabClass(inspectorTab === 'tasks')}>
           任务
         </button>
       </div>
+
+      <div role="tabpanel" aria-label="检查器内容 / Inspector content">
 
       {inspectorTab === 'props' && (
         <SceneInspector
@@ -244,6 +268,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
           </div>
         )
       )}
+      </div>
     </div>
   );
 
@@ -263,7 +288,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         </button>
 
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)]">
-          <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')}>
+          <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')} aria-pressed={centerView === 'generate'}>
             <span className="sm:hidden">生成</span>
             <span className="hidden sm:inline">生成 / Generate</span>
           </button>
@@ -272,6 +297,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             onClick={() => setCenterView('canvas')}
             disabled={!projectId}
             className={`${tabClass(centerView === 'canvas')} disabled:opacity-30`}
+            aria-pressed={centerView === 'canvas'}
             title={projectId ? '分镜画布 / Storyboard canvas' : '请先选择项目 / Select a project first'}
           >
             <span className="sm:hidden">画布</span>

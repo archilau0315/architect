@@ -61,3 +61,27 @@
 .video-workbench [role='button'] {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* 触屏设备放大点击热区，桌面端保持紧凑 */
+@media (pointer: coarse) {
+  .video-workbench .vw-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .video-workbench .vw-tool-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* 尊重系统减少动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .video-workbench *,
+  .video-workbench *::before,
+  .video-workbench *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

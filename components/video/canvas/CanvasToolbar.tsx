@@ -28,17 +28,17 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
       </span>
     </div>
     <div className="flex items-center gap-0.5 shrink-0">
-      <button type="button" onClick={onZoomOut} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="缩小" aria-label="缩小画布">
+      <button type="button" onClick={onZoomOut} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="缩小" aria-label="缩小画布">
         <ZoomOut size={12} />
       </button>
       <span className="w-9 text-center text-[10px] text-white/40 font-mono">{Math.round(scale * 100)}%</span>
-      <button type="button" onClick={onZoomIn} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="放大" aria-label="放大画布">
+      <button type="button" onClick={onZoomIn} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="放大" aria-label="放大画布">
         <ZoomIn size={12} />
       </button>
-      <button type="button" onClick={onFit} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="适配视图（0）" aria-label="适配视图">
+      <button type="button" onClick={onFit} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="适配视图（0）" aria-label="适配视图">
         <Maximize2 size={12} />
       </button>
-      <button type="button" onClick={onRefresh} className="w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="刷新分镜" aria-label="刷新分镜">
+      <button type="button" onClick={onRefresh} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="刷新分镜" aria-label="刷新分镜">
         <RefreshCw size={12} />
       </button>
     </div>

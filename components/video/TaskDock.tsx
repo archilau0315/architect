@@ -62,7 +62,7 @@ export const TaskDock: React.FC<TaskDockProps> = ({
   return (
     <div className={`vw-panel absolute z-20 rounded-2xl overflow-hidden w-[320px] max-w-[calc(100vw-24px)] ${className}`}>
       {expanded && (
-        <div className="max-h-[240px] overflow-y-auto custom-scrollbar border-b border-[var(--vw-border)]">
+        <div id="video-task-dock-list" className="max-h-[240px] overflow-y-auto custom-scrollbar border-b border-[var(--vw-border)]">
           {tasks.length === 0 && (
             <p className="px-3 py-3 text-[10px] text-white/30 text-center">暂无任务 / No tasks</p>
           )}
@@ -110,6 +110,8 @@ export const TaskDock: React.FC<TaskDockProps> = ({
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
+        aria-expanded={expanded}
+        aria-controls="video-task-dock-list"
         className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] text-white/60 hover:text-white/85"
       >
         <span className={`w-1.5 h-1.5 rounded-full ${summary.running > 0 ? 'bg-blue-400 animate-pulse' : 'bg-white/25'}`} />

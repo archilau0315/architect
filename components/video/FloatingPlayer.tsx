@@ -83,14 +83,19 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
       )}
 
       {expanded && (
-        <div className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex flex-col">
+        <div
+          className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex flex-col"
+          role="dialog"
+          aria-modal="true"
+          aria-label="视频剧场模式 / Theater"
+        >
           <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
             <span className="text-[11px] text-white/60 truncate">{title}</span>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={() => setExpanded(false)} className="vw-icon-btn" title="返回小窗">
+              <button type="button" onClick={() => setExpanded(false)} className="vw-icon-btn" title="返回小窗" aria-label="返回小窗">
                 <Minimize2 size={14} />
               </button>
-              <button type="button" onClick={onClose} className="vw-icon-btn" title="关闭">
+              <button type="button" onClick={onClose} className="vw-icon-btn" title="关闭" aria-label="关闭播放器">
                 <X size={14} />
               </button>
             </div>

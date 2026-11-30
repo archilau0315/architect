@@ -375,3 +375,13 @@
   - 空/加载态：任务坞首次加载显示加载中，空数据不再一直转圈；画布操作提示在手机隐藏。
 - 验证：`npm run build` 通过；改动文件无类型错误。
 - 备注：移动端定位为「查看 + 轻编辑」，框选依赖鼠标/键盘；触摸手势为平移与缩放。
+
+## 2026-11-30｜视频工作台 P3 收尾：断点自动收起、触控热区与语义化
+
+- 模块：`components/VideoWorkbench.tsx`、`components/video/TaskDock.tsx`、`FloatingPlayer.tsx`、`canvas/CanvasToolbar.tsx`、`src/styles/videoWorkbenchTokens.css`
+- 变更：
+  - 断点行为：窗口 <1024 自动收起两侧浮层，<1280 收起右侧；变宽不强制打开，保留用户选择。
+  - 触屏热区：pointer:coarse 下图标按钮 34px、画布工具按钮 32px，桌面保持紧凑。
+  - 语义化：检查器页签使用 tablist/tab/tabpanel 与 aria-selected；视图切换 aria-pressed；任务坞 aria-expanded/aria-controls；剧场模式 dialog/aria-modal；图标按钮补 aria-label。
+  - 动效偏好：prefers-reduced-motion 下关闭动画与过渡。
+- 验证：`npm run build` 通过；改动文件无类型错误。
