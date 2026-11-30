@@ -131,7 +131,8 @@ class TaskQueue {
       } catch (error) {
         const retryable = error && (
           error.code === 'AGNES_RATE_LIMITED' ||
-          error.code === 'AGNES_BUSY'
+          error.code === 'AGNES_BUSY' ||
+          error.code === 'AGNES_VIDEO_QUEUE_FULL'
         );
         if (!retryable || attempt >= this.maxRetries) throw error;
 
@@ -153,7 +154,18 @@ const agnesImageQueue = new TaskQueue({
   maxRetries: process.env.AGNES_IMAGE_MAX_RETRIES
 });
 
+// Agnes 视频创建队列：单并发，避免免费队列被瞬间打满
+const agnesVideoQueue = new TaskQueue({
+  name: 'agnes-video',
+  maxConcurrent: 1,
+  minIntervalMs: process.env.AGNES_VIDEO_MIN_INTERVAL_MS || 1500,
+  maxQueue: process.env.AGNES_VIDEO_QUEUE_MAX || 20,
+  waitTimeoutMs: process.env.AGNES_VIDEO_QUEUE_WAIT_MS || 120000,
+  maxRetries: process.env.AGNES_VIDEO_MAX_RETRIES || 2
+});
+
 module.exports = {
   TaskQueue,
-  agnesImageQueue
+  agnesImageQueue,
+  agnesVideoQueue
 };

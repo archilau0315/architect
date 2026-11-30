@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../db');
 const agnesService = require('../services/agnesService');
 const trialQuota = require('../services/trialQuotaService');
-const { agnesImageQueue } = require('../services/taskQueueService');
+const { agnesImageQueue, agnesVideoQueue } = require('../services/taskQueueService');
 const { recordUsage } = require('../services/ph8TokenService');
 const { logger } = require('../services/loggerService');
 
@@ -102,8 +102,13 @@ router.get('/status', requireTrialUser, async (req, res) => {
         channel: 'agnes',
         models: Array.from(agnesService.ALLOWED_IMAGE_MODELS),
         defaultModel: agnesService.DEFAULT_IMAGE_MODEL,
+        videoModels: Array.from(agnesService.ALLOWED_VIDEO_MODELS),
+        defaultVideoModel: agnesService.DEFAULT_VIDEO_MODEL,
+        videoSeconds: Array.from(agnesService.ALLOWED_VIDEO_SECONDS),
+        aspectRatios: Array.from(agnesService.ALLOWED_ASPECT_RATIOS),
         quota,
         queue: agnesImageQueue.stats,
+        videoQueue: agnesVideoQueue.stats,
         keys: agnesService.getKeyStatus()
       }
     });
@@ -190,6 +195,110 @@ router.post('/images/generations', requireTrialUser, async (req, res) => {
       userId: req.trialUser.id,
       code: error.code,
       status: error.status,
+      message: error.message
+    });
+    fail(res, error);
+  }
+});
+
+// 创建视频试用任务（text 模式，720P，4–5 秒）
+router.post('/videos', requireTrialUser, async (req, res) => {
+  if (!TRIAL_ENABLED) {
+    return res.status(503).json({
+      success: false,
+      error: 'TRIAL_DISABLED',
+      message: '学习试用通道暂未开放'
+    });
+  }
+
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  const seconds = Number(req.body?.seconds === undefined ? 5 : req.body.seconds);
+
+  if (!prompt) {
+    return fail(res, { status: 400, code: 'PROMPT_REQUIRED', message: '提示词不能为空' });
+  }
+  if (!agnesService.ALLOWED_VIDEO_SECONDS.has(seconds)) {
+    return fail(res, { status: 400, code: 'INVALID_VIDEO_SECONDS', message: '视频时长仅支持 4 或 5 秒' });
+  }
+
+  let consumed = false;
+  try {
+    const { created, quotaBefore } = await agnesVideoQueue.run(async () => {
+      const currentQuota = await trialQuota.consumeVideoSeconds(req.trialUser.id, seconds);
+      consumed = true;
+      const video = await agnesService.createVideo({
+        prompt,
+        seconds,
+        aspectRatio: req.body?.aspectRatio,
+        model: req.body?.model
+      });
+      return { created: video, quotaBefore: currentQuota };
+    }, { userId: req.trialUser.id });
+
+    await recordUsage({
+      userId: req.trialUser.id,
+      userEmail: req.trialUser.email,
+      requestId: created.taskId || created.videoId,
+      requestType: 'trial_video',
+      model: created.model,
+      channelId: 'agnes',
+      cost: 0,
+      totalTokens: 0,
+      status: 'success',
+      ipAddress: req.ip
+    });
+
+    res.json({
+      success: true,
+      data: {
+        videoId: created.videoId,
+        taskId: created.taskId,
+        status: created.status,
+        progress: created.progress,
+        model: created.model,
+        seconds: created.seconds,
+        size: created.size,
+        aspectRatio: created.aspectRatio,
+        elapsedMs: created.elapsedMs,
+        quota: quotaBefore
+      }
+    });
+  } catch (error) {
+    if (consumed) {
+      try {
+        await trialQuota.releaseVideoSeconds(req.trialUser.id, seconds);
+      } catch (releaseError) {
+        logger.error('[Agnes] 退回视频试用额度失败', {
+          userId: req.trialUser.id,
+          seconds,
+          message: releaseError.message
+        });
+      }
+    }
+    logger.warn('[Agnes] 试用视频创建失败', {
+      userId: req.trialUser.id,
+      code: error.code,
+      status: error.status,
+      message: error.message
+    });
+    fail(res, error);
+  }
+});
+
+// 查询视频试用任务状态
+router.get('/videos/:videoId', requireTrialUser, async (req, res) => {
+  try {
+    const requestedModel = req.query?.model;
+    const model = agnesService.ALLOWED_VIDEO_MODELS.has(requestedModel)
+      ? requestedModel
+      : agnesService.DEFAULT_VIDEO_MODEL;
+    const result = await agnesService.getVideoStatus(req.params.videoId, model);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    logger.warn('[Agnes] 查询视频任务失败', {
+      userId: req.trialUser.id,
+      videoId: req.params.videoId,
+      code: error.code,
       message: error.message
     });
     fail(res, error);

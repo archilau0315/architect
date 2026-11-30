@@ -93,10 +93,55 @@ async function releaseImages(userId, count) {
   );
 }
 
+/**
+ * 原子占用视频额度（按秒），并发提交也不会超发。
+ */
+async function consumeVideoSeconds(userId, seconds) {
+  await ensureRow(userId);
+
+  if (UNLIMITED_VIDEO) {
+    await db.query(
+      `UPDATE kbit_trial_quotas
+       SET video_seconds = video_seconds + ?
+       WHERE user_id = ? AND quota_date = CURDATE()`,
+      [seconds, String(userId)]
+    );
+    return getQuota(userId);
+  }
+
+  const [result] = await db.query(
+    `UPDATE kbit_trial_quotas
+     SET video_seconds = video_seconds + ?
+     WHERE user_id = ? AND quota_date = CURDATE() AND video_seconds + ? <= ?`,
+    [seconds, String(userId), seconds, DAILY_VIDEO_SECONDS]
+  );
+
+  if (!result.affectedRows) {
+    const quota = await getQuota(userId);
+    throw new QuotaExceededError('今日试用视频额度已用完', quota);
+  }
+
+  return getQuota(userId);
+}
+
+/**
+ * 上游创建失败时退回已占用视频额度。
+ */
+async function releaseVideoSeconds(userId, seconds) {
+  await db.query(
+    `UPDATE kbit_trial_quotas
+     SET video_seconds = GREATEST(0, video_seconds - ?)
+     WHERE user_id = ? AND quota_date = CURDATE()`,
+    [seconds, String(userId)]
+  );
+}
+
 module.exports = {
   getQuota,
   consumeImages,
   releaseImages,
+  consumeVideoSeconds,
+  releaseVideoSeconds,
   QuotaExceededError,
   DAILY_IMAGE_LIMIT,
   DAILY_VIDEO_SECONDS

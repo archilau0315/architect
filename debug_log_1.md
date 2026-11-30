@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校新增 Agnes 视频试用
+
+- 模块：`backend/services/agnesService.js`、`backend/services/trialQuotaService.js`、`backend/services/taskQueueService.js`、`backend/routes/agnes.js`、`components/MagicSchool.tsx`
+- 变更：
+  - 新增 `POST /api/agnes/videos` 与 `GET /api/agnes/videos/:videoId`，仅开放 `agnes-video-2.5-flash`，固定 720P、4/5 秒、text 模式。
+  - 试用额度按秒累加，创建失败自动退回；视频创建走独立单并发队列，队列满返回 `AGNES_VIDEO_QUEUE_FULL` 并退避重试。
+  - 状态接口补充视频模型、时长、画幅和视频队列信息。
+  - 魔法学校面板新增“图片 / 视频”页签：视频支持画幅与时长选择、2 秒轮询进度、完成后播放/下载，中英双语。
+- 验证：参数实测已进入上游视频队列（返回 `video_queue_full`，未报参数错误）；`npm run build` 通过（1826 模块，7.53s）。
+- 备注：免费视频队列容量紧张，提示用户稍后重试；未部署。
+
 ## 2026-11-30｜取消内测门槛，开放直接注册与魔法学校入口
 
 - 模块：`backend/controllers/authController.js`、`backend/server.js`、`backend/routes/invite.js`、`components/InviteVerify.tsx`、`components/MagicSchool.tsx`、`components/Layout.tsx`、`App.tsx`、`components/SettingsPanel.tsx`、`components/PasswordReset.tsx`、主站 `index.html`、`index01.html`、`aitools/index.html`
