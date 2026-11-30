@@ -12,9 +12,13 @@ const path = require('path');
 const router = express.Router();
 const {
   normalizeUrls,
+  normalizeSpec,
   buildOwnerKey,
-  canExportWithoutWatermark,
+  getUserTier,
+  isNoWatermarkTier,
+  getQuota,
   createJob,
+  listJobs,
   getJob,
   getJobRow,
   cancelJob,
@@ -27,17 +31,42 @@ router.get('/health', (req, res) => {
   res.json(diskStatus());
 });
 
+// 当日导出配额（前端导出弹窗展示剩余次数）
+router.get('/usage', async (req, res) => {
+  try {
+    const ownerKey = buildOwnerKey(req);
+    const tier = await getUserTier(req);
+    res.json(await getQuota(ownerKey, tier));
+  } catch (err) {
+    console.error('[videoMerge]', err);
+    res.status(500).json({ error: '查询配额失败 / Failed to load quota' });
+  }
+});
+
+// 导出历史：按归属返回最近任务，支持重新下载/重试
+router.get('/jobs', async (req, res) => {
+  try {
+    res.json({ jobs: await listJobs(buildOwnerKey(req), req.query?.limit) });
+  } catch (err) {
+    console.error('[videoMerge]', err);
+    res.status(500).json({ error: '查询历史失败 / Failed to load history' });
+  }
+});
+
 router.post('/jobs', async (req, res) => {
   try {
     const urls = normalizeUrls(req.body?.urls);
+    const tier = await getUserTier(req);
     // 只有具备无水印权限的会员才能去掉水印，其余一律加水印
-    const watermark = req.body?.watermark === false
-      ? !(await canExportWithoutWatermark(req))
-      : true;
-    const job = await createJob({ urls, watermark, ownerKey: buildOwnerKey(req) });
+    const watermark = req.body?.watermark === false ? !isNoWatermarkTier(tier) : true;
+    // 规格白名单 + 会员上限校验（free/basic 最高 720P）
+    const spec = normalizeSpec(req.body?.spec, tier);
+    const job = await createJob({ urls, watermark, ownerKey: buildOwnerKey(req), tier, spec });
     res.status(202).json(job);
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message || '创建任务失败 / Failed to create job' });
+    const body = { error: err.message || '创建任务失败 / Failed to create job' };
+    if (err.quota) body.usage = err.quota;
+    res.status(err.status || 500).json(body);
   }
 });
 

@@ -25,6 +25,19 @@ const DISK_WARN_BYTES = 5 * 1024 * 1024 * 1024;
 const EXPORT_ROOT = process.env.EXPORT_DIR || path.join(os.tmpdir(), 'kbitai-exports');
 // 与无水印下载权限保持一致：pro / plus / admin / dev
 const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
+// 导出规格：分辨率 × 画面比例的固定像素尺寸，规范化后可直接 concat
+const SPEC_MATRIX = {
+  '720p': { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [720, 720] },
+  '1080p': { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] }
+};
+const ASPECTS = ['16:9', '9:16', '1:1'];
+const BITRATE_OPTIONS = [1500, 2500, 4000, 6000];
+const DEFAULT_SPEC = { resolution: '720p', aspect: '16:9', bitrate_kbps: 2500, fps: 30 };
+const RESOLUTION_RANK = { '720p': 0, '1080p': 1 };
+// free / basic 最高 720P，pro / plus 及以上可导出 1080P
+const TIER_MAX_RESOLUTION = { free: '720p', basic: '720p', pro: '1080p', plus: '1080p', admin: '1080p', dev: '1080p' };
+// 每日导出配额（按任务创建次数计，取消的任务不占额度）
+const DAILY_QUOTA = { free: 3, basic: 10, pro: 20, plus: 20, admin: 100, dev: 100 };
 const LOGO_CANDIDATES = [
   '/www/wwwroot/kbitai.com.cn/public/LOGOkbitwater.png',
   '/www/wwwroot/kbitai.com.cn/aitools/architect/LOGOkbitwater.png',
@@ -81,22 +94,29 @@ const resolveSessionUser = (req) => {
   return decodeSession(token);
 };
 
-/** 服务端校验无水印权限：仅认可签名令牌，旧会话一律强制水印 */
-const canExportWithoutWatermark = async (req) => {
+/** 服务端解析会员等级：只认可签名令牌，旧会话或过期会员按 free 处理 */
+const getUserTier = async (req) => {
   const user = verifySession(req.headers['x-export-token']);
   const userId = sessionUserId(user);
-  if (!userId) return false;
+  if (!userId) return 'free';
   try {
     const [rows] = await db.query(
-      'SELECT user_tier FROM `kbit_users` WHERE id = ? OR email = ? LIMIT 1',
+      'SELECT user_tier, tier_expires_at FROM `kbit_users` WHERE id = ? OR email = ? LIMIT 1',
       [userId, userId]
     );
-    const tier = String(rows?.[0]?.user_tier || 'free').toLowerCase();
-    return NO_WATERMARK_TIERS.includes(tier);
+    const row = rows?.[0];
+    if (!row) return 'free';
+    if (row.tier_expires_at && new Date(row.tier_expires_at).getTime() < Date.now()) return 'free';
+    return String(row.user_tier || 'free').toLowerCase();
   } catch {
-    return false;
+    return 'free';
   }
 };
+
+const isNoWatermarkTier = (tier) => NO_WATERMARK_TIERS.includes(String(tier || 'free').toLowerCase());
+
+/** 兼容旧调用：持有签名令牌且等级达标才允许无水印 */
+const canExportWithoutWatermark = async (req) => isNoWatermarkTier(await getUserTier(req));
 
 /** 任务归属：登录用户按账号，未登录按 IP + UA 摘要，任务 ID 不可猜测 */
 const buildOwnerKey = (req) => {
@@ -146,6 +166,57 @@ const normalizeUrls = (input) => {
     throw err;
   }
   return urls;
+};
+
+/** 校验导出规格：非法值回落默认，超出会员上限直接拒绝 */
+const normalizeSpec = (input, tier = 'free') => {
+  const resolution = SPEC_MATRIX[input?.resolution] ? input.resolution : DEFAULT_SPEC.resolution;
+  const aspect = ASPECTS.includes(input?.aspect) && SPEC_MATRIX[resolution][input.aspect]
+    ? input.aspect
+    : DEFAULT_SPEC.aspect;
+  const bitrate = BITRATE_OPTIONS.includes(Number(input?.bitrate))
+    ? Number(input.bitrate)
+    : DEFAULT_SPEC.bitrate_kbps;
+  const cap = TIER_MAX_RESOLUTION[tier] || '720p';
+  if (RESOLUTION_RANK[resolution] > RESOLUTION_RANK[cap]) {
+    const err = new Error(`当前会员最高支持 ${cap} 导出，升级后可导出 1080P / Your plan supports up to ${cap}`);
+    err.status = 403;
+    throw err;
+  }
+  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps };
+};
+
+/** 从数据库行还原规格，重试/恢复时沿用原参数 */
+const specFromRow = (row) => {
+  const resolution = SPEC_MATRIX[row?.resolution] ? row.resolution : DEFAULT_SPEC.resolution;
+  const aspect = SPEC_MATRIX[resolution][row?.aspect] ? row.aspect : DEFAULT_SPEC.aspect;
+  const bitrate = BITRATE_OPTIONS.includes(Number(row?.bitrate_kbps))
+    ? Number(row.bitrate_kbps)
+    : DEFAULT_SPEC.bitrate_kbps;
+  return { resolution, aspect, bitrate_kbps: bitrate, fps: DEFAULT_SPEC.fps };
+};
+
+const specDims = (spec) => {
+  const [width, height] = SPEC_MATRIX[spec.resolution][spec.aspect];
+  return { width, height };
+};
+
+const countToday = async (ownerKey) => {
+  const [rows] = await db.query(
+    "SELECT COUNT(*) AS total FROM `kbit_video_export_jobs` WHERE owner_key = ? AND created_at >= CURDATE() AND status NOT IN ('cancelled','failed')",
+    [ownerKey]
+  );
+  return Number(rows?.[0]?.total) || 0;
+};
+
+/** 当日配额：free/basic/pro/plus 分别为 3/10/20/20 次 */
+const getQuota = async (ownerKey, tier = 'free') => {
+  const safeTier = DAILY_QUOTA[tier] ? tier : 'free';
+  const limit = DAILY_QUOTA[safeTier];
+  const used = await countToday(ownerKey);
+  const reset = new Date();
+  reset.setHours(24, 0, 0, 0);
+  return { tier: safeTier, limit, used, remaining: Math.max(0, limit - used), resetAt: reset.toISOString() };
 };
 
 /** 导出盘剩余空间，读不到时返回 null 不阻塞 */
@@ -336,20 +407,24 @@ const probeDurationMs = (file) => new Promise((resolve) => {
   });
 });
 
-const VIDEO_FILTER = 'scale=1280:720:force_original_aspect_ratio=decrease,'
-  + 'pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=30';
-
-/** 统一分辨率/帧率/音频，保证 concat 可以直接拷贝封装 */
-const normalize = async (input, output, onRatio, jobId) => {
+/** 统一分辨率/比例/码率/帧率，保证 concat 可以直接拷贝封装 */
+const normalize = async (input, output, onRatio, jobId, spec) => {
+  const { width, height } = specDims(spec);
+  const fps = spec.fps || DEFAULT_SPEC.fps;
+  const bitrate = spec.bitrate_kbps || DEFAULT_SPEC.bitrate_kbps;
+  const videoFilter = `scale=${width}:${height}:force_original_aspect_ratio=decrease,`
+    + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=${fps}`;
   const withAudio = await hasAudio(input);
   const totalMs = await probeDurationMs(input);
   const args = withAudio
     ? ['-y', '-i', input]
     : ['-y', '-i', input, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
-  args.push('-vf', VIDEO_FILTER);
+  args.push('-vf', videoFilter);
   if (!withAudio) args.push('-map', '0:v:0', '-map', '1:a:0', '-shortest');
   args.push(
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+    '-c:v', 'libx264', '-preset', 'veryfast',
+    '-b:v', `${bitrate}k`, '-maxrate', `${Math.round(bitrate * 1.2)}k`, '-bufsize', `${bitrate * 2}k`,
+    '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
     '-movflags', '+faststart', output
   );
@@ -370,6 +445,13 @@ const jobPayload = (row) => ({
   total: Number(row.total_segments) || 0,
   done: Number(row.done_segments) || 0,
   error: row.error || null,
+  watermark: Boolean(row.watermark),
+  resolution: row.resolution || DEFAULT_SPEC.resolution,
+  aspect: row.aspect || DEFAULT_SPEC.aspect,
+  bitrate: Number(row.bitrate_kbps) || DEFAULT_SPEC.bitrate_kbps,
+  fps: Number(row.fps) || DEFAULT_SPEC.fps,
+  fileSize: Number(row.file_size) || 0,
+  createdAt: row.created_at || null,
   downloadUrl: row.status === 'done' && row.file_path
     ? `/api/video-merge/jobs/${row.job_id}/download`
     : null
@@ -380,7 +462,7 @@ const removeWorkDir = (jobId) => {
 };
 
 /** 执行单个任务：下载 20 / 转码 65 / 合并 10 / 水印 5，按权重折算总进度 */
-const runJob = async ({ jobId, urls, watermark }) => {
+const runJob = async ({ jobId, urls, watermark, spec }) => {
   const workDir = path.join(EXPORT_ROOT, jobId);
   try {
     ensureDisk();
@@ -451,7 +533,7 @@ const runJob = async ({ jobId, urls, watermark }) => {
       await normalize(input, normalizedTmp, (ratio) => {
         doneWeight = base + 20 + ratio * 65;
         flush();
-      }, jobId);
+      }, jobId, spec);
       fs.renameSync(normalizedTmp, normalized);
       fs.unlink(input, () => {});
       doneWeight = base + 85;
@@ -531,23 +613,56 @@ const findActiveByOwner = async (ownerKey) => {
   return rows.length > 0;
 };
 
-/** 创建任务：同一归属同时只允许 1 个进行中，其余排队 */
-const createJob = async ({ urls, watermark, ownerKey }) => {
+/** 创建任务：同归属同时只允许 1 个进行中，其余排队；按会员等级校验当日配额与规格 */
+const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC }) => {
   ensureDisk();
   if (await findActiveByOwner(ownerKey)) {
     const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
     err.status = 429;
     throw err;
   }
+  const quota = await getQuota(ownerKey, tier);
+  if (quota.remaining <= 0) {
+    const err = new Error(`今日导出次数已用完（${quota.limit} 次），明日重置 / Daily export limit reached`);
+    err.status = 429;
+    err.quota = quota;
+    throw err;
+  }
 
   const jobId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   await db.query(
-    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`) VALUES (?,?,?,?,?,?,?,?)',
-    [jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0, JSON.stringify(urls)]
+    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    [
+      jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0,
+      JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps
+    ]
   );
-  queue.push({ jobId, urls, watermark });
+  queue.push({ jobId, urls, watermark, spec });
   pump();
-  return { jobId, status: 'queued', stage: 'queued', progress: 0, total: urls.length, done: 0 };
+  return {
+    jobId,
+    status: 'queued',
+    stage: 'queued',
+    progress: 0,
+    total: urls.length,
+    done: 0,
+    watermark,
+    resolution: spec.resolution,
+    aspect: spec.aspect,
+    bitrate: spec.bitrate_kbps,
+    fps: spec.fps,
+    downloadUrl: null
+  };
+};
+
+/** 导出历史：按归属返回最近的导出任务 */
+const listJobs = async (ownerKey, limit = 20) => {
+  const safe = Math.min(Math.max(Number(limit) || 20, 1), 50);
+  const [rows] = await db.query(
+    'SELECT * FROM `kbit_video_export_jobs` WHERE owner_key = ? ORDER BY created_at DESC LIMIT ?',
+    [ownerKey, safe]
+  );
+  return rows.map(jobPayload);
 };
 
 /** 查询任务（必须与创建者同归属） */
@@ -615,6 +730,7 @@ const retryJob = async (jobId, ownerKey) => {
   }
   ensureDisk();
   cancelledJobs.delete(jobId);
+  const spec = specFromRow(row);
   await updateJob(jobId, {
     status: 'queued',
     stage: 'queued',
@@ -624,9 +740,22 @@ const retryJob = async (jobId, ownerKey) => {
     file_size: 0,
     error: null
   });
-  queue.push({ jobId, urls, watermark: Boolean(row.watermark) });
+  queue.push({ jobId, urls, watermark: Boolean(row.watermark), spec });
   pump();
-  return { jobId, status: 'queued', stage: 'queued', progress: 0, total: urls.length, done: 0 };
+  return {
+    jobId,
+    status: 'queued',
+    stage: 'queued',
+    progress: 0,
+    total: urls.length,
+    done: 0,
+    watermark: Boolean(row.watermark),
+    resolution: spec.resolution,
+    aspect: spec.aspect,
+    bitrate: spec.bitrate_kbps,
+    fps: spec.fps,
+    downloadUrl: null
+  };
 };
 
 /** 服务重启：恢复排队/进行中的任务，超过重试上限则标记失败 */
@@ -652,7 +781,7 @@ const recoverJobs = async () => {
         progress: Math.max(3, Number(row.progress) || 0),
         retry_count: Number(row.retry_count) + 1
       });
-      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark) });
+      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark), spec: specFromRow(row) });
     }
     if (rows.length > 0) {
       console.log(`[videoExportJob] 已恢复 ${rows.length} 个未完成任务`);
@@ -681,10 +810,16 @@ setInterval(cleanup, 3600000);
 module.exports = {
   MIN_SEGMENTS,
   MAX_SEGMENTS,
+  DEFAULT_SPEC,
   normalizeUrls,
+  normalizeSpec,
   buildOwnerKey,
+  getUserTier,
+  isNoWatermarkTier,
   canExportWithoutWatermark,
+  getQuota,
   createJob,
+  listJobs,
   getJob,
   getJobRow,
   cancelJob,

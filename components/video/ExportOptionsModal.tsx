@@ -1,0 +1,278 @@
+import React, { useEffect, useState } from 'react';
+import {
+  DEFAULT_EXPORT_SPEC,
+  downloadMergeJob,
+  getExportUsage,
+  listExportJobs,
+  saveVideoBlob
+} from '../../services/videoExportService';
+import type {
+  ExportAspect,
+  ExportResolution,
+  ExportSpec,
+  ExportUsage,
+  MergeJob
+} from '../../services/videoExportService';
+
+/**
+ * 导出设置弹窗（P1）：分辨率/比例/码率 + 当日配额 + 最近导出记录。
+ * 仅扩展弹窗内容，复用原有水印选择逻辑，不影响画布布局。
+ */
+interface ExportOptionsModalProps {
+  /** 本次待拼接的片段数 */
+  clipCount: number;
+  /** 是否拥有无水印 + 1080P 权限 */
+  canNoWatermark: boolean;
+  /** 确认导出：spec 为规格，watermark 为是否带水印 */
+  onConfirm: (options: { watermark: boolean; spec: ExportSpec }) => void;
+  onCancel: () => void;
+  /** 重试历史任务（由父组件接管轮询） */
+  onRetry: (jobId: string) => void;
+}
+
+const RESOLUTIONS: { value: ExportResolution; label: string }[] = [
+  { value: '720p', label: '720P' },
+  { value: '1080p', label: '1080P' }
+];
+
+const ASPECTS: { value: ExportAspect; label: string; en: string }[] = [
+  { value: '16:9', label: '横屏 16:9', en: 'Landscape' },
+  { value: '9:16', label: '竖屏 9:16', en: 'Portrait' },
+  { value: '1:1', label: '方形 1:1', en: 'Square' }
+];
+
+const BITRATES: { value: number; label: string }[] = [
+  { value: 2500, label: '标准 2.5M' },
+  { value: 4000, label: '高清 4M' },
+  { value: 6000, label: '超清 6M' }
+];
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: '排队中 / Queued',
+  processing: '处理中 / Processing',
+  done: '已完成 / Done',
+  failed: '失败 / Failed',
+  cancelled: '已取消 / Cancelled'
+};
+
+const optionClass = (active: boolean) =>
+  `px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
+    active
+      ? 'bg-blue-500/20 text-blue-200 border-blue-400/40'
+      : 'bg-white/[0.04] text-white/60 border-white/10 hover:bg-white/[0.08]'
+  }`;
+
+export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
+  clipCount,
+  canNoWatermark,
+  onConfirm,
+  onCancel,
+  onRetry
+}) => {
+  const [spec, setSpec] = useState<ExportSpec>(DEFAULT_EXPORT_SPEC);
+  const [usage, setUsage] = useState<ExportUsage | null>(null);
+  const [history, setHistory] = useState<MergeJob[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      getExportUsage().catch(() => null),
+      listExportJobs(6).catch(() => [] as MergeJob[])
+    ]).then(([nextUsage, nextHistory]) => {
+      if (!alive) return;
+      setUsage(nextUsage);
+      setHistory(nextHistory);
+      setLoadingHistory(false);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const patchSpec = (patch: Partial<ExportSpec>) => setSpec((prev) => ({ ...prev, ...patch }));
+
+  const handleDownload = async (jobId: string) => {
+    setBusyId(jobId);
+    setHint(null);
+    try {
+      const blob = await downloadMergeJob(jobId);
+      saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
+    } catch (error) {
+      setHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const can1080p = canNoWatermark;
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="导出设置 / Export options"
+    >
+      <div className="vw-panel w-full max-w-md max-h-[86vh] overflow-y-auto custom-scrollbar rounded-2xl p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-[13px] font-semibold text-white/90">导出设置 / Export options</p>
+          <span className="text-[10px] text-white/40 shrink-0">
+            {usage ? `今日剩余 ${usage.remaining}/${usage.limit} 次` : '配额读取中…'}
+          </span>
+        </div>
+
+        {/* 分辨率 */}
+        <div className="space-y-1.5">
+          <p className="text-[10px] text-white/40">分辨率 / Resolution</p>
+          <div className="flex flex-wrap gap-1.5">
+            {RESOLUTIONS.map((item) => {
+              const disabled = item.value === '1080p' && !can1080p;
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => patchSpec({ resolution: item.value })}
+                  className={`${optionClass(spec.resolution === item.value)} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+                  title={disabled ? '升级会员后可导出 1080P / Upgrade for 1080P' : item.label}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 画面比例 */}
+        <div className="space-y-1.5">
+          <p className="text-[10px] text-white/40">画面比例 / Aspect</p>
+          <div className="flex flex-wrap gap-1.5">
+            {ASPECTS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => patchSpec({ aspect: item.value })}
+                className={optionClass(spec.aspect === item.value)}
+                title={item.en}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 码率 */}
+        <div className="space-y-1.5">
+          <p className="text-[10px] text-white/40">码率 / Bitrate</p>
+          <div className="flex flex-wrap gap-1.5">
+            {BITRATES.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => patchSpec({ bitrate: item.value })}
+                className={optionClass(spec.bitrate === item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-[10px] leading-relaxed text-white/40">
+          共 {clipCount} 段，帧率 30fps。{canNoWatermark ? '请选择本次导出版本。' : '当前账号导出将自动添加水印。'}
+          <br />
+          {clipCount} clips at 30fps. {canNoWatermark ? 'Choose the version to export.' : 'Watermark will be added automatically.'}
+        </p>
+
+        {/* 水印 / 开始导出 */}
+        {canNoWatermark ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onConfirm({ watermark: true, spec })}
+              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10"
+            >
+              带水印
+              <br />
+              <span className="text-[9px] font-normal text-white/40">With watermark</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onConfirm({ watermark: false, spec })}
+              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
+            >
+              无水印
+              <br />
+              <span className="text-[9px] font-normal text-blue-200/60">No watermark</span>
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onConfirm({ watermark: true, spec })}
+            className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
+          >
+            开始导出（含水印）
+            <br />
+            <span className="text-[9px] font-normal text-blue-200/60">Start export (with watermark)</span>
+          </button>
+        )}
+
+        {/* 最近导出记录 */}
+        <div className="space-y-1.5 pt-1 border-t border-white/10">
+          <p className="text-[10px] text-white/40">最近导出 / Recent exports</p>
+          {loadingHistory ? (
+            <p className="text-[10px] text-white/30">加载中… / Loading…</p>
+          ) : history.length === 0 ? (
+            <p className="text-[10px] text-white/30">暂无记录 / No records yet</p>
+          ) : (
+            <ul className="space-y-1">
+              {history.map((item) => (
+                <li key={item.jobId} className="flex items-center gap-2 text-[10px] text-white/60">
+                  <span className="truncate flex-1">
+                    {item.resolution || '720p'} · {item.aspect || '16:9'} · {(item.total || 0)} 段 ·{' '}
+                    {STATUS_LABEL[item.status] || item.status}
+                    {item.status === 'done' && item.fileSize
+                      ? ` · ${(item.fileSize / 1024 / 1024).toFixed(1)}MB`
+                      : ''}
+                  </span>
+                  {item.status === 'done' && (
+                    <button
+                      type="button"
+                      disabled={busyId === item.jobId}
+                      onClick={() => { void handleDownload(item.jobId); }}
+                      className="shrink-0 px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 disabled:opacity-40"
+                    >
+                      {busyId === item.jobId ? '下载中…' : '下载 / Save'}
+                    </button>
+                  )}
+                  {(item.status === 'failed' || item.status === 'cancelled') && (
+                    <button
+                      type="button"
+                      onClick={() => onRetry(item.jobId)}
+                      className="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-white/70 hover:bg-white/20"
+                    >
+                      重试 / Retry
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {hint && <p className="text-[10px] text-amber-300/90 break-words">{hint}</p>}
+        </div>
+
+        <button
+          type="button"
+          onClick={onCancel}
+          className="w-full px-3 py-1.5 rounded-lg text-[10px] text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
+        >
+          取消 / Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default ExportOptionsModal;

@@ -46,3 +46,32 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
   FROM INFORMATION_SCHEMA.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'retry_count');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 导出规格（P1）：分辨率 / 画面比例 / 码率 / 帧率
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `resolution` VARCHAR(12) NOT NULL DEFAULT ''720p'' COMMENT ''导出分辨率'' AFTER `watermark`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'resolution');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `aspect` VARCHAR(8) NOT NULL DEFAULT ''16:9'' COMMENT ''画面比例'' AFTER `resolution`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'aspect');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `bitrate_kbps` SMALLINT UNSIGNED NOT NULL DEFAULT 2500 COMMENT ''视频码率 kbps'' AFTER `aspect`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'bitrate_kbps');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `fps` TINYINT UNSIGNED NOT NULL DEFAULT 30 COMMENT ''帧率'' AFTER `bitrate_kbps`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'fps');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

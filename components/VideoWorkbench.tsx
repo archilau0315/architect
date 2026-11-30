@@ -15,6 +15,8 @@ import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
 import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
 import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
+import type { ExportSpec } from '../services/videoExportService.ts';
+import { ExportOptionsModal } from './video/ExportOptionsModal.tsx';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -340,8 +342,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     };
   }, [pollExportJob]);
 
-  // 提交后台导出任务并轮询进度（后端按用户权限再次校验，无权限时强制加水印）
-  const runExport = useCallback(async (tasks: VideoTask[], withWatermark: boolean) => {
+  // 提交后台导出任务并轮询进度（后端会按会员等级再次校验规格与水印权限）
+  const runExport = useCallback(async (tasks: VideoTask[], withWatermark: boolean, spec: ExportSpec) => {
     setSequenceBusy('export');
     pollFailuresRef.current = 0;
     exportStartRef.current = Date.now();
@@ -357,7 +359,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     try {
       const job = await createMergeJob({
         urls: tasks.map((task) => task.resultUrl as string),
-        watermark: withWatermark
+        watermark: withWatermark,
+        spec
       });
       localStorage.setItem(EXPORT_JOB_KEY, job.jobId);
       activeJobRef.current = job.jobId;
@@ -443,7 +446,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   })();
   const exportFinished = exportJob?.status === 'failed' || exportJob?.status === 'cancelled';
 
-  // 画布拼接导出：有权限的会员弹窗自选水印，其他用户直接带水印导出
+  // 画布拼接导出：统一进入导出设置（规格/配额/历史），无权限时由后端强制水印
   const handleExportSequence = useCallback(async (taskIds: string[]) => {
     if (taskIds.length < 2 || sequenceBusy) return;
     setSequenceBusy('export');
@@ -453,21 +456,38 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         setViewHint('至少需要 2 段成片才能拼接 / Need at least 2 finished clips');
         return;
       }
-      if (!canExportNoWatermark) {
-        await runExport(tasks, true);
-        return;
-      }
       setPendingExport(tasks);
     } finally {
       setSequenceBusy(null);
     }
-  }, [sequenceBusy, canExportNoWatermark, runExport]);
+  }, [sequenceBusy]);
 
-  const chooseExport = useCallback((withWatermark: boolean) => {
+  const confirmExport = useCallback((options: { watermark: boolean; spec: ExportSpec }) => {
     const tasks = pendingExport;
     setPendingExport(null);
-    if (tasks) void runExport(tasks, withWatermark);
+    if (tasks) void runExport(tasks, options.watermark, options.spec);
   }, [pendingExport, runExport]);
+
+  // 历史任务重试：关闭弹窗并接管轮询，后端复用原任务与源地址
+  const handleHistoryRetry = useCallback((jobId: string) => {
+    setPendingExport(null);
+    setSequenceBusy('export');
+    pollFailuresRef.current = 0;
+    exportStartRef.current = Date.now();
+    setExportJob({ jobId, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
+    void retryMergeJob(jobId)
+      .then(() => {
+        activeJobRef.current = jobId;
+        localStorage.setItem(EXPORT_JOB_KEY, jobId);
+        void pollExportJob(jobId);
+      })
+      .catch((error) => {
+        setSequenceBusy(null);
+        setExportJob(null);
+        const message = error instanceof Error ? error.message : String(error);
+        setViewHint(`重试失败 / Retry failed: ${message}`);
+      });
+  }, [pollExportJob]);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -656,50 +676,15 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
               />
             )}
 
-            {/* 会员导出水印选择：仅具备无水印权限时出现 */}
+            {/* 导出设置：规格 / 配额 / 历史 + 会员水印选择 */}
             {pendingExport && (
-              <div
-                className="fixed inset-0 z-[130] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-                role="dialog"
-                aria-modal="true"
-                aria-label="导出设置 / Export options"
-              >
-                <div className="vw-panel w-full max-w-sm rounded-2xl p-4 space-y-3">
-                  <p className="text-[13px] font-semibold text-white/90">导出设置 / Export options</p>
-                  <p className="text-[11px] leading-relaxed text-white/50">
-                    你拥有无水印导出权限，请选择本次导出版本。共 {pendingExport.length} 段。
-                    <br />
-                    Choose the version to export. {pendingExport.length} clips.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => chooseExport(true)}
-                      className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10"
-                    >
-                      带水印
-                      <br />
-                      <span className="text-[9px] font-normal text-white/40">With watermark</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => chooseExport(false)}
-                      className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
-                    >
-                      无水印
-                      <br />
-                      <span className="text-[9px] font-normal text-blue-200/60">No watermark</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingExport(null)}
-                    className="w-full px-3 py-1.5 rounded-lg text-[10px] text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
-                  >
-                    取消 / Cancel
-                  </button>
-                </div>
-              </div>
+              <ExportOptionsModal
+                clipCount={pendingExport.length}
+                canNoWatermark={canExportNoWatermark}
+                onConfirm={confirmExport}
+                onCancel={() => setPendingExport(null)}
+                onRetry={handleHistoryRetry}
+              />
             )}
           </>
         )}

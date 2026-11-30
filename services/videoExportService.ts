@@ -27,7 +27,37 @@ export interface MergeJob {
   done: number;
   error?: string | null;
   downloadUrl?: string | null;
+  /** 导出规格（P1） */
+  watermark?: boolean;
+  resolution?: ExportResolution;
+  aspect?: ExportAspect;
+  bitrate?: number;
+  fps?: number;
+  fileSize?: number;
+  createdAt?: string | null;
 }
+
+/** 导出规格：分辨率 × 画面比例 × 码率，帧率固定 30 */
+export type ExportResolution = '720p' | '1080p';
+export type ExportAspect = '16:9' | '9:16' | '1:1';
+export interface ExportSpec {
+  resolution: ExportResolution;
+  aspect: ExportAspect;
+  /** 视频码率 kbps */
+  bitrate: number;
+}
+
+/** 当日导出配额 */
+export interface ExportUsage {
+  tier: string;
+  limit: number;
+  used: number;
+  remaining: number;
+  /** 次日零点重置时间（ISO） */
+  resetAt: string;
+}
+
+export const DEFAULT_EXPORT_SPEC: ExportSpec = { resolution: '720p', aspect: '16:9', bitrate: 2500 };
 
 const SESSION_KEY = 'architect-invite-session';
 
@@ -66,14 +96,33 @@ const readError = async (res: Response): Promise<string> => {
 };
 
 /** 创建导出任务，立即返回 jobId */
-export const createMergeJob = async ({ urls, watermark }: { urls: string[]; watermark: boolean }): Promise<MergeJob> => {
+export const createMergeJob = async ({ urls, watermark, spec }: {
+  urls: string[];
+  watermark: boolean;
+  spec?: ExportSpec;
+}): Promise<MergeJob> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ urls, watermark })
+    body: JSON.stringify({ urls, watermark, spec })
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.json() as Promise<MergeJob>;
+};
+
+/** 查询当日导出配额与剩余次数 */
+export const getExportUsage = async (): Promise<ExportUsage> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/usage`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportUsage>;
+};
+
+/** 查询导出历史（最近的任务列表） */
+export const listExportJobs = async (limit = 20): Promise<MergeJob[]> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs?limit=${limit}`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(await readError(res));
+  const data = await res.json();
+  return Array.isArray(data?.jobs) ? data.jobs as MergeJob[] : [];
 };
 
 /** 查询任务进度 */
