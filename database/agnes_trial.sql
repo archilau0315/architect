@@ -11,3 +11,8 @@ CREATE TABLE IF NOT EXISTS `kbit_trial_quotas` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_date` (`user_id`, `quota_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 用量日志新增试用特征值（保留试用与正式生成的可区分性）
+ALTER TABLE `kbit_usage_logs`
+  MODIFY COLUMN `feature` ENUM('image_gen','video_gen','chat','image_analyze','prompt_enhance','trial_image','trial_video')
+  NOT NULL COMMENT '使用功能';

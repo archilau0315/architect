@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS `kbit_usage_logs` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
   `request_id` VARCHAR(50) NOT NULL COMMENT '请求ID',
-  `feature` ENUM('image_gen', 'video_gen', 'chat', 'image_analyze', 'prompt_enhance') NOT NULL COMMENT '使用功能',
+  `feature` ENUM('image_gen', 'video_gen', 'chat', 'image_analyze', 'prompt_enhance', 'trial_image', 'trial_video') NOT NULL COMMENT '使用功能',
   `model_id` VARCHAR(100) NOT NULL COMMENT '使用的模型',
   `channel_id` VARCHAR(50) NOT NULL COMMENT '使用的渠道',
   `routing_strategy` VARCHAR(20) DEFAULT NULL COMMENT '路由策略',
