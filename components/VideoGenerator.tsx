@@ -32,9 +32,13 @@ export interface VideoGeneratorProps {
   appliedPrompt?: { text: string; nonce: number } | null;
   /** P1-B：把当前生成参数同步给外层，供“保存到分镜”使用 */
   onDraftChange?: (draft: { prompt: string; model: string; params: Record<string, unknown> }) => void;
+  /** P1-B：当前选中分镜已绑定的任务 ID，用于任务列表高亮 */
+  activeTaskId?: string | null;
+  /** P1-B：把任务关联到当前选中分镜；未选中分镜时由外层不传 */
+  onLinkTask?: (task: VideoTask) => void | Promise<void>;
 }
 
-const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange }) => {
+const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange, activeTaskId, onLinkTask }) => {
   const t = getTranslation(language);
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
   const [prompt, setPrompt] = useState('');
@@ -838,6 +842,8 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
         onRestore={handleRestoreTask}
         getHasVideo={() => Boolean(videoUrl)}
         isBusy={() => isGenerating}
+        activeTaskId={activeTaskId}
+        onLinkToScene={onLinkTask}
       />
     </div>
   );

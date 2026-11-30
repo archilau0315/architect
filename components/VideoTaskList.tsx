@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, RefreshCw, RotateCcw, Loader2 } from 'lucide-react';
+import { ChevronDown, RefreshCw, RotateCcw, Loader2, Link2 } from 'lucide-react';
 import { useVideoTaskList } from '../hooks/useVideoTaskList';
 import { VideoTask, isUnfinishedStatus, isSucceededStatus } from '../services/videoTaskApi';
 
@@ -15,6 +15,10 @@ interface VideoTaskListProps {
   getHasVideo?: () => boolean;
   /** 是否正在生成新任务 */
   isBusy?: () => boolean;
+  /** 当前选中分镜已绑定的任务 ID，用于高亮 */
+  activeTaskId?: string | null;
+  /** 把任务关联到当前选中分镜；未选中分镜时不传 */
+  onLinkToScene?: (task: VideoTask) => void | Promise<void>;
 }
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -43,7 +47,9 @@ const formatTime = (value?: string | number | null): string => {
 const canRestore = (task: VideoTask): boolean =>
   isSucceededStatus(task.status) && Boolean(task.videoRef || task.upstreamTaskId || task.resultUrl);
 
-export const VideoTaskList: React.FC<VideoTaskListProps> = ({ onRestore, getHasVideo, isBusy }) => {
+export const VideoTaskList: React.FC<VideoTaskListProps> = ({
+  onRestore, getHasVideo, isBusy, activeTaskId = null, onLinkToScene
+}) => {
   const [expanded, setExpanded] = useState(false);
   const { tasks, loading, error, refresh } = useVideoTaskList({
     onTaskSucceeded: onRestore,
@@ -105,14 +111,24 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({ onRestore, getHasV
               const meta = statusMeta(task.status);
               const running = isUnfinishedStatus(task.status);
               const progress = Math.max(0, Math.min(100, task.progress ?? 0));
+              const linked = Boolean(activeTaskId && task.taskId === activeTaskId);
               return (
                 <div
                   key={task.taskId}
-                  className="flex items-start gap-3 px-3 py-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05]"
+                  className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border ${
+                    linked
+                      ? 'bg-blue-500/8 border-blue-500/30'
+                      : 'bg-white/[0.02] border-white/[0.05]'
+                  }`}
                 >
                   <span className={`shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-medium border ${meta.cls}`}>
                     {meta.label}
                   </span>
+                  {linked && (
+                    <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-medium border bg-blue-500/12 text-blue-300 border-blue-500/30">
+                      当前分镜 / This scene
+                    </span>
+                  )}
                   <div className="flex-1 min-w-0 space-y-1">
                     <p className="text-[12px] text-white/70 truncate" title={task.prompt || ''}>
                       {task.prompt || '未填写提示词 / No prompt'}
@@ -144,6 +160,16 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({ onRestore, getHasV
                     >
                       <RotateCcw size={11} />
                       恢复 / Restore
+                    </button>
+                  )}
+                  {onLinkToScene && !linked && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); onLinkToScene(task); }}
+                      className="shrink-0 mt-0.5 w-7 h-7 flex items-center justify-center rounded-lg text-white/35 border border-white/10 bg-white/[0.03] hover:text-blue-400 hover:border-blue-500/30 transition-all active:scale-95"
+                      title="关联到当前分镜 / Link to selected scene"
+                    >
+                      <Link2 size={12} />
                     </button>
                   )}
                   {running && <Loader2 size={13} className="shrink-0 mt-1 text-blue-400/70 animate-spin" />}

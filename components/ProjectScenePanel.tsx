@@ -20,9 +20,11 @@ interface ProjectScenePanelProps {
   onSceneChange?: (scene: VideoScene | null) => void;
   /** 读取生成面板当前的提示词/模型/参数，用于保存到分镜 */
   getDraft?: () => SceneDraft | null;
+  /** 递增时重新拉取当前项目的分镜（保留选中项） */
+  refreshKey?: number;
 }
 
-export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft }) => {
+export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft, refreshKey = 0 }) => {
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [scenes, setScenes] = useState<VideoScene[]>([]);
@@ -34,6 +36,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
   const [newProjectName, setNewProjectName] = useState('');
 
   const callbacksRef = useRef({ onProjectChange, onSceneChange });
+  const prevProjectRef = useRef<number | null>(null);
   useEffect(() => { callbacksRef.current = { onProjectChange, onSceneChange }; });
 
   // 首次加载项目
@@ -47,11 +50,15 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
     return () => controller.abort();
   }, []);
 
-  // 项目切换 → 拉分镜
+  // 项目切换 / 外部刷新 → 拉分镜；仅项目变化时清空选中项
   useEffect(() => {
+    const projectChanged = prevProjectRef.current !== projectId;
+    prevProjectRef.current = projectId;
     callbacksRef.current.onProjectChange?.(projectId);
-    setSelectedSceneId(null);
-    setScenes([]);
+    if (projectChanged) {
+      setSelectedSceneId(null);
+      setScenes([]);
+    }
     if (!projectId) return;
     const controller = new AbortController();
     setLoading(true);
@@ -59,7 +66,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
       .then((list) => { if (!controller.signal.aborted) setScenes(list); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [projectId]);
+  }, [projectId, refreshKey]);
 
   // 选中的分镜通知父级（用于资产面板）
   useEffect(() => {

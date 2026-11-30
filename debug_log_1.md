@@ -177,3 +177,14 @@
   - 右侧资产栏标题行新增「上传图片」按钮（原「登记资产」保留）；上传成功后自动登记为 `reference_image`，若当前已选分镜则同时关联到该分镜。
 - 验证：`node --check backend/routes/upload.js` 通过；`npm run build` 通过（1804 模块，仅原有大 chunk 提示）。
 - 备注：上传接口需部署到 `api.kbitai.com.cn` 后生效；未部署时上传会在资产栏底部提示错误，不影响 URL 登记与既有功能。资产 URL 为绝对地址（`https://api.kbitai.com.cn/api/upload/assets/...`），可通过 `isSafeStorageRef` 校验。
+
+## 2026-11-30｜P1-B 选中分镜与任务列表联动
+
+- 模块：`components/VideoTaskList.tsx`、`components/VideoGenerator.tsx`、`components/VideoWorkbench.tsx`、`components/ProjectScenePanel.tsx`
+- 变更：
+  - 任务列表新增只读属性 `activeTaskId`：与当前选中分镜绑定的任务高亮并显示「当前分镜」徽标。
+  - 任务列表新增 `onLinkToScene`：每行提供「关联到当前分镜」图标按钮，点击后把任务 ID 写入分镜（`PATCH /scenes/:sceneId` 的 `taskId` 字段，后端已支持），不自动改写，避免误绑。
+  - `VideoWorkbench` 负责关联逻辑：写库成功后更新当前选中分镜，并递增 `refreshKey` 让左栏重新拉取分镜（保留选中项）。
+  - `ProjectScenePanel` 新增 `refreshKey`，项目切换与外部刷新分开处理：只有切换项目才清空选中分镜。
+- 验证：`npm run build` 通过（1804 模块，仅原有大 chunk 提示）。
+- 备注：联动依赖 P1-B 后端与建表脚本上线；未上线时点击关联会在控制台提示失败，浏览与生成不受影响。关联动作由用户显式点击触发，不做“生成成功自动绑定”，避免恢复旧任务时覆盖当前分镜。
