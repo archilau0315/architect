@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校方案 V1.2 审批通过，确认 D1–D4 决策
+
+- 模块：`DOCS/魔法学校功能优化方案.md`
+- 变更：
+  - 文档状态由“待审批”更新为“已审批通过（2026-11-30），可启动 P1”。
+  - 6.1 由待确认决策改为已确认结论：D1 应用内模式切换、D2 文生视频 + 首尾帧、D3 按日额度（图片按张/视频按秒）、D4 画布保留但降级。
+  - D2 扩展带来的范围变化：视频接口 Body 增加 `mode: text|keyframe` 与 `firstFrame`/`lastFrame`（keyframe 需首尾帧同时提供）；能力矩阵“图片输入”改为“首尾帧（待 P1 实测）”；模型映射参数改为 `mode=text/keyframe`。
+  - 补充 D2 落地约束：P1 必须先实测 keyframe 连通性，失败则本期回落 text 模式，不影响其余开发。
+- 验证：文档结构完整，五部分（现状/目标/实施/验收/排期）齐备；已提交 `fe30eb3`。
+- 备注：Gitee 与 GitHub 均已推送成功；尚未开始 P1 代码改动。
+
 ## 2026-11-30｜魔法学校新增 Agnes 视频试用
 
 - 模块：`backend/services/agnesService.js`、`backend/services/trialQuotaService.js`、`backend/services/taskQueueService.js`、`backend/routes/agnes.js`、`components/MagicSchool.tsx`
