@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
       base: '/aitools/architect/',
-      publicDir: '../public',
+      publicDir: '../../public',
       server: {
         port: 3000,
         host: '0.0.0.0',
@@ -82,26 +82,23 @@ export default defineConfig(({ mode }) => {
             secure: true,
             timeout: 30000
           },
-          // P1-A/P1-B 工作台接口属自家后端，必须排在通用 /api/ph8 之前，避免被 wellai 通配捕获
+          // P1-A/P1-B 工作台接口：本地联调临时指向本地后端 3001（生产未部署这些路由）
           '/aitools/architect/api/ph8/video-tasks': {
-            target: 'https://api.kbitai.com.cn',
+            target: 'http://localhost:3001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
-            secure: true,
             timeout: 30000
           },
           '/aitools/architect/api/ph8/video-projects': {
-            target: 'https://api.kbitai.com.cn',
+            target: 'http://localhost:3001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
-            secure: true,
             timeout: 30000
           },
           '/aitools/architect/api/ph8/video-assets': {
-            target: 'https://api.kbitai.com.cn',
+            target: 'http://localhost:3001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
-            secure: true,
             timeout: 30000
           },
           '/aitools/architect/api/ph8': {
@@ -135,7 +132,7 @@ export default defineConfig(({ mode }) => {
           name: 'serve-public-dir',
           configureServer(server) {
             server.middlewares.use('/public', (req, res, next) => {
-              const filePath = path.resolve(__dirname, '../public', req.url!.slice(1));
+              const filePath = path.resolve(__dirname, '../../public', req.url!.slice(1));
               if (fs.existsSync(filePath)) {
                 res.end(fs.readFileSync(filePath));
               } else {

@@ -261,3 +261,12 @@
   - 新增模块均 ≤500 行：StoryboardCanvas 约 340、SceneNode 约 120、SceneLinkLayer 约 48、useSceneCanvasLayout 约 52、videoCanvasStorage 约 44。
 - 验证：`node --check` 后端两个文件通过；`npx tsc --noEmit` 新增/改动文件无报错（仅既有 `backend/debug_ph8_server.js`、`monitor_ph8.js` 报错）；`npm run build` 通过（1820 模块，仅原有大 chunk 提示）。
 - 备注：第一批不做批量运行、自由连线、返修与成片，留待第二批评审；画布视图下底部任务列表随生成面板一并隐藏；本轮未部署，上线需执行 `video_canvas_p2.sql` 并上传前后端文件。
+
+## 2026-11-30｜本地联调修复：视频接口代理与公共图片目录
+
+- 模块：`vite.config.ts`
+- 变更：
+  - 开发代理 `/aitools/architect/api/ph8/video-tasks|video-projects|video-assets` 由生产 `https://api.kbitai.com.cn` 临时改为本地 `http://localhost:3001`（生产尚未部署这些路由，本地联调必须指向本地后端）；生产构建不受影响。
+  - `publicDir` 与 `serve-public-dir` 插件路径由 `../public` 修正为 `../../public`（真实公共资源目录为 `kbitai_com_cn/public`，原路径不存在导致 Logo/图标 404）。
+- 验证：经 3000 端口访问 `/aitools/architect/api/ph8/video-projects` 返回 401（已到本地后端，非 404）；`/public/archi01.png`、`/public/LOGOkbitwater.png` 均 200。
+- 备注：本次仅开发环境配置，未改业务代码；上线时生产代理仍走 `api.kbitai.com.cn`，需在部署后把这三条代理目标还原。
