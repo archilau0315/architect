@@ -750,7 +750,7 @@
 
 ## 2026-11-30｜P1 导出规格 / 历史 / 每日配额
 
-- 模块：`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`（新增）、`components/VideoWorkbench.tsx`
+- 模块：`backend/services/videoExportSpec.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`（新增）、`components/VideoWorkbench.tsx`
 - 变更：
   - 规格：任务表新增 `resolution`/`aspect`/`bitrate_kbps`/`fps`（幂等 ALTER）；白名单校验 720P/1080P × 16:9/9:16/1:1，码率 2.5M/4M/6M，帧率 30；free/basic 最高 720P，pro/plus 及以上可 1080P。
   - 归一化滤镜按规格参数化（缩放+补边），码率改用 `-b:v`/`-maxrate`/`-bufsize`；重试与重启恢复沿用原规格。
@@ -758,4 +758,4 @@
   - 配额：`GET /api/video-merge/usage` 返回当日剩余；free/basic/pro/plus 每日 3/10/20/20 次，超限 429；失败/取消不计入额度。
   - UI：导出弹窗扩展为规格选择 + 配额显示 + 最近记录，水印选择逻辑不变；非会员也会进入弹窗（自动带水印），主画布布局未改。
 - 验证：匿名 1080P 返回 403；720P 竖屏 9:16 4M 导出成功，ffprobe 输出 720x1280 / 30fps；历史接口返回规格与文件大小；usage limit=3、remaining=3；`npm run build` 通过；线上入口 `assets/index-Dz6GBfiP.js`、`assets/index-CzC3Z7NH.css` 均 200。
-- 备注：旧任务缺规格字段时按 720P/16:9 兼容；测试任务、测试片段与导出文件已清理。
+- 备注：旧任务缺规格字段时按 720P/16:9 兼容；规格与配额逻辑拆分到 `videoExportSpec.js` 子模块，主服务文件降至 766 行；测试任务、测试片段与导出文件已清理。
