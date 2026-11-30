@@ -221,6 +221,11 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   // 当视频比例改变时，自动将所有已上传底图重新裁剪到新比例
   useEffect(() => {
     if (originalAssets.length === 0) return;
+    // 魔法学校首尾帧画幅由参考图决定，保原图不裁剪
+    if (magicSchoolEnabled) {
+      setAssets(originalAssets.slice(0, 2));
+      return;
+    }
     let cancelled = false;
     const recrop = async () => {
       const cropped = await Promise.all(
@@ -230,7 +235,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     };
     recrop();
     return () => { cancelled = true; };
-  }, [aspectRatio]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aspectRatio, magicSchoolEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // localStorage 防抖写入
   useEffect(() => saveWorkbenchStateSoon(() => ({
@@ -240,12 +245,13 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []) as File[];
     if (files.length > 0) {
-      // 按当前引擎能力裁剪底图数量，避免“上传了却没发送”的假象
-      const newOriginalAssets = originalAssets.slice(0, maxImages);
-      const newAssets = assets.slice(0, maxImages);
-      const newLocked = lockedAssets.slice(0, maxImages);
+      // 按当前可用槽位数裁剪底图数量（魔法学校为首帧+尾帧 2 张）
+      const limit = effectiveMaxImages;
+      const newOriginalAssets = originalAssets.slice(0, limit);
+      const newAssets = assets.slice(0, limit);
+      const newLocked = lockedAssets.slice(0, limit);
       for (const file of files) {
-        if (newOriginalAssets.length >= maxImages) break;
+        if (newOriginalAssets.length >= limit) break;
         const dataUrl = await new Promise<string>((res) => {
           const r = new FileReader();
           r.onload = () => res(r.result as string);
@@ -254,9 +260,9 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
         // 先压缩到 1024（保留原始比例，存入 originalAssets）
         const compressed = await GeminiService.compressImage(dataUrl);
         newOriginalAssets.push(compressed);
-        // 再按当前视频比例裁剪（存入 assets，用于发送 API）
-        const cropped = await GeminiService.cropImageToRatio(compressed, aspectRatio);
-        newAssets.push(cropped);
+        // 魔法学校首尾帧由参考图自身决定画幅，不再裁剪；其余引擎按当前比例裁剪
+        const prepared = magicSchoolEnabled ? compressed : await GeminiService.cropImageToRatio(compressed, aspectRatio);
+        newAssets.push(prepared);
         newLocked.push(true); // 新上传默认锁定
       }
       setOriginalAssets(newOriginalAssets);
