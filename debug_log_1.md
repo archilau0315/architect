@@ -279,3 +279,11 @@
 - 变更：弹窗改用 `createPortal` 挂载到 `document.body`，层级由 `z-50` 提至 `z-[120]`；DOM 结构与样式未变。
 - 验证：Vite HMR 更新无报错；tsc 对该文件无新增错误。
 - 备注：仅前端组件调整，未涉及业务逻辑。上线时随 dist 一并发布。
+
+## 2026-11-30｜新增视频工作台接口自测脚本
+
+- 模块：`backend/scripts/selftest_video_workbench.js`（新增，约 200 行）
+- 用途：本地后端启动后一条命令自测，覆盖鉴权、项目/分镜 CRUD、排序、画布坐标保存与持久化、跨用户隔离、任务/资产接口冒烟、归档与数据清理。
+- 运行：`cd backend && node scripts/selftest_video_workbench.js`；`TEST_WITH_PLAN=1` 可额外验证 AI 导演规划。
+- 结果：22 项全部通过。其中 AI 导演返回 `degraded=true`，经实测网关返回 429 Insufficient balance（额度不足）与 404 model `deepseek-chat` 不存在，属账号/模型配置问题，非代码问题。
+- 备注：脚本使用 `selftest-*` 虚拟用户，测试结束自动清理数据，不影响真实用户。
