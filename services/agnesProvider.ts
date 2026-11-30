@@ -136,12 +136,13 @@ export async function getAgnesStatus(signal?: AbortSignal): Promise<AgnesStatus>
   return data.data as AgnesStatus;
 }
 
-/** 文生图 */
+/** 文生图 / 图生图（传 images 走草图参考） */
 export async function generateAgnesImage(params: {
   prompt: string;
   model?: string;
   n?: number;
   size?: string;
+  images?: string[];
   signal?: AbortSignal;
 }): Promise<AgnesImageResult> {
   const response = await fetch(`${getApiBase()}/api/agnes/images/generations`, {
@@ -151,7 +152,8 @@ export async function generateAgnesImage(params: {
       prompt: params.prompt,
       model: params.model || MAGIC_SCHOOL_MODELS.image.model,
       n: params.n ?? 1,
-      size: params.size
+      size: params.size,
+      images: params.images && params.images.length > 0 ? params.images : undefined
     }),
     signal: params.signal
   });

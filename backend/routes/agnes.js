@@ -154,7 +154,8 @@ router.post('/images/generations', requireTrialUser, async (req, res) => {
         prompt,
         n: count,
         size: req.body?.size,
-        model: req.body?.model
+        model: req.body?.model,
+        images: req.body?.images
       });
       return { generated: image, quotaBefore: currentQuota };
     }, { userId: req.trialUser.id });

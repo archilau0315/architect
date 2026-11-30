@@ -57,9 +57,36 @@ export async function generateImage(
   isUpscale?: boolean,
   donorRefs?: string[]
 ) {
-  // 魔法学校开关：静默改走 Agnes 文生图，返回结构与原链路一致
+  // 魔法学校开关：静默改走 Agnes；有草图/参考图时按图生图提交，保留轮廓与构图
   if (isMagicSchoolEnabled()) {
-    const result = await generateAgnesImage({ prompt, n: 1, size: '1024x1024', signal });
+    const rawRefs = [...baseRefs, ...slotARefs, ...slotBRefs].filter(Boolean);
+    const uniqueRefs = Array.from(new Set(rawRefs)).slice(0, 4);
+    const refImages: string[] = [];
+    for (const ref of uniqueRefs) {
+      if (ref.startsWith('data:image/')) {
+        try {
+          refImages.push(await compressImage(ref, 1024, 0.9));
+        } catch {
+          refImages.push(ref);
+        }
+      } else if (/^https?:\/\//i.test(ref)) {
+        refImages.push(ref);
+      }
+    }
+
+    const sizeMap: Record<string, string> = {
+      '1:1': '1024x1024',
+      '4:3': '1024x768',
+      '3:4': '768x1024',
+      '16:9': '1024x576',
+      '9:16': '576x1024',
+      '3:2': '1024x682',
+      '2:3': '682x1024',
+      '21:9': '1024x439'
+    };
+    const size = sizeMap[config.aspectRatio] || '1024x1024';
+
+    const result = await generateAgnesImage({ prompt, n: 1, size, images: refImages, signal });
     const images: string[] = [];
     for (const item of result.images) {
       if (item.b64_json) images.push(`data:image/png;base64,${item.b64_json}`);

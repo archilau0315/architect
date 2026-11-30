@@ -66,6 +66,32 @@ function normalizePrompt(value) {
   return prompt;
 }
 
+/** 图生图输入：只接受 Data URI 或 http(s) 图片地址，最多 4 张 */
+const MAX_REF_IMAGES = 4;
+const MAX_REF_TOTAL_CHARS = 30 * 1000 * 1000;
+
+function normalizeRefImages(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw createError(400, 'INVALID_IMAGE_INPUT', '参考图格式无效');
+  }
+  if (value.length > MAX_REF_IMAGES) {
+    throw createError(400, 'TOO_MANY_IMAGES', `参考图最多 ${MAX_REF_IMAGES} 张`);
+  }
+  let total = 0;
+  for (const item of value) {
+    if (typeof item !== 'string' || !(item.startsWith('data:image/') || /^https?:\/\//i.test(item))) {
+      throw createError(400, 'INVALID_IMAGE_INPUT', '参考图必须是图片地址或 Base64');
+    }
+    total += item.length;
+  }
+  if (total > MAX_REF_TOTAL_CHARS) {
+    throw createError(413, 'IMAGE_INPUT_TOO_LARGE', '参考图体积过大');
+  }
+  return value;
+}
+
+
 /**
  * 把上游异常映射为带 status/code 的业务错误。
  */
@@ -115,6 +141,30 @@ function mapUpstreamError(error) {
   return mapped;
 }
 
+/**
+ * 上游图片地址（platform-outputs.agnes-ai.space）不带 CORS 头：
+ * 浏览器 fetch 会被拦、canvas 加水印会被污染。
+ * 因此服务端先下载并内联为 base64，前端拿到 data URL 直接可用。
+ */
+async function inlineImageBase64(item) {
+  if (!item.url || item.b64_json) return item;
+  try {
+    const res = await axios.get(item.url, {
+      responseType: 'arraybuffer',
+      timeout: 30000,
+      maxContentLength: 25 * 1024 * 1024
+    });
+    return {
+      ...item,
+      b64_json: Buffer.from(res.data).toString('base64'),
+      mime_type: res.headers['content-type'] || 'image/png'
+    };
+  } catch (error) {
+    logger.warn('[Agnes] 图片内联失败，回退原始地址', { message: error.message });
+    return item;
+  }
+}
+
 function normalizeImages(data) {
   if (!Array.isArray(data.data)) return [];
   return data.data.map((item) => ({
@@ -138,7 +188,12 @@ async function generateImage(options = {}) {
   const prompt = normalizePrompt(options.prompt);
   const n = normalizeCount(options.n);
   const size = normalizeSize(options.size);
+  const refImages = normalizeRefImages(options.images);
   const payload = { model, prompt, n, size };
+  // Agnes 图生图：输入图片必须放在 extra_body.image，支持 Data URI 或图片 URL
+  if (refImages.length > 0) {
+    payload.extra_body = { image: refImages };
+  }
   const startedAt = Date.now();
   const maxAttempts = Math.max(1, keyPool.size());
   let lastError = null;
@@ -157,10 +212,11 @@ async function generateImage(options = {}) {
       keyPool.reportSuccess(key);
 
       const data = response.data || {};
-      const images = normalizeImages(data);
-      if (images.length === 0) {
+      const normalized = normalizeImages(data);
+      if (normalized.length === 0) {
         throw createError(502, 'AGNES_EMPTY_RESULT', 'Agnes 未返回图片');
       }
+      const images = await Promise.all(normalized.map(inlineImageBase64));
 
       return {
         model,

@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜修复魔法学校生图不解析草图（图生图打通）
+
+- 模块：`services/geminiImageService.ts`、`services/agnesProvider.ts`、`backend/routes/agnes.js`、`backend/services/agnesService.js`
+- 变更：
+  - 根因：魔法分支此前只传提示词，`baseRefs/slotARefs/slotBRefs` 全部被丢弃，后端也不接收 `images`，草图没有到达 Agnes。
+  - 前端：合并并去重底图、A/B 槽参考图，最多 4 张，压缩到 1024px JPEG 后作为图生图输入；按画幅映射输出尺寸（1:1/4:3/3:4/16:9/9:16/3:2/2:3/21:9）。
+  - Provider：`generateAgnesImage` 增加 `images?: string[]` 并透传。
+  - 后端路由：`/api/agnes/images/generations` 透传 `images`；服务层按官方规范放入 `extra_body.image`，限制最多 4 张、仅 Data URI 或 http(s) 地址、总量≤30,000,000 字符。
+- 验证：`node --check` 两端文件通过；`npm run build` 通过；已上传前端 dist 与后端两文件，`pm2 restart kbitai-api` 在线；`/api/agnes/status` 返回 401（未登录符合预期）；首页 200。
+- 备注：备份在服务器 `/root/kb_backup_20261130_sketch/`。上传体积限制 Nginx 50M、Express 50mb，足够 4 张参考图。
+
 ## 2026-11-30｜修复线上 CORS 与视频接口 404
 
 - 模块：Nginx 站点配置、后端视频路由与服务、数据库
