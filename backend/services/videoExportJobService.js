@@ -11,6 +11,7 @@ const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
 const db = require('../db');
+const { verifySession, decodeSession } = require('./sessionToken');
 
 const MIN_SEGMENTS = 2;
 const MAX_SEGMENTS = 20;
@@ -72,29 +73,23 @@ const decodeEntities = (value) => value
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>');
 
-/** 从 x-session-token 解析用户身份（与视频任务路由一致） */
+const sessionUserId = (user) => user?.user_id || user?.userId || user?.email || null;
+
+/** 身份解析：签名令牌优先，旧会话兜底；仅用于归属，不代表已授权 */
 const resolveSessionUser = (req) => {
-  const token = req.headers['x-session-token'];
-  if (!token || typeof token !== 'string') return null;
-  try {
-    const data = token.trim().startsWith('{')
-      ? JSON.parse(token)
-      : JSON.parse(Buffer.from(token, 'base64').toString('utf-8'));
-    const userId = data.user_id || data.userId || data.email;
-    return userId ? { userId } : null;
-  } catch {
-    return null;
-  }
+  const token = req.headers['x-export-token'] || req.headers['x-session-token'];
+  return decodeSession(token);
 };
 
-/** 服务端校验无水印权限，避免前端参数被绕过 */
+/** 服务端校验无水印权限：仅认可签名令牌，旧会话一律强制水印 */
 const canExportWithoutWatermark = async (req) => {
-  const user = resolveSessionUser(req);
-  if (!user) return false;
+  const user = verifySession(req.headers['x-export-token']);
+  const userId = sessionUserId(user);
+  if (!userId) return false;
   try {
     const [rows] = await db.query(
       'SELECT user_tier FROM `kbit_users` WHERE id = ? OR email = ? LIMIT 1',
-      [user.userId, user.userId]
+      [userId, userId]
     );
     const tier = String(rows?.[0]?.user_tier || 'free').toLowerCase();
     return NO_WATERMARK_TIERS.includes(tier);
@@ -106,10 +101,11 @@ const canExportWithoutWatermark = async (req) => {
 /** 任务归属：登录用户按账号，未登录按 IP + UA 摘要，任务 ID 不可猜测 */
 const buildOwnerKey = (req) => {
   const user = resolveSessionUser(req);
+  const userId = sessionUserId(user);
   const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.ip || '')
     .split(',')[0]
     .trim();
-  const raw = user ? `user:${user.userId}` : `anon:${ip}:${req.headers['user-agent'] || ''}`;
+  const raw = userId ? `user:${userId}` : `anon:${ip}:${req.headers['user-agent'] || ''}`;
   return crypto.createHash('sha256').update(raw).digest('hex');
 };
 

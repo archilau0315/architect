@@ -154,6 +154,7 @@ router.post('/register', async (req, res) => {
     res.json({ 
       success: true, 
       message: '注册成功',
+      sessionToken: require('../services/sessionToken').signSession({ user_id: userId, email, tier: userTier }),
       user: {
         userId,
         email,

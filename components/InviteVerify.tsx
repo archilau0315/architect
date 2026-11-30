@@ -54,14 +54,21 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
 
   const apiBase = () => (isDev() ? '/aitools/architect' : 'https://api.kbitai.com.cn');
 
-  const saveSession = (user: { userId: string | number; email: string; nickname?: string; tier: string; totalPoints?: number }) => {
-    const sessionData = {
+  const saveSession = (
+    user: { userId: string | number; email: string; nickname?: string; tier: string; totalPoints?: number },
+    exportToken?: string
+  ) => {
+    const sessionData: {
+      email: string; nickname: string; tier: string; points: number; userId: string | number; exportToken?: string;
+    } = {
       email: user.email,
       nickname: user.nickname || user.email.split('@')[0],
       tier: user.tier,
       points: user.totalPoints || 1000,
       userId: user.userId
     };
+    // 签名令牌随会话保存，导出等敏感接口据此校验无水印权限
+    if (exportToken) sessionData.exportToken = exportToken;
     localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
     localStorage.setItem(TIER_KEY, user.tier);
     localStorage.setItem(POINTS_KEY, JSON.stringify({
@@ -150,7 +157,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
       const data = await response.json();
 
       if (data.success) {
-        saveSession(data.user);
+        saveSession(data.user, data.sessionToken);
       } else {
         setError(data.error || '注册失败');
       }
@@ -181,7 +188,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
       const data = await response.json();
 
       if (data.success) {
-        saveSession(data.user);
+        saveSession(data.user, data.sessionToken);
       } else {
         setError(data.error || '登录失败');
       }

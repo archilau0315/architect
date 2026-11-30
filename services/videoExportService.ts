@@ -29,11 +29,28 @@ export interface MergeJob {
   downloadUrl?: string | null;
 }
 
+const SESSION_KEY = 'architect-invite-session';
+
+/** 登录时签发的导出令牌，旧会话没有该字段（会被强制加水印） */
+const getExportToken = (): string | null => {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const token = JSON.parse(raw)?.exportToken;
+    return typeof token === 'string' && token.includes('.') ? token : null;
+  } catch {
+    return null;
+  }
+};
+
 const authHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const token = getSessionToken();
   // 后端据此校验无水印权限与任务归属
   if (token) headers['x-session-token'] = token;
+  const exportToken = getExportToken();
+  // 签名令牌：无水印权限只认它，防止伪造会员身份
+  if (exportToken) headers['x-export-token'] = exportToken;
   return headers;
 };
 

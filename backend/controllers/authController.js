@@ -2,6 +2,8 @@ const db = require('../db');
 const mailService = require('../services/mailService');
 
 // 用户登录
+const { signSession } = require('../services/sessionToken');
+
 exports.login = async (req, res) => {
   const { email, password } = req.body;
   
@@ -35,6 +37,8 @@ exports.login = async (req, res) => {
     
     res.json({
       success: true,
+      // 签名令牌：导出等敏感接口凭此校验身份，旧会话不具无水印权限
+      sessionToken: signSession({ user_id: user.id, email: user.email, tier: user.user_tier }),
       user: {
         userId: user.id,
         email: user.email,

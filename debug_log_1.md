@@ -736,3 +736,14 @@
   - 新增 `GET /api/video-merge/health`，返回 status/free/total/阈值，供外部监控探活。
 - 验证：健康检查 ok（14.15GB / 41.88GB）；实际导出落盘 `/www/kbitai-export-data/<jobId>`，`/tmp/kbitai-exports` 已无新文件；下载 200，成片 6.06s/1280x720。
 - 备注：服务器仅一块 40G 系统盘，暂无独立物理数据盘；后续挂盘只需修改 `EXPORT_DIR` 并重启，无需改代码。
+
+## 2026-11-30｜P0-2 会话签名令牌，防止伪造会员身份绕过水印
+
+- 模块：`backend/services/sessionToken.js`（新增）、`backend/controllers/authController.js`、`backend/routes/invite.js`、`backend/services/videoExportJobService.js`、`components/InviteVerify.tsx`、`services/videoExportService.ts`
+- 变更：
+  - 登录/注册返回 HMAC-SHA256 签名令牌（`SESSION_SECRET`，长度校验 + 恒定时间比较），前端存入会话 `exportToken` 字段。
+  - 导出请求新增 `x-export-token`；无水印权限只认签名令牌，旧 Base64 会话一律强制水印。
+  - 任务归属优先使用签名身份，旧会话仍可访问自己的历史任务（任务 ID 不可猜测）。
+  - 其他业务接口继续使用原 `x-session-token`，互不影响。
+- 验证：plus 用户签名令牌导出 142,348 字节（无水印）；同一用户旧令牌/篡改令牌均为 147,178 字节（强制水印）；登录返回令牌两段、长度 126；8.06s/720p 正常；健康检查 ok。
+- 备注：部署前已登录的用户需重新登录一次才能恢复无水印导出；注册会自动带上令牌。测试账号与任务已清理。
