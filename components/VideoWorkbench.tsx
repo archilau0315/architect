@@ -8,6 +8,7 @@ import AssetPanel from './AssetPanel.tsx';
 import SceneInspector from './video/SceneInspector.tsx';
 import VideoTaskList from './VideoTaskList.tsx';
 import FloatingPlayer from './video/FloatingPlayer.tsx';
+import TaskDock from './video/TaskDock.tsx';
 import StoryboardCanvas from './video/canvas/StoryboardCanvas.tsx';
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
@@ -154,6 +155,21 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     closedPlayerRef.current = playerTask?.taskId || null;
     setPlayerTask(null);
   }, [playerTask]);
+
+  // 任务坞播放：列表已带地址直接用，否则拉详情
+  const handlePlayTask = useCallback(async (task: VideoTask) => {
+    closedPlayerRef.current = null;
+    if (task.resultUrl) {
+      setPlayerTask(task);
+      return;
+    }
+    try {
+      const detail = await getVideoTask(task.taskId);
+      if (detail?.resultUrl) setPlayerTask(detail);
+    } catch {
+      /* 静默失败 */
+    }
+  }, []);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -310,19 +326,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
                 fill
               />
             </div>
-            {/* 任务坞入口：打开右侧「任务」页签 */}
-            <button
-              type="button"
-              onClick={() => {
-                setPanels((prev) => ({ ...prev, right: true }));
-                setInspectorTab('tasks');
-              }}
-              className={`vw-panel absolute bottom-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] text-white/60 hover:text-white/85 transition-colors ${panels.left ? 'left-3 lg:left-[276px]' : 'left-3'}`}
-              title="打开任务坞 / Task dock"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-              任务坞 / Tasks
-            </button>
+            {/* 底部任务坞：常驻状态条，展开可播放/关联 */}
+            <TaskDock
+              activeTaskId={selectedScene?.taskId ?? null}
+              hasSelectedScene={Boolean(selectedScene)}
+              onPlay={handlePlayTask}
+              onLinkToScene={(task) => { void handleLinkTask(task); }}
+              className={`bottom-3 ${panels.left ? 'left-3 lg:left-[276px]' : 'left-3'}`}
+            />
 
             {playerTask && (
               <FloatingPlayer
