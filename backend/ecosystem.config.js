@@ -7,25 +7,12 @@ module.exports = {
     autorestart: true,
     watch: false,
     max_memory_restart: '1G',
+    // [安全] 敏感配置（数据库密码、JWT 密钥、邮箱密码、API Key）
+    // 一律从同目录 .env 文件加载（server.js 首行 dotenv.config() 自动读取），
+    // 此处不再存放任何明文密码。
     env: {
       NODE_ENV: 'production',
-      DB_HOST: 'localhost',
-      DB_USERNAME: 'kbitai0302',
-      DB_PASSWORD: 'kbitai2026',
-      DB_DATABASE: 'kbitai0302',
-      DB_PORT: '3306',
-      PORT: '3001',
-      JWT_SECRET: 'kbitai-architect-2026-secret-key-change-this',
-      GEMINI_API_KEY: '你的Gemini密钥',
-      PH8_API_KEY: 'sk-2f6ff8aba4d541d591d17e8eae60e75c',
-      PH8_GATEWAY_URL: 'https://wellai.cc',
-      PH8_ENABLED: 'true',
-      SMTP_HOST: 'smtp.126.com',
-      SMTP_PORT: '465',
-      SMTP_USER: 'kbit_ai@126.com',
-      SMTP_PASS: 'ZYhFb9wk9uHzNM2N',
-      SMTP_FROM: 'kbit_ai@126.com',
-      SMTP_FROM_NAME: '首席图像架构师'
+      PORT: '3001'
     }
   }]
 };
