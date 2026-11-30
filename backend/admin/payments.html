@@ -143,7 +143,7 @@
     <script>
         const API = window.location.hostname === 'localhost' ? 'http://localhost:3001' : 'https://api.kbitai.com.cn';
         let currentOrderId = null;
-        let token = localStorage.getItem('adminToken');
+        let token = localStorage.getItem('admin_token');
 
         function getAuthHeaders() {
             return {

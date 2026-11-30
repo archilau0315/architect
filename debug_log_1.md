@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜后台“支付订单/内测申请”误跳登录页
+
+- 模块：`backend/admin/payments.html`
+- 变更：token 读取键由错误的 `adminToken` 改为登录页实际写入的 `admin_token`。
+- 原因：支付订单页取不到 token → 请求带 `Bearer null` → 401 → 新加的登录守卫清空凭证并跳登录；随后点“内测申请”因凭证已被清空，再次跳登录。
+- 验证：线上 payments.html 第 146 行已为新键，页面 200。
+
 ## 2026-11-30｜后台全站 401 自动回登录
 
 - 模块：新增 `backend/admin/vendor/admin-guard.js`；dashboard/users/payments/models/logs/beta 六个页面引入
