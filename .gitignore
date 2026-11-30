@@ -56,3 +56,5 @@ DOCS/images/_originals/
 
 # 根目录下的嵌套旧拷贝（完整项目副本，避免重复入库）
 /architect/
+
+.trae-html-share-packages/
