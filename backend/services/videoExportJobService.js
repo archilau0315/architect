@@ -23,6 +23,7 @@ const {
 } = require('./videoExportMonitor');
 const { cleanupBgm } = require('./videoExportBgm');
 const { saveSubtitle, resolveSubtitle, buildSubtitleFilter, cleanupSubtitles } = require('./videoExportSubtitle');
+const { cleanupCovers } = require('./videoExportCover');
 const { verifySession, decodeSession } = require('./sessionToken');
 
 const MIN_SEGMENTS = 2;
@@ -335,10 +336,15 @@ const jobPayload = (row) => ({
   bgm: Boolean(row.bgm_path),
   bgmName: row.bgm_name || null,
   bgmVolume: row.bgm_path ? clampVolume(row.bgm_volume) : null,
+  /** 封面来源：auto 自动首帧 / upload 用户上传（P1-2） */
+  coverSource: row.cover_source || 'auto',
   fileSize: Number(row.file_size) || 0,
   createdAt: row.created_at || null,
   downloadUrl: row.status === 'done' && row.file_path
     ? `/api/video-merge/jobs/${row.job_id}/download`
+    : null,
+  coverUrl: row.status === 'done' && row.cover_path
+    ? `/api/video-merge/jobs/${row.job_id}/cover`
     : null
 });
 
@@ -347,7 +353,7 @@ const removeWorkDir = (jobId) => {
 };
 
 /** 执行单个任务：下载 20 / 转码 65 / 合并 10 / 水印 5，按权重折算总进度 */
-const runJob = async ({ jobId, urls, watermark, spec, bgm, subtitle }) => {
+const runJob = async ({ jobId, urls, watermark, spec, bgm, subtitle, cover }) => {
   const workDir = path.join(EXPORT_ROOT, jobId);
   const startedAt = Date.now();
   let totalSegments = 0;
@@ -554,6 +560,26 @@ const runJob = async ({ jobId, urls, watermark, spec, bgm, subtitle }) => {
       doneWeight = total * 80 + 10 + extraWeight;
     }
 
+    // 封面：用户上传图等比缩放，否则截取成片首帧；失败不影响成片
+    let coverPath = null;
+    try {
+      const coverOut = path.join(workDir, 'cover.jpg');
+      const coverFilter = "scale='min(1280,iw)':-2";
+      const source = cover?.path && fs.existsSync(cover.path) ? cover.path : null;
+      if (source) {
+        await run(['-y', '-i', source, '-frames:v', '1', '-vf', coverFilter, '-q:v', '2', coverOut]);
+      } else {
+        await run(['-y', '-ss', '0.5', '-i', output, '-frames:v', '1', '-vf', coverFilter, '-q:v', '2', coverOut]);
+        // 超短视频可能截不到 0.5 秒，退回第一帧
+        if (!fs.existsSync(coverOut) || fs.statSync(coverOut).size === 0) {
+          await run(['-y', '-i', output, '-frames:v', '1', '-vf', coverFilter, '-q:v', '2', coverOut]);
+        }
+      }
+      if (fs.existsSync(coverOut) && fs.statSync(coverOut).size > 0) coverPath = coverOut;
+    } catch (coverErr) {
+      console.warn('[videoExportJob] 生成封面失败:', jobId, coverErr.message);
+    }
+
     const stat = fs.statSync(output);
     const duration = Date.now() - startedAt;
     await updateJob(jobId, {
@@ -562,6 +588,7 @@ const runJob = async ({ jobId, urls, watermark, spec, bgm, subtitle }) => {
       progress: 100,
       file_path: output,
       file_size: stat.size,
+      cover_path: coverPath,
       duration_ms: duration,
       failed_segment: null,
       error_stage: null,
@@ -624,7 +651,7 @@ const findActiveByOwner = async (ownerKey) => {
 };
 
 /** 创建任务：同归属同时只允许 1 个进行中，其余排队；按会员等级校验当日配额与规格 */
-const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC, bgm = null, subtitle = null }) => {
+const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC, bgm = null, subtitle = null, cover = null }) => {
   ensureDisk();
   if (await findActiveByOwner(ownerKey)) {
     const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
@@ -641,15 +668,16 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
 
   const jobId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   await db.query(
-    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`,`transition`,`bgm_path`,`bgm_name`,`bgm_volume`,`subtitle_path`,`subtitle_name`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`,`transition`,`bgm_path`,`bgm_name`,`bgm_volume`,`subtitle_path`,`subtitle_name`,`cover_path`,`cover_source`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0,
       JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps, spec.transition || 'none',
       bgm?.path || null, bgm?.name || null, bgm ? clampVolume(bgm.volume) : 0,
-      subtitle?.path || null, subtitle?.name || null
+      subtitle?.path || null, subtitle?.name || null,
+      cover?.path || null, cover ? 'upload' : 'auto'
     ]
   );
-  queue.push({ jobId, urls, watermark, spec, bgm, subtitle });
+  queue.push({ jobId, urls, watermark, spec, bgm, subtitle, cover });
   pump();
   return {
     jobId,
@@ -669,6 +697,7 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
     bgm: Boolean(bgm),
     bgmName: bgm?.name || null,
     bgmVolume: bgm ? clampVolume(bgm.volume) : null,
+    coverSource: cover ? 'upload' : 'auto',
     downloadUrl: null
   };
 };
@@ -756,6 +785,10 @@ const retryJob = async (jobId, ownerKey) => {
   const subtitle = row.subtitle_path && fs.existsSync(row.subtitle_path)
     ? { path: row.subtitle_path, name: row.subtitle_name || 'subtitle.srt' }
     : null;
+  // 封面：仅用户上传的图需要复用，自动首帧每次重新截取
+  const cover = row.cover_source === 'upload' && row.cover_path && fs.existsSync(row.cover_path)
+    ? { path: row.cover_path, name: 'cover' }
+    : null;
   await updateJob(jobId, {
     status: 'queued',
     stage: 'queued',
@@ -765,9 +798,10 @@ const retryJob = async (jobId, ownerKey) => {
     file_size: 0,
     error: null,
     ...(row.bgm_path && !bgm ? { bgm_path: null, bgm_name: null, bgm_volume: 0 } : {}),
-    ...(row.subtitle_path && !subtitle ? { subtitle_path: null, subtitle_name: null } : {})
+    ...(row.subtitle_path && !subtitle ? { subtitle_path: null, subtitle_name: null } : {}),
+    ...(row.cover_source === 'upload' && !cover ? { cover_path: null, cover_source: 'auto' } : {})
   });
-  queue.push({ jobId, urls, watermark: Boolean(row.watermark), spec, bgm, subtitle });
+  queue.push({ jobId, urls, watermark: Boolean(row.watermark), spec, bgm, subtitle, cover });
   pump();
   return {
     jobId,
@@ -787,6 +821,7 @@ const retryJob = async (jobId, ownerKey) => {
     bgm: Boolean(bgm),
     bgmName: bgm?.name || null,
     bgmVolume: bgm ? clampVolume(bgm.volume) : null,
+    coverSource: cover ? 'upload' : 'auto',
     downloadUrl: null
   };
 };
@@ -820,7 +855,12 @@ const recoverJobs = async () => {
       const subtitle = row.subtitle_path && fs.existsSync(row.subtitle_path)
         ? { path: row.subtitle_path, name: row.subtitle_name || 'subtitle.srt' }
         : null;
-      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark), spec: specFromRow(row), bgm, subtitle });
+      const cover = row.cover_source === 'upload' && row.cover_path && fs.existsSync(row.cover_path)
+        ? { path: row.cover_path, name: 'cover' }
+        : null;
+      queue.push({
+        jobId: row.job_id, urls, watermark: Boolean(row.watermark), spec: specFromRow(row), bgm, subtitle, cover
+      });
     }
     if (rows.length > 0) {
       console.log(`[videoExportJob] 已恢复 ${rows.length} 个未完成任务`);
@@ -841,6 +881,7 @@ const cleanup = async () => {
     rows.forEach((row) => removeWorkDir(row.job_id));
     cleanupBgm();
     cleanupSubtitles();
+    cleanupCovers();
     await db.query("DELETE FROM `kbit_video_export_jobs` WHERE created_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)");
   } catch (err) {
     console.warn('[videoExportJob] 清理过期任务失败:', err.message);

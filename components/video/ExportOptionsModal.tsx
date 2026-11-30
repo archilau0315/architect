@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
   DEFAULT_EXPORT_SPEC,
+  downloadMergeCover,
   downloadMergeJob,
   getExportStats,
   getExportUsage,
   listExportJobs,
   saveVideoBlob,
   uploadBgm,
+  uploadCover,
   uploadSubtitle
 } from '../../services/videoExportService';
 import type {
   ExportAspect,
   ExportBgm,
   ExportBgmRequest,
+  ExportCover,
+  ExportCoverRequest,
   ExportResolution,
   ExportSpec,
   ExportStats,
@@ -32,12 +36,13 @@ interface ExportOptionsModalProps {
   clipCount: number;
   /** 是否拥有无水印 + 1080P 权限 */
   canNoWatermark: boolean;
-  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm/subtitle 为可选的音乐与字幕 */
+  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm/subtitle/cover 为可选的音乐、字幕与封面 */
   onConfirm: (options: {
     watermark: boolean;
     spec: ExportSpec;
     bgm: ExportBgmRequest | null;
     subtitle: ExportSubtitleRequest | null;
+    cover: ExportCoverRequest | null;
   }) => void;
   onCancel: () => void;
   /** 重试历史任务（由父组件接管轮询） */
@@ -103,6 +108,10 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const [subtitle, setSubtitle] = useState<ExportSubtitle | null>(null);
   const [subtitleUploading, setSubtitleUploading] = useState(false);
   const [subtitleHint, setSubtitleHint] = useState<string | null>(null);
+  const [cover, setCover] = useState<ExportCover | null>(null);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverHint, setCoverHint] = useState<string | null>(null);
+  const [coverBusyId, setCoverBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -138,7 +147,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const can1080p = canNoWatermark;
   const bgmPayload: ExportBgmRequest | null = bgm ? { id: bgm.id, volume: bgmVolume } : null;
   const subtitlePayload: ExportSubtitleRequest | null = subtitle ? { id: subtitle.id } : null;
-  const uploading = bgmUploading || subtitleUploading;
+  const coverPayload: ExportCoverRequest | null = cover ? { id: cover.id } : null;
+  const uploading = bgmUploading || subtitleUploading || coverUploading;
 
   // 选择背景音乐：先上传拿到 id，再随任务提交；仅支持 mp3/m4a/wav
   const handlePickBgm = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -182,6 +192,44 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
       setSubtitleHint(error instanceof Error ? error.message : String(error));
     } finally {
       setSubtitleUploading(false);
+    }
+  };
+
+  // 选择封面：支持 jpg/png/webp，不选则由成片首帧自动生成
+  const handlePickCover = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/\.(jpe?g|png|webp)$/i.test(file.name)) {
+      setCoverHint('仅支持 jpg / png / webp');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCoverHint('封面不能超过 5MB / Cover must be under 5MB');
+      return;
+    }
+    setCoverUploading(true);
+    setCoverHint(null);
+    try {
+      setCover(await uploadCover(file));
+    } catch (error) {
+      setCoverHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
+  // 下载历史任务的封面图片
+  const handleDownloadCover = async (jobId: string) => {
+    setCoverBusyId(jobId);
+    setHint(null);
+    try {
+      const blob = await downloadMergeCover(jobId);
+      saveVideoBlob(blob, `Architect_Cover_${Date.now()}.jpg`);
+    } catch (error) {
+      setHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCoverBusyId(null);
     }
   };
 
@@ -376,6 +424,49 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           )}
         </div>
 
+        {/* 封面（可选，默认取成片首帧） */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-white/40">封面 / Cover</p>
+            <span className="text-[9px] text-white/30 shrink-0">jpg / png / webp · ≤5MB</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label
+              className={`${optionClass(Boolean(cover))} cursor-pointer shrink-0 ${
+                coverUploading ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            >
+              {coverUploading ? '上传中… / Uploading' : cover ? '更换 / Replace' : '选择图片 / Choose'}
+              <input
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) => { void handlePickCover(event); }}
+              />
+            </label>
+            {cover ? (
+              <>
+                <span className="text-[10px] text-white/60 truncate flex-1" title={cover.name}>{cover.name}</span>
+                <button
+                  type="button"
+                  onClick={() => { setCover(null); setCoverHint(null); }}
+                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                >
+                  恢复默认 / Reset
+                </button>
+              </>
+            ) : (
+              <span className="text-[10px] text-white/30">自动首帧 / First frame</span>
+            )}
+          </div>
+          {coverHint && <p className="text-[10px] text-amber-300/90 break-words">{coverHint}</p>}
+          {cover && (
+            <p className="text-[9px] leading-relaxed text-white/30">
+              图片等比缩放至宽 1280 以内 / Image scales to max width 1280.
+            </p>
+          )}
+        </div>
+
         <p className="text-[10px] leading-relaxed text-white/40">
           共 {clipCount} 段，帧率 30fps。{canNoWatermark ? '请选择本次导出版本。' : '当前账号导出将自动添加水印。'}
           <br />
@@ -387,7 +478,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
               disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
@@ -397,7 +488,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
               disabled={uploading}
               className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
@@ -409,7 +500,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload })}
+            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload })}
             disabled={uploading}
             className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >
@@ -444,6 +535,16 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                       ? ` · ${(item.fileSize / 1024 / 1024).toFixed(1)}MB`
                       : ''}
                   </span>
+                  {item.status === 'done' && item.coverUrl && (
+                    <button
+                      type="button"
+                      disabled={coverBusyId === item.jobId}
+                      onClick={() => { void handleDownloadCover(item.jobId); }}
+                      className="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-white/70 hover:bg-white/20 disabled:opacity-40"
+                    >
+                      {coverBusyId === item.jobId ? '封面…' : '封面 / Cover'}
+                    </button>
+                  )}
                   {item.status === 'done' && (
                     <button
                       type="button"

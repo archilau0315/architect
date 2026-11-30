@@ -819,3 +819,15 @@
   - 修复字幕引入的回归：水印阶段输入输出曾指向同一文件，改为独立输出 `output_wm.mp4`。
 - 验证：线上上传 SRT → 创建任务（subtitle=true）→ done；成片 4.06s、含 video/audio，截图正常；libass 日志确认 `fontselect: (Noto Sans SC, 400, 0) -> NotoSansSC-Regular`；前端 `assets/index-hJe6cxS1.js` 与页面均 200；PM2 online。
 - 备注：测试任务、字幕、片段与导出目录已清理；远端 assets 仅保留本次构建文件。
+
+## 2026-11-30｜P1-2 封面（自动首帧 / 自定义图）上线
+
+- 模块：`backend/services/videoExportCover.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`、`components/VideoWorkbench.tsx`
+- 变更：
+  - 新增 `POST /api/video-merge/cover`：jpg / png / webp，≤5MB，按归属隔离保存，24 小时有效；新增 `GET /api/video-merge/jobs/:id/cover` 下载封面（需任务归属一致）。
+  - 任务表新增 `cover_path / cover_source`（幂等 ALTER）；`cover_source` 为 auto（默认首帧）或 upload（用户图片）。
+  - 成片完成后生成封面：自动模式截取成片 0.5 秒处首帧（截不到则退回第一帧），上传模式按图片等比缩放至宽 1280 以内，统一输出 cover.jpg；封面生成失败不影响成片下载。
+  - 导出弹窗新增「封面」：默认自动首帧，可上传图片、更换或恢复默认；历史记录新增「封面 / Cover」下载按钮；不改主画布布局。
+  - 重试/服务重启恢复时沿用用户上传的封面；上传文件过期则回到自动首帧。
+- 验证：线上上传 800×450 测试图 → 创建任务 → done，封面下载 200（JPEG ffd8ff，800×450）；不传封面 → done，自动首帧封面 200（1280×720）；任务 `coverSource` 分别 upload/auto；PM2 online。
+- 备注：测试任务、测试片段、封面与导出目录已清理，任务表计数 0；远端 assets 仅保留本次构建产物。
