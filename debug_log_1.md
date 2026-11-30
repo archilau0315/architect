@@ -865,4 +865,4 @@
   - 服务器 FFmpeg 6.1 静态版不含 drawtext，改用现有 libass 字幕链路渲染文字，字体复用 `assets/fonts/NotoSansSC-Regular.otf`。
   - 导出弹窗片头片尾区块下新增「用模板生成」折叠入口，生成成功后自动填入片头或片尾；未改动弹窗其他布局。
 - 验证：`npm run lint` 无新增错误，清空 dist 后构建成功；线上实测生成「黑金片头 · 测试标题」，ffprobe 显示 1280×720、30fps、3.000s、视频+音频、24KB；重启后接口空参数返回 400「未知模板」（路由生效）；前端上传 14 个文件，线上 `index-BO_HFIJd.js` 含模板文案，无 `.map`，API health 200。
-- 备注：测试生成的 ass/mp4/json 已删除，`_edges` 目录为空；部署脚本曾在 ffprobe 采集阶段卡住，已终止并分步重跑，后续部署脚本分步执行更稳。
+- 备注：补充验证 `resolveEdge('codex-test-owner', id)` 返回非空（元数据与文件校验通过），生成产物可直接参与导出；测试 ass/mp4/json 已全部删除，`_edges` 目录为空。部署脚本曾在 ffprobe 采集阶段卡住，原因是服务模块自带清理定时器使独立 node 脚本不退出，测试脚本需显式 `process.exit(0)`；已终止旧进程并分步重跑。
