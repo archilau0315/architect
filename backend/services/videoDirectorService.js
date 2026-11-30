@@ -16,7 +16,7 @@ const capabilities = require('../../config/video_capabilities.json');
 const ENGINES = capabilities.engines || {};
 const DEFAULT_ENGINE = capabilities.default_engine;
 // 小模型优先级：可用者优先，全部失败则降级
-const CHAT_MODELS = String(process.env.PH8_PLAN_MODELS || 'gemini-2.5-flash,deepseek-chat')
+const CHAT_MODELS = String(process.env.PH8_PLAN_MODELS || 'gemini-2.5-flash,deepseek-v3.2')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -206,6 +206,7 @@ async function planScenes({ outline, style, sceneCount } = {}) {
   const messages = buildMessages(text, style, safeCount);
 
   // 依次尝试可用小模型
+  let lastError = null;
   for (const model of CHAT_MODELS) {
     if (!apiKey) break;
     try {
@@ -229,6 +230,7 @@ async function planScenes({ outline, style, sceneCount } = {}) {
       logger.info('[VideoDirector] 规划成功', { model, sceneCount: scenes.length, totalEstimatedCost });
       return { scenes, totalEstimatedCost, modelUsed: model, degraded: false };
     } catch (err) {
+      lastError = `${model}: ${err.message}`;
       logger.warn('[VideoDirector] 模型调用失败，尝试下一个模型', { model, error: err.message });
     }
   }
@@ -236,7 +238,7 @@ async function planScenes({ outline, style, sceneCount } = {}) {
   // 全部失败：规则拆分
   const scenes = buildFallbackScenes(text, style, safeCount);
   const totalEstimatedCost = Math.round(scenes.reduce((sum, s) => sum + s.estimatedCost, 0) * 10000) / 10000;
-  logger.warn('[VideoDirector] 已降级为规则拆分', { sceneCount: scenes.length });
+  logger.warn('[VideoDirector] 已降级为规则拆分', { sceneCount: scenes.length, reason: lastError || (apiKey ? 'UNKNOWN' : 'PH8_API_KEY_MISSING') });
   return { scenes, totalEstimatedCost, modelUsed: null, degraded: true };
 }
 

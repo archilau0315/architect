@@ -287,3 +287,12 @@
 - 运行：`cd backend && node scripts/selftest_video_workbench.js`；`TEST_WITH_PLAN=1` 可额外验证 AI 导演规划。
 - 结果：22 项全部通过。其中 AI 导演返回 `degraded=true`，经实测网关返回 429 Insufficient balance（额度不足）与 404 model `deepseek-chat` 不存在，属账号/模型配置问题，非代码问题。
 - 备注：脚本使用 `selftest-*` 虚拟用户，测试结束自动清理数据，不影响真实用户。
+
+## 2026-11-30｜修复 AI 导演模型配置
+
+- 模块：`backend/services/videoDirectorService.js`
+- 问题：默认模型列表中的 `deepseek-chat` 在 wellai 网关上不存在（实测 404）。网关 `/v1/models` 中的正确名称为 `deepseek-v3.2` 等。
+- 变更：默认模型列表改为 `gemini-2.5-flash,deepseek-v3.2`；降级日志补充最后失败原因。
+- 实测：`gemini-2.5-flash` 与 `deepseek-v3.2` 均返回 429 Insufficient balance（账户额度不足），模型名已正确，剩余为账号余额问题，需充值或更换可用密钥。
+- 验证：自测脚本 22 项全部通过（AI 导演为规则拆分兜底，属预期）。
+- 备注：若服务器 `.env` 设置了 `PH8_PLAN_MODELS`，需同步改为有效模型名，否则会覆盖默认值。
