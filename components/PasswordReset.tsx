@@ -232,7 +232,7 @@ const PasswordReset: React.FC<PasswordResetProps> = ({ onBack }) => {
             KBITAI <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">Architect</span>
           </h1>
           <p className="text-indigo-300/60 text-sm font-medium tracking-widest uppercase">
-            首席图像架构师 · 内测版
+            首席图像架构师
           </p>
         </div>
 

@@ -344,9 +344,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
             {!isLoginView && (
               <div className="space-y-1.5">
-                <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">邀请码 <span className="text-red-400">*</span></label>
-                <input type="text" placeholder="KBXXXXXXXX" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono uppercase tracking-wider" />
-                <p className="text-[9px] text-white/50 ml-1">内测期间需邀请码注册，可获得 1000 积分体验金</p>
+                <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">邀请码（可选）</label>
+                <input type="text" placeholder="促销活动邀请码" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono uppercase tracking-wider" />
+                <p className="text-[9px] text-white/50 ml-1">普通注册无需邀请码；促销活动填写后可领取额外福利</p>
               </div>
             )}
           </>
