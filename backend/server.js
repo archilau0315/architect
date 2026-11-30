@@ -120,6 +120,7 @@ app.use('/api/invite', inviteRoutes);
 const paymentRoutes = require('./routes/payment');
 app.use('/api/payment', paymentRoutes);
 app.use('/api/watermark', watermarkRoutes);
+app.use('/api/video-merge', require('./routes/videoMerge'));
 app.use('/api/usage', usageRoutes);
 app.use('/api/beta', betaRoutes);
 app.use('/api/plan', planRoutes);

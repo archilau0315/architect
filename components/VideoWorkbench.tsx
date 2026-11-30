@@ -14,6 +14,7 @@ import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
 import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
+import { mergeVideoSequence, saveVideoBlob } from '../services/videoExportService.ts';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -50,6 +51,15 @@ const readPanelPrefs = (): PanelPrefs => {
   return { left: window.innerWidth >= 1536, right: window.innerWidth >= 1280 };
 };
 
+/** 按画布顺序批量取成片，跳过未完成/失败/无地址的分镜 */
+const resolvePlayableTasks = async (taskIds: string[]): Promise<VideoTask[]> => {
+  const results = await Promise.all(taskIds.map((id) => getVideoTask(id).catch(() => null)));
+  return results.filter((task): task is VideoTask => Boolean(task && isSucceededStatus(task.status) && task.resultUrl));
+};
+
+/** 会员等级可导出无水印成片 */
+const NO_WATERMARK_TIERS = ['basic', 'pro', 'plus', 'beta', 'dev'];
+
 export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...generatorProps }) => {
   const [projectId, setProjectId] = useState<number | null>(null);
   const [selectedScene, setSelectedScene] = useState<VideoScene | null>(null);
@@ -60,9 +70,13 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
   const [restoreRequest, setRestoreRequest] = useState<{ task: VideoTask; nonce: number } | null>(null);
   const [playerTask, setPlayerTask] = useState<VideoTask | null>(null);
+  const [playlist, setPlaylist] = useState<VideoTask[]>([]);
+  const [sequenceBusy, setSequenceBusy] = useState<'play' | 'export' | null>(null);
   const [viewHint, setViewHint] = useState<string | null>(null);
   const closedPlayerRef = useRef<string | null>(null);
   const draftRef = useRef<SceneDraft | null>(null);
+  const canExportNoWatermark = NO_WATERMARK_TIERS.includes(String(generatorProps.userTier || 'free').toLowerCase())
+    || Boolean(generatorProps.isDeveloperMode);
 
   useEffect(() => {
     try {
@@ -179,6 +193,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       .then((task) => {
         if (controller.signal.aborted || !task) return;
         if (!isSucceededStatus(task.status) || !task.resultUrl) return;
+        setPlaylist([]);
         setPlayerTask(task);
       })
       .catch(() => {
@@ -189,12 +204,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
   const handleClosePlayer = useCallback(() => {
     closedPlayerRef.current = playerTask?.taskId || null;
+    setPlaylist([]);
     setPlayerTask(null);
   }, [playerTask]);
 
   // 任务坞播放：列表已带地址直接用，否则拉详情
   const handlePlayTask = useCallback(async (task: VideoTask) => {
     closedPlayerRef.current = null;
+    setPlaylist([]);
     if (task.resultUrl) {
       setPlayerTask(task);
       return;
@@ -206,6 +223,53 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       /* 静默失败 */
     }
   }, []);
+
+  // 画布连播：按顺序拉取成片，交给浮动播放器自动接播
+  const handlePlaySequence = useCallback(async (taskIds: string[]) => {
+    if (taskIds.length === 0 || sequenceBusy) return;
+    setSequenceBusy('play');
+    try {
+      const tasks = await resolvePlayableTasks(taskIds);
+      if (tasks.length === 0) {
+        setViewHint('这些分镜还没有可播放的成片 / No playable clips yet');
+        return;
+      }
+      closedPlayerRef.current = null;
+      setPlaylist(tasks);
+      setPlayerTask(tasks[0]);
+      if (tasks.length < taskIds.length) {
+        setViewHint(`已跳过 ${taskIds.length - tasks.length} 个未完成的分镜 / Skipped unfinished scenes`);
+      }
+    } finally {
+      setSequenceBusy(null);
+    }
+  }, [sequenceBusy]);
+
+  // 画布拼接导出：后端按顺序统一规格后 concat，会员默认无水印
+  const handleExportSequence = useCallback(async (taskIds: string[]) => {
+    if (taskIds.length < 2 || sequenceBusy) return;
+    setSequenceBusy('export');
+    try {
+      const tasks = await resolvePlayableTasks(taskIds);
+      if (tasks.length < 2) {
+        setViewHint('至少需要 2 段成片才能拼接 / Need at least 2 finished clips');
+        return;
+      }
+      const blob = await mergeVideoSequence({
+        urls: tasks.map((task) => task.resultUrl as string),
+        watermark: !canExportNoWatermark
+      });
+      saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
+      setViewHint(canExportNoWatermark
+        ? '已拼接并开始下载 / Exported, download started'
+        : '已拼接（含平台水印）并开始下载 / Exported with watermark');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setViewHint(`拼接失败 / Export failed: ${message}`);
+    } finally {
+      setSequenceBusy(null);
+    }
+  }, [sequenceBusy, canExportNoWatermark]);
 
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
@@ -370,6 +434,9 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
                 refreshKey={sceneRefreshKey}
                 onSelectScene={handleCanvasSelect}
                 onUseScene={handleCanvasOpen}
+                onPlaySequence={handlePlaySequence}
+                onExportSequence={handleExportSequence}
+                sequenceBusy={sequenceBusy}
                 fill
               />
             </div>
@@ -385,6 +452,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             {playerTask && (
               <FloatingPlayer
                 task={playerTask}
+                playlist={playlist}
                 onClose={handleClosePlayer}
                 className={`bottom-3 ${panels.right ? 'right-3 lg:right-[316px]' : 'right-3'}`}
               />

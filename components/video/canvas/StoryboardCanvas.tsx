@@ -32,6 +32,12 @@ interface StoryboardCanvasProps {
   refreshKey?: number;
   onSelectScene: (scene: VideoScene | null) => void;
   onUseScene: (scene: VideoScene) => void;
+  /** 顺序连播：按画布顺序传入已关联任务的 taskId */
+  onPlaySequence?: (taskIds: string[]) => void;
+  /** 拼接导出：按画布顺序传入已关联任务的 taskId */
+  onExportSequence?: (taskIds: string[]) => void;
+  /** 连播/导出进行中 */
+  sequenceBusy?: 'play' | 'export' | null;
   /** 满高铺满父容器（P0 工作台骨架使用），默认保持原 560px 卡片形态 */
   fill?: boolean;
 }
@@ -67,7 +73,8 @@ const CULL_THRESHOLD = 80;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
-  projectId, selectedSceneId, refreshKey = 0, onSelectScene, onUseScene, fill = false
+  projectId, selectedSceneId, refreshKey = 0, onSelectScene, onUseScene, fill = false,
+  onPlaySequence, onExportSequence, sequenceBusy = null
 }) => {
   const [scenes, setScenes] = useState<VideoScene[]>([]);
   const [positions, setPositions] = useState<PositionMap>({});
@@ -506,6 +513,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
   const scale = view.scale || 1;
   const density = scale <= 0.6 ? 'overview' : scale >= 1.2 ? 'detail' : 'edit';
   const orderedIds = scenes.map((scene) => scene.sceneId);
+  // 已关联生成任务的分镜（按画布顺序），用于连播与拼接导出
+  const playableTaskIds = scenes
+    .map((scene) => scene.taskId)
+    .filter((id): id is string => Boolean(id));
   const bounds = getContentBounds(scenes, positions);
   const contentWidth = Math.max(bounds.maxX + 240, 900);
   const contentHeight = Math.max(bounds.maxY + 200, 420);
@@ -528,6 +539,10 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
         onZoomIn={() => zoomBy(1.1)}
         onFit={fitView}
         onRefresh={() => setLocalRefresh((v) => v + 1)}
+        playableCount={playableTaskIds.length}
+        busyAction={sequenceBusy}
+        onPlaySequence={() => onPlaySequence?.(playableTaskIds)}
+        onExportSequence={() => onExportSequence?.(playableTaskIds)}
       />
 
       <div

@@ -673,3 +673,15 @@
   - 剧场模式打开时设置 body 标记，画布快捷键与工作台 F/Esc 快捷键暂停响应；打开后自动聚焦关闭按钮。
   - 画布底部提示文字与空态辅助文字提高一档对比度。
 - 验证：`npm run build` 通过。
+
+## 2026-11-30｜画布顺序连播 + 一键拼接导出 MP4
+
+- 模块：`components/video/canvas/StoryboardCanvas.tsx`、`canvas/CanvasToolbar.tsx`、`components/video/FloatingPlayer.tsx`、`components/VideoWorkbench.tsx`、`services/videoExportService.ts`（新增）、`backend/routes/videoMerge.js`（新增）、`backend/server.js`
+- 变更：
+  - 画布工具条新增「连播」「导出」：按画布分镜顺序收集已关联任务的成片，未完成/失败自动跳过。
+  - 浮动播放器支持 playlist，播完自动接下一段，标题显示 1/n 进度；单条播放逻辑不变。
+  - 导出走后端 FFmpeg：逐段下载 → 统一 1280x720/30fps/立体声 → concat → 可选水印 → 以文件流回传并触发浏览器下载。
+  - 水印策略：会员等级（basic/pro/plus/beta/dev）默认无水印，其余自动加水印；限制 2-20 段、单段 300MB、总计 800MB、并发 2。
+  - 后端自动定位宝塔 FFmpeg（/www/server/ffmpeg/ffmpeg-6.1），修复全局 HTML 转义导致 URL 变实体的问题。
+- 验证：`npm run build` 通过；服务器 node --check 通过；实测两段 3s+2s 素材合并为 5.04s、1280x720、含音轨、带水印，HTTP 200。
+- 备注：未改动服务器已有 watermark.js；新增挂载行插在 server.js 的 /api/watermark 之后。

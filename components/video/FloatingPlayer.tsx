@@ -4,17 +4,36 @@ import type { VideoTask } from '../../services/videoTaskApi.ts';
 
 interface FloatingPlayerProps {
   task: VideoTask;
+  /** 顺序连播列表（按画布顺序）；不传则只播单条 */
+  playlist?: VideoTask[];
   onClose: () => void;
   /** 由外层根据右侧面板开合决定避让位置 */
   className?: string;
 }
 
-/** 画布浮动播放器：小窗可拖动，点击放大进入剧场模式，Esc 退出 */
-export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, className = '' }) => {
+/** 画布浮动播放器：小窗可拖动，点击放大进入剧场模式，Esc 退出；支持连播自动接下一段 */
+export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, playlist, onClose, className = '' }) => {
   const [expanded, setExpanded] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const list = playlist && playlist.length > 0 ? playlist : [task];
+  const [index, setIndex] = useState(() => Math.max(0, list.findIndex((item) => item.taskId === task.taskId)));
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // 外层切换到另一条视频（非连播推进）时，重新定位序号
+  useEffect(() => {
+    setIndex(Math.max(0, list.findIndex((item) => item.taskId === task.taskId)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.taskId]);
+
+  const current = list[index] || task;
+  const total = list.length;
+  const hasNext = index < total - 1;
+
+  // 播完自动接下一段，形成画布顺序连播
+  const handleEnded = () => {
+    if (hasNext) setIndex((prev) => prev + 1);
+  };
 
   useEffect(() => {
     if (!expanded) return;
@@ -50,7 +69,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
     };
   }, []);
 
-  const title = task.prompt?.slice(0, 40) || '生成结果 / Result';
+  const title = current.prompt?.slice(0, 40) || '生成结果 / Result';
 
   return (
     <>
@@ -73,6 +92,11 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
           >
             <Play size={10} className="text-blue-300 shrink-0" />
             <span className="text-[10px] text-white/60 truncate flex-1">{title}</span>
+            {total > 1 && (
+              <span className="text-[9px] font-mono text-blue-300/80 shrink-0" aria-label="连播进度">
+                {index + 1}/{total}
+              </span>
+            )}
             <button type="button" onClick={() => setExpanded(true)} className="vw-icon-btn !w-6 !h-6" title="剧场模式">
               <Maximize2 size={11} />
             </button>
@@ -81,9 +105,12 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
             </button>
           </div>
           <video
-            src={task.resultUrl || undefined}
+            key={current.taskId}
+            src={current.resultUrl || undefined}
             controls
+            autoPlay={total > 1}
             playsInline
+            onEnded={handleEnded}
             className="block w-full aspect-video bg-black"
           />
         </div>
@@ -97,7 +124,9 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
           aria-label="视频剧场模式 / Theater"
         >
           <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
-            <span className="text-[11px] text-white/60 truncate">{title}</span>
+            <span className="text-[11px] text-white/60 truncate">
+              {total > 1 ? `${index + 1}/${total} · ` : ''}{title}
+            </span>
             <div className="flex items-center gap-1">
               <button type="button" onClick={() => setExpanded(false)} className="vw-icon-btn" title="返回小窗" aria-label="返回小窗">
                 <Minimize2 size={14} />
@@ -109,10 +138,12 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
           </div>
           <div className="flex-1 flex items-center justify-center p-4 min-h-0">
             <video
-              src={task.resultUrl || undefined}
+              key={current.taskId}
+              src={current.resultUrl || undefined}
               controls
               autoPlay
               playsInline
+              onEnded={handleEnded}
               className="max-w-full max-h-full rounded-xl bg-black"
             />
           </div>
