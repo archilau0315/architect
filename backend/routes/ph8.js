@@ -594,6 +594,8 @@ router.all('/*', requireAuth, async (req, res) => {
           } catch (e) {
             ph8Log.error('视频POST计费异常', { error: e.message, requestId });
           }
+          // 视频 POST 已单独计费，不再进入通用 JSON 记账，避免重复记录
+          return;
         } else if (isVideoGetRequest && !isBinaryContent) {
           // 视频 GET（轮询完成）：按任务幂等结算（只补差额/退款）
           await ph8VideoBillingService.settleVideoCompletion({ requestId, fullPath, data, model, userId });
@@ -608,7 +610,20 @@ router.all('/*', requireAuth, async (req, res) => {
         if (!isBinaryContent) {
           const isJsonContent = contentType && contentType.includes('application/json');
           if (isJsonContent || isVideoResponse) {
-            await ph8ResponseBillingService.billJsonResponse();
+            await ph8ResponseBillingService.billJsonResponse({
+              requestId,
+              fullPath,
+              data,
+              model,
+              requestType,
+              userId,
+              rawUserIdValue,
+              proxyRes,
+              responseTime,
+              ipAddress: req.ip || req.connection.remoteAddress,
+              reqIp: req.ip,
+              bodyData
+            });
           } else {
             ph8Log.debug('非JSON响应，跳过Token记录', { requestId });
           }

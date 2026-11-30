@@ -8,7 +8,8 @@
 const ph8TokenService = require('./ph8TokenService');
 const { calculateCostFromTokens } = require('./videoPricing');
 const { logger, LogLevel } = require('./loggerService');
-const { getUserInfo } = require('./ph8BillingService');
+const { getUserInfo, extractUsage } = require('./ph8BillingService');
+const { sanitizeForLog } = require('./ph8RequestContext');
 
 const isProduction = process.env.NODE_ENV === 'production';
 const RESPONSE_BILL_LOG_LEVEL = isProduction
@@ -39,19 +40,123 @@ const maskUserId = (userId) => {
 /**
  * 通配路由 JSON 响应记账 / wildcard JSON response billing
  *
- * 【历史行为保留 · Legacy behaviour】
- * 原实现（routes/ph8.js）此处引用了未声明的 totalTokens，在调用 recordUsage 之前
- * 必然抛出 ReferenceError，因此该分支从未真正写入用量或扣费，只留下一条
- * “JSON解析失败”错误日志。为保持线上计费口径完全不变，这里复刻同一结果。
- * 如需恢复该分支计费（会改变实际扣费金额），必须单独评审后再改。
+ * 【已修复】原实现引用了未声明的 totalTokens，导致该分支在 recordUsage 前必然抛
+ * ReferenceError，实际从未记账/扣费。现改为使用 extractUsage 解析出的 usage.totalTokens，
+ * 恢复设计行为：先写用量日志，再按费用扣减余额。
  *
- * The original code referenced an undeclared `totalTokens`, throwing before
- * recordUsage; this branch never recorded or charged anything. Behaviour is
- * replicated as-is on purpose. Do not "fix" here without an explicit decision.
+ * Fixed: the original code referenced an undeclared `totalTokens`, so this branch
+ * always threw before recordUsage and never recorded or charged anything.
+ * It now uses `usage.totalTokens` and works as originally designed.
  */
-async function billJsonResponse() {
-  billingLog.error('JSON解析失败', { error: 'totalTokens is not defined' });
-  return { skipped: true };
+async function billJsonResponse({
+  requestId,
+  fullPath,
+  data,
+  model,
+  requestType,
+  userId,
+  rawUserIdValue,
+  proxyRes,
+  responseTime,
+  ipAddress,
+  reqIp,
+  bodyData
+}) {
+  try {
+    const responseBody = JSON.parse(data);
+    const usage = extractUsage(responseBody);
+
+    let userInfo = { nickname: '未知用户', email: userId };
+    if (userId === null && rawUserIdValue && rawUserIdValue !== '(empty)' && rawUserIdValue !== 'guest') {
+      userInfo = { nickname: `用户(${rawUserIdValue.substring(0, 20)})`, email: rawUserIdValue };
+      try {
+        const fallbackInfo = await getUserInfo(rawUserIdValue);
+        if (fallbackInfo && fallbackInfo.nickname !== '未知用户') {
+          userInfo = fallbackInfo;
+        }
+      } catch (e) { /* ignore */ }
+    } else if (userId !== null) {
+      try {
+        userInfo = await getUserInfo(userId);
+      } catch (err) {
+        billingLog.error('获取用户信息失败', { error: err.message });
+      }
+    } else {
+      userInfo = { nickname: `未识别-${reqIp?.substring(0, 12) || 'unknown'}`, email: rawUserIdValue || null };
+    }
+
+    const actualUserId = (userInfo.id || userId || rawUserIdValue || 'anonymous');
+
+    let calculatedCost = usage.cost;
+    if (calculatedCost && typeof calculatedCost === 'string') {
+      calculatedCost = parseFloat(calculatedCost);
+    }
+    // Fallback：PH8 未返回费用时（图像/视频），用 token × 官方定价计算
+    if (!calculatedCost && fullPath.includes('/images') && (usage.promptTokens > 0 || usage.completionTokens > 0)) {
+      const imgCalc = calculateCostFromTokens(model, usage.promptTokens, usage.completionTokens);
+      calculatedCost = imgCalc.cost;
+      if (calculatedCost > 0) {
+        billingLog.info('通配路由-图像费用token计算', { requestId, model, calculatedCost, source: imgCalc.source });
+      }
+    }
+
+    await ph8TokenService.recordUsage({
+      userId: actualUserId,
+      userNickname: userInfo.nickname,
+      userEmail: userInfo.email,
+      requestId: responseBody.id || requestId,
+      model: model,
+      channelId: 'ph8-default',
+      promptTokens: usage.promptTokens,
+      completionTokens: usage.completionTokens,
+      totalTokens: usage.totalTokens,
+      cost: calculatedCost,
+      cachedTokens: usage.cachedTokens,
+      requestType: requestType,
+      endpoint: fullPath,
+      status: proxyRes.statusCode === 200 ? 'success' : 'failed',
+      errorMessage: responseBody.error?.message || null,
+      responseTimeMs: responseTime,
+      ipAddress: ipAddress || ''
+    });
+
+    if (calculatedCost > 0) {
+      await ph8TokenService.deductBalance(actualUserId, calculatedCost, userInfo.nickname, userInfo.email);
+    }
+
+    billingLog.info('Token记录成功', {
+      requestId,
+      maskedUserId: maskUserId(String(actualUserId)),
+      prompt: usage.promptTokens,
+      completion: usage.completionTokens,
+      cost: calculatedCost,
+      type: requestType
+    });
+
+    if (calculatedCost === 0 && proxyRes.statusCode === 200) {
+      billingLog.warn('请求成功但未找到费用数据', {
+        requestId,
+        maskedUserId: maskUserId(String(actualUserId)),
+        responsePreview: JSON.stringify(responseBody).substring(0, 200)
+      });
+    }
+
+    try {
+      await ph8TokenService.logApiCall({
+        userId: userId,
+        userNickname: userInfo.nickname,
+        userEmail: userInfo.email,
+        endpoint: fullPath,
+        requestBody: sanitizeForLog(JSON.parse(bodyData || '{}'), 200),
+        responseBody: sanitizeForLog(responseBody || {}, 200),
+        statusCode: proxyRes.statusCode
+      });
+    } catch (err) {
+      billingLog.error('记录API日志失败', { error: err.message });
+    }
+  } catch (jsonErr) {
+    billingLog.error('JSON解析失败', { error: jsonErr.message });
+  }
 }
 
 /**

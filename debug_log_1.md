@@ -240,3 +240,13 @@
 - 重要说明（历史行为保留）：通配路由的通用 JSON 分支原代码引用了未声明的 `totalTokens`，运行到 `recordUsage` 前必然抛 `ReferenceError`，该分支实际从未记账/扣费。本轮按“等价迁移”原则复刻该结果并加注释，未擅自修复；如需恢复该分支计费（会改变实际扣费），须单独评审。
 - 验证：`node --check` 通过（ph8.js 及 4 个新服务）；`node -e require('./backend/routes/ph8.js')` 模块加载成功（仅因未加载 .env 出现既有的 DB 环境变量 FATAL 提示，不影响语法/引用校验）。
 - 备注：本轮未部署，仅提交代码；部署时需同步上传 4 个新服务文件与 `routes/ph8.js`，并重启 `kbitai-api`。
+
+## 2026-11-30｜修复 ph8 通配路由 JSON 记账的 totalTokens 未声明问题
+
+- 模块：`backend/services/ph8ResponseBillingService.js`、`backend/routes/ph8.js`
+- 变更：
+  - `billJsonResponse()` 原引用未声明的 `totalTokens`，调用 `recordUsage` 前必抛 `ReferenceError`，导致通配路由 JSON 响应从未记账/扣费。现改为 `usage.totalTokens`，并补齐该分支完整逻辑（用户解析、费用兜底、扣费、API 日志）。
+  - 视频 POST 计费完成后补 `return`，避免落入通用 JSON 记账造成重复记录（与原注释“不再走下面的通用JSON处理，避免重复记账”一致）。
+- 影响：通配路由的 JSON 响应将恢复设计行为——按 PH8 返回费用或图像 token 估算正常写入用量并扣费。
+- 验证：`node --check` 通过；`require('./backend/routes/ph8.js')` 加载成功；`ph8.js` 706 行、`ph8ResponseBillingService.js` 319 行。
+- 备注：本轮未部署。
