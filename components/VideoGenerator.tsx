@@ -5,6 +5,7 @@ import { GeminiService, DEFAULT_SYSTEM_PRESETS } from '../services/geminiService
 import { WatermarkUtils } from '../services/watermarkService.ts';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { videoBlobService } from '../services/videoBlobService.ts';
+import { incrementDownloadCount, requestProDownloadPermission } from '../services/videoDownloadPolicy.ts';
 import { UserTier, Language } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
 
@@ -24,44 +25,10 @@ interface VideoGeneratorProps {
 }
 
 const STORAGE_KEY = 'ARCHITECT_VIDEO_WORKBENCH_V2';
-const VIDEO_DOWNLOAD_KEY = 'ARCHITECT_VIDEO_DOWNLOAD_COUNT';
-
-const getDownloadLimits = (tier: UserTier | 'dev'): { daily: number; label: string } => {
-  switch (tier) {
-    case 'pro': return { daily: 5, label: '5段/天' };
-    case 'plus': return { daily: Infinity, label: '无限' };
-    case 'dev': return { daily: Infinity, label: '无限' };
-    default: return { daily: 0, label: '无权限' };
-  }
-};
-
-const getTodayDownloadCount = (): number => {
-  try {
-    const saved = localStorage.getItem(VIDEO_DOWNLOAD_KEY);
-    if (!saved) return 0;
-    const data = JSON.parse(saved);
-    const today = new Date().toISOString().split('T')[0];
-    if (data.date === today) {
-      return data.count || 0;
-    }
-    return 0;
-  } catch {
-    return 0;
-  }
-};
-
-const incrementDownloadCount = (): number => {
-  const today = new Date().toISOString().split('T')[0];
-  const current = getTodayDownloadCount();
-  const newCount = current + 1;
-  localStorage.setItem(VIDEO_DOWNLOAD_KEY, JSON.stringify({ date: today, count: newCount }));
-  return newCount;
-};
 
 const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange }) => {
   const t = getTranslation(language);
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
-  const effectiveTier = (isDeveloperMode ? 'dev' : userTier) as UserTier | 'dev';
   const [prompt, setPrompt] = useState('');
   const [assets, setAssets] = useState<string[]>([]);
   const [originalAssets, setOriginalAssets] = useState<string[]>([]); // 裁剪前原始底图
@@ -448,6 +415,8 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   const handleGenerate = async () => {
     if (isGenerating) {
       abortControllerRef.current?.abort();
+      // P0 4.3：上游不支持取消，这里只停止等待，不宣称已取消任务
+      setStatusText('已停止等待（上游任务如已创建仍可能继续）');
       setIsGenerating(false);
       return;
     }
@@ -582,11 +551,28 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     } catch (err: any) {
       console.error('[VideoGenerator] ❌ 视频生成失败:', err?.message || err);
       console.error('[VideoGenerator] 错误详情:', JSON.stringify(err, Object.getOwnPropertyNames(err)));
-      
-      if (err.name === 'AbortError') {
-        console.log('[VideoGenerator] 用户主动取消');
+
+      const isStopped = err?.name === 'AbortError' || err?.code === 'VIDEO_STOPPED';
+      if (isStopped) {
+        console.log('[VideoGenerator] 用户停止等待');
+        setStatusText('已停止等待');
       } else {
         const errorHint = err?.message || err?.error?.message || '未知错误';
+        const taskId = err?.taskId as string | undefined;
+        const isTimeout = err?.code === 'VIDEO_TASK_TIMEOUT';
+
+        // 结果未知时保留任务 ID，避免任务记录凭空消失
+        if (taskId) {
+          try {
+            localStorage.setItem('ARCHITECT_VIDEO_PENDING_TASK', JSON.stringify({
+              taskId,
+              model: engineToModelId[selectedEngine] || selectedEngine,
+              createdAt: Date.now()
+            }));
+          } catch (e) { /* 本地保存失败不影响提示 */ }
+          console.warn('[VideoGenerator] 任务结果未知，已保留任务 ID:', taskId);
+        }
+
         const isNetwork = errorHint.includes('fetch') || errorHint.includes('network') || errorHint.includes('timeout');
         const isPH8 = errorHint.includes('ph8') || errorHint.includes('502') || errorHint.includes('503');
         
@@ -595,8 +581,9 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
         else if (isPH8) detailMsg = '\n\n可能原因：视频服务暂时繁忙，请稍后重试';
         else if (errorHint.includes('Watermark') || errorHint.includes('watermark')) detailMsg = '\n\n注意：视频已生成成功，仅水印处理失败';
         else if (errorHint.includes('balance') || errorHint.includes('积分')) detailMsg = '\n\n可能原因：积分余额不足';
-        
-        alert(`视频生成失败：${errorHint}${detailMsg}\n\n详细信息请查看 F12 控制台`);
+
+        const taskMsg = taskId ? `\n\n任务 ID：${taskId}\n结果可能仍在上游处理，请稍后再查看。` : '';
+        alert(`${isTimeout ? '任务超时' : '视频生成失败'}：${errorHint}${detailMsg}${taskMsg}\n\n详细信息请查看 F12 控制台`);
       }
     } finally {
       setIsGenerating(false);
@@ -622,41 +609,15 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     if (!videoUrl) return;
 
     if (isPro) {
-      // ===== 服务端权限验证（P0 4.5：身份只由服务端 Session 解析，不再发送请求体 userId）=====
-      let session: string | null = null;
-      try { session = localStorage.getItem('architect-invite-session'); } catch { session = null; }
-      if (!session) {
-        window.alert(t.buttons.unlockOriginal || '请先登录后再下载无水印原片');
-        return;
-      }
-
-      const encodeSession = (value: string): string => {
-        try { return btoa(unescape(encodeURIComponent(value))); } catch { return ''; }
-      };
-      const sessionToken = encodeSession(session);
-
+      // 服务端权限验证：身份只由 Session 解析，失败不降级放行
       try {
-        // [修复] 增加端口 3000 判定；dev 统一走 vite 代理相对路径（局域网 IP 亦可访问）
-        const apiBase = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.port === '3000'
-          ? '/aitools/architect' : 'https://api.kbitai.com.cn';
-        const checkRes = await fetch(`${apiBase}/api/usage/video-download/check`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Session-Token': sessionToken
-          },
-          body: JSON.stringify({ type: 'pro', sessionToken })
-        });
-        const checkResult = await checkRes.json();
-        if (!checkResult.allowed) {
-          window.alert(checkResult.error === 'UPGRADE_NEEDED'
-            ? (t.buttons.unlockOriginal || '升级 PRO/PLUS 解锁无水印下载')
-            : checkResult.message || '权限不足，请升级套餐');
+        const permission = await requestProDownloadPermission();
+        if (!permission.allowed) {
+          window.alert(permission.message || '权限不足，请升级套餐');
           return;
         }
         console.log('[Video Download] 服务端授权通过');
       } catch (serverErr) {
-        // 权限只能由服务端决定，校验失败时不再降级放行
         console.warn('[Video Download] 后端验证失败:', serverErr);
         window.alert('下载权限校验失败，请稍后重试');
         return;
@@ -1033,7 +994,7 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  <span>取消生成</span>
+                  <span>停止等待</span>
                   <div className="w-32 h-1.5 bg-white/20 rounded-full overflow-hidden">
                     <div className="h-full bg-red-400 rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
                   </div>

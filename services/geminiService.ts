@@ -4,6 +4,21 @@ import gatewayConfig from "../config/gateway_config.json";
 import { listVideoEngines, getMultiImageRatios, resolveVideoCapability, validateVideoRequest } from "./videoCapabilities.ts";
 
 /**
+ * 视频任务终态错误（P0 4.3）
+ * failed / 超时属于终态，必须立即停止轮询，不能被通用 catch 当成可重试错误。
+ */
+class VideoTaskError extends Error {
+  code: string;
+  taskId?: string;
+  constructor(code: string, message: string, taskId?: string) {
+    super(message);
+    this.name = 'VideoTaskError';
+    this.code = code;
+    this.taskId = taskId;
+  }
+}
+
+/**
  * 按能力配置构造视频请求体（P0 4.1）
  * 比例、时长、分辨率以 config/video_capabilities.json 为准；不支持时直接抛错，不再静默改写。
  */
@@ -43,6 +58,30 @@ const buildVideoRequestPayload = (
     console.warn(`[Video Capability] ${modelId} 最多支持 ${capability.max_images} 张图片，超出的素材不会发送`);
   }
   return payload;
+};
+
+/**
+ * 统一视频错误语义（P0 4.3）
+ * - 用户停止等待：name=AbortError、code=VIDEO_STOPPED
+ * - 上游失败/超时：保留 code 与 taskId，便于界面给出可追踪提示
+ */
+const toVideoGenerationError = (err: any): Error => {
+  if (err?.name === 'AbortError' || err?.message === 'AbortError') {
+    const aborted: any = new Error('已停止等待，上游任务可能仍在处理');
+    aborted.name = 'AbortError';
+    aborted.code = 'VIDEO_STOPPED';
+    return aborted;
+  }
+  const wrapped: any = new Error(
+    err?.code === 'VIDEO_TASK_TIMEOUT'
+      ? err.message
+      : err?.message?.includes('Gateway returned no video URL')
+        ? '视频生成失败：网关未返回视频链接'
+        : `视频生成失败：${err?.message || '未知错误'}`
+  );
+  wrapped.code = err?.code || 'VIDEO_GENERATION_FAILED';
+  wrapped.taskId = err?.taskId;
+  return wrapped;
 };
 
 /**
@@ -2398,7 +2437,8 @@ ${colorMappingDescription}
               
               if (status === "failed") {
                 const errorMsg = statusData.error?.message || "Video generation failed";
-                throw new Error(errorMsg);
+                // 终态：抛出后可穿透通用 catch，立即结束轮询
+                throw new VideoTaskError('VIDEO_TASK_FAILED', errorMsg, videoId);
               }
               
               // 检查是否有视频 URL（尝试多种字段名）
@@ -2499,7 +2539,9 @@ ${colorMappingDescription}
             } else {
               console.log(`[Video Gateway] Waiting for task... (${retryCount}/${maxRetries})`);
             }
-          } catch (e) {
+          } catch (e: any) {
+            // 终态错误直接向上抛，不再继续重试
+            if (e?.name === 'VideoTaskError') throw e;
             console.log(`[Video Gateway] Status check error, retrying... (${retryCount}/${maxRetries})`);
           }
         }
@@ -2517,23 +2559,16 @@ ${colorMappingDescription}
           }
         }
         
-        throw new Error(`Video generation timeout after ${maxRetries} retries`);
+        // 轮询超时表示“结果未知”，保留任务 ID，不能判定上游失败
+        throw new VideoTaskError(
+          'VIDEO_TASK_TIMEOUT',
+          `轮询超时，结果暂未确定（任务 ${videoId} 仍可能在上游处理）`,
+          videoId
+        );
         
       } catch (err: any) {
-        let errorMessage = "视频生成失败";
-        if (err.message.includes("Gateway returned no video URL")) {
-          errorMessage = "视频生成失败：网关未返回视频链接";
-        } else if (err.message.includes("Gateway Error")) {
-          errorMessage = `视频生成失败：${err.message}`;
-        } else if (err.message.includes("Status check failed")) {
-          errorMessage = "视频生成失败：状态检查失败";
-        } else if (err.message === "AbortError") {
-          errorMessage = "视频生成已取消";
-        } else {
-          errorMessage = `视频生成失败：${err.message}`;
-        }
         console.error("[Video Gateway Error]", err);
-        throw new Error(errorMessage);
+        throw toVideoGenerationError(err);
       }
     }
 
@@ -2640,7 +2675,7 @@ ${colorMappingDescription}
                 onProgress?.(Math.min(progress, 95));
                 
                 if (status === "failed") {
-                  throw new Error(statusData.error?.message || "Video generation failed");
+                  throw new VideoTaskError('VIDEO_TASK_FAILED', statusData.error?.message || "Video generation failed", videoId);
                 }
                 
                 if (status === "completed") {
@@ -2674,23 +2709,22 @@ ${colorMappingDescription}
                 }
               }
             }
-          } catch (e) {
+          } catch (e: any) {
+            if (e?.name === 'VideoTaskError') throw e;
             console.log(`[Video Gateway] Status check error, retrying...`);
           }
         }
         
-        throw new Error(`Video generation timeout after ${maxRetries} retries`);
+        // 轮询超时表示“结果未知”，保留任务 ID
+        throw new VideoTaskError(
+          'VIDEO_TASK_TIMEOUT',
+          `轮询超时，结果暂未确定（任务 ${videoId} 仍可能在上游处理）`,
+          videoId
+        );
         
       } catch (err: any) {
-        let errorMessage = "视频生成失败";
-        if (err.message.includes("Gateway Error")) {
-          errorMessage = `视频生成失败：${err.message}`;
-        } else if (err.message === "AbortError") {
-          errorMessage = "视频生成已取消";
-        } else {
-          errorMessage = `视频生成失败：${err.message}`;
-        }
-        throw new Error(errorMessage);
+        console.error("[Video Gateway Error]", err);
+        throw toVideoGenerationError(err);
       }
     }
 

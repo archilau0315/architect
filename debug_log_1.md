@@ -62,3 +62,23 @@
 - 验证：无 Session、仅伪造请求体 `userId=1` 均返回 401；携带测试用户 Session 返回 `allowed: true`，写入 `feature=video_download` 记录（测试记录已清理）。
 - 备注：Session 仍是前端 localStorage 的 base64 结构，本次只做到“只信服务端解析结果、不接受请求体身份”。更强的防伪需后端签发并校验 JWT，涉及登录链路改造，留待后续专项。
 
+## 2026-11-30｜P0 4.3 任务状态与“停止等待”语义
+
+- 模块：`services/geminiService.ts`、`components/VideoGenerator.tsx`
+- 变更：
+  - 新增 `VideoTaskError`，上游 `failed` 与轮询超时属于终态，不再被轮询内部的通用 `catch` 当成“继续重试”，避免失败任务一直显示生成中。
+  - 超时错误保留任务 ID（`taskId`）与错误码 `VIDEO_TASK_TIMEOUT`，文案改为“结果暂未确定”，不再直接判定上游失败。
+  - 用户中止时统一抛出 `AbortError` + `VIDEO_STOPPED`，界面不再误报“视频生成失败”。
+  - 生成按钮文案由“取消生成”改为“停止等待”（仅文字，无布局变化），符合上游不支持取消的真实能力。
+  - 结果未知时把任务 ID 写入 `ARCHITECT_VIDEO_PENDING_TASK`，为 P1-A 历史恢复预留入口。
+- 验证：`npm run build` 通过；两处视频网关轮询分支都已修正终态穿透逻辑。
+- 备注：上游没有取消接口，P0 只做到“停止本地等待”，不会宣称任务已取消；真正的任务恢复仍依赖 P1-A 服务端任务台账。
+
+## 2026-11-30｜P0 4.6 拆分：下载策略独立成模块
+
+- 模块：`services/videoDownloadPolicy.ts`（新增）、`components/VideoGenerator.tsx`
+- 变更：把下载额度计算、当日次数读写、无水印下载授权请求从组件中抽出，组件只保留界面反馈；顺带删除组件内失效的本地降级分支。
+- 验证：`npm run build` 通过。
+- 备注：`VideoGenerator.tsx` 仍约 1078 行，超过 800 行阈值。完整拆分需要把生成流程抽成任务 Hook、把视图拆成子组件，属于 JSX 结构调整，按项目规则需单独评审并做页面回归后再继续。
+
+
