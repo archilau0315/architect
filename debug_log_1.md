@@ -1,5 +1,11 @@
 # 调试日志
 
+## 2026-11-30｜魔法学校政策样式适配明暗主题
+
+- 模块：`components/MagicSchoolPolicy.tsx`
+- 变更：额度行改为淡紫底胶囊，链接与强调色用 `color-mix` 随主题自动加深；弹窗底色改用 `--bg-card`，关闭/刷新按钮去掉白色 hover 改为透明度；遮罩与阴影减轻，亮色模式下文字不再发白。
+- 验证：`npm run build` 通过；dist 已部署，入口 `assets/index-BXZwDnAq.js`，首页 200。
+
 ## 2026-11-30｜魔法学校政策与额度展示（侧栏）
 
 - 模块：新增 `components/MagicSchoolPolicy.tsx`；`components/Layout.tsx`

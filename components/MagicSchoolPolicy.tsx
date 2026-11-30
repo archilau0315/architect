@@ -102,16 +102,21 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
     label,
     detail.replace('{img}', String(imageLimit)).replace('{sec}', String(videoLimit))
   ]);
+  // 紫色按主题深浅自动调和，亮色模式下不会发白
+  const accent = 'color-mix(in srgb, #a855f7 62%, var(--text-primary))';
 
   return (
     <>
-      <div className="mt-1 px-1 flex items-center justify-between gap-2 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+      <div
+        className="mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[10px]"
+        style={{ color: 'var(--text-secondary)', background: 'color-mix(in srgb, #a855f7 10%, transparent)' }}
+      >
         <span className="truncate">{quotaText}</span>
         <button
           type="button"
           onClick={openPanel}
-          className="shrink-0 underline decoration-dotted underline-offset-2 hover:opacity-80 transition-opacity"
-          style={{ color: '#c4b5fd' }}
+          className="shrink-0 font-semibold underline decoration-dotted underline-offset-2 hover:opacity-75 transition-opacity"
+          style={{ color: accent }}
         >
           {t.rule}
         </button>
@@ -120,7 +125,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
       {open && (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
+          style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}
           onClick={() => setOpen(false)}
         >
           <div
@@ -129,9 +134,9 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
             aria-label={t.title}
             className="w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl p-5 custom-scrollbar"
             style={{
-              background: 'var(--bg-secondary)',
-              border: '1px solid color-mix(in srgb, #a855f7 35%, var(--border-color))',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.35)'
+              background: 'var(--bg-card, var(--bg-secondary))',
+              border: '1px solid color-mix(in srgb, #a855f7 30%, var(--border-color))',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.28)'
             }}
             onClick={(event) => event.stopPropagation()}
           >
@@ -144,7 +149,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label={t.close}
-                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-lg hover:opacity-60 transition-opacity"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <X className="w-4 h-4" />
@@ -153,15 +158,18 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
 
             <div
               className="mt-3 flex items-center justify-between rounded-xl px-3 py-2"
-              style={{ background: 'rgba(168,85,247,0.12)', border: '1px solid rgba(168,85,247,0.25)' }}
+              style={{
+                background: 'color-mix(in srgb, #a855f7 12%, transparent)',
+                border: '1px solid color-mix(in srgb, #a855f7 28%, var(--border-color))'
+              }}
             >
-              <span className="text-[11px] font-semibold" style={{ color: '#d8b4fe' }}>{quotaText}</span>
+              <span className="text-[11px] font-semibold" style={{ color: accent }}>{quotaText}</span>
               <button
                 type="button"
                 onClick={load}
                 aria-label={t.refresh}
-                className="p-1 rounded-md hover:bg-white/10 transition-colors"
-                style={{ color: '#c4b5fd' }}
+                className="p-1 rounded-md hover:opacity-60 transition-opacity"
+                style={{ color: accent }}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -172,7 +180,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
                 <li key={label} className="flex gap-2 text-[11px] leading-relaxed">
                   <span
                     className="mt-[3px] w-1 h-1 rounded-full shrink-0"
-                    style={{ background: '#a855f7' }}
+                    style={{ background: accent }}
                   />
                   <span style={{ color: 'var(--text-secondary)' }}>
                     <b style={{ color: 'var(--text-primary)' }}>{label}：</b>{detail}
