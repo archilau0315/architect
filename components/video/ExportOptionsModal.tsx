@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { EdgeTemplatePanel } from './EdgeTemplatePanel.tsx';
 import {
   DEFAULT_EXPORT_SPEC,
   downloadMergeCover,
@@ -124,6 +125,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const [outro, setOutro] = useState<ExportEdge | null>(null);
   const [edgeUploading, setEdgeUploading] = useState<'intro' | 'outro' | null>(null);
   const [edgeHint, setEdgeHint] = useState<string | null>(null);
+  const [edgeTemplateOpen, setEdgeTemplateOpen] = useState(false);
+  const [edgeTemplateKind, setEdgeTemplateKind] = useState<'intro' | 'outro'>('intro');
 
   useEffect(() => {
     let alive = true;
@@ -556,6 +559,28 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               </div>
             ))}
           </div>
+          {edgeTemplateOpen ? (
+            <EdgeTemplatePanel
+              kind={edgeTemplateKind}
+              onKindChange={setEdgeTemplateKind}
+              onGenerated={(kind, edge) => {
+                if (kind === 'intro') setIntro(edge);
+                else setOutro(edge);
+                setEdgeTemplateOpen(false);
+                setEdgeHint(`已生成${kind === 'intro' ? '片头' : '片尾'}：${edge.name}`);
+              }}
+              onClose={() => setEdgeTemplateOpen(false)}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEdgeTemplateOpen(true)}
+              disabled={Boolean(edgeUploading)}
+              className="w-full px-2 py-1.5 rounded-lg text-[10px] font-semibold text-white/50 bg-white/[0.03] border border-dashed border-white/10 hover:text-blue-300 hover:border-blue-400/30 transition-all disabled:opacity-40"
+            >
+              ✦ 用模板生成片头/片尾 / Use a template
+            </button>
+          )}
           {edgeHint && <p className="text-[10px] text-amber-300/90 break-words">{edgeHint}</p>}
         </div>
 

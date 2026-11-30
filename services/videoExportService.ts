@@ -245,6 +245,23 @@ export const uploadEdge = async (file: File): Promise<ExportEdge> => {
   return res.json() as Promise<ExportEdge>;
 };
 
+/** 内置片头/片尾模板：由服务端生成 3 秒标题卡，返回与上传一致的 edge id */
+export type EdgeTemplateId = 'gold' | 'blue' | 'paper';
+
+export const createEdgeTemplate = async ({ template, title, subtitle }: {
+  template: EdgeTemplateId;
+  title: string;
+  subtitle?: string;
+}): Promise<ExportEdge> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/edge-template`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ template, title, subtitle })
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportEdge>;
+};
+
 /** 创建导出任务，立即返回 jobId */
 export const createMergeJob = async ({ urls, watermark, spec, bgm, subtitle, cover, intro, outro }: {
   urls: string[];

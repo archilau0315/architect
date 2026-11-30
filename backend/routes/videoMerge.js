@@ -31,6 +31,7 @@ const { saveBgm, resolveBgm, MAX_BGM_BYTES } = require('../services/videoExportB
 const { saveSubtitle, resolveSubtitle, MAX_SUBTITLE_BYTES } = require('../services/videoExportSubtitle');
 const { saveCover, resolveCover, MAX_COVER_BYTES } = require('../services/videoExportCover');
 const { saveEdge, resolveEdge, MAX_EDGE_BYTES } = require('../services/videoExportEdge');
+const { createEdgeFromTemplate } = require('../services/videoExportEdgeTemplate');
 
 const uploadBgmFile = multer({
   storage: multer.memoryStorage(),
@@ -179,6 +180,21 @@ router.post('/edge', (req, res) => {
       res.status(error.status || 500).json({ error: error.message || '上传失败 / Upload failed' });
     }
   });
+});
+
+// 模板化生成片头/片尾（P1-2）：选择内置模板 + 标题，服务端生成 3 秒标题卡
+router.post('/edge-template', async (req, res) => {
+  try {
+    const result = await createEdgeFromTemplate({
+      ownerKey: buildOwnerKey(req),
+      templateId: req.body?.template,
+      title: req.body?.title,
+      subtitle: req.body?.subtitle
+    });
+    res.json(result);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message || '生成失败 / Generation failed' });
+  }
 });
 
 router.post('/jobs', async (req, res) => {
