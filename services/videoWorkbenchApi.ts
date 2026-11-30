@@ -121,7 +121,7 @@ export const listScenes = async (projectId: number, signal?: AbortSignal): Promi
 
 export const createScene = async (
   projectId: number,
-  payload: { title?: string; prompt?: string; shotNote?: string; model?: string; params?: any } = {}
+  payload: { title?: string; prompt?: string; shotNote?: string; model?: string; params?: any; estimatedCost?: number } = {}
 ) => {
   const data = await request<{ scene: VideoScene }>(
     `/api/ph8/video-projects/${projectId}/scenes`,
@@ -152,6 +152,40 @@ export const reorderScenes = async (projectId: number, orderedIds: number[]): Pr
     { method: 'POST', body: { orderedIds } }
   );
   return Array.isArray(data.scenes) ? data.scenes : [];
+};
+
+/* ── AI 导演（先计划后付费） ── */
+export interface PlannedScene {
+  orderIndex: number;
+  title: string;
+  shotNote: string;
+  prompt: string;
+  model: string;
+  params: { engine?: string; ratio?: string; duration?: number; resolution?: string };
+  estimatedCost: number;
+}
+
+export interface PlanScenesResult {
+  scenes: PlannedScene[];
+  totalEstimatedCost: number;
+  modelUsed: string | null;
+  degraded: boolean;
+}
+
+export const planScenes = async (
+  projectId: number,
+  payload: { outline: string; style?: string; sceneCount?: number }
+): Promise<PlanScenesResult> => {
+  const data = await request<PlanScenesResult>(
+    `/api/ph8/video-projects/${projectId}/plan-scenes`,
+    { method: 'POST', body: payload }
+  );
+  return {
+    scenes: Array.isArray(data.scenes) ? data.scenes : [],
+    totalEstimatedCost: Number(data.totalEstimatedCost) || 0,
+    modelUsed: data.modelUsed ?? null,
+    degraded: !!data.degraded
+  };
 };
 
 /* ── 资产 ── */

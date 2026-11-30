@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const projectService = require('../services/videoProjectService');
 const sceneService = require('../services/videoSceneService');
+const directorService = require('../services/videoDirectorService');
 const { requireUser } = require('./videoTasks');
 const { logger } = require('../services/loggerService');
 
@@ -16,6 +17,7 @@ const fail = (res, error) => {
     NAME_REQUIRED: [400, 'NAME_REQUIRED', '项目名称不能为空'],
     PROJECT_NOT_FOUND: [404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问'],
     SCENE_NOT_FOUND: [404, 'SCENE_NOT_FOUND', '分镜不存在或无权访问'],
+    OUTLINE_REQUIRED: [400, 'OUTLINE_REQUIRED', '请提供创作大纲'],
     ORDER_REQUIRED: [400, 'ORDER_REQUIRED', '请提供分镜顺序'],
     INVALID_ORDER: [400, 'INVALID_ORDER', '分镜顺序参数不合法']
   };
@@ -65,6 +67,26 @@ router.get('/:projectId', requireUser, async (req, res) => {
   } catch (err) {
     logger.error('[VideoProjects] 详情查询失败', { error: err.message });
     res.status(500).json({ error: { code: 'PROJECT_DETAIL_FAILED', message: '项目详情查询失败' } });
+  }
+});
+
+// AI 导演：生成分镜草案（只返回草案，不写库、不建任务、不扣视频费用）
+router.post('/:projectId/plan-scenes', requireUser, async (req, res) => {
+  try {
+    const project = await projectService.getProject(req.params.projectId, req.taskUser.userId);
+    if (!project) return fail(res, 'PROJECT_NOT_FOUND');
+    const outline = String(req.body?.outline || project.outline || '').trim();
+    if (!outline) return fail(res, 'OUTLINE_REQUIRED');
+    const result = await directorService.planScenes({
+      outline,
+      style: req.body?.style !== undefined ? req.body.style : project.style,
+      sceneCount: req.body?.sceneCount
+    });
+    if (result.error) return fail(res, result.error);
+    res.json(result);
+  } catch (err) {
+    logger.error('[VideoDirector] 规划失败', { error: err.message });
+    res.status(500).json({ error: { code: 'PLAN_FAILED', message: '分镜规划失败' } });
   }
 });
 

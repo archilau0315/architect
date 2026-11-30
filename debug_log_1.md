@@ -188,3 +188,16 @@
   - `ProjectScenePanel` 新增 `refreshKey`，项目切换与外部刷新分开处理：只有切换项目才清空选中分镜。
 - 验证：`npm run build` 通过（1804 模块，仅原有大 chunk 提示）。
 - 备注：联动依赖 P1-B 后端与建表脚本上线；未上线时点击关联会在控制台提示失败，浏览与生成不受影响。关联动作由用户显式点击触发，不做“生成成功自动绑定”，避免恢复旧任务时覆盖当前分镜。
+
+## 2026-11-30｜P1-B AI 导演（先计划后付费）
+
+- 模块：`backend/services/videoPricing.js`（新增）、`backend/routes/ph8.js`、`backend/services/videoDirectorService.js`（新增）、`backend/routes/videoProjects.js`、`services/videoWorkbenchApi.ts`、`components/AIDirectorDialog.tsx`（新增）、`components/ProjectScenePanel.tsx`
+- 变更：
+  - 价格单一来源：把 `ph8.js` 内的 `PH8_MODEL_PRICING`、`calculateCostFromTokens`、`estimateCost` 原样抽到 `services/videoPricing.js`，`ph8.js` 改为 require 引用；计费行为与价格完全不变。
+  - 新增 `videoDirectorService.planScenes()`：组装提示词 → 依次尝试 `gemini-2.5-flash`、`deepseek-chat`（可用者优先）→ 解析 JSON 数组 → 按 `config/video_capabilities.json` 校验并纠正引擎/比例/时长/分辨率 → 用 `videoPricing` 估算单镜头与总费用。全部模型失败时降级为规则拆分（按句/段切分大纲），返回 `degraded: true`。仅返回草案，不写库、不建任务、不扣视频费用。
+  - `videoProjects.js` 新增 `POST /:projectId/plan-scenes`（`requireUser`，校验大纲非空、镜头数 1–12，缺省读项目大纲/风格）。
+  - 前端 `videoWorkbenchApi` 新增 `planScenes()` 与 `PlannedScene`/`PlanScenesResult` 类型；`createScene` 支持 `estimatedCost` 透传。
+  - 新增 `AIDirectorDialog`（约 520px 居中小窗）：填写大纲/风格/镜头数，生成草案后可逐条改提示词、删除、重新规划；底部显示「共 N 个镜头 · 预计总费用 X · 确认前不产生视频费用」；「保存为分镜」逐条调用现有创建分镜接口（状态 draft），不自动生成视频。
+  - 左栏「项目 / 分镜」标题行新增「AI 导演」小按钮（与其他图标同尺寸），仅在选中项目时可用；不改其他布局与组件功能。
+- 验证：`node --check` 通过（videoPricing / videoDirectorService / videoProjects / ph8）；`npm run build` 通过（1805 模块，仅原有大 chunk 提示）。
+- 备注：真实规划需后端部署且配置 `PH8_API_KEY`；网关不可用时自动降级为规则拆分，界面仍可保存为分镜。本轮未部署。

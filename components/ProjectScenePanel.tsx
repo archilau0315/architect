@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save } from 'lucide-react';
+import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save, Sparkles } from 'lucide-react';
 import { listProjects, createProject, listScenes, createScene, deleteScene, reorderScenes, updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoProject, VideoScene } from '../services/videoWorkbenchApi.ts';
+import AIDirectorDialog from './AIDirectorDialog.tsx';
 
 /**
  * 左侧「项目 / 分镜」栏（P1-B）
@@ -34,6 +35,8 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
   const [error, setError] = useState<string | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
+  const [showDirector, setShowDirector] = useState(false);
+  const [localRefresh, setLocalRefresh] = useState(0);
 
   const callbacksRef = useRef({ onProjectChange, onSceneChange });
   const prevProjectRef = useRef<number | null>(null);
@@ -66,7 +69,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
       .then((list) => { if (!controller.signal.aborted) setScenes(list); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [projectId, refreshKey]);
+  }, [projectId, refreshKey, localRefresh]);
 
   // 选中的分镜通知父级（用于资产面板）
   useEffect(() => {
@@ -170,14 +173,25 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
     <div className="bg-white/[0.03] rounded-2xl border border-white/[0.06] p-3 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">项目 / Projects</span>
-        <button
-          type="button"
-          onClick={() => setShowNewProject((v) => !v)}
-          className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
-          title="新建项目 / New project"
-        >
-          <FolderPlus size={13} />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setShowDirector(true)}
+            disabled={!projectId}
+            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-30"
+            title="AI 导演 / AI Director"
+          >
+            <Sparkles size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowNewProject((v) => !v)}
+            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
+            title="新建项目 / New project"
+          >
+            <FolderPlus size={13} />
+          </button>
+        </div>
       </div>
 
       {showNewProject && (
@@ -292,6 +306,15 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
       </div>
 
       {error && <p className="text-[10px] text-amber-400/60 leading-relaxed">{error}</p>}
+
+      <AIDirectorDialog
+        open={showDirector}
+        projectId={projectId}
+        defaultOutline={projects.find((p) => p.projectId === projectId)?.outline || ''}
+        defaultStyle={projects.find((p) => p.projectId === projectId)?.style || ''}
+        onClose={() => setShowDirector(false)}
+        onSaved={() => setLocalRefresh((v) => v + 1)}
+      />
     </div>
   );
 };
