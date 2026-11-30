@@ -19,3 +19,10 @@
   - `kbit_usage_logs` 已写入 `feature=trial_image`、`channel_id=agnes`、`points_cost=0`、`status=success`。
   - `jimp` 依赖确认可加载。
 - 备注：WSL2 无前台进程会自动关机导致 MySQL 停止，已注册 Windows 登录自启任务 `KbitMySQLKeepAlive`（`conhost --headless` 拉起 `wsl ... sleep infinity`）常驻。本地库缺 `monitoring_logs`、`system_metrics` 两张监控表，仅产生告警日志，不影响业务。
+
+## 2026-11-30｜魔法学校取消每日额度限制
+
+- 模块：`backend/services/trialQuotaService.js`、`backend/.env.example`、`DOCS/视频功能升级改造计划.md`
+- 变更：`AGNES_TRIAL_DAILY_IMAGES` / `AGNES_TRIAL_DAILY_VIDEO_SECONDS` 改为 `0 = 不限额度`（默认 0）；不限额度时只累加 `kbit_trial_quotas` 用量用于统计，不再做上限校验；状态接口返回 `imageUnlimited: true`、`imageLimit: null`。需要收紧时把环境变量改成正数即可恢复每日上限。
+- 验证：`/api/agnes/status` 返回 `imageUnlimited=true`；连续两次生图均 200（此前超额会 429），`image_count` 正常累加。
+- 备注：不限额度后仍受上游免费 Key 的 RPM 限制，触发 429 时按既有 `AGNES_RATE_LIMITED` 提示退避重试。

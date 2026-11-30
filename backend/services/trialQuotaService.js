@@ -1,7 +1,10 @@
 const db = require('../db');
 
-const DAILY_IMAGE_LIMIT = Number(process.env.AGNES_TRIAL_DAILY_IMAGES || 10);
-const DAILY_VIDEO_SECONDS = Number(process.env.AGNES_TRIAL_DAILY_VIDEO_SECONDS || 20);
+// 0 表示不限额度（魔法学校免费通道默认不限）；正数表示每日上限
+const DAILY_IMAGE_LIMIT = Number(process.env.AGNES_TRIAL_DAILY_IMAGES ?? 0);
+const DAILY_VIDEO_SECONDS = Number(process.env.AGNES_TRIAL_DAILY_VIDEO_SECONDS ?? 0);
+const UNLIMITED_IMAGES = !Number.isFinite(DAILY_IMAGE_LIMIT) || DAILY_IMAGE_LIMIT <= 0;
+const UNLIMITED_VIDEO = !Number.isFinite(DAILY_VIDEO_SECONDS) || DAILY_VIDEO_SECONDS <= 0;
 
 class QuotaExceededError extends Error {
   constructor(message, quota) {
@@ -35,12 +38,14 @@ async function getQuota(userId) {
   const videoUsed = rows[0]?.video_seconds || 0;
 
   return {
-    imageLimit: DAILY_IMAGE_LIMIT,
+    imageUnlimited: UNLIMITED_IMAGES,
+    imageLimit: UNLIMITED_IMAGES ? null : DAILY_IMAGE_LIMIT,
     imageUsed,
-    imageRemaining: Math.max(0, DAILY_IMAGE_LIMIT - imageUsed),
-    videoLimit: DAILY_VIDEO_SECONDS,
+    imageRemaining: UNLIMITED_IMAGES ? null : Math.max(0, DAILY_IMAGE_LIMIT - imageUsed),
+    videoUnlimited: UNLIMITED_VIDEO,
+    videoLimit: UNLIMITED_VIDEO ? null : DAILY_VIDEO_SECONDS,
     videoUsed,
-    videoRemaining: Math.max(0, DAILY_VIDEO_SECONDS - videoUsed)
+    videoRemaining: UNLIMITED_VIDEO ? null : Math.max(0, DAILY_VIDEO_SECONDS - videoUsed)
   };
 }
 
@@ -49,6 +54,18 @@ async function getQuota(userId) {
  */
 async function consumeImages(userId, count) {
   await ensureRow(userId);
+
+  // 不限额度：只累加用量用于统计，不做上限校验
+  if (UNLIMITED_IMAGES) {
+    await db.query(
+      `UPDATE kbit_trial_quotas
+       SET image_count = image_count + ?
+       WHERE user_id = ? AND quota_date = CURDATE()`,
+      [count, String(userId)]
+    );
+    return getQuota(userId);
+  }
+
   const [result] = await db.query(
     `UPDATE kbit_trial_quotas
      SET image_count = image_count + ?
