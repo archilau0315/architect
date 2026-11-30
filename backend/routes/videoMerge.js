@@ -18,8 +18,14 @@ const {
   getJob,
   getJobRow,
   cancelJob,
-  retryJob
+  retryJob,
+  diskStatus
 } = require('../services/videoExportJobService');
+
+// 导出盘健康状态，供外部监控探活（不暴露路径）
+router.get('/health', (req, res) => {
+  res.json(diskStatus());
+});
 
 router.post('/jobs', async (req, res) => {
   try {

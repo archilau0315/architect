@@ -19,7 +19,9 @@ const MAX_TOTAL_BYTES = 800 * 1024 * 1024;
 const MAX_ACTIVE = 2;
 const MAX_RETRY = 2;
 const MIN_FREE_BYTES = 2 * 1024 * 1024 * 1024;
-const EXPORT_ROOT = path.join(os.tmpdir(), 'kbitai-exports');
+const DISK_WARN_BYTES = 5 * 1024 * 1024 * 1024;
+// 独立导出目录：生产通过 EXPORT_DIR 指向独立目录/数据盘，未配置时退回系统临时目录
+const EXPORT_ROOT = process.env.EXPORT_DIR || path.join(os.tmpdir(), 'kbitai-exports');
 // 与无水印下载权限保持一致：pro / plus / admin / dev
 const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
 const LOGO_CANDIDATES = [
@@ -163,11 +165,68 @@ const getFreeBytes = () => {
 const ensureDisk = () => {
   const free = getFreeBytes();
   if (free !== null && free < MIN_FREE_BYTES) {
-    const err = new Error('服务器存储空间不足，请稍后重试 / Insufficient storage');
+    const gb = (free / 1024 / 1024 / 1024).toFixed(1);
+    const err = new Error(`服务器存储空间不足（剩余 ${gb}GB），请稍后重试 / Insufficient storage`);
     err.status = 503;
     throw err;
   }
 };
+
+/** 导出盘健康状态：ok / warning(<5GB) / critical(<2GB) / unknown */
+const diskStatus = () => {
+  let freeBytes = null;
+  let totalBytes = null;
+  try {
+    const stat = fs.statfsSync(EXPORT_ROOT);
+    freeBytes = stat.bavail * stat.bsize;
+    totalBytes = stat.blocks * stat.bsize;
+  } catch {
+    return { status: 'unknown', freeBytes, totalBytes, warnBytes: DISK_WARN_BYTES, blockBytes: MIN_FREE_BYTES };
+  }
+  const status = freeBytes < MIN_FREE_BYTES ? 'critical' : freeBytes < DISK_WARN_BYTES ? 'warning' : 'ok';
+  return { status, freeBytes, totalBytes, warnBytes: DISK_WARN_BYTES, blockBytes: MIN_FREE_BYTES };
+};
+
+const lastDiskAlert = { level: '', at: 0 };
+
+/** 磁盘告警：写日志并邮件通知（同一级别 6 小时内不重复发送） */
+const sendDiskAlert = async (info) => {
+  const to = process.env.ALERT_EMAIL || process.env.SMTP_FROM || '';
+  if (!to) {
+    console.warn('[videoExportJob] 磁盘告警未配置收件人（ALERT_EMAIL / SMTP_FROM）');
+    return;
+  }
+  const gb = (n) => (n / 1024 / 1024 / 1024).toFixed(1);
+  const level = info.status === 'critical' ? '空间不足' : '空间偏低';
+  try {
+    const mail = require('./mailService');
+    await mail.sendEmail(
+      to,
+      `[KBITAI] 导出盘${level}`,
+      `<p>导出目录：${EXPORT_ROOT}</p>`
+        + `<p>剩余：${gb(info.freeBytes)}GB，总计：${gb(info.totalBytes)}GB</p>`
+        + `<p>低于 2GB 时将拒绝新的导出任务，请及时清理 / 扩容。</p>`
+    );
+  } catch (err) {
+    console.warn('[videoExportJob] 磁盘告警邮件发送失败:', err.message);
+  }
+};
+
+const monitorDisk = async () => {
+  const info = diskStatus();
+  if (info.status === 'ok' || info.status === 'unknown' || info.freeBytes === null) return;
+  const now = Date.now();
+  if (lastDiskAlert.level === info.status && now - lastDiskAlert.at < 6 * 3600 * 1000) return;
+  lastDiskAlert.level = info.status;
+  lastDiskAlert.at = now;
+  const gb = (info.freeBytes / 1024 / 1024 / 1024).toFixed(1);
+  console.error(`[videoExportJob] 导出盘${info.status === 'critical' ? '空间不足' : '空间偏低'}：剩余 ${gb}GB（${EXPORT_ROOT}）`);
+  await sendDiskAlert(info);
+};
+
+// 启动 5 秒后检查一次，之后每 30 分钟检查
+setTimeout(() => { void monitorDisk(); }, 5000);
+setInterval(() => { void monitorDisk(); }, 30 * 60 * 1000);
 
 /** 下载远程文件，跟随最多 5 次重定向，onRatio 反馈字节进度；取消时可中断连接 */
 const download = (url, dest, limit, onRatio, jobId, redirects = 0) => new Promise((resolve, reject) => {
@@ -634,5 +693,6 @@ module.exports = {
   getJobRow,
   cancelJob,
   retryJob,
+  diskStatus,
   EXPORT_ROOT
 };

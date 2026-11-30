@@ -725,3 +725,14 @@
   - 任务表新增 `stage / urls_json / retry_count`，SQL 支持重复执行。
 - 验证：正常导出阶段 14%→56%→94%→100%，成片 16.05s/1280x720；取消后状态 cancelled 且资源释放；重试可完成；重启恢复 retry_count=1 且输出完整 16.05s（修复前半成品导致 13.05s 的问题）；空参数 400。
 - 备注：线上入口 `assets/index-CpxhW_tq.js`；P0 剩余「登录令牌签名」「独立数据盘+告警」未做，已在计划文档标注。
+
+## 2026-11-30｜导出目录独立化 + 磁盘告警
+
+- 模块：`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`DOCS/optimization-plan-2026-11-30.md`
+- 变更：
+  - 导出目录改为 `EXPORT_DIR` 配置，生产指向 `/www/kbitai-export-data`（未配置时回落系统临时目录）；启动自动创建。
+  - 健康状态：`<5GB` 告警、`<2GB` 拒绝新任务；每 30 分钟巡检一次，启动 5 秒后首检。
+  - 告警通道：写错误日志 + 邮件（`ALERT_EMAIL`，缺省用 `SMTP_FROM`），同一级别 6 小时内不重复发送。
+  - 新增 `GET /api/video-merge/health`，返回 status/free/total/阈值，供外部监控探活。
+- 验证：健康检查 ok（14.15GB / 41.88GB）；实际导出落盘 `/www/kbitai-export-data/<jobId>`，`/tmp/kbitai-exports` 已无新文件；下载 200，成片 6.06s/1280x720。
+- 备注：服务器仅一块 40G 系统盘，暂无独立物理数据盘；后续挂盘只需修改 `EXPORT_DIR` 并重启，无需改代码。
