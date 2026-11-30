@@ -5,6 +5,8 @@ import type { VideoGeneratorProps } from './VideoGenerator.tsx';
 import ProjectScenePanel from './ProjectScenePanel.tsx';
 import type { SceneDraft } from './ProjectScenePanel.tsx';
 import AssetPanel from './AssetPanel.tsx';
+import SceneInspector from './video/SceneInspector.tsx';
+import VideoTaskList from './VideoTaskList.tsx';
 import StoryboardCanvas from './video/canvas/StoryboardCanvas.tsx';
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
@@ -23,6 +25,7 @@ interface VideoWorkbenchProps extends Omit<VideoGeneratorProps, 'appliedPrompt'>
 }
 
 type CenterView = 'generate' | 'canvas';
+type InspectorTab = 'props' | 'assets' | 'tasks';
 
 const PANEL_PREF_KEY = 'video-ui-panels-v1';
 
@@ -51,6 +54,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [sceneRefreshKey, setSceneRefreshKey] = useState(0);
   const [centerView, setCenterView] = useState<CenterView>('generate');
   const [panels, setPanels] = useState<PanelPrefs>(readPanelPrefs);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
+  const [restoreRequest, setRestoreRequest] = useState<{ task: VideoTask; nonce: number } | null>(null);
   const draftRef = useRef<SceneDraft | null>(null);
 
   useEffect(() => {
@@ -114,6 +119,12 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     }
   }, [selectedScene, projectId]);
 
+  // 任务坞「恢复」：请求生成面板把任务视频放回播放器
+  const handleRestoreFromDock = useCallback((task: VideoTask) => {
+    setRestoreRequest({ task, nonce: Date.now() });
+    setCenterView('generate');
+  }, []);
+
   const tabClass = (active: boolean) =>
     `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
       active ? 'bg-blue-500/20 text-blue-300' : 'text-white/40 hover:text-white/70'
@@ -137,7 +148,58 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     />
   );
 
-  const rightPanel = <AssetPanel projectId={projectId} sceneId={selectedScene?.sceneId ?? null} />;
+  const inspectorTabClass = (active: boolean) =>
+    `flex-1 px-1 py-1.5 rounded-lg text-[10px] font-semibold transition-colors ${
+      active ? 'bg-white/[0.08] text-white/85' : 'text-white/35 hover:text-white/65'
+    }`;
+
+  const rightPanel = (
+    <div className="space-y-3">
+      <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)] sticky top-0 z-10">
+        <button type="button" onClick={() => setInspectorTab('props')} className={inspectorTabClass(inspectorTab === 'props')}>
+          属性
+        </button>
+        <button type="button" onClick={() => setInspectorTab('assets')} className={inspectorTabClass(inspectorTab === 'assets')}>
+          资产
+        </button>
+        <button type="button" onClick={() => setInspectorTab('tasks')} className={inspectorTabClass(inspectorTab === 'tasks')}>
+          任务
+        </button>
+      </div>
+
+      {inspectorTab === 'props' && (
+        <SceneInspector
+          projectId={projectId}
+          scene={selectedScene}
+          onLoadToGenerator={(scene) => {
+            handleUseScene(scene);
+            setCenterView('generate');
+          }}
+          onSaved={(saved) => {
+            setSelectedScene(saved);
+            setSceneRefreshKey((key) => key + 1);
+          }}
+        />
+      )}
+
+      {inspectorTab === 'assets' && <AssetPanel projectId={projectId} sceneId={selectedScene?.sceneId ?? null} />}
+
+      {inspectorTab === 'tasks' && (
+        centerView === 'canvas' ? (
+          <VideoTaskList
+            onRestore={handleRestoreFromDock}
+            activeTaskId={selectedScene?.taskId ?? null}
+            onLinkToScene={selectedScene ? handleLinkTask : undefined}
+          />
+        ) : (
+          <div className="px-1 py-8 text-center space-y-1">
+            <p className="text-[11px] text-white/35">生成视图底部已内置任务列表</p>
+            <p className="text-[10px] text-white/20">切到画布后，任务坞可恢复视频到播放器</p>
+          </div>
+        )
+      )}
+    </div>
+  );
 
   return (
     <div className="video-workbench relative w-full h-screen overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
@@ -200,22 +262,38 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
               onDraftChange={handleDraftChange}
               activeTaskId={selectedScene?.taskId ?? null}
               onLinkTask={selectedScene ? handleLinkTask : undefined}
+              restoreRequest={restoreRequest}
             />
           </div>
         </div>
 
         {/* 画布满高视图 */}
         {centerView === 'canvas' && (
-          <div className="absolute inset-0">
-            <StoryboardCanvas
-              projectId={projectId}
-              selectedSceneId={selectedScene?.sceneId ?? null}
-              refreshKey={sceneRefreshKey}
-              onSelectScene={handleCanvasSelect}
-              onUseScene={handleCanvasOpen}
-              fill
-            />
-          </div>
+          <>
+            <div className="absolute inset-0">
+              <StoryboardCanvas
+                projectId={projectId}
+                selectedSceneId={selectedScene?.sceneId ?? null}
+                refreshKey={sceneRefreshKey}
+                onSelectScene={handleCanvasSelect}
+                onUseScene={handleCanvasOpen}
+                fill
+              />
+            </div>
+            {/* 任务坞入口：打开右侧「任务」页签 */}
+            <button
+              type="button"
+              onClick={() => {
+                setPanels((prev) => ({ ...prev, right: true }));
+                setInspectorTab('tasks');
+              }}
+              className={`vw-panel absolute bottom-3 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] text-white/60 hover:text-white/85 transition-colors ${panels.left ? 'left-3 lg:left-[276px]' : 'left-3'}`}
+              title="打开任务坞 / Task dock"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+              任务坞 / Tasks
+            </button>
+          </>
         )}
 
         {/* 左浮动面板 */}

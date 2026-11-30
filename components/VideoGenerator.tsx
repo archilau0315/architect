@@ -37,9 +37,11 @@ export interface VideoGeneratorProps {
   activeTaskId?: string | null;
   /** P1-B：把任务关联到当前选中分镜；未选中分镜时由外层不传 */
   onLinkTask?: (task: VideoTask) => void | Promise<void>;
+  /** P2：外部（任务坞）请求把某个任务恢复进播放器，nonce 变化时触发 */
+  restoreRequest?: { task: VideoTask; nonce: number } | null;
 }
 
-const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange, activeTaskId, onLinkTask }) => {
+const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange, activeTaskId, onLinkTask, restoreRequest }) => {
   const t = getTranslation(language);
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
   const [prompt, setPrompt] = useState('');
@@ -356,6 +358,13 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
       console.warn('[VideoGenerator] 恢复任务视频失败:', error);
     }
   };
+
+  // P2：任务坞请求恢复时，复用同一套恢复逻辑
+  useEffect(() => {
+    if (!restoreRequest) return;
+    void handleRestoreTask(restoreRequest.task);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoreRequest?.nonce]);
 
   const handleGenerate = async () => {
     const finalPrompt = (effectiveAssets.length >= 2
