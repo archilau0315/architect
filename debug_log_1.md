@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜修复线上 CORS 与视频接口 404
+
+- 模块：Nginx 站点配置、后端视频路由与服务、数据库
+- 变更：
+  - `api.kbitai.com.cn.conf`、`www.kbitai.com.cn.conf` 的 `Access-Control-Allow-Headers` 增加 `x-session-token`，用宝塔 Nginx 重载生效。
+  - 上传 `routes/videoTasks.js`、`videoProjects.js`、`videoAssets.js` 与 8 个 `services/video*.js`，`server.js` 挂载 `/api/ph8/video-tasks|video-projects|video-assets`（先于通用 `/api/ph8`）。
+  - 建立 `kbit_video_tasks`、`kbit_video_projects`、`kbit_video_scenes`、`kbit_video_assets`、`kbit_video_scene_assets`，并补画布坐标列。
+  - 因服务端后端目录没有 `backend/` 层级，`../../config/video_capabilities.json` 解析到 `/www/wwwroot/config/`，已补建该目录并放置配置文件。
+- 验证：`/api/agnes/status`、`/api/ph8/video-projects`、`/api/ph8/video-tasks` 均返回 401 JSON；`/api/ph8/user-info` 返回 200；预检响应已包含 `x-session-token`。
+- 备注：Nginx 配置备份在 `/root/kb_backup_nginx/`。
+
 ## 2026-11-30｜设置 Agnes 试用每日额度
 
 - 模块：服务器 `/www/wwwroot/api.kbitai.com.cn/.env`
