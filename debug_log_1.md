@@ -385,3 +385,11 @@
   - 语义化：检查器页签使用 tablist/tab/tabpanel 与 aria-selected；视图切换 aria-pressed；任务坞 aria-expanded/aria-controls；剧场模式 dialog/aria-modal；图标按钮补 aria-label。
   - 动效偏好：prefers-reduced-motion 下关闭动画与过渡。
 - 验证：`npm run build` 通过；改动文件无类型错误。
+
+## 2026-11-30｜视频工作台 P3 补充：剧场模式隔离与对比度
+
+- 模块：`components/video/FloatingPlayer.tsx`、`hooks/useCanvasKeyboard.ts`、`components/VideoWorkbench.tsx`、`canvas/StoryboardCanvas.tsx`
+- 变更：
+  - 剧场模式打开时设置 body 标记，画布快捷键与工作台 F/Esc 快捷键暂停响应；打开后自动聚焦关闭按钮。
+  - 画布底部提示文字与空态辅助文字提高一档对比度。
+- 验证：`npm run build` 通过。

@@ -20,6 +20,8 @@ export const useCanvasKeyboard = ({ onFit, onDeleteSelected, onClearSelection }:
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
+      // 播放器剧场模式打开时不响应画布快捷键
+      if (document.body.dataset.videoModal === '1') return;
       if (e.code === 'Space') {
         e.preventDefault();
         setSpaceHeld(true);

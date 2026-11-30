@@ -619,7 +619,7 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/20 text-right hidden sm:block">
+        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/30 text-right hidden sm:block">
           空格/中键拖拽平移 · Ctrl+滚轮缩放 · 拖拽框选 · 0 适配 · 双击载入
           <br />
           Space/Middle drag · Ctrl+Wheel zoom · Drag to select · 0 Fit

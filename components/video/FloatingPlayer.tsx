@@ -14,14 +14,21 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
   const [expanded, setExpanded] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!expanded) return;
+    // 剧场模式期间屏蔽画布快捷键，并聚焦关闭按钮
+    document.body.dataset.videoModal = '1';
+    closeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setExpanded(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      delete document.body.dataset.videoModal;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [expanded]);
 
   useEffect(() => {
@@ -95,7 +102,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, onClose, c
               <button type="button" onClick={() => setExpanded(false)} className="vw-icon-btn" title="返回小窗" aria-label="返回小窗">
                 <Minimize2 size={14} />
               </button>
-              <button type="button" onClick={onClose} className="vw-icon-btn" title="关闭" aria-label="关闭播放器">
+              <button ref={closeBtnRef} type="button" onClick={onClose} className="vw-icon-btn" title="关闭" aria-label="关闭播放器">
                 <X size={14} />
               </button>
             </div>

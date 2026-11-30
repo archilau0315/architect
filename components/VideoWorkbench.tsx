@@ -100,6 +100,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         const tag = target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
       }
+      if (document.body.dataset.videoModal === '1') return;
       if (e.key === 'Escape') {
         setPanels((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
       } else if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
