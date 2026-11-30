@@ -201,3 +201,18 @@
   - 左栏「项目 / 分镜」标题行新增「AI 导演」小按钮（与其他图标同尺寸），仅在选中项目时可用；不改其他布局与组件功能。
 - 验证：`node --check` 通过（videoPricing / videoDirectorService / videoProjects / ph8）；`npm run build` 通过（1805 模块，仅原有大 chunk 提示）。
 - 备注：真实规划需后端部署且配置 `PH8_API_KEY`；网关不可用时自动降级为规则拆分，界面仍可保存为分镜。本轮未部署。
+
+## 2026-11-30｜P0 可靠性收尾（4.2 能力一致 + 4.6 拆分）
+
+- 模块：`components/VideoGenerator.tsx`、`components/video/AssetSlot.tsx`（新增）、`components/video/VideoControlsPanel.tsx`（新增）、`components/video/VideoPreviewPanel.tsx`（新增）、`components/video/VideoWorkbenchHeader.tsx`（新增）
+- 4.2 多图/参考视频与真实能力一致：
+  - 按当前引擎 `resolveVideoCapability(remote_model)` 计算 `multiImageSupported / maxImages / referenceSupported`。
+  - 图片位上限由固定 9 改为按能力（不支持多图时为 1），上传时按上限裁剪；新增一句说明「当前模型仅支持 1 张参考图」，不再出现“传了多张却只发第一张”的假象。
+  - `features.reference_video=false` 时隐藏参考视频上传入口，改为一句「当前模型暂不支持参考视频」；`handleVideoUpload` 增加能力守卫。
+  - `handleGenerate` 发送的素材统一改为 `effectiveAssets = assets.slice(0, maxImages)`，与界面所见一致。
+- 4.6 拆分（纯视图抽取，DOM/样式/交互不变）：
+  - `VideoGenerator.tsx` 由 852 行降至 489 行（≤500）。
+  - 新增 `AssetSlot`（92）、`VideoControlsPanel`（341）、`VideoPreviewPanel`（172）、`VideoWorkbenchHeader`（约 37），均 ≤500。
+- 顺带修复：`useVideoGenerationTask` 返回的 `setIsGenerating/setProgress/setStatusText` 原先未解构却被使用（运行时会 ReferenceError），已补入解构；`onBusyStateChange` 副作用移到 Hook 之后，避免提前引用 `isGenerating`。移除未使用的 `Ph8UsageService` 导入。
+- 验证：`npm run build` 通过（1808 模块，仅原有大 chunk 提示）；`npx tsc --noEmit` 本次改动文件无新增类型错误（其余报错为 backend 的 debug_*.js，属既有）。
+- 备注：4.4 幂等计费、4.5 下载身份/水印经审计已实现，本轮未改动；geminiService（2782 行）与 ph8.js（1746 行）的拆分留待下一批次。本轮未部署。
