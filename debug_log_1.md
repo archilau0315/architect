@@ -1,5 +1,14 @@
 # 调试日志
 
+## 2026-11-30｜后台管理页 Tailwind 本地化 + 401 自动回登录
+
+- 模块：`backend/admin/*.html`、新增 `backend/admin/vendor/tailwind-3.4.17.js`
+- 变更：
+  1. 8 个后台页面移除 `https://cdn.tailwindcss.com`，改用本地 `vendor/tailwind-3.4.17.js`（407KB），解决国内 CDN 证书透明校验失败与 `tailwind is not defined`。
+  2. `dashboard.html` 增加 `ensureAdminAuth`：接口 401 时清除 `admin_token/admin_user` 并跳回 `index.html`，不再出现空白面板。
+- 验证：线上 `/admin/vendor/tailwind-3.4.17.js` 返回 200/407279；`dashboard.html` 已引用本地路径；后台目录无 CDN 引用残留。
+- 备注：401 根因是管理端 token 已过期或未登录，重新登录即可；`/favicon.ico` 404 不影响功能。
+
 ## 2026-11-30｜收费视频模型仅限已充值用户
 
 - 模块：新增 `backend/middleware/videoPaidOnly.js`；`backend/server.js` 挂载；`components/VideoGenerator.tsx`
