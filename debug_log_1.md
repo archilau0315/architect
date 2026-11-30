@@ -1,0 +1,8 @@
+# 调试日志
+
+## 2026-11-30｜Agnes 学习试用通道（图片）
+
+- 模块：`backend/services/agnesService.js`、`backend/services/trialQuotaService.js`、`backend/routes/agnes.js`、`backend/server.js`、`database/agnes_trial.sql`
+- 变更：新增 Agnes 图片试用接口 `/api/agnes/images/generations` 和状态接口 `/api/agnes/status`；新增每日额度表 `kbit_trial_quotas`；试用调用写入 `trial_image` 用量，费用 0；功能开关 `AGNES_ENABLED` 默认关闭。
+- 验证：Agnes 图片实测成功（约 11.2 秒，返回 URL）；参数校验通过；无登录返回 401；伪造 session 因本地数据库未启动返回 503。
+- 备注：本地 MySQL 未启动，额度与完整路由联调待服务器环境；`server.js` 本地启动受原有缺失依赖 `jimp` 影响，与本次改动无关；视频通道因 `503 video_queue_full` 暂不接入。

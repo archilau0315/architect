@@ -13,6 +13,7 @@ const planRoutes = require('./routes/plan');
 const ph8BalanceRoutes = require('./routes/ph8Balance');
 const gatewayRoutes = require('./routes/gateway');
 const uploadRoutes = require('./routes/upload');
+const agnesRoutes = require('./routes/agnes');
 const ph8TokenService = require('./services/ph8TokenService');
 const mailService = require('./services/mailService');
 const cacheService = require('./services/cacheService');
@@ -145,6 +146,9 @@ app.use('/api/search', searchRoutes);
 // 图像分析路由
 const analyzeRoutes = require('./routes/analyze');
 app.use('/api/analyze', analyzeRoutes);
+
+// Agnes 学习试用通道（功能开关默认关闭）
+app.use('/api/agnes', agnesRoutes);
 
 // 兼容旧路由：/api/ph8/* 仍然可用
 // 后续可以逐步迁移到 /api/gateway/ph8/*

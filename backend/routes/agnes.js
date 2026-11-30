@@ -1,0 +1,193 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const db = require('../db');
+const agnesService = require('../services/agnesService');
+const trialQuota = require('../services/trialQuotaService');
+const { recordUsage } = require('../services/ph8TokenService');
+const { logger } = require('../services/loggerService');
+
+const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-key';
+const TRIAL_ENABLED = String(process.env.AGNES_ENABLED || 'false').toLowerCase() === 'true';
+
+function parseSessionToken(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const text = raw.trim().startsWith('{')
+    ? raw
+    : Buffer.from(raw, 'base64').toString('utf-8');
+  const parsed = JSON.parse(text);
+  return parsed && typeof parsed === 'object' ? parsed : null;
+}
+
+/**
+ * 试用通道要求真实登录用户：JWT 或前端 session token，且必须在用户表中存在。
+ */
+async function requireTrialUser(req, res, next) {
+  try {
+    let userId = null;
+    let email = null;
+
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.slice(7), JWT_SECRET);
+        userId = decoded.userId || decoded.id || null;
+        email = decoded.email || null;
+      } catch (_) {
+        // 继续尝试 session token
+      }
+    }
+
+    if (!userId && !email) {
+      const session = parseSessionToken(req.headers['x-session-token'] || req.body?.sessionToken);
+      if (session) {
+        userId = session.user_id || session.userId || null;
+        email = session.email || null;
+      }
+    }
+
+    if (!userId && !email) {
+      return res.status(401).json({
+        success: false,
+        error: 'UNAUTHORIZED',
+        message: '请先登录后再使用学习试用'
+      });
+    }
+
+    const numericId = Number(userId);
+    const [rows] = await db.query(
+      'SELECT id, email FROM kbit_users WHERE id = ? OR email = ? LIMIT 1',
+      [Number.isFinite(numericId) ? numericId : 0, email || '']
+    );
+
+    if (rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        error: 'USER_NOT_FOUND',
+        message: '登录状态无效，请重新登录'
+      });
+    }
+
+    req.trialUser = { id: rows[0].id, email: rows[0].email };
+    next();
+  } catch (error) {
+    logger.error('[Agnes] 试用鉴权失败', { message: error.message });
+    res.status(503).json({
+      success: false,
+      error: 'TRIAL_AUTH_UNAVAILABLE',
+      message: '试用通道暂时不可用'
+    });
+  }
+}
+
+function fail(res, error) {
+  const status = error.status || 502;
+  const body = {
+    success: false,
+    error: error.code || 'AGNES_ERROR',
+    message: error.message || '生成失败'
+  };
+  if (error.quota) body.quota = error.quota;
+  res.status(status).json(body);
+}
+
+router.get('/status', requireTrialUser, async (req, res) => {
+  try {
+    const quota = await trialQuota.getQuota(req.trialUser.id);
+    res.json({
+      success: true,
+      data: {
+        enabled: TRIAL_ENABLED,
+        channel: 'agnes',
+        models: Array.from(agnesService.ALLOWED_IMAGE_MODELS),
+        defaultModel: agnesService.DEFAULT_IMAGE_MODEL,
+        quota
+      }
+    });
+  } catch (error) {
+    logger.error('[Agnes] 查询试用额度失败', { message: error.message });
+    res.status(503).json({
+      success: false,
+      error: 'TRIAL_QUOTA_UNAVAILABLE',
+      message: '试用额度暂时不可用'
+    });
+  }
+});
+
+router.post('/images/generations', requireTrialUser, async (req, res) => {
+  if (!TRIAL_ENABLED) {
+    return res.status(503).json({
+      success: false,
+      error: 'TRIAL_DISABLED',
+      message: '学习试用通道暂未开放'
+    });
+  }
+
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  const count = Number(req.body?.n === undefined ? 1 : req.body.n);
+
+  if (!prompt) {
+    return fail(res, { status: 400, code: 'PROMPT_REQUIRED', message: '提示词不能为空' });
+  }
+  if (!Number.isInteger(count) || count < 1 || count > 4) {
+    return fail(res, { status: 400, code: 'INVALID_IMAGE_COUNT', message: '图片数量必须是 1 到 4 的整数' });
+  }
+
+  let consumed = false;
+  try {
+    const quotaBefore = await trialQuota.consumeImages(req.trialUser.id, count);
+    consumed = true;
+
+    const result = await agnesService.generateImage({
+      prompt,
+      n: count,
+      size: req.body?.size,
+      model: req.body?.model
+    });
+
+    await recordUsage({
+      userId: req.trialUser.id,
+      userEmail: req.trialUser.email,
+      requestId: result.taskId || undefined,
+      requestType: 'trial_image',
+      model: result.model,
+      channelId: 'agnes',
+      cost: 0,
+      totalTokens: 0,
+      status: 'success',
+      ipAddress: req.ip
+    });
+
+    res.json({
+      success: true,
+      data: {
+        taskId: result.taskId,
+        model: result.model,
+        images: result.images,
+        elapsedMs: result.elapsedMs,
+        quota: quotaBefore
+      }
+    });
+  } catch (error) {
+    if (consumed) {
+      try {
+        await trialQuota.releaseImages(req.trialUser.id, count);
+      } catch (releaseError) {
+        logger.error('[Agnes] 退回试用额度失败', {
+          userId: req.trialUser.id,
+          count,
+          message: releaseError.message
+        });
+      }
+    }
+    logger.warn('[Agnes] 试用图片生成失败', {
+      userId: req.trialUser.id,
+      code: error.code,
+      status: error.status,
+      message: error.message
+    });
+    fail(res, error);
+  }
+});
+
+module.exports = router;
