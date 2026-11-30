@@ -156,7 +156,7 @@ async function main() {
     }, userA);
     const scenes = plan.data?.scenes || [];
     check('AI 导演返回草案', plan.status === 200 && scenes.length > 0,
-      `status=${plan.status}, count=${scenes.length}, degraded=${plan.data?.degraded}`);
+      `status=${plan.status}, count=${scenes.length}, model=${plan.data?.modelUsed}, degraded=${plan.data?.degraded}`);
   } else {
     console.log('SKIP  AI 导演规划（设置 TEST_WITH_PLAN=1 可启用）');
   }

@@ -296,3 +296,15 @@
 - 实测：`gemini-2.5-flash` 与 `deepseek-v3.2` 均返回 429 Insufficient balance（账户额度不足），模型名已正确，剩余为账号余额问题，需充值或更换可用密钥。
 - 验证：自测脚本 22 项全部通过（AI 导演为规则拆分兜底，属预期）。
 - 备注：若服务器 `.env` 设置了 `PH8_PLAN_MODELS`，需同步改为有效模型名，否则会覆盖默认值。
+
+## 2026-11-30｜AI 导演改用 Agnes 文本模型（优先通道）
+
+- 模块：`backend/services/videoDirectorService.js`、`vite.config.ts`、`backend/scripts/selftest_video_workbench.js`
+- 变更：
+  - 新增 Agnes `chat/completions` 调用（OpenAI 兼容），复用现有 Agnes Key 池（429 冷却换 Key、401/403 摘除），默认模型 `agnes-3.0-flash`，可用 `AGNES_PLAN_MODELS` 覆盖。
+  - 规划模型优先级：Agnes 文本模型 → wellai 网关（gemini-2.5-flash、deepseek-v3.2）→ 规则拆分兜底。
+  - Agnes 超时默认 90s（`AGNES_PLAN_TIMEOUT_MS`），超时自动重试一次；单次输出上限 2500 tokens（`AGNES_PLAN_MAX_TOKENS`）。
+  - 开发代理 `/api/ph8/video-projects` 超时由 30s 提升至 120s，容纳规划耗时。
+  - 自测脚本打印实际使用模型名。
+- 实测：连续两次自测 22 项全通过，AI 导演 `model=agnes-3.0-flash, degraded=false`；此前偶发 45s 超时已由 90s 超时+重试覆盖。
+- 备注：生产部署时需确认服务器 `.env` 存在 `AGNES_API_KEYS`，并保证 Nginx 对规划接口的读超时不低于 120s。

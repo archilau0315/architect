@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => {
             target: 'http://localhost:3001',
             changeOrigin: true,
             rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
-            timeout: 30000
+            timeout: 120000
           },
           '/aitools/architect/api/ph8/video-assets': {
             target: 'http://localhost:3001',

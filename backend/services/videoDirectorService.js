@@ -11,6 +11,7 @@
 const https = require('https');
 const { logger } = require('./loggerService');
 const { estimateCost } = require('./videoPricing');
+const keyPool = require('./agnesKeyPool');
 const capabilities = require('../../config/video_capabilities.json');
 
 const ENGINES = capabilities.engines || {};
@@ -31,6 +32,14 @@ const GATEWAY_HOST = (() => {
 })();
 
 const CHAT_TIMEOUT_MS = Number(process.env.PH8_PLAN_TIMEOUT_MS) || 45000;
+// Agnes 文本模型（优先使用，走 Key 池轮询）
+const AGNES_BASE_URL = (process.env.AGNES_BASE_URL || 'https://apihub.agnes-ai.com/v1').replace(/\/+$/, '');
+const AGNES_CHAT_MODELS = String(process.env.AGNES_PLAN_MODELS || 'agnes-3.0-flash')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const AGNES_TIMEOUT_MS = Number(process.env.AGNES_PLAN_TIMEOUT_MS) || 90000;
+const AGNES_MAX_TOKENS = Number(process.env.AGNES_PLAN_MAX_TOKENS) || 2500;
 const MAX_SCENES = 12;
 const MIN_SCENES = 1;
 
@@ -87,6 +96,47 @@ const chatComplete = (model, messages, apiKey) =>
     req.write(payload);
     req.end();
   });
+
+/** 调用 Agnes chat/completions（OpenAI 兼容），走 Key 池；超时重试一次，429 冷却换 Key，401/403 摘除 */
+async function chatCompleteAgnes(model, messages) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const key = await keyPool.acquireKey();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AGNES_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${AGNES_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key.value}`
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: AGNES_MAX_TOKENS, stream: false }),
+        signal: controller.signal
+      });
+      if (res.status === 429) {
+        keyPool.reportRateLimit(key);
+        throw new Error('AGNES_429');
+      }
+      if (res.status === 401 || res.status === 403) {
+        keyPool.reportAuthFailure(key);
+        throw new Error(`AGNES_${res.status}`);
+      }
+      if (!res.ok) throw new Error(`AGNES_${res.status}`);
+      const json = await res.json();
+      const content = json?.choices?.[0]?.message?.content;
+      if (!content) throw new Error('EMPTY_CONTENT');
+      keyPool.reportSuccess(key);
+      return String(content);
+    } catch (err) {
+      if (err.name !== 'AbortError') throw err;
+      logger.warn('[VideoDirector] Agnes 调用超时，准备重试', { model, attempt });
+    } finally {
+      clearTimeout(timer);
+      keyPool.releaseKey(key);
+    }
+  }
+  throw new Error('AGNES_TIMEOUT');
+}
 
 /** 从模型输出中提取 JSON 数组（兼容 ```json 包裹与前后说明文字） */
 function extractJsonArray(text) {
@@ -205,12 +255,17 @@ async function planScenes({ outline, style, sceneCount } = {}) {
   const apiKey = process.env.PH8_API_KEY;
   const messages = buildMessages(text, style, safeCount);
 
-  // 依次尝试可用小模型
+  // 依次尝试：Agnes 文本模型优先（Key 池可用时），再回退 wellai 网关
+  const attempts = [];
+  if (keyPool.size() > 0) AGNES_CHAT_MODELS.forEach((model) => attempts.push({ provider: 'agnes', model }));
+  if (apiKey) CHAT_MODELS.forEach((model) => attempts.push({ provider: 'ph8', model }));
+
   let lastError = null;
-  for (const model of CHAT_MODELS) {
-    if (!apiKey) break;
+  for (const { provider, model } of attempts) {
     try {
-      const content = await chatComplete(model, messages, apiKey);
+      const content = provider === 'agnes'
+        ? await chatCompleteAgnes(model, messages)
+        : await chatComplete(model, messages, apiKey);
       const raw = extractJsonArray(content);
       if (!raw || raw.length === 0) {
         logger.warn('[VideoDirector] 模型返回无法解析，尝试下一个模型', { model });
@@ -227,18 +282,21 @@ async function planScenes({ outline, style, sceneCount } = {}) {
       }
       scenes.forEach((scene, index) => { scene.orderIndex = index; });
       const totalEstimatedCost = Math.round(scenes.reduce((sum, s) => sum + s.estimatedCost, 0) * 10000) / 10000;
-      logger.info('[VideoDirector] 规划成功', { model, sceneCount: scenes.length, totalEstimatedCost });
+      logger.info('[VideoDirector] 规划成功', { provider, model, sceneCount: scenes.length, totalEstimatedCost });
       return { scenes, totalEstimatedCost, modelUsed: model, degraded: false };
     } catch (err) {
-      lastError = `${model}: ${err.message}`;
-      logger.warn('[VideoDirector] 模型调用失败，尝试下一个模型', { model, error: err.message });
+      lastError = `${provider}/${model}: ${err.message}`;
+      logger.warn('[VideoDirector] 模型调用失败，尝试下一个模型', { provider, model, error: err.message });
     }
   }
 
   // 全部失败：规则拆分
   const scenes = buildFallbackScenes(text, style, safeCount);
   const totalEstimatedCost = Math.round(scenes.reduce((sum, s) => sum + s.estimatedCost, 0) * 10000) / 10000;
-  logger.warn('[VideoDirector] 已降级为规则拆分', { sceneCount: scenes.length, reason: lastError || (apiKey ? 'UNKNOWN' : 'PH8_API_KEY_MISSING') });
+  logger.warn('[VideoDirector] 已降级为规则拆分', {
+    sceneCount: scenes.length,
+    reason: lastError || 'NO_CHAT_PROVIDER'
+  });
   return { scenes, totalEstimatedCost, modelUsed: null, degraded: true };
 }
 
