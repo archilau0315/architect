@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus } from 'lucide-react';
-import { listProjects, createProject, listScenes, createScene, deleteScene, reorderScenes } from '../services/videoWorkbenchApi.ts';
+import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save } from 'lucide-react';
+import { listProjects, createProject, listScenes, createScene, deleteScene, reorderScenes, updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoProject, VideoScene } from '../services/videoWorkbenchApi.ts';
 
 /**
@@ -8,13 +8,21 @@ import type { VideoProject, VideoScene } from '../services/videoWorkbenchApi.ts'
  * 只负责项目与分镜的浏览、创建、排序与选择；点击分镜把提示词交给主工作台。
  */
 
+export interface SceneDraft {
+  prompt: string;
+  model: string;
+  params: Record<string, unknown>;
+}
+
 interface ProjectScenePanelProps {
   onUseScene?: (scene: VideoScene) => void;
   onProjectChange?: (projectId: number | null) => void;
   onSceneChange?: (scene: VideoScene | null) => void;
+  /** 读取生成面板当前的提示词/模型/参数，用于保存到分镜 */
+  getDraft?: () => SceneDraft | null;
 }
 
-export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange }) => {
+export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene, onProjectChange, onSceneChange, getDraft }) => {
   const [projects, setProjects] = useState<VideoProject[]>([]);
   const [projectId, setProjectId] = useState<number | null>(null);
   const [scenes, setScenes] = useState<VideoScene[]>([]);
@@ -119,6 +127,26 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
     try {
       const saved = await reorderScenes(projectId, reordered.map((s) => s.sceneId));
       if (saved.length > 0) setScenes(saved);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveDraft = async (e: React.MouseEvent, scene: VideoScene) => {
+    e.stopPropagation();
+    const draft = getDraft?.();
+    if (!draft || !projectId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await updateScene(projectId, scene.sceneId, {
+        prompt: draft.prompt,
+        model: draft.model,
+        params: draft.params
+      });
+      setScenes((prev) => prev.map((s) => (s.sceneId === saved.sceneId ? saved : s)));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -232,6 +260,15 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
                   title="下移"
                 >
                   <ChevronDown size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleSaveDraft(e, scene)}
+                  disabled={busy}
+                  className="p-0.5 text-white/25 hover:text-emerald-400 disabled:opacity-20"
+                  title="保存当前参数 / Save current"
+                >
+                  <Save size={12} />
                 </button>
                 <button
                   type="button"

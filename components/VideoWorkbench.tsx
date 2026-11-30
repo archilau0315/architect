@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import VideoGenerator from './VideoGenerator.tsx';
 import type { VideoGeneratorProps } from './VideoGenerator.tsx';
 import ProjectScenePanel from './ProjectScenePanel.tsx';
+import type { SceneDraft } from './ProjectScenePanel.tsx';
 import AssetPanel from './AssetPanel.tsx';
 import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 
@@ -20,6 +21,12 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [projectId, setProjectId] = useState<number | null>(null);
   const [selectedScene, setSelectedScene] = useState<VideoScene | null>(null);
   const [appliedPrompt, setAppliedPrompt] = useState<{ text: string; nonce: number } | null>(null);
+  const draftRef = useRef<SceneDraft | null>(null);
+
+  const handleDraftChange = useCallback((draft: SceneDraft) => {
+    draftRef.current = draft;
+  }, []);
+  const getDraft = useCallback(() => draftRef.current, []);
 
   const handleUseScene = (scene: VideoScene) => {
     setSelectedScene(scene);
@@ -33,11 +40,12 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
           onUseScene={handleUseScene}
           onProjectChange={setProjectId}
           onSceneChange={setSelectedScene}
+          getDraft={getDraft}
         />
       </aside>
 
       <div className="flex-1 min-w-0">
-        <VideoGenerator key={resetKey} {...generatorProps} appliedPrompt={appliedPrompt} />
+        <VideoGenerator key={resetKey} {...generatorProps} appliedPrompt={appliedPrompt} onDraftChange={handleDraftChange} />
       </div>
 
       <aside className="hidden xl:block w-[240px] shrink-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">

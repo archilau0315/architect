@@ -30,9 +30,11 @@ export interface VideoGeneratorProps {
   onBusyStateChange?: (busy: boolean) => void;
   /** P1-B：从左侧分镜“应用”提示词；nonce 变化时覆盖当前提示词 */
   appliedPrompt?: { text: string; nonce: number } | null;
+  /** P1-B：把当前生成参数同步给外层，供“保存到分镜”使用 */
+  onDraftChange?: (draft: { prompt: string; model: string; params: Record<string, unknown> }) => void;
 }
 
-const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt }) => {
+const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt, onDraftChange }) => {
   const t = getTranslation(language);
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
   const [prompt, setPrompt] = useState('');
@@ -149,6 +151,23 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
       setPrompt(appliedPrompt.text || '');
     }
   }, [appliedPrompt?.nonce]);
+
+  // P1-B：把当前生成参数同步给外层（ref 持有回调，避免身份变化触发死循环）
+  const draftChangeRef = useRef(onDraftChange);
+  useEffect(() => { draftChangeRef.current = onDraftChange; });
+  useEffect(() => {
+    draftChangeRef.current?.({
+      prompt,
+      model: engineToModelId[selectedEngine] || selectedEngine,
+      params: {
+        aspectRatio,
+        resolution: videoResolution,
+        duration: videoDuration,
+        camerafixed: cameraFixed,
+        seed: videoSeed
+      }
+    });
+  }, [prompt, selectedEngine, aspectRatio, videoResolution, videoDuration, cameraFixed, videoSeed]);
 
   // 从 videoRef 重新获取视频
   const restoreVideoFromRef = async (videoRef: string) => {

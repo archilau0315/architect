@@ -155,3 +155,14 @@
   - `App.tsx` 的 video 标签页改为挂载 `VideoWorkbench`，`key={videoKey}` 改为 `resetKey`，重置时只重挂载生成面板。
 - 验证：`npm run build` 通过（1804 模块，仅原有大 chunk 提示）；后端未上线时面板自动降级为空项目/空资产，不影响生成主流程。
 - 备注：真实数据需先部署 P1-B 后端并执行建表脚本；本轮未部署。
+
+## 2026-11-30｜P1-B 分镜保存当前生成参数
+
+- 模块：`components/VideoGenerator.tsx`、`components/VideoWorkbench.tsx`、`components/ProjectScenePanel.tsx`
+- 变更：
+  - `VideoGenerator` 新增只读回调 `onDraftChange`，用 ref 持有回调，避免身份变化触发死循环；把当前提示词、模型与参数（比例/分辨率/时长/固定镜头/种子）同步给外层。
+  - `VideoWorkbench` 用 `draftRef` 缓存最新草稿，并提供 `getDraft` 给左栏。
+  - 左栏每个分镜悬停新增「保存当前参数」按钮，调用 `PATCH /scenes/:sceneId` 写入 prompt/model/params，并就地更新列表。
+  - 不改现有布局与控件，仅在分镜行 hover 区增加一个图标按钮。
+- 验证：`npm run build` 通过（1804 模块）。
+- 备注：保存接口依赖 P1-B 后端与建表脚本上线；未上线时报错会在左栏底部提示。
