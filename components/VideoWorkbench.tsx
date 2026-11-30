@@ -14,7 +14,7 @@ import type { VideoScene } from '../services/videoWorkbenchApi.ts';
 import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
 import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
-import { createMergeJob, getMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
+import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -34,6 +34,27 @@ type InspectorTab = 'props' | 'assets' | 'tasks';
 const PANEL_PREF_KEY = 'video-ui-panels-v1';
 /** 导出任务 ID 缓存：刷新页面后可继续轮询，完成后自动下载 */
 const EXPORT_JOB_KEY = 'video-export-job-v1';
+
+interface ExportJobState {
+  jobId: string;
+  progress: number;
+  total: number;
+  done: number;
+  status: 'queued' | 'processing' | 'done' | 'failed' | 'cancelled';
+  stage: string;
+  error: string | null;
+}
+
+const STAGE_LABEL: Record<string, string> = {
+  queued: '排队中 / Queued',
+  downloading: '下载素材 / Downloading',
+  transcoding: '转码中 / Transcoding',
+  merging: '合并中 / Merging',
+  watermarking: '添加水印 / Watermarking',
+  done: '已完成 / Done',
+  failed: '失败 / Failed',
+  cancelled: '已取消 / Cancelled'
+};
 
 interface PanelPrefs {
   left: boolean;
@@ -75,11 +96,13 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const [playlist, setPlaylist] = useState<VideoTask[]>([]);
   const [pendingExport, setPendingExport] = useState<VideoTask[] | null>(null);
   const [sequenceBusy, setSequenceBusy] = useState<'play' | 'export' | null>(null);
-  const [exportJob, setExportJob] = useState<{ jobId: string; progress: number; total: number; done: number } | null>(null);
+  const [exportJob, setExportJob] = useState<ExportJobState | null>(null);
   const [viewHint, setViewHint] = useState<string | null>(null);
   const closedPlayerRef = useRef<string | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const pollFailuresRef = useRef(0);
+  const activeJobRef = useRef<string | null>(null);
+  const exportStartRef = useRef(0);
   const draftRef = useRef<SceneDraft | null>(null);
   const canExportNoWatermark = NO_WATERMARK_TIERS.includes(String(generatorProps.userTier || 'free').toLowerCase())
     || Boolean(generatorProps.isDeveloperMode);
@@ -253,31 +276,45 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
   // 轮询导出任务：完成后自动下载；网络抖动最多重试 5 次
   const pollExportJob = useCallback(async (jobId: string) => {
+    if (activeJobRef.current !== jobId) return;
     try {
       const job = await getMergeJob(jobId);
+      if (activeJobRef.current !== jobId) return;
       pollFailuresRef.current = 0;
-      setExportJob({ jobId, progress: job.progress, total: job.total, done: job.done });
+      setExportJob({
+        jobId,
+        progress: job.progress,
+        total: job.total,
+        done: job.done,
+        status: job.status,
+        stage: job.stage || '',
+        error: job.error || null
+      });
       if (job.status === 'done') {
         const blob = await downloadMergeJob(jobId);
         saveVideoBlob(blob, `Architect_Sequence_${Date.now()}.mp4`);
         localStorage.removeItem(EXPORT_JOB_KEY);
+        activeJobRef.current = null;
         setExportJob(null);
         setSequenceBusy(null);
         setViewHint('导出完成，已开始下载 / Export finished');
         return;
       }
-      if (job.status === 'failed') {
+      if (job.status === 'failed' || job.status === 'cancelled') {
         localStorage.removeItem(EXPORT_JOB_KEY);
-        setExportJob(null);
         setSequenceBusy(null);
-        setViewHint(`导出失败 / Export failed: ${job.error || '未知错误 / Unknown error'}`);
+        setViewHint(job.status === 'failed'
+          ? `导出失败 / Export failed: ${job.error || '未知错误 / Unknown error'}`
+          : '导出已取消 / Export cancelled');
         return;
       }
       pollTimerRef.current = window.setTimeout(() => { void pollExportJob(jobId); }, 1500);
     } catch (error) {
+      if (activeJobRef.current !== jobId) return;
       pollFailuresRef.current += 1;
       if (pollFailuresRef.current >= 5) {
         localStorage.removeItem(EXPORT_JOB_KEY);
+        activeJobRef.current = null;
         setExportJob(null);
         setSequenceBusy(null);
         const message = error instanceof Error ? error.message : String(error);
@@ -293,8 +330,10 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     const jobId = localStorage.getItem(EXPORT_JOB_KEY);
     if (!jobId) return undefined;
     pollFailuresRef.current = 0;
+    activeJobRef.current = jobId;
+    exportStartRef.current = Date.now();
     setSequenceBusy('export');
-    setExportJob({ jobId, progress: 0, total: 0, done: 0 });
+    setExportJob({ jobId, progress: 0, total: 0, done: 0, status: 'queued', stage: 'queued', error: null });
     void pollExportJob(jobId);
     return () => {
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
@@ -305,14 +344,32 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   const runExport = useCallback(async (tasks: VideoTask[], withWatermark: boolean) => {
     setSequenceBusy('export');
     pollFailuresRef.current = 0;
-    setExportJob({ jobId: '', progress: 0, total: tasks.length, done: 0 });
+    exportStartRef.current = Date.now();
+    setExportJob({
+      jobId: '',
+      progress: 0,
+      total: tasks.length,
+      done: 0,
+      status: 'queued',
+      stage: 'queued',
+      error: null
+    });
     try {
       const job = await createMergeJob({
         urls: tasks.map((task) => task.resultUrl as string),
         watermark: withWatermark
       });
       localStorage.setItem(EXPORT_JOB_KEY, job.jobId);
-      setExportJob({ jobId: job.jobId, progress: job.progress, total: tasks.length, done: 0 });
+      activeJobRef.current = job.jobId;
+      setExportJob({
+        jobId: job.jobId,
+        progress: job.progress,
+        total: tasks.length,
+        done: 0,
+        status: 'queued',
+        stage: job.stage || 'queued',
+        error: null
+      });
       setViewHint('已提交导出任务，后台处理中 / Export queued');
       void pollExportJob(job.jobId);
     } catch (error) {
@@ -322,6 +379,69 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       setViewHint(`提交导出失败 / Failed to start export: ${message}`);
     }
   }, [pollExportJob]);
+
+  // 取消导出：终止后端任务并清理本地轮询
+  const handleCancelExport = useCallback(async () => {
+    const jobId = exportJob?.jobId;
+    if (!jobId) return;
+    activeJobRef.current = null;
+    if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+    try {
+      await cancelMergeJob(jobId);
+    } catch {
+      /* 网络异常时仍在本地清理，后端会在重启/清理时回收 */
+    }
+    localStorage.removeItem(EXPORT_JOB_KEY);
+    setExportJob(null);
+    setSequenceBusy(null);
+    setViewHint('已取消导出 / Export cancelled');
+  }, [exportJob]);
+
+  // 重试失败的导出任务（复用原任务与源地址）
+  const handleRetryExport = useCallback(async () => {
+    const jobId = exportJob?.jobId;
+    if (!jobId) return;
+    setSequenceBusy('export');
+    pollFailuresRef.current = 0;
+    exportStartRef.current = Date.now();
+    setExportJob({
+      jobId,
+      progress: 0,
+      total: exportJob.total,
+      done: 0,
+      status: 'queued',
+      stage: 'queued',
+      error: null
+    });
+    try {
+      await retryMergeJob(jobId);
+      activeJobRef.current = jobId;
+      localStorage.setItem(EXPORT_JOB_KEY, jobId);
+      void pollExportJob(jobId);
+    } catch (error) {
+      setSequenceBusy(null);
+      const message = error instanceof Error ? error.message : String(error);
+      setViewHint(`重试失败 / Retry failed: ${message}`);
+    }
+  }, [exportJob, pollExportJob]);
+
+  // 关闭失败提示
+  const handleDismissExport = useCallback(() => {
+    activeJobRef.current = null;
+    if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+    localStorage.removeItem(EXPORT_JOB_KEY);
+    setExportJob(null);
+    setSequenceBusy(null);
+  }, []);
+
+  // 预计剩余时间（按已完成比例估算，仅作参考）
+  const exportEta = (() => {
+    if (!exportJob || exportJob.status !== 'processing' || exportJob.progress < 5 || !exportStartRef.current) return '';
+    const elapsed = (Date.now() - exportStartRef.current) / 1000;
+    const remaining = Math.round((elapsed * (100 - exportJob.progress)) / exportJob.progress);
+    return remaining >= 3 ? `约 ${remaining}s` : '';
+  })();
+  const exportFinished = exportJob?.status === 'failed' || exportJob?.status === 'cancelled';
 
   // 画布拼接导出：有权限的会员弹窗自选水印，其他用户直接带水印导出
   const handleExportSequence = useCallback(async (taskIds: string[]) => {
@@ -615,22 +735,58 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
       {/* 导出进度条：后台任务进行时浮在底部，不阻塞画布操作 */}
       {exportJob && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[120] vw-panel rounded-xl px-4 py-2.5 w-[min(92vw,360px)] space-y-1.5">
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[120] vw-panel rounded-xl px-4 py-2.5 w-[min(92vw,380px)] space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-white/80">
-            <span>正在导出 / Exporting</span>
+            <span>
+              {exportJob.status === 'failed'
+                ? '导出失败 / Export failed'
+                : exportJob.status === 'cancelled'
+                  ? '已取消 / Cancelled'
+                  : '正在导出 / Exporting'}
+            </span>
             <span>{exportJob.progress}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div
-              className="h-full bg-blue-400 transition-all duration-500"
+              className={`h-full transition-all duration-500 ${exportFinished ? 'bg-red-400/70' : 'bg-blue-400'}`}
               style={{ width: `${exportJob.progress}%` }}
             />
           </div>
-          <p className="text-[10px] text-white/40">
-            {exportJob.total > 0
-              ? `已完成 ${exportJob.done}/${exportJob.total} 段 / ${exportJob.done} of ${exportJob.total} clips`
-              : '任务排队中 / Queued'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-white/40 truncate">
+              {exportFinished
+                ? (exportJob.error || (exportJob.status === 'cancelled' ? '任务已取消 / Cancelled' : '未知错误 / Unknown error'))
+                : `${STAGE_LABEL[exportJob.stage] || '处理中 / Working'} · ${exportJob.done}/${exportJob.total} 段${exportEta ? ` · ${exportEta}` : ''}`}
+            </p>
+            <div className="flex items-center gap-1 shrink-0">
+              {exportFinished ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleRetryExport}
+                    className="px-2 py-0.5 rounded-md text-[10px] bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
+                  >
+                    重试 / Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDismissExport}
+                    className="px-2 py-0.5 rounded-md text-[10px] bg-white/10 text-white/60 hover:bg-white/20"
+                  >
+                    关闭 / Close
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCancelExport}
+                  className="px-2 py-0.5 rounded-md text-[10px] bg-white/10 text-white/60 hover:bg-white/20"
+                >
+                  取消 / Cancel
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

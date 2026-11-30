@@ -1,7 +1,9 @@
 /**
  * 视频拼接导出（异步任务模式）
  * POST /jobs                 创建任务，立即返回 jobId（202）
- * GET  /jobs/:id             查询进度（status/progress/total/done/error/downloadUrl）
+ * GET  /jobs/:id             查询进度（status/stage/progress/total/done/error/downloadUrl）
+ * DELETE /jobs/:id           取消任务
+ * POST /jobs/:id/retry       失败/取消后重试
  * GET  /jobs/:id/download    下载成片（需与创建者同身份，文件保留 24 小时）
  */
 const express = require('express');
@@ -14,7 +16,9 @@ const {
   canExportWithoutWatermark,
   createJob,
   getJob,
-  getJobRow
+  getJobRow,
+  cancelJob,
+  retryJob
 } = require('../services/videoExportJobService');
 
 router.post('/jobs', async (req, res) => {
@@ -39,6 +43,27 @@ router.get('/jobs/:id', async (req, res) => {
   } catch (err) {
     console.error('[videoMerge]', err);
     res.status(500).json({ error: '查询失败 / Query failed' });
+  }
+});
+
+router.delete('/jobs/:id', async (req, res) => {
+  try {
+    const job = await cancelJob(req.params.id, buildOwnerKey(req));
+    if (!job) return res.status(404).json({ error: '任务不存在 / Job not found' });
+    res.json(job);
+  } catch (err) {
+    console.error('[videoMerge]', err);
+    res.status(500).json({ error: '取消失败 / Cancel failed' });
+  }
+});
+
+router.post('/jobs/:id/retry', async (req, res) => {
+  try {
+    const job = await retryJob(req.params.id, buildOwnerKey(req));
+    if (!job) return res.status(404).json({ error: '任务不存在 / Job not found' });
+    res.json(job);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || '重试失败 / Retry failed' });
   }
 });
 

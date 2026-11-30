@@ -1,9 +1,9 @@
 /**
- * 异步视频拼接任务
+ * 异步视频拼接任务（P0：持久化恢复 + 断点续传 + 真实进度 + 取消/重试）
  * 流程：按画布顺序下载各段 -> 统一 1280x720/30fps/立体声 -> concat -> 可选水印
- * 任务状态落库（kbit_video_export_jobs），前端轮询进度；输出文件保留 24 小时后清理。
+ * 任务与源地址落库，服务重启后自动恢复；FFmpeg 进度实时写库；输出保留 24 小时。
  */
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -17,6 +17,8 @@ const MAX_SEGMENTS = 20;
 const MAX_SEGMENT_BYTES = 300 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 800 * 1024 * 1024;
 const MAX_ACTIVE = 2;
+const MAX_RETRY = 2;
+const MIN_FREE_BYTES = 2 * 1024 * 1024 * 1024;
 const EXPORT_ROOT = path.join(os.tmpdir(), 'kbitai-exports');
 // 与无水印下载权限保持一致：pro / plus / admin / dev
 const NO_WATERMARK_TIERS = ['pro', 'plus', 'admin', 'dev'];
@@ -53,6 +55,9 @@ try {
 }
 
 const queue = [];
+const runningChildren = new Map();
+const runningRequests = new Map();
+const cancelledJobs = new Set();
 let activeCount = 0;
 
 /** 全局 validateRequest 会对字符串做 HTML 转义，URL 里的 / 和 & 会变成实体，这里还原 */
@@ -145,24 +150,49 @@ const normalizeUrls = (input) => {
   return urls;
 };
 
-/** 下载远程文件，跟随最多 5 次重定向，边下边统计大小 */
-const download = (url, dest, limit, redirects = 0) => new Promise((resolve, reject) => {
+/** 导出盘剩余空间，读不到时返回 null 不阻塞 */
+const getFreeBytes = () => {
+  try {
+    const stat = fs.statfsSync(EXPORT_ROOT);
+    return stat.bavail * stat.bsize;
+  } catch {
+    return null;
+  }
+};
+
+const ensureDisk = () => {
+  const free = getFreeBytes();
+  if (free !== null && free < MIN_FREE_BYTES) {
+    const err = new Error('服务器存储空间不足，请稍后重试 / Insufficient storage');
+    err.status = 503;
+    throw err;
+  }
+};
+
+/** 下载远程文件，跟随最多 5 次重定向，onRatio 反馈字节进度；取消时可中断连接 */
+const download = (url, dest, limit, onRatio, jobId, redirects = 0) => new Promise((resolve, reject) => {
   if (redirects > 5) return reject(new Error('重定向过多 / Too many redirects'));
   const client = url.startsWith('https:') ? https : http;
   const req = client.get(url, { timeout: 30000 }, (res) => {
+    const release = () => {
+      if (runningRequests.get(jobId) === req) runningRequests.delete(jobId);
+    };
     const status = res.statusCode || 0;
     if (status >= 300 && status < 400 && res.headers.location) {
+      release();
       res.resume();
       const next = new URL(res.headers.location, url).toString();
       if (!isPublicHttps(next)) return reject(new Error('重定向地址不合法 / Invalid redirect'));
-      return resolve(download(next, dest, limit, redirects + 1));
+      return resolve(download(next, dest, limit, onRatio, jobId, redirects + 1));
     }
     if (status < 200 || status >= 300) {
+      release();
       res.resume();
       return reject(new Error(`下载失败 HTTP ${status} / Download failed`));
     }
     const declared = Number(res.headers['content-length'] || 0);
     if (declared > limit) {
+      release();
       res.resume();
       return reject(new Error('单段视频超过大小限制 / Clip too large'));
     }
@@ -170,6 +200,7 @@ const download = (url, dest, limit, redirects = 0) => new Promise((resolve, reje
     let size = 0;
     res.on('data', (chunk) => {
       size += chunk.length;
+      if (declared > 0) onRatio?.(Math.min(1, size / declared));
       if (size > limit) {
         req.destroy();
         file.destroy();
@@ -178,16 +209,57 @@ const download = (url, dest, limit, redirects = 0) => new Promise((resolve, reje
       }
     });
     res.pipe(file);
-    file.on('finish', () => { file.close(); resolve(size); });
+    file.on('finish', () => { file.close(); release(); resolve(size); });
   });
-  req.on('timeout', () => { req.destroy(); reject(new Error('下载超时 / Download timeout')); });
-  req.on('error', (err) => { fs.unlink(dest, () => {}); reject(err); });
+  runningRequests.set(jobId, req);
+  req.on('timeout', () => {
+    runningRequests.delete(jobId);
+    req.destroy();
+    reject(new Error('下载超时 / Download timeout'));
+  });
+  req.on('error', (err) => {
+    if (runningRequests.get(jobId) === req) runningRequests.delete(jobId);
+    fs.unlink(dest, () => {});
+    reject(err);
+  });
 });
 
 const run = (args, timeout = 300000) => new Promise((resolve, reject) => {
   execFile(FFMPEG, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (error) => {
     if (error) return reject(new Error(`FFmpeg 处理失败 / FFmpeg failed: ${error.message.split('\n')[0]}`));
     resolve();
+  });
+});
+
+/** 带进度的 FFmpeg 执行：解析 -progress 的 out_time_ms，用于真实百分比 */
+const runWithProgress = (args, { jobId, totalMs, onRatio }) => new Promise((resolve, reject) => {
+  const child = spawn(FFMPEG, [...args.slice(0, -1), '-progress', 'pipe:1', '-nostats', args[args.length - 1]]);
+  runningChildren.set(jobId, child);
+  let settled = false;
+  const finish = (err) => {
+    if (settled) return;
+    settled = true;
+    runningChildren.delete(jobId);
+    if (err) reject(err);
+    else resolve();
+  };
+  child.stdout.on('data', (buf) => {
+    if (!totalMs) return;
+    const matches = String(buf).match(/out_time_ms=(\d+)/g);
+    if (!matches) return;
+    const micros = Number(matches[matches.length - 1].split('=')[1]);
+    onRatio?.(Math.min(1, micros / 1000 / totalMs));
+  });
+  child.stderr.on('data', () => {});
+  child.on('error', (err) => finish(err));
+  child.on('close', (code, signal) => {
+    if (cancelledJobs.has(jobId) || signal === 'SIGKILL') {
+      const err = new Error('任务已取消 / Cancelled');
+      err.cancelled = true;
+      return finish(err);
+    }
+    if (code === 0) return finish();
+    finish(new Error(`FFmpeg 处理失败 / FFmpeg failed (code ${code})`));
   });
 });
 
@@ -200,12 +272,22 @@ const hasAudio = (file) => new Promise((resolve) => {
   });
 });
 
+const probeDurationMs = (file) => new Promise((resolve) => {
+  execFile(FFPROBE, [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file
+  ], { timeout: 20000 }, (error, stdout) => {
+    const seconds = Number(String(stdout || '').trim());
+    resolve(!error && seconds > 0 ? Math.round(seconds * 1000) : 0);
+  });
+});
+
 const VIDEO_FILTER = 'scale=1280:720:force_original_aspect_ratio=decrease,'
   + 'pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=30';
 
 /** 统一分辨率/帧率/音频，保证 concat 可以直接拷贝封装 */
-const normalize = async (input, output) => {
+const normalize = async (input, output, onRatio, jobId) => {
   const withAudio = await hasAudio(input);
+  const totalMs = await probeDurationMs(input);
   const args = withAudio
     ? ['-y', '-i', input]
     : ['-y', '-i', input, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
@@ -216,7 +298,7 @@ const normalize = async (input, output) => {
     '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
     '-movflags', '+faststart', output
   );
-  await run(args);
+  await runWithProgress(args, { jobId, totalMs, onRatio });
 };
 
 const updateJob = (jobId, fields) => {
@@ -228,6 +310,7 @@ const updateJob = (jobId, fields) => {
 const jobPayload = (row) => ({
   jobId: row.job_id,
   status: row.status,
+  stage: row.stage || 'queued',
   progress: Number(row.progress) || 0,
   total: Number(row.total_segments) || 0,
   done: Number(row.done_segments) || 0,
@@ -237,43 +320,105 @@ const jobPayload = (row) => ({
     : null
 });
 
-/** 执行单个任务：按段推进进度 5% -> 90%，合并 91%，水印 95%，完成 100% */
+const removeWorkDir = (jobId) => {
+  fs.rm(path.join(EXPORT_ROOT, jobId), { recursive: true, force: true }, () => {});
+};
+
+/** 执行单个任务：下载 20 / 转码 65 / 合并 10 / 水印 5，按权重折算总进度 */
 const runJob = async ({ jobId, urls, watermark }) => {
   const workDir = path.join(EXPORT_ROOT, jobId);
   try {
+    ensureDisk();
     fs.mkdirSync(workDir, { recursive: true });
-    await updateJob(jobId, { status: 'processing', progress: 3, error: null });
-
-    const listLines = [];
+    // 清理上次中断留下的半成品，避免把不完整文件当成已完成分段
+    for (const name of fs.readdirSync(workDir)) {
+      if (/^src_\d+\.mp4$/.test(name) || /^seg_\d+\.tmp\.mp4$/.test(name)) {
+        fs.rmSync(path.join(workDir, name), { force: true });
+      }
+    }
     const total = urls.length;
+    const totalWeight = total * 85 + 10 + (watermark ? 5 : 0);
+    let doneWeight = 0;
+    let stage = 'queued';
+    let lastWrite = 0;
+
+    const flush = (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastWrite < 1200) return;
+      lastWrite = now;
+      const progress = Math.max(3, Math.min(96, 4 + Math.round((doneWeight / totalWeight) * 92)));
+      return updateJob(jobId, { status: 'processing', stage, progress });
+    };
+    const setStage = (next) => {
+      if (stage === next) return undefined;
+      stage = next;
+      return flush(true);
+    };
+
+    await setStage('downloading');
+    const listLines = [];
     let totalBytes = 0;
 
     for (let i = 0; i < total; i += 1) {
+      if (cancelledJobs.has(jobId)) {
+        const err = new Error('任务已取消 / Cancelled');
+        err.cancelled = true;
+        throw err;
+      }
+      const base = i * 85;
       const input = path.join(workDir, `src_${i}.mp4`);
       const normalized = path.join(workDir, `seg_${i}.mp4`);
-      const size = await download(urls[i], input, MAX_SEGMENT_BYTES);
+      const normalizedTmp = path.join(workDir, `seg_${i}.tmp.mp4`);
+      listLines.push(`file '${normalized.replace(/'/g, "'\\''")}'`);
+
+      // 断点续传：只有完整成型的段才跳过
+      if (fs.existsSync(normalized) && fs.statSync(normalized).size > 0) {
+        doneWeight = base + 85;
+        await updateJob(jobId, { done_segments: i + 1 });
+        await flush(true);
+        continue;
+      }
+
+      await setStage('downloading');
+      const size = await download(urls[i], input, MAX_SEGMENT_BYTES, (ratio) => {
+        doneWeight = base + ratio * 20;
+        flush();
+      }, jobId);
       totalBytes += size;
       if (totalBytes > MAX_TOTAL_BYTES) throw new Error('视频总大小超过限制 / Total size too large');
-      await normalize(input, normalized);
+      if (cancelledJobs.has(jobId)) {
+        const err = new Error('任务已取消 / Cancelled');
+        err.cancelled = true;
+        throw err;
+      }
+
+      await setStage('transcoding');
+      await normalize(input, normalizedTmp, (ratio) => {
+        doneWeight = base + 20 + ratio * 65;
+        flush();
+      }, jobId);
+      fs.renameSync(normalizedTmp, normalized);
       fs.unlink(input, () => {});
-      listLines.push(`file '${normalized.replace(/'/g, "'\\''")}'`);
-      await updateJob(jobId, {
-        done_segments: i + 1,
-        progress: 5 + Math.round(((i + 1) / total) * 85)
-      });
+      doneWeight = base + 85;
+      await updateJob(jobId, { done_segments: i + 1 });
+      await flush(true);
     }
 
     const listPath = path.join(workDir, 'list.txt');
     fs.writeFileSync(listPath, listLines.join('\n'), 'utf8');
-    await updateJob(jobId, { progress: 91 });
+    await setStage('merging');
+    doneWeight = total * 85 + 2;
+    await flush(true);
 
     const merged = path.join(workDir, 'merged.mp4');
     await run(['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', '-movflags', '+faststart', merged]);
+    doneWeight = total * 85 + 10;
 
     let output = merged;
     const logo = LOGO_CANDIDATES.find((p) => fs.existsSync(p));
     if (watermark && logo) {
-      await updateJob(jobId, { progress: 95 });
+      await setStage('watermarking');
+      await flush(true);
       output = path.join(workDir, 'output.mp4');
       await run([
         '-y', '-i', merged, '-i', logo,
@@ -288,17 +433,24 @@ const runJob = async ({ jobId, urls, watermark }) => {
     const stat = fs.statSync(output);
     await updateJob(jobId, {
       status: 'done',
+      stage: 'done',
       progress: 100,
       file_path: output,
-      file_size: stat.size
+      file_size: stat.size,
+      error: null
     });
   } catch (err) {
     console.error('[videoExportJob]', jobId, err.message);
-    fs.rm(workDir, { recursive: true, force: true }, () => {});
-    await updateJob(jobId, {
-      status: 'failed',
-      error: String(err.message || err).slice(0, 500)
-    });
+    if (err.cancelled) {
+      await updateJob(jobId, { status: 'cancelled', stage: 'cancelled', error: null });
+    } else {
+      removeWorkDir(jobId);
+      await updateJob(jobId, {
+        status: 'failed',
+        stage: 'failed',
+        error: String(err.message || err).slice(0, 500)
+      });
+    }
   }
 };
 
@@ -307,21 +459,27 @@ const pump = () => {
     const job = queue.shift();
     activeCount += 1;
     runJob(job)
-      .catch((err) => updateJob(job.jobId, { status: 'failed', error: String(err.message || err).slice(0, 500) }))
+      .catch((err) => updateJob(job.jobId, { status: 'failed', stage: 'failed', error: String(err.message || err).slice(0, 500) }))
       .finally(() => {
         activeCount = Math.max(0, activeCount - 1);
+        cancelledJobs.delete(job.jobId);
         pump();
       });
   }
 };
 
-/** 创建任务：同一归属同时只允许 1 个进行中，其余排队 */
-const createJob = async ({ urls, watermark, ownerKey }) => {
-  const [running] = await db.query(
+const findActiveByOwner = async (ownerKey) => {
+  const [rows] = await db.query(
     "SELECT job_id FROM `kbit_video_export_jobs` WHERE owner_key = ? AND status IN ('queued','processing') LIMIT 1",
     [ownerKey]
   );
-  if (running.length > 0) {
+  return rows.length > 0;
+};
+
+/** 创建任务：同一归属同时只允许 1 个进行中，其余排队 */
+const createJob = async ({ urls, watermark, ownerKey }) => {
+  ensureDisk();
+  if (await findActiveByOwner(ownerKey)) {
     const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
     err.status = 429;
     throw err;
@@ -329,12 +487,12 @@ const createJob = async ({ urls, watermark, ownerKey }) => {
 
   const jobId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   await db.query(
-    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`progress`,`total_segments`,`watermark`) VALUES (?,?,?,?,?,?)',
-    [jobId, ownerKey, 'queued', 0, urls.length, watermark ? 1 : 0]
+    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`) VALUES (?,?,?,?,?,?,?,?)',
+    [jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0, JSON.stringify(urls)]
   );
   queue.push({ jobId, urls, watermark });
   pump();
-  return { jobId, status: 'queued', progress: 0, total: urls.length, done: 0 };
+  return { jobId, status: 'queued', stage: 'queued', progress: 0, total: urls.length, done: 0 };
 };
 
 /** 查询任务（必须与创建者同归属） */
@@ -355,13 +513,101 @@ const getJobRow = async (jobId, ownerKey) => {
   return rows?.[0] || null;
 };
 
-/** 服务重启后，遗留的排队/进行中任务无法继续，统一标记失败 */
-const resetStaleJobs = () => {
-  db.query(
-    "UPDATE `kbit_video_export_jobs` SET status = 'failed', error = '服务重启，任务已取消 / Cancelled by restart' WHERE status IN ('queued','processing')"
-  ).catch((err) => console.warn('[videoExportJob] 重置遗留任务失败:', err.message));
+/** 取消任务：排队中直接移除，处理中杀掉 FFmpeg 子进程 */
+const cancelJob = async (jobId, ownerKey) => {
+  const row = await getJobRow(jobId, ownerKey);
+  if (!row) return null;
+  if (['done', 'failed', 'cancelled'].includes(row.status)) return jobPayload(row);
+
+  cancelledJobs.add(jobId);
+  const index = queue.findIndex((item) => item.jobId === jobId);
+  if (index >= 0) queue.splice(index, 1);
+  const child = runningChildren.get(jobId);
+  if (child) {
+    try { child.kill('SIGKILL'); } catch { /* ignore */ }
+  }
+  const request = runningRequests.get(jobId);
+  if (request) {
+    try { request.destroy(); } catch { /* ignore */ }
+    runningRequests.delete(jobId);
+  }
+  removeWorkDir(jobId);
+  await updateJob(jobId, { status: 'cancelled', stage: 'cancelled', error: null });
+  setTimeout(() => cancelledJobs.delete(jobId), 30000);
+  return { ...jobPayload(row), status: 'cancelled', stage: 'cancelled' };
 };
-resetStaleJobs();
+
+/** 失败/取消任务重新入队，复用原地址 */
+const retryJob = async (jobId, ownerKey) => {
+  const row = await getJobRow(jobId, ownerKey);
+  if (!row) return null;
+  if (!['failed', 'cancelled'].includes(row.status)) {
+    const err = new Error('只有失败或已取消的任务可以重试 / Job cannot be retried');
+    err.status = 409;
+    throw err;
+  }
+  if (await findActiveByOwner(ownerKey)) {
+    const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
+    err.status = 429;
+    throw err;
+  }
+  let urls = [];
+  try { urls = JSON.parse(row.urls_json || '[]'); } catch { urls = []; }
+  if (!Array.isArray(urls) || urls.length < MIN_SEGMENTS) {
+    const err = new Error('任务缺少源地址，无法重试 / Missing source URLs');
+    err.status = 409;
+    throw err;
+  }
+  ensureDisk();
+  cancelledJobs.delete(jobId);
+  await updateJob(jobId, {
+    status: 'queued',
+    stage: 'queued',
+    progress: 0,
+    done_segments: 0,
+    file_path: null,
+    file_size: 0,
+    error: null
+  });
+  queue.push({ jobId, urls, watermark: Boolean(row.watermark) });
+  pump();
+  return { jobId, status: 'queued', stage: 'queued', progress: 0, total: urls.length, done: 0 };
+};
+
+/** 服务重启：恢复排队/进行中的任务，超过重试上限则标记失败 */
+const recoverJobs = async () => {
+  try {
+    const [rows] = await db.query(
+      "SELECT * FROM `kbit_video_export_jobs` WHERE status IN ('queued','processing')"
+    );
+    for (const row of rows) {
+      let urls = [];
+      try { urls = JSON.parse(row.urls_json || '[]'); } catch { urls = []; }
+      if (!Array.isArray(urls) || urls.length < MIN_SEGMENTS || Number(row.retry_count) >= MAX_RETRY) {
+        await updateJob(row.job_id, {
+          status: 'failed',
+          stage: 'failed',
+          error: '服务重启且无法继续恢复，请重新导出 / Cannot resume after restart'
+        });
+        continue;
+      }
+      await updateJob(row.job_id, {
+        status: 'queued',
+        stage: 'queued',
+        progress: Math.max(3, Number(row.progress) || 0),
+        retry_count: Number(row.retry_count) + 1
+      });
+      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark) });
+    }
+    if (rows.length > 0) {
+      console.log(`[videoExportJob] 已恢复 ${rows.length} 个未完成任务`);
+      pump();
+    }
+  } catch (err) {
+    console.warn('[videoExportJob] 恢复任务失败:', err.message);
+  }
+};
+recoverJobs();
 
 /** 每小时清理 24 小时前的导出文件，48 小时后删除记录 */
 const cleanup = async () => {
@@ -369,9 +615,7 @@ const cleanup = async () => {
     const [rows] = await db.query(
       "SELECT job_id FROM `kbit_video_export_jobs` WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)"
     );
-    rows.forEach((row) => {
-      fs.rm(path.join(EXPORT_ROOT, row.job_id), { recursive: true, force: true }, () => {});
-    });
+    rows.forEach((row) => removeWorkDir(row.job_id));
     await db.query("DELETE FROM `kbit_video_export_jobs` WHERE created_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)");
   } catch (err) {
     console.warn('[videoExportJob] 清理过期任务失败:', err.message);
@@ -388,5 +632,7 @@ module.exports = {
   createJob,
   getJob,
   getJobRow,
+  cancelJob,
+  retryJob,
   EXPORT_ROOT
 };

@@ -4,11 +4,22 @@
  */
 import { getApiBase, getSessionToken } from './videoTaskApi.ts';
 
-export type MergeJobStatus = 'queued' | 'processing' | 'done' | 'failed';
+export type MergeJobStatus = 'queued' | 'processing' | 'done' | 'failed' | 'cancelled';
+export type MergeJobStage =
+  | 'queued'
+  | 'downloading'
+  | 'transcoding'
+  | 'merging'
+  | 'watermarking'
+  | 'done'
+  | 'failed'
+  | 'cancelled';
 
 export interface MergeJob {
   jobId: string;
   status: MergeJobStatus;
+  /** 当前阶段，用于进度条文案 */
+  stage?: MergeJobStage;
   progress: number;
   /** 总段数 */
   total: number;
@@ -51,6 +62,26 @@ export const createMergeJob = async ({ urls, watermark }: { urls: string[]; wate
 /** 查询任务进度 */
 export const getMergeJob = async (jobId: string): Promise<MergeJob> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/jobs/${encodeURIComponent(jobId)}`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<MergeJob>;
+};
+
+/** 取消任务（排队中直接移除，处理中终止转码） */
+export const cancelMergeJob = async (jobId: string): Promise<MergeJob> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs/${encodeURIComponent(jobId)}`, {
+    method: 'DELETE',
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<MergeJob>;
+};
+
+/** 失败/取消后重试 */
+export const retryMergeJob = async (jobId: string): Promise<MergeJob> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: 'POST',
     headers: authHeaders()
   });
   if (!res.ok) throw new Error(await readError(res));

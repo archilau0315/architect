@@ -7,11 +7,14 @@
 CREATE TABLE IF NOT EXISTS `kbit_video_export_jobs` (
   `job_id` VARCHAR(40) NOT NULL COMMENT '任务ID',
   `owner_key` VARCHAR(64) NOT NULL COMMENT '任务归属（账号或IP+UA摘要）',
-  `status` VARCHAR(16) NOT NULL DEFAULT 'queued' COMMENT 'queued/processing/done/failed',
+  `status` VARCHAR(16) NOT NULL DEFAULT 'queued' COMMENT 'queued/processing/done/failed/cancelled',
+  `stage` VARCHAR(24) NOT NULL DEFAULT 'queued' COMMENT 'queued/downloading/transcoding/merging/watermarking/done/failed/cancelled',
   `progress` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '进度百分比 0-100',
   `total_segments` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '总段数',
   `done_segments` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '已完成段数',
   `watermark` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否加水印',
+  `urls_json` MEDIUMTEXT DEFAULT NULL COMMENT '源地址JSON，用于重启恢复与重试',
+  `retry_count` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '重启自动重试次数',
   `file_path` VARCHAR(512) DEFAULT NULL COMMENT '成片临时文件路径',
   `file_size` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '成片大小（字节）',
   `error` VARCHAR(512) DEFAULT NULL COMMENT '失败原因',
@@ -21,3 +24,25 @@ CREATE TABLE IF NOT EXISTS `kbit_video_export_jobs` (
   KEY `idx_owner_created` (`owner_key`, `created_at`),
   KEY `idx_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='异步视频导出任务';
+
+-- 已有表增量升级（可重复执行）
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `stage` VARCHAR(24) NOT NULL DEFAULT ''queued'' COMMENT ''当前阶段'' AFTER `status`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'stage');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `urls_json` MEDIUMTEXT DEFAULT NULL COMMENT ''源地址JSON'' AFTER `watermark`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'urls_json');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `retry_count` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT ''重启自动重试次数'' AFTER `urls_json`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'retry_count');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

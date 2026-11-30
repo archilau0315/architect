@@ -713,3 +713,15 @@
 - 模块：`DOCS/optimization-plan-2026-11-30.md`（新增）
 - 变更：以剪映/CapCut、即梦、可灵、腾讯智影、Runway/Pika 为参照，输出能力矩阵、P0–P2 差距清单、三期实施计划、优先级矩阵、技术落点与验收指标；与既有《视频功能升级改造计划》《视频工作台 UI 重构计划》互相引用，不另起体系。
 - 验证：仅文档，不改代码；未触发构建与部署。
+
+## 2026-11-30｜导出 P0 优化：持久化恢复、真实进度、取消/重试
+
+- 模块：`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/VideoWorkbench.tsx`、`DOCS/optimization-plan-2026-11-30.md`
+- 变更：
+  - 任务持久化：源地址写入 `urls_json`，服务重启自动恢复未完成任务，最多自动重试 2 次；已完成的段原子落盘（临时文件改名）并跳过，避免把半成品当完成段。
+  - 真实进度：解析 FFmpeg `-progress` 的 `out_time_ms`，按“下载 20 / 转码 65 / 合并 10 / 水印 5”加权写库；前端显示阶段文案与预计剩余时间。
+  - 任务控制：新增 `DELETE /jobs/:id` 取消（终止 FFmpeg 与下载连接）、`POST /jobs/:id/retry` 重试；进度条增加取消/重试/关闭。
+  - 磁盘保护：导出盘可用空间低于 2GB 拒绝新任务并返回 503。
+  - 任务表新增 `stage / urls_json / retry_count`，SQL 支持重复执行。
+- 验证：正常导出阶段 14%→56%→94%→100%，成片 16.05s/1280x720；取消后状态 cancelled 且资源释放；重试可完成；重启恢复 retry_count=1 且输出完整 16.05s（修复前半成品导致 13.05s 的问题）；空参数 400。
+- 备注：线上入口 `assets/index-CpxhW_tq.js`；P0 剩余「登录令牌签名」「独立数据盘+告警」未做，已在计划文档标注。
