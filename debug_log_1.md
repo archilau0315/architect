@@ -877,3 +877,13 @@
   - 底部进度卡新增一行「另有 N 个任务进行中 · 查看记录」，点击打开现有导出记录弹窗；未改动其他布局。
 - 验证：`npm run lint` 仅剩既有 `architect/backend/debug_ph8_server.js` 等脚本报错（与本次无关）；清空 dist 后构建成功；已上传前端（不含 `.map`），线上 `index-BDJHV2dr.js` 含 `video-export-jobs-v2` 与「另有 / 查看记录」文案，资源 200，`.map` 请求回落首页（无源码泄露），API health 200。
 - 备注：真实多任务端到端仍受线上项目成片数量限制；刷新恢复、后台下载与失败移出逻辑已按代码路径覆盖。
+
+## 2026-11-30 21:50｜P2 合规模块：成片隐式 AI 标识（元数据）
+
+- 模块：`backend/services/videoExportJobService.js`、`DOCS/optimization-plan-2026-11-30.md`
+- 变更：
+  - 导出收尾新增元数据步骤：所有成片（含会员无水印）统一由 FFmpeg 无损重封装，写入 `title=AI Generated Content`、`software`、`comment`（AIGC + 生成服务 + 内容编号 jobId + 生成时间）、`description`，并使用 `-movflags +faststart+use_metadata_tags` 保证自定义字段落盘。
+  - 元数据写入失败仅告警，不阻断导出；成功后删除中间文件，数据库 `file_path` 指向最终文件。
+  - 按用户决定暂不做画面「AI生成」显式文字标识与隐形溯源水印。
+- 验证：`node --check` 通过；服务器用同一 FFmpeg 6.1 命令实测，ffprobe 可读取 title/software/comment/description；已上传后端并 `pm2 restart kbitai-api`，服务 online、API health 200，线上文件含新增步骤。
+- 备注：显式标识属于监管要求的一部分，后续如需补齐只需在现有 libass 链路加角标，不影响本次元数据方案。

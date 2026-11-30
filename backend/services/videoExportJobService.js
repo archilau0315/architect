@@ -608,6 +608,29 @@ const runJob = async ({ jobId, urls, watermark, spec, bgm, subtitle, cover, intr
       doneWeight = segTotal * 80 + 10 + extraWeight;
     }
 
+    // 合规隐式标识：AI 生成信息写入 MP4 元数据；无水印/带水印都执行，失败不影响成片
+    try {
+      const tagged = path.join(workDir, 'final_tagged.mp4');
+      const generatedAt = new Date(startedAt).toISOString();
+      await run([
+        '-y', '-i', output,
+        '-map', '0', '-c', 'copy',
+        '-metadata', 'title=AI Generated Content',
+        '-metadata', 'software=KBITAI AI Image Architect',
+        '-metadata', `comment=AIGC; generator=KBITAI AI Image Architect; content_id=${jobId}; created=${generatedAt}`,
+        '-metadata', `description=AI-generated content; content_id=${jobId}`,
+        '-movflags', '+faststart+use_metadata_tags',
+        tagged
+      ]);
+      if (fs.existsSync(tagged) && fs.statSync(tagged).size > 0) {
+        const previous = output;
+        output = tagged;
+        if (previous !== tagged && fs.existsSync(previous)) fs.unlinkSync(previous);
+      }
+    } catch (tagErr) {
+      console.warn('[videoExportJob] 写入 AI 元数据失败（不影响成片）:', jobId, tagErr.message);
+    }
+
     // 封面：用户上传图等比缩放，否则截取成片首帧；失败不影响成片
     let coverPath = null;
     try {
