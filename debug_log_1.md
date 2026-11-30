@@ -855,3 +855,14 @@
   - 提交完成后提示「已提交 N 个导出任务」并打开现有导出记录（新增 `historyOnly` 只读模式），可查看进度并下载；不新建任务中心。
 - 验证：`npm run lint` 仅剩既有 `architect/backend/debug_ph8_server.js` 等脚本报错（与本次无关）；清空 dist 后 `npm run build` 成功；已上传前端，线上 `index-BZx0ah9M.js` 含批量导出文案，首页与资源 200。
 - 备注：线上数据库目前仅 1 个项目且 0 个分镜关联成片，无法执行真实批量导出（需先生成成片），端到端导出待有可播放分镜后复测；本次未写入任何测试数据。
+
+## 2026-11-30 21:15｜P1-2 遗留：片头片尾模板化生成上线
+
+- 模块：`backend/services/videoExportEdgeTemplate.js`（新增）、`backend/routes/videoMerge.js`、`services/videoExportService.ts`、`components/video/EdgeTemplatePanel.tsx`（新增）、`components/video/ExportOptionsModal.tsx`
+- 变更：
+  - 新增 `POST /api/video-merge/edge-template`：内置黑金/商务蓝/米白三款标题卡，填写主标题（≤20 字）与副标题（≤30 字），服务端生成 3 秒 1280×720、30fps、含静音音轨的视频，带 0.4 秒淡入淡出。
+  - 生成文件写入 `_edges` 目录，元数据结构与上传一致，直接复用片头/片尾引用、15 秒校验与 24 小时清理；按用户哈希隔离，文本只写入 ASS 文件，不经过 shell。
+  - 服务器 FFmpeg 6.1 静态版不含 drawtext，改用现有 libass 字幕链路渲染文字，字体复用 `assets/fonts/NotoSansSC-Regular.otf`。
+  - 导出弹窗片头片尾区块下新增「用模板生成」折叠入口，生成成功后自动填入片头或片尾；未改动弹窗其他布局。
+- 验证：`npm run lint` 无新增错误，清空 dist 后构建成功；线上实测生成「黑金片头 · 测试标题」，ffprobe 显示 1280×720、30fps、3.000s、视频+音频、24KB；重启后接口空参数返回 400「未知模板」（路由生效）；前端上传 14 个文件，线上 `index-BO_HFIJd.js` 含模板文案，无 `.map`，API health 200。
+- 备注：测试生成的 ass/mp4/json 已删除，`_edges` 目录为空；部署脚本曾在 ffprobe 采集阶段卡住，已终止并分步重跑，后续部署脚本分步执行更稳。
