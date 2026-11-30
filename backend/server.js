@@ -136,6 +136,12 @@ app.use('/api/ph8/video-projects', videoProjectRoutes);
 app.use('/api/ph8-openai/video-projects', videoProjectRoutes);
 app.use('/api/ph8/video-assets', videoAssetRoutes);
 app.use('/api/ph8-openai/video-assets', videoAssetRoutes);
+// 收费视频模型付费门槛：非充值用户一律拒绝（魔法学校试用视频不受影响）
+const videoPaidOnly = require('./middleware/videoPaidOnly');
+app.use('/api/ph8/openai/v1', videoPaidOnly);
+app.use('/api/ph8', videoPaidOnly);
+app.use('/api/ph8-openai', videoPaidOnly);
+
 // [修复] /api/ph8/openai/v1 专用挂载必须在通用 /api/ph8 之前，
 // 确保 images/generations 等专用路由优先命中，而不是被通配符 /* 拦截
 app.use('/api/ph8/openai/v1', ph8Routes);

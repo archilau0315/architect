@@ -378,6 +378,16 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
   }, [restoreRequest?.nonce]);
 
   const handleGenerate = async () => {
+    // 非付费用户不得使用收费视频模型；魔法学校试用视频不受此限
+    const paidTiers = ['basic', 'pro', 'plus', 'beta', 'dev'];
+    const paidUser = paidTiers.includes(String(userTier).toLowerCase()) || isDeveloperMode;
+    if (!magicSchoolEnabled && !paidUser) {
+      alert(language.startsWith('en')
+        ? 'Video models are available to paying users only. Turn on Magic School for a free trial.'
+        : '视频模型仅对已充值用户开放。可先开启左侧「魔法学校」，免费试用视频。');
+      return;
+    }
+
     const finalPrompt = (effectiveAssets.length >= 2
       ? `[SHOT-BY-SHOT EVOLUTION]: Evolve the scene through the ${effectiveAssets.length} provided reference assets. `
       : `[MOTION GENERATION]: Generate motion from single reference. `) + (prompt || "Architectural cinematic flythrough, hyper-realistic.");

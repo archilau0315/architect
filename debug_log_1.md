@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-11-30｜收费视频模型仅限已充值用户
+
+- 模块：新增 `backend/middleware/videoPaidOnly.js`；`backend/server.js` 挂载；`components/VideoGenerator.tsx`
+- 变更：
+  1. 后端中间件在 `/api/ph8`、`/api/ph8/openai/v1`、`/api/ph8-openai` 三处前置拦截 `POST /videos`：未登录、free、付费等级已过期一律 403 `VIDEO_PAID_ONLY`。
+  2. 付费等级白名单：basic / pro / plus / beta / dev；过期后自动按 free 处理。
+  3. 前端视频页对免费用户直接提示“仅对已充值用户开放，可开启魔法学校试用”，不发起请求。
+  4. 魔法学校试用视频走 `/api/agnes/videos`，不受影响。
+- 验证：`node --check` 通过；线上匿名 POST `/api/ph8/videos` 返回 403 JSON；`/api/agnes/status` 401 正常；前端 `index-IDCuqo51.js` 已含提示文案。
+- 备注：部署时曾误传本地新版 ph8.js（服务器缺 `ph8BillingService` 导致起不来），已从 `/root/kb_backup_videogate/ph8.js` 还原，改用独立中间件方案。
+
 ## 2026-11-30｜魔法学校图片/视频强制水印
 
 - 模块：`backend/services/agnesService.js`、`backend/routes/agnes.js`、`services/geminiVideoService.ts`、`services/agnesProvider.ts`、`components/ConversationView.tsx`
