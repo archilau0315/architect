@@ -79,7 +79,17 @@ function normalizeRefImages(value) {
     throw createError(400, 'TOO_MANY_IMAGES', `参考图最多 ${MAX_REF_IMAGES} 张`);
   }
   let total = 0;
-  for (const item of value) {
+  const normalized = [];
+  for (const raw of value) {
+    // 部分旧入口会把图片地址 HTML 转义（斜杠变成 &#x2F;），这里还原
+    const item = typeof raw === 'string'
+      ? raw
+          .replace(/&#x2F;/gi, '/')
+          .replace(/&#47;/g, '/')
+          .replace(/&quot;/g, '"')
+          .replace(/&#x3D;/g, '=')
+          .replace(/&amp;/g, '&')
+      : raw;
     if (typeof item !== 'string' || !(item.startsWith('data:image/') || /^https?:\/\//i.test(item))) {
       logger.warn('[Agnes] 参考图格式无效', {
         type: typeof item,
@@ -88,11 +98,12 @@ function normalizeRefImages(value) {
       throw createError(400, 'INVALID_IMAGE_INPUT', '参考图必须是图片地址或 Base64');
     }
     total += item.length;
+    if (total > MAX_REF_TOTAL_CHARS) {
+      throw createError(413, 'IMAGE_INPUT_TOO_LARGE', '参考图体积过大');
+    }
+    normalized.push(item);
   }
-  if (total > MAX_REF_TOTAL_CHARS) {
-    throw createError(413, 'IMAGE_INPUT_TOO_LARGE', '参考图体积过大');
-  }
-  return value;
+  return normalized;
 }
 
 

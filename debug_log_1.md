@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜修复生图 400：参考图被 HTML 转义
+
+- 模块：`services/geminiImageService.ts`、`backend/services/agnesService.js`
+- 变更：日志显示参考图实际值为 `data:image&#x2F;jpeg;base64,...`（斜杠被转义成 `&#x2F;`），后端校验不通过直接 400。前后端均增加实体还原（`&#x2F;`/`&#47;`/`&quot;`/`&#x3D;`/`&amp;`），后端先还原再校验并返回还原后的数组；前端对本地图统一压成 data URL，转换失败的图跳过。
+- 验证：`node --check`、`npm run build` 通过；后端与 dist 已部署，`kbitai-api` 在线，首页 200。
+- 备注：纯本地图（data/blob/相对路径）不再直接上送，避免再次出现 400。
+
 ## 2026-11-30｜修复魔法学校生图不解析草图（图生图打通）
 
 - 模块：`services/geminiImageService.ts`、`services/agnesProvider.ts`、`backend/routes/agnes.js`、`backend/services/agnesService.js`

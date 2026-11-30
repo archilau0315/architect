@@ -63,13 +63,20 @@ export async function generateImage(
     const uniqueRefs = Array.from(new Set(rawRefs)).slice(0, 4);
     const refImages: string[] = [];
     for (const ref of uniqueRefs) {
-      if (/^https?:\/\//i.test(ref)) {
-        refImages.push(ref);
+      // 部分入口的图片地址被 HTML 转义过（如 data:image&#x2F;jpeg），先还原再处理
+      const decoded = ref
+        .replace(/&#x2F;/gi, '/')
+        .replace(/&#47;/g, '/')
+        .replace(/&quot;/g, '"')
+        .replace(/&#x3D;/g, '=')
+        .replace(/&amp;/g, '&');
+      if (/^https?:\/\//i.test(decoded)) {
+        refImages.push(decoded);
         continue;
       }
       // 本地图（data / blob / 相对路径）统一压成 data:image，Agnes 只认 Data URI 或公网地址
       try {
-        const converted = await compressImage(ref, 1024, 0.9);
+        const converted = await compressImage(decoded, 1024, 0.9);
         if (/^data:image\//i.test(converted)) refImages.push(converted);
       } catch {
         // 单张转换失败不影响其余参考图
