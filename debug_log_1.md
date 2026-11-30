@@ -1,5 +1,15 @@
 # 调试日志
 
+## 2026-11-30｜清理未挂载的魔法学校弹窗与极简工作室
+
+- 模块：`components/MagicSchool.tsx`、`components/video-studio/*`、`services/magicCanvasService.ts`、`components/VideoWorkbench.tsx`
+- 变更：
+  - 删除已不再挂载的魔法学校弹窗（11 个文件中的 1 个）与极简工作室整套组件、画布沉淀服务。
+  - 移除 `VideoWorkbench` 为工作室跳转新增的 `initialView` 属性与副作用，恢复原组件接口。
+  - 保留 `services/magicSchoolChannel.ts`、`agnesProvider.ts` 与注册表，开关与三链路切换不受影响。
+- 验证：`npm run build` 通过（1827 模块，7.07s）。
+- 备注：删除内容仍可从提交 `822ec9e` 回溯；后端上线（P4）尚未执行。
+
 ## 2026-11-30｜魔法学校改为全局开关，三链路静默切 Agnes
 
 - 模块：`services/magicSchoolChannel.ts`（新增）、`components/Layout.tsx`、`App.tsx`、`services/chatService.ts`、`services/geminiImageService.ts`、`services/geminiVideoService.ts`
