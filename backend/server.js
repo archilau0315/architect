@@ -125,6 +125,10 @@ app.use('/api/beta', betaRoutes);
 app.use('/api/plan', planRoutes);
 // PH8 余额路由必须在 ph8Routes 之前加载，避免被通配符路由捕获
 app.use('/api/ph8', ph8BalanceRoutes);
+// P1-A 视频任务查询路由必须先于通用 /api/ph8 路由，避免 /videos/:id 抢占路径
+const videoTaskRoutes = require('./routes/videoTasks');
+app.use('/api/ph8/video-tasks', videoTaskRoutes);
+app.use('/api/ph8-openai/video-tasks', videoTaskRoutes);
 // [修复] /api/ph8/openai/v1 专用挂载必须在通用 /api/ph8 之前，
 // 确保 images/generations 等专用路由优先命中，而不是被通配符 /* 拦截
 app.use('/api/ph8/openai/v1', ph8Routes);

@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const imageWatermarkService = require('../services/imageWatermarkService');
 const { isVideoCreateRequest, validateVideoCreateRequest } = require('../services/videoCapabilities');
+const videoTaskService = require('../services/videoTaskService');
 
 // 引入结构化日志服务
 const { logger, LogLevel } = require('../services/loggerService');
@@ -1357,6 +1358,37 @@ router.all('/*', requireAuth, async (req, res) => {
                 }
               }
 
+              // P1-A：写入服务端任务台账（同一用户 + client_request_id 幂等）
+              try {
+                const ledgerBody = JSON.parse(bodyData || '{}');
+                const clientRequestId = ledgerBody.client_request_id || ledgerBody.clientRequestId
+                  || req.headers['x-client-request-id'] || null;
+                const ledger = await videoTaskService.createTask({
+                  userId: vUserId,
+                  clientRequestId,
+                  model: videoModel,
+                  prompt: typeof ledgerBody.prompt === 'string' ? ledgerBody.prompt.slice(0, 4000) : null,
+                  params: {
+                    duration: ledgerBody.duration,
+                    resolution: ledgerBody.resolution,
+                    ratio: ledgerBody.ratio,
+                    watermark: ledgerBody.watermark,
+                    camerafixed: ledgerBody.camerafixed,
+                    seed: ledgerBody.seed
+                  },
+                  assets: { imageCount: Array.isArray(ledgerBody.image) ? ledgerBody.image.length : (ledgerBody.image ? 1 : 0) }
+                });
+                if (ledger.task && !ledger.reused) {
+                  await videoTaskService.setUpstreamTask(ledger.task.taskId, videoResp.id, 'queued');
+                  await videoTaskService.attachUsageLog(ledger.task.taskId, requestId);
+                  ph8Log.info('视频任务台账已记录', { requestId, taskId: ledger.task.taskId });
+                } else if (ledger.reused) {
+                  ph8Log.warn('重复提交命中已有任务台账，未覆盖上游任务', { requestId, taskId: ledger.task?.taskId });
+                }
+              } catch (ledgerErr) {
+                ph8Log.warn('视频任务台账写入失败(不影响生成)', { requestId, error: ledgerErr.message });
+              }
+
               // 不再走下面的通用JSON处理，避免重复记账
               ph8Log.info('视频POST计费完成', { requestId, cost: videoCost });
             }
@@ -1375,6 +1407,22 @@ router.all('/*', requireAuth, async (req, res) => {
             const ph8TaskId = pathParts.length > 1 ? pathParts[1].split('/')[0].split('?')[0] : null;
             
             ph8Log.info('视频GET响应详情', { requestId, ph8TaskId, status: videoStatusResp?.status, hasUsage: !!videoStatusResp?.usage, keys: Object.keys(videoStatusResp).join(',') });
+
+            // P1-A：同步任务台账状态（失败不影响原有计费与响应）
+            try {
+              if (ph8TaskId && videoTaskService.mapUpstreamStatus(videoStatusResp?.status)) {
+                await videoTaskService.updateByUpstream(ph8TaskId, {
+                  status: videoStatusResp.status,
+                  progress: typeof videoStatusResp.progress === 'number' ? videoStatusResp.progress : undefined,
+                  errorCode: videoStatusResp.error?.code || videoStatusResp.error_code || undefined,
+                  errorMessage: videoStatusResp.error?.message || videoStatusResp.error_message || undefined,
+                  resultUrl: videoStatusResp.status === 'completed' ? videoTaskService.extractResultUrl(videoStatusResp) : undefined,
+                  durationSeconds: videoStatusResp.duration || videoStatusResp.duration_seconds || undefined
+                });
+              }
+            } catch (ledgerErr) {
+              ph8Log.warn('视频任务台账状态更新失败(不影响生成)', { requestId, error: ledgerErr.message });
+            }
             
             // 【诊断】打印 completed 响应的关键字段，用于确认 PH8 返回的实际数据结构
             if (videoStatusResp.status === 'completed') {
@@ -1502,6 +1550,17 @@ router.all('/*', requireAuth, async (req, res) => {
                       actualCost: actualCost || 0
                     });
                     ph8Log.info('视频结算结果', { requestId, matchTaskId, logId: targetLog.id, ...settleResult });
+
+                    // P1-A：结算结果回写任务台账，便于逐任务对账
+                    try {
+                      await videoTaskService.markSettledByUpstream(matchTaskId, {
+                        actualCost,
+                        chargedCost: actualCost,
+                        settlementStatus: settleResult.settlementStatus || settleResult.status
+                      });
+                    } catch (ledgerErr) {
+                      ph8Log.warn('视频任务台账结算回写失败', { requestId, error: ledgerErr.message });
+                    }
                   }
                 } catch(updateErr) {
                   ph8Log.error('视频日志更新失败', { error: updateErr.message, requestId });

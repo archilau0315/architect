@@ -107,3 +107,14 @@
   - FFmpeg/Logo 延时预加载抽到 `videoPreloadService`，仍保持动态 import，避免 WASM 加载失败拖垮组件。
 - 验证：`npm run build` 通过（1797 modules，水印服务仍为独立 chunk）；`VideoGenerator.tsx` 840 行降到 791 行，低于 800 行阈值，JSX、样式、文案与状态名均未改动。
 - 备注：视图子组件拆分仍未执行（按已确认方案留待单独评审）；P0 4.2 多图/参考视频仍等待上游协议确认。
+
+## 2026-11-30｜P1-A 服务端视频任务台账
+
+- 模块：`database/video_tasks_p1a.sql`（新增）、`database/schema.sql`、`backend/services/videoTaskService.js`（新增）、`backend/routes/videoTasks.js`（新增）、`backend/server.js`、`backend/routes/ph8.js`
+- 变更：
+  - 新增 `kbit_video_tasks` 台账表：内部任务 ID、用户、客户端请求 ID、上游任务 ID、模型、参数摘要、素材数量、状态、进度、错误码、结果地址、费用与结算状态、时间与版本号；上游任务 ID 唯一，`(user_id, client_request_id)` 唯一防重复提交。
+  - 新增任务服务：创建（幂等）、回写上游 ID、挂接使用日志、按上游 ID 更新状态/结果、结算回写、按用户查询列表与详情。
+  - 新增只读接口 `GET /api/ph8/video-tasks`、`GET /api/ph8/video-tasks/:taskId`，身份只从 `x-session-token` 解析，无身份 401，跨用户查不到数据；路由挂载在通用 `/api/ph8` 之前，避免被 `/videos/:id` 抢占。
+  - 现有视频链路接入台账：POST 创建成功后写入任务并记录上游 ID；GET 轮询同步排队/进行中/成功/失败状态与结果地址；结算完成后回写实际费用与结算状态。台账写入失败只告警，不影响原有生成与计费。
+- 验证：本地 MySQL 建表成功；服务层测试通过（创建、同客户端请求 ID 复用同一任务、状态 42%→成功、结果地址与费用回写、跨用户查询为空、列表正常）；接口烟测通过（无 Session 401、有效 Session 200、不存在任务 404）。
+- 备注：前端尚未接入新接口（按“先做纯后端”执行），刷新恢复仍走原 localStorage 方案；P1-A 前端任务列表与恢复需单独做 UI 评审。Session 仍为前端 base64 结构，本次只保证“只信服务端解析结果”，签名校验留待登录链路专项。
