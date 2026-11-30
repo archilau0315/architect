@@ -106,6 +106,9 @@ router.get('/status', requireTrialUser, async (req, res) => {
         defaultVideoModel: agnesService.DEFAULT_VIDEO_MODEL,
         videoSeconds: Array.from(agnesService.ALLOWED_VIDEO_SECONDS),
         aspectRatios: Array.from(agnesService.ALLOWED_ASPECT_RATIOS),
+        videoModes: Array.from(agnesService.ALLOWED_VIDEO_MODES),
+        chatModels: Array.from(agnesService.ALLOWED_CHAT_MODELS),
+        defaultChatModel: agnesService.DEFAULT_CHAT_MODEL,
         quota,
         queue: agnesImageQueue.stats,
         videoQueue: agnesVideoQueue.stats,
@@ -201,7 +204,7 @@ router.post('/images/generations', requireTrialUser, async (req, res) => {
   }
 });
 
-// 创建视频试用任务（text 模式，720P，4–5 秒）
+// 创建视频试用任务（text / keyframe 模式，720P，4–5 秒）
 router.post('/videos', requireTrialUser, async (req, res) => {
   if (!TRIAL_ENABLED) {
     return res.status(503).json({
@@ -229,7 +232,10 @@ router.post('/videos', requireTrialUser, async (req, res) => {
       const video = await agnesService.createVideo({
         prompt,
         seconds,
+        mode: req.body?.mode,
         aspectRatio: req.body?.aspectRatio,
+        firstFrame: req.body?.firstFrame,
+        lastFrame: req.body?.lastFrame,
         model: req.body?.model
       });
       return { created: video, quotaBefore: currentQuota };
@@ -258,6 +264,7 @@ router.post('/videos', requireTrialUser, async (req, res) => {
         model: created.model,
         seconds: created.seconds,
         size: created.size,
+        mode: created.mode,
         aspectRatio: created.aspectRatio,
         elapsedMs: created.elapsedMs,
         quota: quotaBefore
@@ -302,6 +309,82 @@ router.get('/videos/:videoId', requireTrialUser, async (req, res) => {
       message: error.message
     });
     fail(res, error);
+  }
+});
+
+// 对话试用（SSE；上游不支持流式时由服务层自动降级为非流式）
+router.post('/chat/completions', requireTrialUser, async (req, res) => {
+  if (!TRIAL_ENABLED) {
+    return res.status(503).json({
+      success: false,
+      error: 'TRIAL_DISABLED',
+      message: '学习试用通道暂未开放'
+    });
+  }
+
+  let started = false;
+  const startSse = () => {
+    if (started) return;
+    started = true;
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+  };
+
+  const writeChunk = (payload) => {
+    if (res.writableEnded || res.destroyed) return;
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+  const writeDone = () => {
+    if (res.writableEnded || res.destroyed) return;
+    res.write('data: [DONE]\n\n');
+  };
+
+  // 浏览器断开时停止上游请求，避免继续消耗额度
+  const controller = new AbortController();
+  const onClientClose = () => {
+    if (!res.writableEnded) controller.abort();
+  };
+  res.on('close', onClientClose);
+
+  try {
+    const result = await agnesService.streamChat({
+      model: req.body?.model,
+      messages: req.body?.messages,
+      signal: controller.signal,
+      onDelta: (delta) => {
+        startSse();
+        writeChunk({ delta });
+      }
+    });
+
+    // 兜底：上游一次性返回（未走 onDelta）时补发整段
+    if (!started) {
+      startSse();
+      writeChunk({ delta: result.text });
+    }
+    writeDone();
+    if (!res.writableEnded) res.end();
+  } catch (error) {
+    logger.warn('[Agnes] 试用对话失败', {
+      userId: req.trialUser.id,
+      code: error.code,
+      status: error.status,
+      message: error.message
+    });
+
+    if (!started && !res.headersSent) {
+      return fail(res, error);
+    }
+
+    writeChunk({ error: error.code || 'AGNES_ERROR', message: error.message || '对话失败' });
+    writeDone();
+    if (!res.writableEnded) res.end();
+  } finally {
+    res.off('close', onClientClose);
   }
 });
 

@@ -1,5 +1,20 @@
 # 调试日志
 
+## 2026-11-30｜P1-1～P1-3：模型注册表、Provider 适配层、对话流式与首尾帧
+
+- 模块：`config/models.registry.ts`（新增）、`services/agnesProvider.ts`（新增）、`services/apiService.ts`、`services/chatService.ts`、`services/geminiCore.ts`、`backend/services/agnesService.js`、`backend/routes/agnes.js`
+- 变更：
+  - P1-1 新增统一模型注册表，集中 `KBIT_MODEL_MAPPING` 与魔法学校模型能力；三个服务删除本地重复映射，改为引用注册表。
+  - P1-2 新增前端 Provider 适配层：状态、文生图、视频创建/轮询、流式对话统一入口；统一 `AgnesError` 错误码解析，Key 不在前端出现。
+  - P1-3 后端新增 `POST /api/agnes/chat/completions`（SSE，`data: {delta}` + `[DONE]`）；上游不支持流式时自动降级非流式；客户端断开即中止上游请求。
+  - P1-3 视频创建支持 `mode=text|keyframe`；keyframe 传 `first_frame` / `last_frame`（至少一张），不传 `aspect_ratio`；`/status` 补充 `chatModels`、`defaultChatModel`、`videoModes`。
+  - 修复：`mapUpstreamError` 原以 `status && code` 判断业务错误，axios 1.x 自带这两个字段导致错误未映射（队列满显示 ERR_BAD_RESPONSE）；改为 `isAgnesError` 标记判断。
+- 验证：
+  - 对话流式实测通过：`agnes-3.0-flash` 返回 18 段增量、3.25s，内容正常。
+  - keyframe 实测通过参数校验（进入上游队列，返回 `video_queue_full`，已正确映射为 `AGNES_VIDEO_QUEUE_FULL`）。
+  - `node --check` 三个后端文件通过；`npm run build` 通过（1827 模块，6.59s）。
+- 备注：Provider 尚未接入魔法学校 UI（P2 视频重构时接入）；后端未部署，服务器 `.env` 需 `AGNES_ENABLED=true`。
+
 ## 2026-11-30｜魔法学校方案 V1.2 审批通过，确认 D1–D4 决策
 
 - 模块：`DOCS/魔法学校功能优化方案.md`

@@ -1,4 +1,5 @@
 import gatewayConfig from "../config/gateway_config.json";
+import { KBIT_MODEL_MAPPING } from "../config/models.registry.ts";
 import { getNextApiKey } from "./geminiService";
 
 /**
@@ -111,13 +112,7 @@ export const fetchWithRetry = async (
   throw lastError || new Error('请求失败，已达到最大重试次数');
 };
 
-// 模型映射
-const MODEL_MAPPING: Record<string, string> = {
-  'KbitAi-Pro': 'gemini-3-pro-preview',
-  'KbitAi-Flash': 'gemini-3-flash-preview',
-  'KbitAi-Image': 'gemini-3.1-flash-image-preview',
-  'KbitAi-Lite': 'gemini-1.5-flash'
-};
+// 模型映射统一维护在 config/models.registry.ts
 
 let useThirdPartyGateway = false;
 
@@ -220,7 +215,7 @@ export const getModelName = (modelConfig: any, defaultModel: string) => {
   }
   if (!modelConfig) return defaultModel;
   if (modelConfig.isOfficial) {
-    return MODEL_MAPPING[modelConfig.modelId] || defaultModel;
+    return KBIT_MODEL_MAPPING[modelConfig.modelId] || defaultModel;
   }
   return modelConfig.modelId || defaultModel;
 };

@@ -21,11 +21,25 @@ const ALLOWED_VIDEO_MODELS = new Set([
 ]);
 const ALLOWED_VIDEO_SECONDS = new Set([4, 5]);
 const ALLOWED_ASPECT_RATIOS = new Set(['16:9', '9:16', '1:1', '4:3', '3:4']);
+const ALLOWED_VIDEO_MODES = new Set(['text', 'keyframe']);
+
+// 试用通道对话模型（免费额度，不扣积分）
+const DEFAULT_CHAT_MODEL = process.env.AGNES_CHAT_MODEL || 'agnes-3.0-flash';
+const ALLOWED_CHAT_MODELS = new Set(
+  String(process.env.AGNES_CHAT_MODELS || 'agnes-3.0-flash,agnes-3.0-pro,agnes-2.5-flash')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+const CHAT_TIMEOUT_MS = Number(process.env.AGNES_CHAT_TIMEOUT_MS || 90000);
+const MAX_CHAT_MESSAGES = 40;
+const MAX_CHAT_CHARS = 8000;
 
 function createError(status, code, message) {
   const err = new Error(message);
   err.status = status;
   err.code = code;
+  err.isAgnesError = true;
   return err;
 }
 
@@ -56,7 +70,8 @@ function normalizePrompt(value) {
  * 把上游异常映射为带 status/code 的业务错误。
  */
 function mapUpstreamError(error) {
-  if (error.status && error.code) return error;
+  // 只透传本服务构造的业务错误；axios 1.x 自带 status/code，必须二次映射
+  if (error.isAgnesError) return error;
 
   const upstreamStatus = error.response?.status || null;
   const upstreamData = error.response?.data || {};
@@ -194,8 +209,31 @@ function normalizeAspectRatio(value) {
   return ratio;
 }
 
+function normalizeVideoMode(value) {
+  const mode = value || 'text';
+  if (!ALLOWED_VIDEO_MODES.has(mode)) {
+    throw createError(400, 'INVALID_VIDEO_MODE', '视频模式仅支持 text 或 keyframe');
+  }
+  return mode;
+}
+
+/** 首尾帧只接受可访问的图片地址或 data:image */
+function normalizeFrameUrl(value, label) {
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (!url) return '';
+  if (!/^(https?:\/\/|data:image\/)/i.test(url)) {
+    throw createError(400, 'INVALID_VIDEO_FRAME', `${label}必须是图片地址`);
+  }
+  if (url.length > 8 * 1024 * 1024) {
+    throw createError(400, 'INVALID_VIDEO_FRAME', `${label}图片过大`);
+  }
+  return url;
+}
+
 /**
- * 调用 Agnes 创建视频任务（text 模式，固定 720P）。
+ * 调用 Agnes 创建视频任务（固定 720P）。
+ * - text 模式：按 aspect_ratio 出画；
+ * - keyframe 模式：传 first_frame / last_frame（至少一个），上游不允许 aspect_ratio。
  * 上游队列满时返回 AGNES_VIDEO_QUEUE_FULL，不扣额度。
  */
 async function createVideo(options = {}) {
@@ -206,15 +244,28 @@ async function createVideo(options = {}) {
 
   const prompt = normalizePrompt(options.prompt);
   const seconds = normalizeVideoSeconds(options.seconds);
-  const aspectRatio = normalizeAspectRatio(options.aspectRatio);
+  const mode = normalizeVideoMode(options.mode);
+  const aspectRatio = mode === 'text' ? normalizeAspectRatio(options.aspectRatio) : null;
+
   const payload = {
     model,
     prompt,
     seconds: String(seconds),
-    mode: 'text',
-    size: '720P',
-    aspect_ratio: aspectRatio
+    mode,
+    size: '720P'
   };
+
+  if (mode === 'text') {
+    payload.aspect_ratio = aspectRatio;
+  } else {
+    const firstFrame = normalizeFrameUrl(options.firstFrame, '首帧');
+    const lastFrame = normalizeFrameUrl(options.lastFrame, '尾帧');
+    if (!firstFrame && !lastFrame) {
+      throw createError(400, 'VIDEO_FRAME_REQUIRED', '首尾帧模式至少需要一张首帧或尾帧图片');
+    }
+    if (firstFrame) payload.first_frame = firstFrame;
+    if (lastFrame) payload.last_frame = lastFrame;
+  }
 
   const startedAt = Date.now();
   const maxAttempts = Math.max(1, keyPool.size());
@@ -247,7 +298,8 @@ async function createVideo(options = {}) {
         progress: Number(data.progress || 0),
         seconds,
         size: '720P',
-        aspectRatio,
+        mode,
+        aspectRatio: aspectRatio || null,
         elapsedMs: Date.now() - startedAt,
         keyId: key.id
       };
@@ -309,16 +361,223 @@ async function getVideoStatus(videoId, model = DEFAULT_VIDEO_MODEL) {
   }
 }
 
+function normalizeChatModel(value) {
+  const model = value || DEFAULT_CHAT_MODEL;
+  if (!ALLOWED_CHAT_MODELS.has(model)) {
+    throw createError(400, 'MODEL_NOT_ALLOWED', '该模型不允许在试用通道使用');
+  }
+  return model;
+}
+
+function normalizeChatMessages(value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw createError(400, 'MESSAGES_REQUIRED', '消息不能为空');
+  }
+  if (value.length > MAX_CHAT_MESSAGES) {
+    throw createError(400, 'TOO_MANY_MESSAGES', `消息最多 ${MAX_CHAT_MESSAGES} 条`);
+  }
+  return value.map((item) => {
+    const role = item && item.role;
+    const content = typeof item?.content === 'string' ? item.content : '';
+    if (!['system', 'user', 'assistant'].includes(role)) {
+      throw createError(400, 'INVALID_MESSAGE_ROLE', '消息角色不支持');
+    }
+    if (!content.trim()) {
+      throw createError(400, 'MESSAGE_CONTENT_REQUIRED', '消息内容不能为空');
+    }
+    if (content.length > MAX_CHAT_CHARS) {
+      throw createError(400, 'MESSAGE_TOO_LONG', `单条消息不能超过 ${MAX_CHAT_CHARS} 字`);
+    }
+    return { role, content };
+  });
+}
+
+function buildUpstreamError(status, bodyText) {
+  const error = new Error(`Agnes 上游返回 ${status}`);
+  let data = {};
+  try {
+    data = JSON.parse(bodyText);
+  } catch (_) {
+    /* 上游可能返回纯文本 */
+  }
+  error.response = { status, data };
+  return error;
+}
+
+/** 非流式对话：流式不可用时的兜底 */
+async function chatCompletionOnce(key, model, messages, signal) {
+  const response = await fetch(`${BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key.value}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ model, messages, stream: false }),
+    signal
+  });
+
+  if (!response.ok) {
+    const bodyText = await response.text().catch(() => '');
+    throw buildUpstreamError(response.status, bodyText);
+  }
+
+  const json = await response.json();
+  const content = json?.choices?.[0]?.message?.content;
+  if (!content) throw createError(502, 'AGNES_EMPTY_RESULT', 'Agnes 未返回内容');
+  return String(content);
+}
+
+/** 单 Key 流式对话；上游不支持流式时自动降级为非流式 */
+async function chatStreamOnce(key, model, messages, onDelta, signal) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  const abort = () => controller.abort();
+
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', abort, { once: true });
+  }
+
+  try {
+    const response = await fetch(`${BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key.value}`,
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream'
+      },
+      body: JSON.stringify({ model, messages, stream: true }),
+      signal: controller.signal
+    });
+
+    if (!response.ok) {
+      const bodyText = await response.text().catch(() => '');
+      // 400/404/405/415/422/501 视为「不支持流式」，换非流式再试一次
+      if ([400, 404, 405, 415, 422, 501].includes(response.status)) {
+        const content = await chatCompletionOnce(key, model, messages, controller.signal);
+        onDelta(content);
+        return { text: content, streamed: false };
+      }
+      throw buildUpstreamError(response.status, bodyText);
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/event-stream') || !response.body) {
+      const json = await response.json();
+      const content = json?.choices?.[0]?.message?.content;
+      if (!content) throw createError(502, 'AGNES_EMPTY_RESULT', 'Agnes 未返回内容');
+      onDelta(String(content));
+      return { text: String(content), streamed: false };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let text = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() || '';
+
+      for (const block of blocks) {
+        const line = block.split('\n').find((item) => item.startsWith('data:'));
+        if (!line) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+
+        let chunk = null;
+        try {
+          chunk = JSON.parse(payload);
+        } catch (_) {
+          continue;
+        }
+
+        const delta =
+          chunk?.choices?.[0]?.delta?.content ||
+          chunk?.choices?.[0]?.message?.content ||
+          chunk?.delta ||
+          '';
+        if (delta) {
+          text += delta;
+          onDelta(delta);
+        }
+      }
+    }
+
+    if (!text) throw createError(502, 'AGNES_EMPTY_RESULT', 'Agnes 未返回内容');
+    return { text, streamed: true };
+  } catch (error) {
+    if (error.name === 'AbortError' || error.code === 'ABORT_ERR') {
+      throw createError(504, 'AGNES_TIMEOUT', '对话超时，请稍后重试');
+    }
+    throw mapUpstreamError(error);
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', abort);
+  }
+}
+
+/**
+ * 流式对话（Key 池轮询）。
+ * 429 冷却当前 Key、401/403 摘除，其余错误直接抛出由路由层输出。
+ */
+async function streamChat(options = {}) {
+  const model = normalizeChatModel(options.model);
+  const messages = normalizeChatMessages(options.messages);
+  const onDelta = typeof options.onDelta === 'function' ? options.onDelta : () => {};
+  const signal = options.signal;
+
+  const maxAttempts = Math.max(1, keyPool.size());
+  let lastError = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const key = await keyPool.acquireKey();
+    try {
+      const result = await chatStreamOnce(key, model, messages, onDelta, signal);
+      keyPool.reportSuccess(key);
+      return { model, text: result.text, streamed: result.streamed };
+    } catch (error) {
+      const mapped = mapUpstreamError(error);
+
+      if (mapped.code === 'AGNES_RATE_LIMITED') {
+        keyPool.reportRateLimit(key);
+        lastError = mapped;
+        continue;
+      }
+
+      if (mapped.code === 'AGNES_AUTH_FAILED') {
+        keyPool.reportAuthFailure(key);
+        lastError = mapped;
+        continue;
+      }
+
+      throw mapped;
+    } finally {
+      keyPool.releaseKey(key);
+    }
+  }
+
+  throw lastError || createError(503, 'AGNES_BUSY', 'Agnes 服务繁忙，请稍后重试');
+}
+
 module.exports = {
   generateImage,
   createVideo,
   getVideoStatus,
+  streamChat,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
+  DEFAULT_CHAT_MODEL,
   ALLOWED_IMAGE_MODELS,
   ALLOWED_VIDEO_MODELS,
   ALLOWED_VIDEO_SECONDS,
   ALLOWED_ASPECT_RATIOS,
+  ALLOWED_VIDEO_MODES,
+  ALLOWED_CHAT_MODELS,
   BASE_URL,
   getKeyStatus: keyPool.getStatus
 };

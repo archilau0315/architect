@@ -3,6 +3,7 @@ import { CustomModel } from "../types.ts";
 import { getProxiedUrl } from "./geminiService"; // [优化修复] 统一使用 geminiService 导出
 import { fetchWithRetry } from "./apiService.ts"; // fetchWithRetry 保留在 apiService
 import { GeminiService } from "./geminiService.ts";
+import { KBIT_MODEL_MAPPING } from "../config/models.registry.ts";
 
 // 聊天服务 - 处理所有与AI对话相关的功能
 
@@ -48,13 +49,7 @@ export const DEFAULT_SYSTEM_PRESETS = {
 要求：使用 Markdown 格式，语言精炼且富有洞察力。`,
 };
 
-// 模型映射
-const MODEL_MAPPING: Record<string, string> = {
-  'KbitAi-Pro': 'gemini-3-pro-preview',
-  'KbitAi-Flash': 'gemini-3-flash-preview',
-  'KbitAi-Image': 'gemini-3.1-flash-image-preview',
-  'KbitAi-Lite': 'gemini-1.5-flash'
-};
+// 模型映射统一维护在 config/models.registry.ts
 
 // Token 报告处理器
 let tokenReportHandler: ((usage: { promptTokens: number; completionTokens: number; totalTokens: number }) => void) | null = null;
@@ -76,7 +71,7 @@ export const sendChatMessage = async (
   } = {}
 ): Promise<{ text: string; usage?: { promptTokens: number; completionTokens: number; totalTokens: number } }> => {
   try {
-    const modelId = MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
+    const modelId = KBIT_MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
     
     // 构建消息历史
     const contents = [
@@ -199,7 +194,7 @@ export const sendChatMessageStream = async (
   } = {}
 ): Promise<{ usage?: { promptTokens: number; completionTokens: number; totalTokens: number } }> => {
   try {
-    const modelId = MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
+    const modelId = KBIT_MODEL_MAPPING[modelConfig.modelId] || modelConfig.modelId;
     
     // 构建消息历史
     const messages = [
