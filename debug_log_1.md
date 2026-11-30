@@ -216,3 +216,14 @@
 - 顺带修复：`useVideoGenerationTask` 返回的 `setIsGenerating/setProgress/setStatusText` 原先未解构却被使用（运行时会 ReferenceError），已补入解构；`onBusyStateChange` 副作用移到 Hook 之后，避免提前引用 `isGenerating`。移除未使用的 `Ph8UsageService` 导入。
 - 验证：`npm run build` 通过（1808 模块，仅原有大 chunk 提示）；`npx tsc --noEmit` 本次改动文件无新增类型错误（其余报错为 backend 的 debug_*.js，属既有）。
 - 备注：4.4 幂等计费、4.5 下载身份/水印经审计已实现，本轮未改动；geminiService（2782 行）与 ph8.js（1746 行）的拆分留待下一批次。本轮未部署。
+
+## 2026-11-30｜P0 4.6 拆分：geminiService 门面化
+
+- 模块：`services/geminiService.ts`、`services/geminiCore.ts`（新增）、`services/geminiImageUtils.ts`（新增）、`services/geminiImagePrompt.ts`（新增）、`services/geminiImageService.ts`（新增）、`services/geminiVideoService.ts`（新增）、`services/geminiChatService.ts`（新增）
+- 变更：
+  - 把 2782 行的 `geminiService.ts` 按职责拆为：核心工具（用户/代理/重试/网关模式/模型映射/Token 回调/错误格式化）、图像工具（压缩/裁剪/水印）、图像提示词构建（放大/语义遮盖/供体受体/基因重组/常规/建筑渲染）、图像生成、视频生成、文本与结构化输出。
+  - `geminiService.ts` 改为薄门面，仅聚合导出；`GeminiService` 方法名、参数、返回值以及 `DEFAULT_SYSTEM_PRESETS`、`MASTER_STYLES`、`getCurrentUserId`、`getProxiedUrl`、`getNextApiKey`、`ImageGenerationConfig`、`EnhancedPrompt`、`TokenUsage` 均保持原样，调用方无需改动。
+  - 逻辑等价迁移：提示词、默认值、模型分流、重试与降级分支、日志文案均未改动；网关状态 `useThirdPartyGateway` 改为单一来源，供各子模块共享。
+- 验证：`npm run build` 通过（1815 模块，仅原有大 chunk 提示）；`npx tsc --noEmit` 与 gemini 相关文件无任何报错（剩余 11 条均在 `architect/backend/debug_ph8_server.js`、`monitor_ph8.js`，属既有）。
+- 行数：core 503、imageUtils 155、imagePrompt 522、imageService 605、videoService 600、chatService 516、门面 84，均 ≤800。
+- 备注：本轮未部署；`backend/routes/ph8.js`（1746 行）的计费拆分留待后续单独批次。
