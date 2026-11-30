@@ -2291,6 +2291,14 @@ ${colorMappingDescription}
   async generateVideo(prompt: string, assets: string[], aspectRatio: string, instructions: any, signal?: AbortSignal, lastVideo?: any, engineId?: string, onProgress?: (progress: number) => void, videoOptions?: { resolution: string; duration: number; camerafixed: boolean; seed: number | null }) {
     // 确定要使用的模型 ID（实际发送给 API 的模型标识）
     const remoteModelId = engineId || 'doubao-seedance-1-0-pro-fast-251015';
+
+    // P1-A：客户端请求 ID，后端按「用户 + ID」幂等，避免网络重试产生重复任务
+    const clientRequestId = (() => {
+      try {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      } catch { /* 忽略 */ }
+      return `cr_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    })();
     
     // 如果 useThirdPartyGateway 为 true，强制使用 PH8 网关
     // 这确保视频生成不依赖前端 API Key，直接通过后端代理转发
@@ -2332,6 +2340,7 @@ ${colorMappingDescription}
         
         // 构建请求体（比例/时长/分辨率以能力配置为准，不支持时明确报错）
         const requestBody = buildVideoRequestPayload(remoteModelId, prompt, assets, aspectRatio, videoOptions);
+        requestBody.client_request_id = clientRequestId;
         
         console.log(`[Video Gateway] Request body:`, JSON.stringify({
           model: requestBody.model,
@@ -2587,6 +2596,7 @@ ${colorMappingDescription}
         
         // 构建请求体（比例/时长/分辨率以能力配置为准，不支持时明确报错）
         const requestBody = buildVideoRequestPayload(nodeModelId, prompt, assets, aspectRatio, videoOptions);
+        requestBody.client_request_id = clientRequestId;
         
         // 创建视频任务
         const createResponse = await fetchWithRetry(`${proxiedUrl}/videos`, {

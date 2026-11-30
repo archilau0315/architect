@@ -118,3 +118,16 @@
   - 现有视频链路接入台账：POST 创建成功后写入任务并记录上游 ID；GET 轮询同步排队/进行中/成功/失败状态与结果地址；结算完成后回写实际费用与结算状态。台账写入失败只告警，不影响原有生成与计费。
 - 验证：本地 MySQL 建表成功；服务层测试通过（创建、同客户端请求 ID 复用同一任务、状态 42%→成功、结果地址与费用回写、跨用户查询为空、列表正常）；接口烟测通过（无 Session 401、有效 Session 200、不存在任务 404）。
 - 备注：前端尚未接入新接口（按“先做纯后端”执行），刷新恢复仍走原 localStorage 方案；P1-A 前端任务列表与恢复需单独做 UI 评审。Session 仍为前端 base64 结构，本次只保证“只信服务端解析结果”，签名校验留待登录链路专项。
+
+## 2026-11-30｜P1-A 前端视频任务列表与断页恢复
+
+- 模块：`services/videoTaskApi.ts`（新增）、`hooks/useVideoTaskList.ts`（新增）、`components/VideoTaskList.tsx`（新增）、`components/VideoGenerator.tsx`、`services/geminiService.ts`、`vite.config.ts`
+- 变更：
+  - 新增任务 API：列表 `/api/ph8/video-tasks`、详情 `/{taskId}`、上游探活 `/api/ph8/openai/v1/videos/{id}`；身份用 `x-session-token`，地址与 `videoRestoreService` 一致（dev 走 `/aitools/architect`，生产走同域）。
+  - 新增 `useVideoTaskList`：首次加载任务列表；对未结束任务每 8 秒“先探活上游→再读台账”，断网静默重试；任务成功回调一次用于恢复；首次加载若当前无视频且近 30 分钟有已完成任务则自动恢复。
+  - 新增 `VideoTaskList` 折叠区块，放在 Review 确认的“生成面板底部”，默认收起，不改变现有按钮/参数布局；含状态徽标、进度条、失败原因、手动刷新与恢复按钮，中英双语。
+  - 生成请求补 `client_request_id`（`generateVideo` 每次调用生成一次，覆盖内部重试），后端按「用户 + ID」幂等，避免网络重试重复建任务。
+  - `VideoGenerator` 接入恢复回调：优先用 `videoRef`/`upstreamTaskId` 重新取流，失败回退 `resultUrl`；正在生成时不打断当前任务。
+  - `vite.config.ts` 增加 `/aitools/architect/api/ph8/video-tasks` 专用代理指向 `api.kbitai.com.cn`，排在通用 `/api/ph8` 之前，避免被 wellai 通配捕获。
+- 验证：`npm run build` 通过（1800 模块，仅原有大 chunk 提示）；未部署。
+- 备注：后端路由与建表脚本尚未上线，生产环境需先部署后端并执行 `database/video_tasks_p1a.sql`，前端任务列表才会返回数据；未部署时列表自动降级为空并提示“暂不可用”，不影响生成主流程。

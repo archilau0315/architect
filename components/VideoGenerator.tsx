@@ -10,6 +10,8 @@ import { STORAGE_KEY, loadWorkbenchState, clearPendingReloadRef, saveWorkbenchSt
 import { parseSupportedDurations, calculateAutoDuration } from '../services/videoDurationUtils.ts';
 import { scheduleWatermarkPreload } from '../services/videoPreloadService.ts';
 import { useVideoGenerationTask } from '../hooks/useVideoGenerationTask.ts';
+import VideoTaskList from './VideoTaskList.tsx';
+import type { VideoTask } from '../services/videoTaskApi.ts';
 import { UserTier, Language } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
 
@@ -289,6 +291,25 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     },
     onWatermarked: (url) => setWatermarkedVideoUrl(url)
   });
+
+  // P1-A：断页恢复——把任务成果放回播放器（不覆盖正在生成的新任务）
+  const handleRestoreTask = async (task: VideoTask) => {
+    if (isGenerating) return;
+    const ref = task.videoRef || task.upstreamTaskId || '';
+    if (ref && lastVideoRef && ref === lastVideoRef && videoUrl) return;
+    try {
+      const url = ref
+        ? await fetchRestoredVideoUrl(String(ref))
+        : (task.resultUrl || null);
+      if (!url) return;
+      if (videoUrl) setPreviousVideoUrl(videoUrl);
+      setVideoUrl(url);
+      setLastVideoRef(ref || null);
+      setWatermarkedVideoUrl(null);
+    } catch (error) {
+      console.warn('[VideoGenerator] 恢复任务视频失败:', error);
+    }
+  };
 
   const handleGenerate = async () => {
     const finalPrompt = (assets.length >= 2
@@ -784,6 +805,12 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
            )}
         </div>
       </div>
+
+      <VideoTaskList
+        onRestore={handleRestoreTask}
+        getHasVideo={() => Boolean(videoUrl)}
+        isBusy={() => isGenerating}
+      />
     </div>
   );
 };
