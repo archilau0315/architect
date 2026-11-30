@@ -289,6 +289,6 @@ PID 文件过期（主进程被其他方式重启过）。改用：
 - [x] `nginx -t` 通过，旧外链 301 正常 —— 已验证
 - [x] PM2 已配置开机自启 —— `pm2-root.service` 已 enabled
 - [x] 数据库定期备份已配置 —— 每日 03:30 执行 `/www/server/backup/kbitai_db_backup.sh`，gzip 压缩保留 7 天
-- [ ] 静态资源缓存与版本哈希生效，更新后用户无旧缓存问题 —— **部分通过**：文件名带哈希；Nginx 未配置长期缓存头
+- [x] 静态资源缓存与版本哈希生效，更新后用户无旧缓存问题 —— 2026-12-01 已配置：`assets/` 一年 immutable 缓存，`index.html` no-cache，深链验证 200
 
 > 2026-11-30 修复：API 站点的隐藏文件拦截导致 ACME 验证返回 403，已新增 `/.well-known/acme-challenge/` 例外并成功续签。

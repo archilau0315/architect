@@ -926,3 +926,10 @@
   - 新增数据库备份脚本：每日 03:30 `mysqldump --single-transaction` 全库 gzip 备份至 `/www/backup/database/mysql/kbitai0302/`，保留 7 天；已手动执行一次，产出约 6.5MB。
   - `create-admin.js` 移除硬编码默认密码，改为 `ADMIN_PASSWORD` 环境变量或命令行参数，且要求至少 12 位。
 - 备注：上线检查清单仅剩「前端 assets 长期缓存头」一项部分通过（文件名已带哈希，影响较小）。
+
+## 2026-12-01 06:07｜前端静态资源缓存策略
+
+- 模块：服务器 `www.kbitai.com.cn.conf`、`deploy/www.kbitai.com.cn.conf`、`DOCS/DEPLOY.md`
+- 变更：`/aitools/architect/assets/` 增加一年 `Cache-Control: public, immutable`（带哈希文件名，发版即换名）；`index.html` 增加 `Cache-Control: no-cache`，保证发版后立即生效。本地 deploy 参考配置同步更新。
+- 验证：`nginx -t` 通过并重载；JS 资源返回 `max-age=31536000` + `immutable`，HTML 返回 `no-cache`，深链 200。
+- 备注：上线检查清单全部通过。
