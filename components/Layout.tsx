@@ -2,9 +2,9 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AppTab, CreativeDomain, UserTier, ConversationNode, ConversationMode, UserPreferences } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
 import {
-  Home, Package, Palette, User, MessageCircle, Image as ImageIcon, Video,
+  Home, MessageCircle, Image as ImageIcon, Video,
   ChevronRight, ChevronDown, Plus, X, Settings, Moon, Sun,
-  Building2, Sparkles
+  Sparkles
 } from 'lucide-react';
 import { AVATAR_KEY } from '../constants.ts';
 import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
@@ -43,20 +43,9 @@ const COMPANY_LOGO_KEY = 'kbit-company-logo-v120-locked';
 const THEME_KEY = 'architect-theme-v120';
 
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
-const IconArch = ({ className = "w-3.5 h-3.5" }) => <Building2 className={className} strokeWidth={1.5} />;
-const IconProduct = ({ className = "w-3.5 h-3.5" }) => <Package className={className} strokeWidth={1.5} />;
-const IconArt = ({ className = "w-3.5 h-3.5" }) => <Palette className={className} strokeWidth={1.5} />;
-const IconChar = ({ className = "w-3.5 h-3.5" }) => <User className={className} strokeWidth={1.5} />;
 const IconChat = ({ className = "w-4 h-4" }) => <MessageCircle className={className} strokeWidth={2} />;
 const IconRender = ({ className = "w-4 h-4" }) => <ImageIcon className={className} strokeWidth={2} />;
 const IconVideo = ({ className = "w-4 h-4" }) => <Video className={className} strokeWidth={2} />;
-
-const DOMAIN_ICONS: Record<string, React.FC<{ className?: string }>> = {
-  architecture: IconArch,
-  product: IconProduct,
-  art: IconArt,
-  character: IconChar
-};
 
 const DOMAIN_CONFIG: Record<CreativeDomain, { label: string; icon: string; title: string; titleEn: string }> = {
   architecture: { label: '建筑空间', icon: 'architecture', title: '建筑空间设计师', titleEn: 'Architectural Space Designer' },
@@ -494,40 +483,6 @@ const Layout: React.FC<LayoutProps> = ({
               className="w-full flex items-center gap-1.5 px-3 py-1.5 text-[10px] text-slate-600 hover:text-slate-400 transition-all">
               <Plus className="w-3 h-3" strokeWidth={2} /> {t.sidebar.newGroup}
             </button>
-          </div>
-        )}
-
-        {/* ── Domain switcher (collapsed: hidden) ── */}
-        {!collapsed && (
-          <div className="px-3 py-2.5 border-t shrink-0" style={{ borderColor: 'var(--border-color)' }}>
-            <p className="text-[8px] font-black uppercase tracking-[0.2em] mb-2 px-0.5" style={{ color: 'var(--text-tertiary)' }}>{preferences?.language === 'zh-CN' ? '创作领域' : 'Domains'}</p>
-            <div className="grid grid-cols-4 gap-1">
-              {(Object.keys(DOMAIN_CONFIG) as CreativeDomain[]).map(d => {
-                const Icon = DOMAIN_ICONS[d];
-                const domainLabel = t.domains[d] || DOMAIN_CONFIG[d].label;
-                const isActive = currentDomain === d;
-                return (
-                  <button key={d}
-                    onClick={() => onDomainChange(d)}
-                    onDoubleClick={() => onDomainDoubleClick?.()}
-                    className={`relative flex flex-col items-center gap-1 py-2 rounded-xl text-[9px] font-bold tracking-wide transition-all duration-200 active:scale-90
-                      ${isActive
-                        ? 'text-white'
-                        : 'text-white/25 hover:text-white/50 hover:bg-white/[0.04]'}`}
-                    style={isActive ? {
-                      background: 'linear-gradient(135deg, var(--theme-gradient-from)/20, var(--theme-gradient-to)/10)',
-                      backgroundColor: 'color-mix(in srgb, var(--theme-primary) 15%, transparent)',
-                      boxShadow: '0 0 0 1px color-mix(in srgb, var(--theme-primary) 30%, transparent)'
-                    } : {}}
-                    title={preferences?.language === 'zh-CN' ? '单击切换领域，双击展开预设风格' : 'Click to switch, double-click for presets'}
-                  >
-                    {isActive && <span className="absolute inset-0 rounded-xl opacity-20 blur-sm" style={{ background: 'var(--theme-primary)' }} />}
-                    <Icon className={`w-3.5 h-3.5 relative z-10 ${isActive ? 'text-theme' : ''}`} />
-                    <span className="relative z-10">{domainLabel.slice(0, 2)}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         )}
 

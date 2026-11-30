@@ -1,5 +1,12 @@
 # 调试日志
 
+## 2026-11-30｜侧栏移除“创作领域”切换
+
+- 模块：`components/Layout.tsx`
+- 变更：删除侧栏底部“创作领域 / Domains”四宫格切换块及配套 `DOMAIN_ICONS`、未使用的图标组件与 lucide 图标导入；`currentDomain` 仍由上层状态控制，默认领域不变。
+- 影响：侧栏不再显示领域入口；原先“双击领域展开预设风格”的入口随之取消。
+- 验证：`npm run build` 通过；线上入口 `index-DaSGrjbL.js`，首页与 CSS 均 200；新包中已无“创作领域”文案；顺带清理服务器 assets 共 128 个历史构建文件，仅保留当前 4 个。
+
 ## 2026-11-30｜后台“支付订单/内测申请”误跳登录页
 
 - 模块：`backend/admin/payments.html`
