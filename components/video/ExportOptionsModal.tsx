@@ -5,10 +5,13 @@ import {
   getExportStats,
   getExportUsage,
   listExportJobs,
-  saveVideoBlob
+  saveVideoBlob,
+  uploadBgm
 } from '../../services/videoExportService';
 import type {
   ExportAspect,
+  ExportBgm,
+  ExportBgmRequest,
   ExportResolution,
   ExportSpec,
   ExportStats,
@@ -25,8 +28,8 @@ interface ExportOptionsModalProps {
   clipCount: number;
   /** 是否拥有无水印 + 1080P 权限 */
   canNoWatermark: boolean;
-  /** 确认导出：spec 为规格，watermark 为是否带水印 */
-  onConfirm: (options: { watermark: boolean; spec: ExportSpec }) => void;
+  /** 确认导出：spec 为规格，watermark 为是否带水印，bgm 为背景音乐（可选） */
+  onConfirm: (options: { watermark: boolean; spec: ExportSpec; bgm: ExportBgmRequest | null }) => void;
   onCancel: () => void;
   /** 重试历史任务（由父组件接管轮询） */
   onRetry: (jobId: string) => void;
@@ -78,6 +81,10 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [bgm, setBgm] = useState<ExportBgm | null>(null);
+  const [bgmVolume, setBgmVolume] = useState(30);
+  const [bgmUploading, setBgmUploading] = useState(false);
+  const [bgmHint, setBgmHint] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -111,6 +118,27 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
   };
 
   const can1080p = canNoWatermark;
+  const bgmPayload: ExportBgmRequest | null = bgm ? { id: bgm.id, volume: bgmVolume } : null;
+
+  // 选择背景音乐：先上传拿到 id，再随任务提交；仅支持 mp3/m4a/wav
+  const handlePickBgm = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      setBgmHint('音乐不能超过 20MB / BGM must be under 20MB');
+      return;
+    }
+    setBgmUploading(true);
+    setBgmHint(null);
+    try {
+      setBgm(await uploadBgm(file));
+    } catch (error) {
+      setBgmHint(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBgmUploading(false);
+    }
+  };
 
   return (
     <div
@@ -184,6 +212,64 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           </div>
         </div>
 
+        {/* 背景音乐（可选，仅支持本人上传） */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-white/40">背景音乐 / Background music</p>
+            <span className="text-[9px] text-white/30 shrink-0">mp3 / m4a / wav · ≤20MB</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <label
+              className={`${optionClass(Boolean(bgm))} cursor-pointer shrink-0 ${
+                bgmUploading ? 'opacity-50 pointer-events-none' : ''
+              }`}
+            >
+              {bgmUploading ? '上传中… / Uploading' : bgm ? '更换 / Replace' : '选择音乐 / Choose'}
+              <input
+                type="file"
+                accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/wav"
+                className="hidden"
+                onChange={(event) => { void handlePickBgm(event); }}
+              />
+            </label>
+            {bgm ? (
+              <>
+                <span className="text-[10px] text-white/60 truncate flex-1" title={bgm.name}>{bgm.name}</span>
+                <button
+                  type="button"
+                  onClick={() => { setBgm(null); setBgmHint(null); }}
+                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                >
+                  移除 / Remove
+                </button>
+              </>
+            ) : (
+              <span className="text-[10px] text-white/30">不添加 / None</span>
+            )}
+          </div>
+          {bgm && (
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] text-white/40 shrink-0">音量 / Volume</span>
+              <input
+                type="range"
+                min={10}
+                max={60}
+                step={5}
+                value={bgmVolume}
+                onChange={(event) => setBgmVolume(Number(event.target.value))}
+                className="flex-1 accent-blue-400"
+              />
+              <span className="text-[9px] text-white/50 w-8 text-right">{bgmVolume}%</span>
+            </div>
+          )}
+          {bgmHint && <p className="text-[10px] text-amber-300/90 break-words">{bgmHint}</p>}
+          {bgm && (
+            <p className="text-[9px] leading-relaxed text-white/30">
+              原声保留，结尾自动淡出；请确保拥有该音乐的使用权 / Original audio kept, fades out at the end.
+            </p>
+          )}
+        </div>
+
         <p className="text-[10px] leading-relaxed text-white/40">
           共 {clipCount} 段，帧率 30fps。{canNoWatermark ? '请选择本次导出版本。' : '当前账号导出将自动添加水印。'}
           <br />
@@ -195,8 +281,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: true, spec })}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10"
+              onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload })}
+              disabled={bgmUploading}
+              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
               带水印
               <br />
@@ -204,8 +291,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onConfirm({ watermark: false, spec })}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
+              onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload })}
+              disabled={bgmUploading}
+              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
               无水印
               <br />
@@ -215,8 +303,9 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => onConfirm({ watermark: true, spec })}
-            className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30"
+            onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload })}
+            disabled={bgmUploading}
+            className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >
             开始导出（含水印）
             <br />

@@ -15,7 +15,7 @@ import { updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoTask } from '../services/videoTaskApi.ts';
 import { getVideoTask, isSucceededStatus } from '../services/videoTaskApi.ts';
 import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMergeJob, saveVideoBlob } from '../services/videoExportService.ts';
-import type { ExportSpec } from '../services/videoExportService.ts';
+import type { ExportBgmRequest, ExportSpec } from '../services/videoExportService.ts';
 import { ExportOptionsModal } from './video/ExportOptionsModal.tsx';
 import '../src/styles/videoWorkbenchTokens.css';
 
@@ -53,6 +53,7 @@ const STAGE_LABEL: Record<string, string> = {
   transcoding: '转码中 / Transcoding',
   merging: '合并中 / Merging',
   watermarking: '添加水印 / Watermarking',
+  mixing: '混音中 / Mixing audio',
   done: '已完成 / Done',
   failed: '失败 / Failed',
   cancelled: '已取消 / Cancelled'
@@ -343,7 +344,12 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   }, [pollExportJob]);
 
   // 提交后台导出任务并轮询进度（后端会按会员等级再次校验规格与水印权限）
-  const runExport = useCallback(async (tasks: VideoTask[], withWatermark: boolean, spec: ExportSpec) => {
+  const runExport = useCallback(async (
+    tasks: VideoTask[],
+    withWatermark: boolean,
+    spec: ExportSpec,
+    bgm: ExportBgmRequest | null
+  ) => {
     setSequenceBusy('export');
     pollFailuresRef.current = 0;
     exportStartRef.current = Date.now();
@@ -360,7 +366,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       const job = await createMergeJob({
         urls: tasks.map((task) => task.resultUrl as string),
         watermark: withWatermark,
-        spec
+        spec,
+        bgm
       });
       localStorage.setItem(EXPORT_JOB_KEY, job.jobId);
       activeJobRef.current = job.jobId;
@@ -462,10 +469,10 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
     }
   }, [sequenceBusy]);
 
-  const confirmExport = useCallback((options: { watermark: boolean; spec: ExportSpec }) => {
+  const confirmExport = useCallback((options: { watermark: boolean; spec: ExportSpec; bgm: ExportBgmRequest | null }) => {
     const tasks = pendingExport;
     setPendingExport(null);
-    if (tasks) void runExport(tasks, options.watermark, options.spec);
+    if (tasks) void runExport(tasks, options.watermark, options.spec, options.bgm);
   }, [pendingExport, runExport]);
 
   // 历史任务重试：关闭弹窗并接管轮询，后端复用原任务与源地址

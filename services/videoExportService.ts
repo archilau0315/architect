@@ -11,6 +11,7 @@ export type MergeJobStage =
   | 'transcoding'
   | 'merging'
   | 'watermarking'
+  | 'mixing'
   | 'done'
   | 'failed'
   | 'cancelled';
@@ -37,6 +38,23 @@ export interface MergeJob {
   fps?: number;
   fileSize?: number;
   createdAt?: string | null;
+  /** 是否含背景音乐（P1-2） */
+  bgm?: boolean;
+  bgmName?: string | null;
+  bgmVolume?: number | null;
+}
+
+/** 已上传的背景音乐（仅本人可用，24 小时有效） */
+export interface ExportBgm {
+  id: string;
+  name: string;
+  size?: number;
+}
+
+/** 创建任务时引用的背景音乐与音量（0-100，默认 30） */
+export interface ExportBgmRequest {
+  id: string;
+  volume: number;
 }
 
 /** 导出规格：分辨率 × 画面比例 × 码率，帧率固定 30 */
@@ -97,8 +115,9 @@ const getExportToken = (): string | null => {
   }
 };
 
-const authHeaders = (): Record<string, string> => {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+const authHeaders = (json = true): Record<string, string> => {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
   const token = getSessionToken();
   // 后端据此校验无水印权限与任务归属
   if (token) headers['x-session-token'] = token;
@@ -119,16 +138,30 @@ const readError = async (res: Response): Promise<string> => {
   return message;
 };
 
+/** 上传背景音乐（mp3/m4a/wav，≤20MB），返回可在创建任务时引用的 id */
+export const uploadBgm = async (file: File): Promise<ExportBgm> => {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${getApiBase()}/api/video-merge/bgm`, {
+    method: 'POST',
+    headers: authHeaders(false),
+    body: form
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<ExportBgm>;
+};
+
 /** 创建导出任务，立即返回 jobId */
-export const createMergeJob = async ({ urls, watermark, spec }: {
+export const createMergeJob = async ({ urls, watermark, spec, bgm }: {
   urls: string[];
   watermark: boolean;
   spec?: ExportSpec;
+  bgm?: ExportBgmRequest | null;
 }): Promise<MergeJob> => {
   const res = await fetch(`${getApiBase()}/api/video-merge/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ urls, watermark, spec })
+    body: JSON.stringify({ urls, watermark, spec, bgm: bgm || null })
   });
   if (!res.ok) throw new Error(await readError(res));
   return res.json() as Promise<MergeJob>;

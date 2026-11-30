@@ -104,3 +104,25 @@ SET @ddl = (SELECT IF(COUNT(*) = 0,
   FROM INFORMATION_SCHEMA.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'error_type');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 背景音乐（P1-2）：用户上传的音乐文件、显示名与音量百分比
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `bgm_path` VARCHAR(512) DEFAULT NULL COMMENT ''背景音乐文件路径'' AFTER `error_type`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'bgm_path');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `bgm_name` VARCHAR(128) DEFAULT NULL COMMENT ''背景音乐显示名'' AFTER `bgm_path`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'bgm_name');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (SELECT IF(COUNT(*) = 0,
+  'ALTER TABLE `kbit_video_export_jobs` ADD COLUMN `bgm_volume` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT ''背景音乐音量百分比'' AFTER `bgm_name`',
+  'SELECT 1')
+  FROM INFORMATION_SCHEMA.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbit_video_export_jobs' AND COLUMN_NAME = 'bgm_volume');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

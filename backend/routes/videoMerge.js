@@ -9,6 +9,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const multer = require('multer');
 const router = express.Router();
 const {
   normalizeUrls,
@@ -26,6 +27,12 @@ const {
   diskStatus,
   getStats
 } = require('../services/videoExportJobService');
+const { saveBgm, resolveBgm, MAX_BGM_BYTES } = require('../services/videoExportBgm');
+
+const uploadBgmFile = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BGM_BYTES }
+}).single('file');
 
 // 导出盘健康状态，供外部监控探活（不暴露路径）
 router.get('/health', (req, res) => {
@@ -64,15 +71,50 @@ router.get('/jobs', async (req, res) => {
   }
 });
 
+// 上传背景音乐（P1-2）：仅支持 mp3 / m4a / wav，最大 20MB，仅本人任务可用
+router.post('/bgm', (req, res) => {
+  uploadBgmFile(req, res, (err) => {
+    if (err) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+      return res.status(tooLarge ? 413 : 400).json({
+        error: tooLarge
+          ? '背景音乐不能超过 20MB / BGM must be under 20MB'
+          : (err.message || '上传失败 / Upload failed')
+      });
+    }
+    try {
+      const result = saveBgm({
+        ownerKey: buildOwnerKey(req),
+        buffer: req.file?.buffer,
+        mime: req.file?.mimetype,
+        originalName: req.file?.originalname
+      });
+      res.json(result);
+    } catch (error) {
+      res.status(error.status || 500).json({ error: error.message || '上传失败 / Upload failed' });
+    }
+  });
+});
+
 router.post('/jobs', async (req, res) => {
   try {
     const urls = normalizeUrls(req.body?.urls);
+    const ownerKey = buildOwnerKey(req);
     const tier = await getUserTier(req);
     // 只有具备无水印权限的会员才能去掉水印，其余一律加水印
     const watermark = req.body?.watermark === false ? !isNoWatermarkTier(tier) : true;
     // 规格白名单 + 会员上限校验（free/basic 最高 720P）
     const spec = normalizeSpec(req.body?.spec, tier);
-    const job = await createJob({ urls, watermark, ownerKey: buildOwnerKey(req), tier, spec });
+    // 背景音乐可选：必须是当前归属上传且未过期的文件
+    let bgm = null;
+    if (req.body?.bgm?.id) {
+      const resolved = resolveBgm(ownerKey, req.body.bgm.id);
+      if (!resolved) {
+        return res.status(400).json({ error: '背景音乐已过期，请重新上传 / BGM expired, please upload again' });
+      }
+      bgm = { ...resolved, volume: req.body.bgm.volume };
+    }
+    const job = await createJob({ urls, watermark, ownerKey, tier, spec, bgm });
     res.status(202).json(job);
   } catch (err) {
     const body = { error: err.message || '创建任务失败 / Failed to create job' };

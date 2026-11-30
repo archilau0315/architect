@@ -783,3 +783,15 @@
   - 导出弹窗成功率改用有效成功率口径，并显示源文件失效次数。
 - 验证：成功任务 error_type 为空；404 任务为 source、坏视频为 system；stats 返回 successRate=33.3、successRateExcludingSource=50、sourceFailed=1、systemFailed=1；`monitoring_logs` 新增 3 条导出记录；线上前端资源与接口均正常。
 - 备注：测试任务、监控记录、测试片段与导出文件已清理。
+
+## 2026-11-30｜P1-2 背景音乐（BGM）上线
+
+- 模块：`backend/services/videoExportBgm.js`（新增）、`backend/services/videoExportJobService.js`、`backend/routes/videoMerge.js`、`database/video_export_jobs.sql`、`services/videoExportService.ts`、`components/video/ExportOptionsModal.tsx`、`components/VideoWorkbench.tsx`
+- 变更：
+  - 新增 `POST /api/video-merge/bgm`：用户自行上传 mp3/m4a/wav（≤20MB），按任务归属隔离存放，24 小时后随导出文件清理；不提供曲库以规避版权。
+  - 任务表新增 `bgm_path / bgm_name / bgm_volume`（幂等 ALTER）；创建任务可携带 `bgm: { id, volume }`，提交时校验文件归属与有效期。
+  - FFmpeg 混音：BGM 循环铺满全片，默认 30% 音量，结尾 2 秒淡出，原声保留（amix normalize=0）；视频流直接拷贝不重编码，新增 `mixing` 阶段。
+  - 导出弹窗新增「背景音乐」：选择/更换/移除、10%-60% 音量滑杆、版权提示；上传中禁用导出按钮；不改画布主布局。
+  - 历史任务重试/服务重启恢复时沿用原 BGM；文件过期则按无 BGM 重试并回写数据库。
+- 验证：线上匿名上传 BGM 成功；创建含 BGM 任务 → done，成片 ffprobe 同时含 video/audio，时长 3.97s；数据库 `bgm_name=p12_bgm.mp3`、`bgm_volume=30`；前端首页与 `assets/index-CYa61zYa.js` 均 200；PM2 online。
+- 备注：测试任务、测试片段、BGM 文件与导出目录已清理；远端 assets 仅保留当前构建产物。

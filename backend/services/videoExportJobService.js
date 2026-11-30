@@ -21,6 +21,7 @@ const {
   getStats,
   setRuntimeMetrics
 } = require('./videoExportMonitor');
+const { cleanupBgm } = require('./videoExportBgm');
 const { verifySession, decodeSession } = require('./sessionToken');
 
 const MIN_SEGMENTS = 2;
@@ -306,6 +307,13 @@ const updateJob = (jobId, fields) => {
   return db.query(sql, [...keys.map((k) => fields[k]), jobId]).catch(() => {});
 };
 
+/** 背景音乐音量：0-100，默认 30（占原声比例，混音后总音量不会削波） */
+const clampVolume = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 30;
+  return Math.min(100, Math.max(0, Math.round(num)));
+};
+
 const jobPayload = (row) => ({
   jobId: row.job_id,
   status: row.status,
@@ -320,6 +328,9 @@ const jobPayload = (row) => ({
   aspect: row.aspect || DEFAULT_SPEC.aspect,
   bitrate: Number(row.bitrate_kbps) || DEFAULT_SPEC.bitrate_kbps,
   fps: Number(row.fps) || DEFAULT_SPEC.fps,
+  bgm: Boolean(row.bgm_path),
+  bgmName: row.bgm_name || null,
+  bgmVolume: row.bgm_path ? clampVolume(row.bgm_volume) : null,
   fileSize: Number(row.file_size) || 0,
   createdAt: row.created_at || null,
   downloadUrl: row.status === 'done' && row.file_path
@@ -332,7 +343,7 @@ const removeWorkDir = (jobId) => {
 };
 
 /** 执行单个任务：下载 20 / 转码 65 / 合并 10 / 水印 5，按权重折算总进度 */
-const runJob = async ({ jobId, urls, watermark, spec }) => {
+const runJob = async ({ jobId, urls, watermark, spec, bgm }) => {
   const workDir = path.join(EXPORT_ROOT, jobId);
   const startedAt = Date.now();
   let totalSegments = 0;
@@ -349,7 +360,7 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
     }
     const total = urls.length;
     totalSegments = total;
-    const totalWeight = total * 85 + 10 + (watermark ? 5 : 0);
+    const totalWeight = total * 85 + 10 + (watermark ? 5 : 0) + (bgm?.path ? 5 : 0);
     let doneWeight = 0;
     let stage = 'queued';
     let lastWrite = 0;
@@ -442,6 +453,32 @@ const runJob = async ({ jobId, urls, watermark, spec }) => {
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'copy',
         '-movflags', '+faststart', output
       ]);
+      doneWeight = total * 85 + 15;
+    }
+
+    // 背景音乐：循环铺满全片，默认 30% 音量，结尾 2 秒淡出；视频流直接拷贝不重编码
+    if (bgm?.path && fs.existsSync(bgm.path)) {
+      await setStage('mixing');
+      await flush(true);
+      const mixed = path.join(workDir, 'output_bgm.mp4');
+      const durationMs = await probeDurationMs(output);
+      const volume = clampVolume(bgm.volume) / 100;
+      const fade = durationMs >= 4000 ? 2 : 1;
+      const fadeStart = Math.max(0, durationMs / 1000 - fade);
+      const bgmFilter = `[1:a]volume=${volume.toFixed(2)},afade=t=out:st=${fadeStart.toFixed(2)}:d=${fade}`;
+      const withOriginal = await hasAudio(output);
+      const filter = withOriginal
+        ? `${bgmFilter}[bg];[0:a][bg]amix=inputs=2:duration=first:normalize=0[aout]`
+        : `${bgmFilter}[aout]`;
+      await run([
+        '-y', '-i', output, '-stream_loop', '-1', '-i', bgm.path,
+        '-filter_complex', filter,
+        '-map', '0:v:0', '-map', '[aout]',
+        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
+        '-shortest', '-movflags', '+faststart', mixed
+      ]);
+      output = mixed;
+      doneWeight = total * 85 + 20;
     }
 
     const stat = fs.statSync(output);
@@ -514,7 +551,7 @@ const findActiveByOwner = async (ownerKey) => {
 };
 
 /** 创建任务：同归属同时只允许 1 个进行中，其余排队；按会员等级校验当日配额与规格 */
-const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC }) => {
+const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFAULT_SPEC, bgm = null }) => {
   ensureDisk();
   if (await findActiveByOwner(ownerKey)) {
     const err = new Error('已有导出任务进行中，请等待完成 / An export is already running');
@@ -531,13 +568,14 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
 
   const jobId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   await db.query(
-    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO `kbit_video_export_jobs` (`job_id`,`owner_key`,`status`,`stage`,`progress`,`total_segments`,`watermark`,`urls_json`,`resolution`,`aspect`,`bitrate_kbps`,`fps`,`bgm_path`,`bgm_name`,`bgm_volume`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       jobId, ownerKey, 'queued', 'queued', 0, urls.length, watermark ? 1 : 0,
-      JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps
+      JSON.stringify(urls), spec.resolution, spec.aspect, spec.bitrate_kbps, spec.fps,
+      bgm?.path || null, bgm?.name || null, bgm ? clampVolume(bgm.volume) : 0
     ]
   );
-  queue.push({ jobId, urls, watermark, spec });
+  queue.push({ jobId, urls, watermark, spec, bgm });
   pump();
   return {
     jobId,
@@ -551,6 +589,9 @@ const createJob = async ({ urls, watermark, ownerKey, tier = 'free', spec = DEFA
     aspect: spec.aspect,
     bitrate: spec.bitrate_kbps,
     fps: spec.fps,
+    bgm: Boolean(bgm),
+    bgmName: bgm?.name || null,
+    bgmVolume: bgm ? clampVolume(bgm.volume) : null,
     downloadUrl: null
   };
 };
@@ -631,6 +672,10 @@ const retryJob = async (jobId, ownerKey) => {
   ensureDisk();
   cancelledJobs.delete(jobId);
   const spec = specFromRow(row);
+  // 背景音乐超过保留期会被清理，此时按无 BGM 重试并回写数据库
+  const bgm = row.bgm_path && fs.existsSync(row.bgm_path)
+    ? { path: row.bgm_path, name: row.bgm_name || 'bgm', volume: clampVolume(row.bgm_volume) }
+    : null;
   await updateJob(jobId, {
     status: 'queued',
     stage: 'queued',
@@ -638,9 +683,10 @@ const retryJob = async (jobId, ownerKey) => {
     done_segments: 0,
     file_path: null,
     file_size: 0,
-    error: null
+    error: null,
+    ...(row.bgm_path && !bgm ? { bgm_path: null, bgm_name: null, bgm_volume: 0 } : {})
   });
-  queue.push({ jobId, urls, watermark: Boolean(row.watermark), spec });
+  queue.push({ jobId, urls, watermark: Boolean(row.watermark), spec, bgm });
   pump();
   return {
     jobId,
@@ -654,6 +700,9 @@ const retryJob = async (jobId, ownerKey) => {
     aspect: spec.aspect,
     bitrate: spec.bitrate_kbps,
     fps: spec.fps,
+    bgm: Boolean(bgm),
+    bgmName: bgm?.name || null,
+    bgmVolume: bgm ? clampVolume(bgm.volume) : null,
     downloadUrl: null
   };
 };
@@ -681,7 +730,10 @@ const recoverJobs = async () => {
         progress: Math.max(3, Number(row.progress) || 0),
         retry_count: Number(row.retry_count) + 1
       });
-      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark), spec: specFromRow(row) });
+      const bgm = row.bgm_path && fs.existsSync(row.bgm_path)
+        ? { path: row.bgm_path, name: row.bgm_name || 'bgm', volume: clampVolume(row.bgm_volume) }
+        : null;
+      queue.push({ jobId: row.job_id, urls, watermark: Boolean(row.watermark), spec: specFromRow(row), bgm });
     }
     if (rows.length > 0) {
       console.log(`[videoExportJob] 已恢复 ${rows.length} 个未完成任务`);
@@ -700,6 +752,7 @@ const cleanup = async () => {
       "SELECT job_id FROM `kbit_video_export_jobs` WHERE created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)"
     );
     rows.forEach((row) => removeWorkDir(row.job_id));
+    cleanupBgm();
     await db.query("DELETE FROM `kbit_video_export_jobs` WHERE created_at < DATE_SUB(NOW(), INTERVAL 48 HOUR)");
   } catch (err) {
     console.warn('[videoExportJob] 清理过期任务失败:', err.message);
