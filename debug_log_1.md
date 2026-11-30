@@ -166,3 +166,14 @@
   - 不改现有布局与控件，仅在分镜行 hover 区增加一个图标按钮。
 - 验证：`npm run build` 通过（1804 模块）。
 - 备注：保存接口依赖 P1-B 后端与建表脚本上线；未上线时报错会在左栏底部提示。
+
+## 2026-11-30｜P1-B 资产文件上传
+
+- 模块：`backend/routes/upload.js`、`vite.config.ts`、`services/videoWorkbenchApi.ts`、`components/AssetPanel.tsx`
+- 变更：
+  - 后端新增 `POST /api/upload/asset` 与 `GET /api/upload/assets/:filename`，图片写入 `uploads/video-assets/` 持久子目录；原 `/api/upload/image` 的临时文件清理只扫描顶层目录，因此资产不会被 1 小时后删除。限制单张图片 ≤10MB，仍只接受 base64 图片。
+  - `vite.config.ts` 增加 `/aitools/architect/api/upload` 开发代理，指向 `api.kbitai.com.cn`。
+  - 前端新增 `uploadAssetImage(file)`：本地读为 data URL → 调上传接口 → 返回可直接使用的 URL。
+  - 右侧资产栏标题行新增「上传图片」按钮（原「登记资产」保留）；上传成功后自动登记为 `reference_image`，若当前已选分镜则同时关联到该分镜。
+- 验证：`node --check backend/routes/upload.js` 通过；`npm run build` 通过（1804 模块，仅原有大 chunk 提示）。
+- 备注：上传接口需部署到 `api.kbitai.com.cn` 后生效；未部署时上传会在资产栏底部提示错误，不影响 URL 登记与既有功能。资产 URL 为绝对地址（`https://api.kbitai.com.cn/api/upload/assets/...`），可通过 `isSafeStorageRef` 校验。

@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link2, Unlink, Trash2, ImagePlus, Loader2, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link2, Unlink, Trash2, ImagePlus, Loader2, RefreshCw, Upload } from 'lucide-react';
 import {
   listAssets, createAsset, deleteAsset,
-  linkAsset, unlinkAsset, listSceneAssets
+  linkAsset, unlinkAsset, listSceneAssets, uploadAssetImage
 } from '../services/videoWorkbenchApi.ts';
 import type { VideoAsset } from '../services/videoWorkbenchApi.ts';
 
@@ -25,6 +25,8 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reloadAssets = useCallback(async () => {
     setLoading(true);
@@ -72,6 +74,37 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploading) return;
+    if (!file.type.startsWith('image/')) { setError('仅支持图片文件 / Images only'); return; }
+    if (file.size > 10 * 1024 * 1024) { setError('图片不能超过 10MB / Max 10MB'); return; }
+    setUploading(true);
+    setError(null);
+    try {
+      const storageRef = await uploadAssetImage(file);
+      const asset = await createAsset({
+        name: file.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'asset',
+        storageRef,
+        projectId: projectId ?? null,
+        assetType: 'reference_image',
+        mimeType: file.type,
+        sizeBytes: file.size,
+        source: 'upload'
+      });
+      setAssets((prev) => [asset, ...prev]);
+      if (sceneId) {
+        await linkAsset(asset.assetId, sceneId);
+        setSceneAssets(await listSceneAssets(sceneId));
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -131,6 +164,15 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
           </button>
           <button
             type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-40"
+            title="上传图片 / Upload"
+          >
+            {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={13} />}
+          </button>
+          <button
+            type="button"
             onClick={() => setShowForm((v) => !v)}
             className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all"
             title="登记资产 / Register"
@@ -139,6 +181,14 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
           </button>
         </div>
       </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleUpload}
+      />
 
       {showForm && (
         <div className="space-y-1.5">

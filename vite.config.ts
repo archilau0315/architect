@@ -58,6 +58,14 @@ export default defineConfig(({ mode }) => {
             secure: true,
             timeout: 30000
           },
+          // P1-B 资产上传属自家后端，必须排在通用 /api/ph8 之前
+          '/aitools/architect/api/upload': {
+            target: 'https://api.kbitai.com.cn',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            secure: true,
+            timeout: 60000
+          },
           // PH8 用户信息（用户等级）走生产后端（必须排在通用 /api/ph8 之前，避免被 wellai 通配捕获）
           '/aitools/architect/api/ph8/user-info': {
             target: 'https://api.kbitai.com.cn',

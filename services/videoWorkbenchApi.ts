@@ -183,6 +183,19 @@ export const createAsset = async (payload: {
   return data.asset;
 };
 
+/** 上传图片到资产库，返回可直接展示的 URL（后端持久目录，不会 1 小时后被清理） */
+export const uploadAssetImage = async (file: File): Promise<string> => {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('READ_FAILED'));
+    reader.readAsDataURL(file);
+  });
+  const data = await request<{ url?: string }>('/api/upload/asset', { method: 'POST', body: { data: dataUrl } });
+  if (!data?.url) throw new Error('UPLOAD_FAILED');
+  return data.url;
+};
+
 export const deleteAsset = async (assetId: number) => {
   await request(`/api/ph8/video-assets/${assetId}`, { method: 'DELETE' });
 };
