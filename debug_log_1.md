@@ -696,3 +696,14 @@
   - 无水印权限列表与无水印下载权限对齐：pro / plus / admin / dev（basic 不具备）。
 - 验证：无 token 请求 watermark=false 与 true 输出文件完全一致（强制水印）；plus 会员 watermark=false 输出为无水印版本（109599 → 89139 字节）。HTTP 200。
 - 备注：线上入口 assets/index-Cln-ySBB.js；服务器已重启 kbitai-api。
+
+## 2026-11-30｜导出改为后台异步任务 + 进度条
+
+- 模块：`backend/services/videoExportJobService.js`（新增）、`backend/routes/videoMerge.js`、`services/videoExportService.ts`、`components/VideoWorkbench.tsx`、`database/video_export_jobs.sql`（新增）
+- 变更：
+  - 后端：拼接导出从同步回传改为任务模式：`POST /api/video-merge/jobs` 立即返回 jobId（202），`GET /jobs/:id` 返回 status/progress/total/done，`GET /jobs/:id/download` 下载成片。
+  - 后端：任务状态落库 `kbit_video_export_jobs`，内存队列 + 最多 2 个并发，同一用户仅允许 1 个进行中；进度按段推进（5%→90%，合并 91%，水印 95%，完成 100%）。
+  - 后端：导出文件存 `os.tmpdir()/kbitai-exports`，24 小时后自动清理；服务重启时遗留任务标记失败。
+  - 前端：提交任务后每 1.5 秒轮询，底部浮层进度条显示百分比与「已完成 x/y 段」；完成后自动下载，刷新页面可从 localStorage 恢复轮询。
+- 验证：匿名 watermark=false 强制水印（DB watermark=1，79742 字节）；plus 会员 watermark=false 无水印（76606 字节）；两段测试片合成 4.06 秒、1280x720，下载 HTTP 200；空参数返回 400。
+- 备注：线上入口 `assets/index-CYWopR0L.js`；服务器已建表并重启 kbitai-api；旧同步接口已替换，旧缓存页面需刷新。

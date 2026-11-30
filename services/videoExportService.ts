@@ -1,40 +1,68 @@
 /**
- * 画布成片拼接导出
- * 后端 FFmpeg 合并（统一分辨率后 concat），前端只负责请求与保存文件。
+ * 画布成片拼接导出（异步任务）
+ * 后端 FFmpeg 后台合并，前端创建任务后轮询进度，完成再下载。
  */
 import { getApiBase, getSessionToken } from './videoTaskApi.ts';
 
-export interface MergeSequenceOptions {
-  urls: string[];
-  watermark: boolean;
-  signal?: AbortSignal;
+export type MergeJobStatus = 'queued' | 'processing' | 'done' | 'failed';
+
+export interface MergeJob {
+  jobId: string;
+  status: MergeJobStatus;
+  progress: number;
+  /** 总段数 */
+  total: number;
+  /** 已完成段数 */
+  done: number;
+  error?: string | null;
+  downloadUrl?: string | null;
 }
 
-/** 请求后端拼接，返回 MP4 Blob；失败抛出可读信息 */
-export const mergeVideoSequence = async ({ urls, watermark, signal }: MergeSequenceOptions): Promise<Blob> => {
-  const token = getSessionToken();
+const authHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  // 后端据此校验无水印权限，未登录/无权限会被强制加水印
+  const token = getSessionToken();
+  // 后端据此校验无水印权限与任务归属
   if (token) headers['x-session-token'] = token;
+  return headers;
+};
 
-  const res = await fetch(`${getApiBase()}/api/video-merge`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ urls, watermark }),
-    signal
-  });
-
-  if (!res.ok) {
-    let message = `HTTP ${res.status}`;
-    try {
-      const data = await res.json();
-      message = data?.error || data?.message || message;
-    } catch {
-      /* 非 JSON 错误响应 */
-    }
-    throw new Error(message);
+const readError = async (res: Response): Promise<string> => {
+  let message = `HTTP ${res.status}`;
+  try {
+    const data = await res.json();
+    message = data?.error || data?.message || message;
+  } catch {
+    /* 非 JSON 错误响应 */
   }
+  return message;
+};
 
+/** 创建导出任务，立即返回 jobId */
+export const createMergeJob = async ({ urls, watermark }: { urls: string[]; watermark: boolean }): Promise<MergeJob> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ urls, watermark })
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<MergeJob>;
+};
+
+/** 查询任务进度 */
+export const getMergeJob = async (jobId: string): Promise<MergeJob> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs/${encodeURIComponent(jobId)}`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json() as Promise<MergeJob>;
+};
+
+/** 下载已完成的成片 */
+export const downloadMergeJob = async (jobId: string): Promise<Blob> => {
+  const res = await fetch(`${getApiBase()}/api/video-merge/jobs/${encodeURIComponent(jobId)}/download`, {
+    headers: authHeaders()
+  });
+  if (!res.ok) throw new Error(await readError(res));
   const blob = await res.blob();
   if (blob.size === 0) throw new Error('导出文件为空 / Empty export');
   return blob;
