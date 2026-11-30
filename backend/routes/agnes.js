@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../db');
 const agnesService = require('../services/agnesService');
 const trialQuota = require('../services/trialQuotaService');
+const { agnesImageQueue } = require('../services/taskQueueService');
 const { recordUsage } = require('../services/ph8TokenService');
 const { logger } = require('../services/loggerService');
 
@@ -101,7 +102,8 @@ router.get('/status', requireTrialUser, async (req, res) => {
         channel: 'agnes',
         models: Array.from(agnesService.ALLOWED_IMAGE_MODELS),
         defaultModel: agnesService.DEFAULT_IMAGE_MODEL,
-        quota
+        quota,
+        queue: agnesImageQueue.stats
       }
     });
   } catch (error) {
@@ -135,22 +137,25 @@ router.post('/images/generations', requireTrialUser, async (req, res) => {
 
   let consumed = false;
   try {
-    const quotaBefore = await trialQuota.consumeImages(req.trialUser.id, count);
-    consumed = true;
-
-    const result = await agnesService.generateImage({
-      prompt,
-      n: count,
-      size: req.body?.size,
-      model: req.body?.model
-    });
+    // 排队后再占用额度：队列满或排队超时不会白白消耗次数
+    const { generated, quotaBefore } = await agnesImageQueue.run(async () => {
+      const currentQuota = await trialQuota.consumeImages(req.trialUser.id, count);
+      consumed = true;
+      const image = await agnesService.generateImage({
+        prompt,
+        n: count,
+        size: req.body?.size,
+        model: req.body?.model
+      });
+      return { generated: image, quotaBefore: currentQuota };
+    }, { userId: req.trialUser.id });
 
     await recordUsage({
       userId: req.trialUser.id,
       userEmail: req.trialUser.email,
-      requestId: result.taskId || undefined,
+      requestId: generated.taskId || undefined,
       requestType: 'trial_image',
-      model: result.model,
+      model: generated.model,
       channelId: 'agnes',
       cost: 0,
       totalTokens: 0,
@@ -161,10 +166,10 @@ router.post('/images/generations', requireTrialUser, async (req, res) => {
     res.json({
       success: true,
       data: {
-        taskId: result.taskId,
-        model: result.model,
-        images: result.images,
-        elapsedMs: result.elapsedMs,
+        taskId: generated.taskId,
+        model: generated.model,
+        images: generated.images,
+        elapsedMs: generated.elapsedMs,
         quota: quotaBefore
       }
     });

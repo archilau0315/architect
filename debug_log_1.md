@@ -26,3 +26,10 @@
 - 变更：`AGNES_TRIAL_DAILY_IMAGES` / `AGNES_TRIAL_DAILY_VIDEO_SECONDS` 改为 `0 = 不限额度`（默认 0）；不限额度时只累加 `kbit_trial_quotas` 用量用于统计，不再做上限校验；状态接口返回 `imageUnlimited: true`、`imageLimit: null`。需要收紧时把环境变量改成正数即可恢复每日上限。
 - 验证：`/api/agnes/status` 返回 `imageUnlimited=true`；连续两次生图均 200（此前超额会 429），`image_count` 正常累加。
 - 备注：不限额度后仍受上游免费 Key 的 RPM 限制，触发 429 时按既有 `AGNES_RATE_LIMITED` 提示退避重试。
+
+## 2026-11-30｜生图接口并发排队与节流
+
+- 模块：`backend/services/taskQueueService.js`（新增）、`backend/routes/agnes.js`、`backend/.env.example`、`DOCS/视频功能升级改造计划.md`
+- 变更：新增进程内 FIFO 队列，支持并发上限、最小发起间隔、队列上限、排队超时，以及上游 429/繁忙的指数退避重试；`/api/agnes/images/generations` 改为排队执行，额度在真正开始生成时才占用，队列满或超时不会消耗次数；`/api/agnes/status` 返回队列运行状态。默认并发 2、间隔 1.5 秒、队列 50、排队超时 120 秒、重试 2 次，均可用 `AGNES_IMAGE_*` 环境变量调整。
+- 验证：队列单元测试通过（并发峰值 2、队列满 `QUEUE_FULL`、排队超时 `QUEUE_TIMEOUT` 约 1 秒、限流重试成功）；真实链路状态接口返回队列信息，生图 200（约 10.7 秒）。
+- 备注：队列为进程内实现，PM2 多实例部署时各实例独立计数；如需全局并发控制，后续可改为 Redis 队列。
