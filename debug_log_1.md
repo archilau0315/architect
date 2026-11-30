@@ -143,3 +143,15 @@
   - 本轮不动 UI（按评审结论，前端后续采用三栏布局）。
 - 验证：`node --check` 全部通过；本地 MySQL 冒烟测试全部通过（建表、项目隔离、分镜自动排序/重排/版本号、资产 Base64 拦截、引用关系、软删除可追踪、删除分镜）；`npm run build` 通过。
 - 备注：生产需部署后端并执行 `database/video_projects_p1b.sql`；本轮未部署。
+
+## 2026-11-30｜P1-B 前端三栏工作台（项目/分镜、资产）
+
+- 模块：`services/videoWorkbenchApi.ts`（新增）、`components/ProjectScenePanel.tsx`（新增）、`components/AssetPanel.tsx`（新增）、`components/VideoWorkbench.tsx`（新增）、`components/VideoGenerator.tsx`、`services/videoTaskApi.ts`、`App.tsx`
+- 变更：
+  - 新增工作台 API 客户端：项目/分镜 CRUD、分镜重排、资产登记/软删除/关联与取消关联，统一用 `x-session-token`。
+  - 新增三栏布局 `VideoWorkbench`：左侧项目/分镜（浏览、新建、上下移、删除、点击分镜应用提示词），中间保持原 `VideoGenerator` 不变，右侧资产库（按 URL 登记、关联到选中分镜、取消关联、删除）。小屏隐藏左右栏，主面板全宽，保持原行为。
+  - `VideoGenerator` 仅新增可选 `appliedPrompt` 属性与一个 effect，用于应用分镜提示词；不改内部布局与控件。
+  - `videoTaskApi` 导出 `getApiBase`/`getSessionToken` 供工作台 API 复用。
+  - `App.tsx` 的 video 标签页改为挂载 `VideoWorkbench`，`key={videoKey}` 改为 `resetKey`，重置时只重挂载生成面板。
+- 验证：`npm run build` 通过（1804 模块，仅原有大 chunk 提示）；后端未上线时面板自动降级为空项目/空资产，不影响生成主流程。
+- 备注：真实数据需先部署 P1-B 后端并执行建表脚本；本轮未部署。

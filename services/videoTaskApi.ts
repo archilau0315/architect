@@ -40,7 +40,7 @@ export interface VideoTask {
 
 const SESSION_KEY = 'architect-invite-session';
 
-const getApiBase = (): string => {
+export const getApiBase = (): string => {
   const isDev = window.location.hostname === 'localhost'
     || window.location.hostname === '127.0.0.1'
     || window.location.port === '3000';
@@ -48,7 +48,7 @@ const getApiBase = (): string => {
 };
 
 /** Session JSON -> base64 token，与后端 videoTasks 路由的解析方式一致 */
-const getSessionToken = (): string | null => {
+export const getSessionToken = (): string | null => {
   try {
     const session = localStorage.getItem(SESSION_KEY);
     if (!session) return null;

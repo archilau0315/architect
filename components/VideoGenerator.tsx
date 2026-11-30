@@ -15,7 +15,7 @@ import type { VideoTask } from '../services/videoTaskApi.ts';
 import { UserTier, Language } from '../types.ts';
 import { getTranslation } from '../i18n/locales.ts';
 
-interface VideoGeneratorProps {
+export interface VideoGeneratorProps {
   instructions: typeof DEFAULT_SYSTEM_PRESETS;
   onReset: () => void;
   onBack?: () => void;
@@ -28,9 +28,11 @@ interface VideoGeneratorProps {
   isDeveloperMode?: boolean;
   language?: Language;
   onBusyStateChange?: (busy: boolean) => void;
+  /** P1-B：从左侧分镜“应用”提示词；nonce 变化时覆盖当前提示词 */
+  appliedPrompt?: { text: string; nonce: number } | null;
 }
 
-const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange }) => {
+const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, onBack, onVideoGenerated, fontSize = 18, userTier = 'free', points, onConsumePoints, useThirdPartyGateway = false, isDeveloperMode = false, language = 'zh-CN', onBusyStateChange, appliedPrompt }) => {
   const t = getTranslation(language);
   const isDeveloper = userTier === 'pro' || userTier === 'plus' || isDeveloperMode;
   const [prompt, setPrompt] = useState('');
@@ -140,6 +142,13 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
       restoreVideoFromRef(pendingReloadRef);
     }
   }, []);
+
+  // P1-B：左侧分镜点击“应用”时，覆盖当前提示词
+  useEffect(() => {
+    if (appliedPrompt && appliedPrompt.nonce) {
+      setPrompt(appliedPrompt.text || '');
+    }
+  }, [appliedPrompt?.nonce]);
 
   // 从 videoRef 重新获取视频
   const restoreVideoFromRef = async (videoRef: string) => {

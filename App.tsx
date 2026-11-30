@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Layout from './components/Layout.tsx';
 import ConversationView from './components/ConversationView.tsx';
-import VideoGenerator from './components/VideoGenerator.tsx';
+import VideoWorkbench from './components/VideoWorkbench.tsx';
 import SettingsPanel from './components/SettingsPanel.tsx';
 import InviteVerify from './components/InviteVerify.tsx';
 import { VersionRecord, UserPreferences, CustomModel, CreativeDomain, UserTier, ConversationMode, AppTab } from './types.ts';
@@ -801,7 +801,7 @@ const App: React.FC = () => {
     >
       {/* ── 动态漫游导演工作台（video tab）── */}
       {activeTab === 'video' ? (
-        <VideoGenerator
+        <VideoWorkbench
           instructions={currentInstructions}
           onReset={() => { setVideoKey(k => k + 1); }}
           onBack={() => setActiveTab('chat')}
@@ -821,7 +821,7 @@ const App: React.FC = () => {
               setModelStatus('connected');
             }
           }}
-          key={videoKey}
+          resetKey={videoKey}
         />
       ) : (
       /* ── Gemini-style conversation ── */

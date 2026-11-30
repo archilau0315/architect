@@ -1,0 +1,211 @@
+/**
+ * 工作台前端 API（P1-B）
+ * 项目 / 分镜 / 资产；身份统一走 Session（x-session-token）。
+ * 未登录或后端未部署时返回空列表 / 抛错，由界面降级提示。
+ */
+
+import { getApiBase, getSessionToken } from './videoTaskApi.ts';
+
+export interface VideoProject {
+  projectId: number;
+  name: string;
+  outline: string;
+  style: string;
+  spec: any;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VideoScene {
+  sceneId: number;
+  projectId: number;
+  orderIndex: number;
+  title: string;
+  shotNote: string;
+  prompt: string;
+  model: string;
+  params: any;
+  estimatedCost: number;
+  actualCost: number;
+  status: string;
+  reviewStatus: string;
+  version: number;
+  taskId: string | null;
+  coverUrl: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VideoAsset {
+  assetId: number;
+  projectId: number | null;
+  assetType: string;
+  name: string;
+  storageRef: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  meta: any;
+  source: string;
+  deletedAt: string | null;
+  role?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: any;
+  signal?: AbortSignal;
+  query?: Record<string, string | number | undefined | null>;
+}
+
+const request = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {
+  const token = getSessionToken();
+  if (!token) throw new Error('UNAUTHORIZED');
+
+  const params = new URLSearchParams();
+  if (options.query) {
+    Object.entries(options.query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    });
+  }
+  const query = params.toString();
+  const url = `${getApiBase()}${path}${query ? `?${query}` : ''}`;
+
+  const res = await fetch(url, {
+    method: options.method || 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-session-token': token
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = data?.error?.message || `HTTP ${res.status}`;
+    throw new Error(message);
+  }
+  return data as T;
+};
+
+/* ── 项目 ── */
+export const listProjects = async (signal?: AbortSignal): Promise<VideoProject[]> => {
+  try {
+    const data = await request<{ projects?: VideoProject[] }>('/api/ph8/video-projects', { signal });
+    return Array.isArray(data.projects) ? data.projects : [];
+  } catch {
+    return [];
+  }
+};
+
+export const createProject = async (payload: { name: string; outline?: string; style?: string; spec?: any }) => {
+  const data = await request<{ project: VideoProject }>('/api/ph8/video-projects', { method: 'POST', body: payload });
+  return data.project;
+};
+
+/* ── 分镜 ── */
+export const listScenes = async (projectId: number, signal?: AbortSignal): Promise<VideoScene[]> => {
+  try {
+    const data = await request<{ scenes?: VideoScene[] }>(
+      `/api/ph8/video-projects/${projectId}/scenes`,
+      { signal }
+    );
+    return Array.isArray(data.scenes) ? data.scenes : [];
+  } catch {
+    return [];
+  }
+};
+
+export const createScene = async (
+  projectId: number,
+  payload: { title?: string; prompt?: string; shotNote?: string; model?: string; params?: any } = {}
+) => {
+  const data = await request<{ scene: VideoScene }>(
+    `/api/ph8/video-projects/${projectId}/scenes`,
+    { method: 'POST', body: payload }
+  );
+  return data.scene;
+};
+
+export const updateScene = async (
+  projectId: number,
+  sceneId: number,
+  patch: Partial<VideoScene>
+) => {
+  const data = await request<{ scene: VideoScene }>(
+    `/api/ph8/video-projects/${projectId}/scenes/${sceneId}`,
+    { method: 'PATCH', body: patch }
+  );
+  return data.scene;
+};
+
+export const deleteScene = async (projectId: number, sceneId: number) => {
+  await request(`/api/ph8/video-projects/${projectId}/scenes/${sceneId}`, { method: 'DELETE' });
+};
+
+export const reorderScenes = async (projectId: number, orderedIds: number[]): Promise<VideoScene[]> => {
+  const data = await request<{ scenes?: VideoScene[] }>(
+    `/api/ph8/video-projects/${projectId}/scenes/reorder`,
+    { method: 'POST', body: { orderedIds } }
+  );
+  return Array.isArray(data.scenes) ? data.scenes : [];
+};
+
+/* ── 资产 ── */
+export const listAssets = async (
+  params: { projectId?: number | null; assetType?: string } = {},
+  signal?: AbortSignal
+): Promise<VideoAsset[]> => {
+  try {
+    const data = await request<{ assets?: VideoAsset[] }>('/api/ph8/video-assets', {
+      signal,
+      query: { projectId: params.projectId, assetType: params.assetType }
+    });
+    return Array.isArray(data.assets) ? data.assets : [];
+  } catch {
+    return [];
+  }
+};
+
+export const createAsset = async (payload: {
+  name: string;
+  storageRef: string;
+  projectId?: number | null;
+  assetType?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  source?: string;
+}) => {
+  const data = await request<{ asset: VideoAsset }>('/api/ph8/video-assets', { method: 'POST', body: payload });
+  return data.asset;
+};
+
+export const deleteAsset = async (assetId: number) => {
+  await request(`/api/ph8/video-assets/${assetId}`, { method: 'DELETE' });
+};
+
+export const linkAsset = async (assetId: number, sceneId: number, role = 'reference') => {
+  await request(`/api/ph8/video-assets/${assetId}/link`, { method: 'POST', body: { sceneId, role } });
+};
+
+export const unlinkAsset = async (assetId: number, sceneId: number, role = 'reference') => {
+  await request(`/api/ph8/video-assets/${assetId}/link/${sceneId}`, {
+    method: 'DELETE',
+    query: { role }
+  });
+};
+
+export const listSceneAssets = async (sceneId: number, signal?: AbortSignal): Promise<VideoAsset[]> => {
+  try {
+    const data = await request<{ assets?: VideoAsset[] }>(
+      `/api/ph8/video-assets/scene/${sceneId}`,
+      { signal }
+    );
+    return Array.isArray(data.assets) ? data.assets : [];
+  } catch {
+    return [];
+  }
+};
