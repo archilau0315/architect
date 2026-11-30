@@ -33,3 +33,10 @@
 - 变更：新增进程内 FIFO 队列，支持并发上限、最小发起间隔、队列上限、排队超时，以及上游 429/繁忙的指数退避重试；`/api/agnes/images/generations` 改为排队执行，额度在真正开始生成时才占用，队列满或超时不会消耗次数；`/api/agnes/status` 返回队列运行状态。默认并发 2、间隔 1.5 秒、队列 50、排队超时 120 秒、重试 2 次，均可用 `AGNES_IMAGE_*` 环境变量调整。
 - 验证：队列单元测试通过（并发峰值 2、队列满 `QUEUE_FULL`、排队超时 `QUEUE_TIMEOUT` 约 1 秒、限流重试成功）；真实链路状态接口返回队列信息，生图 200（约 10.7 秒）。
 - 备注：队列为进程内实现，PM2 多实例部署时各实例独立计数；如需全局并发控制，后续可改为 Redis 队列。
+
+## 2026-11-30｜Agnes 多 Key 池
+
+- 模块：`backend/services/agnesKeyPool.js`（新增）、`backend/services/agnesService.js`、`backend/routes/agnes.js`、`backend/.env.example`、`DOCS/视频功能升级改造计划.md`
+- 变更：新增 Key 池，`AGNES_API_KEYS` 逗号分隔（留空回退 `AGNES_API_KEY`）；按在途请求最少轮询；429 指数冷却（默认 60 秒起、最高 10 分钟）并自动换 Key 重试；401/403 摘除失效 Key；全部冷却时快速返回 `AGNES_BUSY`（503，带 `retryAfterSec`）。`/api/agnes/status` 增加 `keys` 统计（仅数量与脱敏信息）。
+- 验证：离线测试通过（3 Key 轮询 1→2→3、429 后换 Key、401 摘除、冷却到期恢复、全冷却 `AGNES_BUSY` 0 秒返回）；真实单 Key 回归 `/status` 200、生图 200（约 10.7 秒）。
+- 备注：同一账号多 Key 的 RPM 通常不叠加，跨账号 Key 才能提升吞吐；`AGNES_KEY_*` 可调冷却与等待参数。

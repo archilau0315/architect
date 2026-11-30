@@ -103,7 +103,8 @@ router.get('/status', requireTrialUser, async (req, res) => {
         models: Array.from(agnesService.ALLOWED_IMAGE_MODELS),
         defaultModel: agnesService.DEFAULT_IMAGE_MODEL,
         quota,
-        queue: agnesImageQueue.stats
+        queue: agnesImageQueue.stats,
+        keys: agnesService.getKeyStatus()
       }
     });
   } catch (error) {
