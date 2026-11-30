@@ -270,3 +270,12 @@
   - `publicDir` 与 `serve-public-dir` 插件路径由 `../public` 修正为 `../../public`（真实公共资源目录为 `kbitai_com_cn/public`，原路径不存在导致 Logo/图标 404）。
 - 验证：经 3000 端口访问 `/aitools/architect/api/ph8/video-projects` 返回 401（已到本地后端，非 404）；`/public/archi01.png`、`/public/LOGOkbitwater.png` 均 200。
 - 备注：本次仅开发环境配置，未改业务代码；上线时生产代理仍走 `api.kbitai.com.cn`，需在部署后把这三条代理目标还原。
+
+## 2026-11-30｜修复 AI 导演弹窗无法输入文字
+
+- 模块：`components/AIDirectorDialog.tsx`
+- 现象：弹窗内输入框点击后无光标，鼠标显示画布抓手，双击会选中画布空状态文字「No scenes...」，即点击被画布层截获。
+- 原因：弹窗渲染在工作台左栏内部，受左栏层叠上下文限制，画布层压在其上。
+- 变更：弹窗改用 `createPortal` 挂载到 `document.body`，层级由 `z-50` 提至 `z-[120]`；DOM 结构与样式未变。
+- 验证：Vite HMR 更新无报错；tsc 对该文件无新增错误。
+- 备注：仅前端组件调整，未涉及业务逻辑。上线时随 dist 一并发布。

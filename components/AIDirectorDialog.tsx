@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles, X, Loader2, Trash2, RefreshCw, Save } from 'lucide-react';
 import { planScenes, createScene } from '../services/videoWorkbenchApi.ts';
 import type { PlannedScene } from '../services/videoWorkbenchApi.ts';
@@ -119,8 +120,9 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  // 挂载到 body：避免被左栏的层叠上下文/画布层遮挡，导致点击和输入失效
+  return createPortal(
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-[520px] max-h-[86vh] flex flex-col rounded-2xl border border-white/10 bg-[#16181d] shadow-2xl">
         {/* 头部 */}
@@ -281,7 +283,8 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
