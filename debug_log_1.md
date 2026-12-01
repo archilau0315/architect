@@ -933,3 +933,9 @@
 - 变更：`/aitools/architect/assets/` 增加一年 `Cache-Control: public, immutable`（带哈希文件名，发版即换名）；`index.html` 增加 `Cache-Control: no-cache`，保证发版后立即生效。本地 deploy 参考配置同步更新。
 - 验证：`nginx -t` 通过并重载；JS 资源返回 `max-age=31536000` + `immutable`，HTML 返回 `no-cache`，深链 200。
 - 备注：上线检查清单全部通过。
+
+## 2026-12-01 08:20｜主站「首席图像架构师」展示卡文案调整
+
+- 模块：主站 `index.html`（路径 `e:\works\Aidev\Kbitai绝对安全\kbitai_com_cn\index.html`，服务器 `/www/wwwroot/kbitai.com.cn/index.html`）
+- 变更：将展示卡 badge 由「已上线 / Live」改为「魔法学校 · 内测中 / Magic School · Beta」；描述段末尾追加「魔法学校内测开放中，会员体系筹备中，内测期间免费体验 / Magic School beta is open; membership in the works — free during beta.」。HTML 默认文本与 zh/en 双语翻译同步更新，未改动布局与功能。
+- 验证：源站 `127.0.0.1` 与公网 `https://www.kbitai.com.cn/` 均返回新文案（含中英）；仅改文案，无需前端构建。
