@@ -40,7 +40,7 @@
         "text_to_video": true,
         "image_to_video": true,
         "multi_image": false,
-        "first_last_frame": false,
+        "first_last_frame": true,
         "reference_video": false
       },
       "billing": {
@@ -61,7 +61,7 @@
         "text_to_video": true,
         "image_to_video": true,
         "multi_image": false,
-        "first_last_frame": false,
+        "first_last_frame": true,
         "reference_video": false
       },
       "billing": {
@@ -82,7 +82,7 @@
         "text_to_video": true,
         "image_to_video": true,
         "multi_image": false,
-        "first_last_frame": false,
+        "first_last_frame": true,
         "reference_video": false
       },
       "billing": {

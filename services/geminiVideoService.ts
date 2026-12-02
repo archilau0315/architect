@@ -123,7 +123,17 @@ const buildVideoRequestPayload = (
   };
   if (opt.camerafixed === true) payload.camerafixed = true;
   if (typeof opt.seed === 'number' && opt.seed > 0) payload.seed = Math.floor(opt.seed);
-  if (effectiveAssets.length > 0) payload.image = effectiveAssets[0];
+  // 首尾帧：按官方协议用 content 数组标注 first_frame / last_frame，画幅跟随图片
+  if (capability?.features.first_last_frame === true && effectiveAssets.length >= 2) {
+    payload.content = [
+      { type: 'text', text: prompt },
+      { type: 'image_url', image_url: { url: effectiveAssets[0] }, role: 'first_frame' },
+      { type: 'image_url', image_url: { url: effectiveAssets[1] }, role: 'last_frame' }
+    ];
+    delete payload.ratio;
+  } else if (effectiveAssets.length > 0) {
+    payload.image = effectiveAssets[0];
+  }
   if (capability && effectiveAssets.length > capability.max_images) {
     console.warn(`[Video Capability] ${modelId} 最多支持 ${capability.max_images} 张图片，超出的素材不会发送`);
   }

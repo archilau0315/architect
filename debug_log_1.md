@@ -1,5 +1,15 @@
 # 调试日志
 
+## 2026-12-02｜按官网能力开放 1.5 / 2.0 / 2.0F 首尾帧
+
+- 模块：`config/video_capabilities.json`、`components/VideoGenerator.tsx`、`services/geminiVideoService.ts`
+- 变更：
+  1. `SeeDance-1.5`、`SeeDance-2.0`、`SeeDance-2.0F` 的 `features.first_last_frame` 改为 `true`；`SeeDance-1.0PF` 保持 `false`。
+  2. 上传上限：首尾帧模型未开放多图参考时，图片上限由 1 提到 2（首帧 + 尾帧）。
+  3. 请求体：两张图时改用 `content` 数组，按官方协议标注 `role=first_frame` / `last_frame`，并去掉 `ratio`（画幅跟随图片）；单图仍走 `image` 字段。
+- 验证：`npm run build` 通过；`tsc` 仅报后端旧调试脚本的历史语法错误，与本次改动无关。
+- 备注：官网能力已开放，但 WellAI 网关因余额不足（429）仍未完成真机生成验证，上传两张图后若报 400 需回滚该请求分支。
+
 ## 2026-11-30｜魔法学校尾帧上传不生效
 
 - 模块：`components/VideoGenerator.tsx`

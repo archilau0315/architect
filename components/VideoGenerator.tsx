@@ -112,7 +112,11 @@ const VideoGenerator: React.FC<VideoGeneratorProps> = ({ instructions, onReset, 
     [selectedEngine]
   );
   const multiImageSupported = engineCapability?.features?.multi_image === true;
-  const maxImages = multiImageSupported ? (engineCapability?.max_images || 1) : 1;
+  // 首尾帧：允许上传两张图（首帧 + 尾帧）；未开放多图参考时上限就是 2
+  const firstLastFrameSupported = engineCapability?.features?.first_last_frame === true;
+  const maxImages = firstLastFrameSupported && !multiImageSupported
+    ? 2
+    : (multiImageSupported ? (engineCapability?.max_images || 1) : 1);
   // 魔法学校：固定支持首帧 + 尾帧两张，不受原引擎单图限制
   const effectiveMaxImages = magicSchoolEnabled ? 2 : maxImages;
   const referenceSupported = engineCapability?.features?.reference_video === true && (engineCapability?.max_reference_videos || 0) > 0;
