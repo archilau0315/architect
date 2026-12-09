@@ -13,6 +13,14 @@ const vision = require('../services/visionService');
 const jobRunner = require('../services/jobRunner');
 const { assertAllowed, allowedRoots } = require('../services/knowledgeImportService');
 const { saveBuffer, publicUrl } = require('../services/studioAssets');
+const nativeFolder = require('../services/nativeFolder');
+
+const isLocalRequest = (req) => {
+  const ip = String(req.ip || '');
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip.endsWith('127.0.0.1');
+};
+
+const allowNative = (req) => isLocalRequest(req) || process.env.ALLOW_NATIVE_PICKER === 'true';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
@@ -29,7 +37,10 @@ function handle(res, err, code, fallback) {
     EMPTY_ANALYSIS: [502, '模型没有返回解读内容'],
     PATH_NOT_ALLOWED: [400, '该目录不在允许范围（IMPORT_ROOTS）内'],
     PATH_NOT_FOUND: [400, '目录不存在'],
-    NO_ROOT_PATH: [400, '项目还没有设置目录']
+    NO_ROOT_PATH: [400, '项目还没有设置目录'],
+    PICK_TIMEOUT: [504, '选择文件夹超时'],
+    PICK_FAILED: [500, '无法打开系统文件夹选择框'],
+    UNSUPPORTED_PLATFORM: [501, '当前系统不支持系统文件夹选择']
   };
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR') {
@@ -97,6 +108,32 @@ router.post('/mkdir', requireStudioUser, async (req, res) => {
     res.json({ path: target });
   } catch (err) {
     handle(res, err, 'MKDIR_FAILED', '新建文件夹失败');
+  }
+});
+
+// 系统原生文件夹选择（仅本机）
+router.post('/pick-folder', requireStudioUser, async (req, res) => {
+  if (!allowNative(req)) return fail(res, 403, 'NATIVE_PICKER_DENIED', '仅允许本机调用系统文件夹选择');
+  try {
+    const picked = await nativeFolder.pickFolder();
+    if (!picked) return res.json({ path: null, cancelled: true });
+    const resolved = assertAllowed(picked);
+    res.json({ path: resolved, cancelled: false });
+  } catch (err) {
+    handle(res, err, 'PICK_FOLDER_FAILED', '选择文件夹失败');
+  }
+});
+
+// 在资源管理器中打开
+router.post('/open-folder', requireStudioUser, async (req, res) => {
+  if (!allowNative(req)) return fail(res, 403, 'NATIVE_PICKER_DENIED', '仅允许本机打开文件夹');
+  try {
+    const dir = String(req.body?.path || '').trim();
+    const resolved = assertAllowed(dir);
+    nativeFolder.openFolder(resolved);
+    res.json({ success: true });
+  } catch (err) {
+    handle(res, err, 'OPEN_FOLDER_FAILED', '打开文件夹失败');
   }
 });
 

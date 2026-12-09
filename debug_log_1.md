@@ -1541,6 +1541,19 @@
 - 验证：`browse?path=E:\media` 返回 200 与子目录；UI 选 `E:\` 后新建弹窗预填「E 盘项目」与路径；`vite build` 通过。
 - 备注：新建项目文件 361 行、选择器 167 行，均在 500 行内；README 尚未补 Studio 模块清单，下次一并更新。
 
+## 2026-12-09｜改用 Windows 原生文件夹选择框
+
+- 模块：`backend/services/nativeFolder.js`（新增）、`backend/routes/projects.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - 新增 `POST /api/projects/pick-folder`：后端用 PowerShell + WinForms `FolderBrowserDialog` 弹出系统选择框，返回所选路径；取消返回 `cancelled`。
+  - 新增 `POST /api/projects/open-folder`：`explorer.exe` 打开项目文件夹。
+  - 两个接口仅本机可调用（`127.0.0.1/::1`），或显式 `ALLOW_NATIVE_PICKER=true`。
+  - UI：「打开本地文件夹」「选择文件夹」「更换」改为直接弹系统选择框；应用内目录浏览保留为「浏览」兜底（系统框不可用时自动回退）。
+  - 项目详情新增「打开文件夹」（资源管理器）。
+- 验证：`node --check`、`vite build` 通过；WinForms 程序集加载正常；系统弹窗未在无人值守时实际点击。
+- 备注：系统选择框是阻塞式请求，最长等待 5 分钟；远程部署时该接口天然被拒。
+
+
 
 
 

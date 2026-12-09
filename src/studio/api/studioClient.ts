@@ -559,6 +559,17 @@ export async function browseProjectDirs(dirPath?: string | null) {
   };
 }
 
+export async function pickProjectFolder() {
+  return request<{ path: string | null; cancelled: boolean }>('/api/projects/pick-folder', { method: 'POST' });
+}
+
+export async function openProjectFolder(dirPath: string) {
+  return request<{ success: boolean }>('/api/projects/open-folder', {
+    method: 'POST',
+    body: JSON.stringify({ path: dirPath })
+  });
+}
+
 export async function mkdirProjectDir(parent: string, name: string) {
   return request<{ path: string }>('/api/projects/mkdir', {
     method: 'POST',
