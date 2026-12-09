@@ -44,9 +44,10 @@ const BUILTIN_PROVIDERS = [
     baseUrl: 'https://openrouter.ai/api/v1',
     docsUrl: 'https://openrouter.ai/keys',
     models: [
+      { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash（识图）', capabilities: ['chat', 'vision'] },
+      { id: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash（识图）', capabilities: ['chat', 'vision'] },
       { id: 'openai/gpt-4o', label: 'OpenAI GPT-4o', capabilities: ['chat', 'vision'] },
       { id: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet', capabilities: ['chat', 'vision'] },
-      { id: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash', capabilities: ['chat', 'vision'] },
       { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B', capabilities: ['chat'] }
     ]
   },

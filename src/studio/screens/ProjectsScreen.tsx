@@ -284,6 +284,9 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               ) : (
                 <p className="kb-caption" style={{ margin: 0 }}>还没有现状地形图，支持 jpg / png / webp / pdf，单文件 ≤10MB；DWG 请先导出 PDF。</p>
               )}
+              <p className="kb-caption" style={{ marginTop: 8 }}>
+                「AI 解读」开发阶段优先使用 OpenRouter 的 Gemini Flash，需先在模型市场配置 OpenRouter Key。
+              </p>
             </Card>
 
             {detail.siteAnalysis && (

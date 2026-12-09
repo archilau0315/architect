@@ -1425,6 +1425,17 @@
 - 验证：`node --check` 通过；`vite build` 通过；`p5_project_site.sql` 已在本地库执行成功；未接真实视觉 Key 实测。
 - 备注：目前视觉解读只走 Google / OpenAI 协议（Claude 暂未接）；PDF 地形图不能直接读图，需图片版。
 
+## 2026-12-09｜开发阶段视觉模型：OpenRouter Gemini 优先
+
+- 模块：`backend/providers/catalog.js`、`backend/services/visionService.js`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - OpenRouter 目录补充 `google/gemini-2.5-flash`（识图），保留 2.0 Flash / GPT-4o / Claude。
+  - `pickVision` 改为收集所有可用视觉模型后打分排序：OpenRouter +5、gemini +4、flash +1、Google 原生 +2、GPT-4o/Claude +1；开发阶段自动优先 OpenRouter Gemini Flash。
+  - 地形图板块增加提示：AI 解读优先用 OpenRouter Gemini，需先在模型市场配置 Key。
+- 验证：`node --check` 通过；`vite build` 通过；本机到 openrouter.ai:443 可达，但未用真实 Key 实测。
+- 备注：OpenRouter 免费额度/模型可用性取决于账号；如失败会回落到其它视觉模型或报 NO_VISION_MODEL。
+
+
 
 
 

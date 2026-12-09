@@ -13,8 +13,20 @@ function fail(code, message) {
   return Object.assign(new Error(message), { code });
 }
 
+function visionScore(target) {
+  let score = 0;
+  if (target.provider.key === 'openrouter') score += 5;
+  if (/gemini/i.test(target.model.id)) score += 4;
+  if (/flash/i.test(target.model.id)) score += 1;
+  if (target.provider.protocol === 'google') score += 2;
+  if (/gpt-4o|claude/i.test(target.model.id)) score += 1;
+  return score;
+}
+
 async function pickVision(userId) {
   const [keys] = await db.query('SELECT * FROM kbit_user_api_keys WHERE user_id = ?', [userId]);
+  const candidates = [];
+
   for (const row of keys) {
     const provider = await providerRegistry.getProvider(row.provider_key, userId);
     if (!provider || !['google', 'openai'].includes(provider.protocol)) continue;
@@ -22,12 +34,15 @@ async function pickVision(userId) {
     if (!model) continue;
     try {
       const apiKey = decrypt({ cipher: row.key_cipher, iv: row.key_iv, tag: row.key_tag });
-      return { provider, model, apiKey };
+      candidates.push({ provider, model, apiKey });
     } catch {
       /* 密钥解密失败就换下一个 */
     }
   }
-  return null;
+
+  // 开发阶段优先：OpenRouter 的 Gemini Flash
+  candidates.sort((a, b) => visionScore(b) - visionScore(a));
+  return candidates[0] || null;
 }
 
 async function analyzeSite(userId, projectId) {
