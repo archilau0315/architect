@@ -56,6 +56,8 @@ async function getProviderRow(providerKey, userId) {
 function toProvider(row) {
   const meta = parseMeta(row.meta_json);
   const builtin = findBuiltin(row.provider_key);
+  const liveModels = normalizeModels(meta.models);
+  const useLive = liveModels.length > 0 && Boolean(meta.modelsRefreshedAt);
   return {
     key: row.provider_key,
     name: row.name,
@@ -63,7 +65,8 @@ function toProvider(row) {
     baseUrl: row.base_url,
     isBuiltin: Boolean(Number(row.is_builtin)),
     docsUrl: builtin?.docsUrl || null,
-    models: builtin ? builtin.models : normalizeModels(meta.models)
+    models: liveModels.length > 0 ? liveModels : builtin ? builtin.models : [],
+    modelsSource: useLive ? 'live' : 'catalog'
   };
 }
 
@@ -101,9 +104,18 @@ async function getKeyStatuses(userId) {
   }
 }
 
-/** 厂商列表：内置 + 用户自定义，附带密钥状态 */
+/** 厂商列表：内置 + 用户自定义，附带密钥状态与已缓存的动态模型 */
 async function listProviders(userId) {
   const keyStatuses = await getKeyStatuses(userId);
+
+  let builtinMeta = new Map();
+  try {
+    const [rows] = await db.query('SELECT provider_key, meta_json FROM kbit_provider_registry WHERE is_builtin = 1');
+    builtinMeta = new Map(rows.map((row) => [row.provider_key, parseMeta(row.meta_json)]));
+  } catch (err) {
+    if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
+  }
+
   let customRows = [];
   try {
     const [rows] = await db.query(
@@ -115,11 +127,19 @@ async function listProviders(userId) {
     if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
   }
 
-  const list = BUILTIN_PROVIDERS.map((provider) => ({
-    ...provider,
-    isBuiltin: true,
-    keyStatus: keyStatuses[provider.key] || { configured: false }
-  }));
+  const list = BUILTIN_PROVIDERS.map((provider) => {
+    const meta = builtinMeta.get(provider.key) || {};
+    const liveModels = normalizeModels(meta.models);
+    const useLive = liveModels.length > 0 && Boolean(meta.modelsRefreshedAt);
+    return {
+      ...provider,
+      models: liveModels.length > 0 ? liveModels : provider.models,
+      modelsSource: useLive ? 'live' : 'catalog',
+      modelsRefreshedAt: meta.modelsRefreshedAt || null,
+      isBuiltin: true,
+      keyStatus: keyStatuses[provider.key] || { configured: false }
+    };
+  });
 
   customRows.forEach((row) => {
     const provider = toProvider(row);

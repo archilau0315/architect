@@ -10,7 +10,8 @@ import {
   createCustomProvider,
   saveKey,
   testKey,
-  deleteKey
+  deleteKey,
+  refreshProviderModels
 } from '../api/studioClient';
 import { useStudioUi } from '../ui/theme';
 
@@ -86,6 +87,14 @@ const ModelMarketPanel: React.FC<Props> = ({
     runAction('test', async () => {
       const result = await testKey(current.key);
       return `${t('testPassed')} · ${result.modelCount}`;
+    });
+  };
+
+  const handleRefresh = () => {
+    if (!current) return;
+    runAction('refresh', async () => {
+      const result = await refreshProviderModels(current.key);
+      return `${result.count} 个模型已更新`;
     });
   };
 
@@ -251,6 +260,11 @@ const ModelMarketPanel: React.FC<Props> = ({
             >
               {busy === 'test' ? t('testing') : t('testKey')}
             </button>
+            {current.keyStatus?.configured && (
+              <button onClick={handleRefresh} disabled={busy !== null} className="s-accent-text disabled:opacity-40">
+                {busy === 'refresh' ? t('testing') : '刷新模型'}
+              </button>
+            )}
             {current.keyStatus?.configured && (
               <button onClick={handleDelete} disabled={busy !== null} className={`${p.danger} disabled:opacity-40`}>
                 {t('deleteKey')}

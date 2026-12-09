@@ -77,7 +77,7 @@ async function testKey({ baseUrl, apiKey }) {
     timeout: 20000
   });
   const models = Array.isArray(data.data) ? data.data.map((m) => m.id).filter(Boolean) : [];
-  return { ok: true, modelCount: models.length, sample: models.slice(0, 10) };
+  return { ok: true, modelCount: models.length, sample: models.slice(0, 10), models: models.slice(0, 200) };
 }
 
 module.exports = { chat, image, testKey };

@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const providerRegistry = require('../services/providerRegistry');
+const modelCatalog = require('../services/modelCatalogService');
 const { CUSTOM_PROVIDER_TEMPLATE } = require('../providers/catalog');
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
@@ -18,6 +19,24 @@ router.get('/', requireStudioUser, async (req, res) => {
   } catch (err) {
     console.error('[Providers] 列表查询失败:', err.message);
     res.status(500).json({ error: { code: 'PROVIDER_LIST_FAILED', message: '厂商列表加载失败，请确认数据库已迁移' } });
+  }
+});
+
+// 用用户自己的 Key 拉取上游模型清单并缓存
+router.post('/:providerKey/refresh-models', requireStudioUser, async (req, res) => {
+  try {
+    const result = await modelCatalog.refreshModels(req.studioUser.userId, req.params.providerKey);
+    res.json(result);
+  } catch (err) {
+    const map = {
+      PROVIDER_NOT_FOUND: [404, 'PROVIDER_NOT_FOUND', '厂商不存在'],
+      KEY_NOT_CONFIGURED: [400, 'KEY_NOT_CONFIGURED', '请先为该厂商配置密钥'],
+      NO_MODELS: [502, 'NO_MODELS', '上游没有返回模型清单'],
+      UNAUTHORIZED: [401, 'UPSTREAM_UNAUTHORIZED', '密钥无效或已过期'],
+      RATE_LIMITED: [429, 'UPSTREAM_RATE_LIMITED', '上游限流，请稍后重试']
+    };
+    const [status, code, message] = map[err.code] || [502, 'MODEL_LIST_FAILED', err.message || '拉取模型失败'];
+    fail(res, status, code, message);
   }
 });
 

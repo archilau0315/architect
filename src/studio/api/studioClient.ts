@@ -100,6 +100,14 @@ export async function fetchProviders(): Promise<StudioProvider[]> {
   return data.providers || [];
 }
 
+/** 用当前厂商的 Key 拉取上游模型清单 */
+export async function refreshProviderModels(providerKey: string) {
+  return request<{ models: StudioModel[]; count: number; source: string }>(
+    `/api/providers/${providerKey}/refresh-models`,
+    { method: 'POST' }
+  );
+}
+
 export async function saveKey(providerKey: string, apiKey: string, label?: string) {
   return request<{ success: boolean; hint: string }>('/api/keys', {
     method: 'POST',

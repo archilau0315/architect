@@ -1214,6 +1214,19 @@
 - 验证：`node --check` 通过；`vite build` 通过；本轮未连真实 MySQL 做重启演练（需先执行迁移）。
 - 备注：模型目录动态化（P0 剩余项）尚未做；重试入口暂未放到界面，接口已可用。经典版不动。
 
+## 2026-12-09｜P0 模型目录动态化
+
+- 模块：`backend/providers/{openaiCompatible,google,anthropic}.js`、`backend/services/modelCatalogService.js`（新增）、`backend/services/providerRegistry.js`、`backend/routes/providers.js`、`src/studio/api/studioClient.ts`、`src/studio/panels/ModelMarketPanel.tsx`
+- 变更：
+  - 三个协议适配器的 `testKey` 除 sample 外返回完整模型清单（上限 200）。
+  - 新增模型目录服务：用用户自己的 Key 拉 `/models`，按模型 ID 推断能力（chat/vision/image/video/embedding），写入 `kbit_provider_registry.meta_json` 缓存。
+  - 厂商列表优先使用已刷新的动态模型（`modelsSource: live`），未刷新时回落内置目录；`GET /api/providers` 不受影响。
+  - 新增接口 `POST /api/providers/:providerKey/refresh-models`，含厂商不存在、未配置 Key、上游无模型、401、限流等错误码。
+  - 模型市场密钥区新增「刷新模型」按钮，成功后提示更新数量并刷新列表。
+- 验证：后端三个文件 `node --check` 通过；`vite build` 通过；未连真实上游 Key 实测（需你配置 Key 后点一次刷新）。
+- 备注：内置目录仍是兜底；能力推断基于模型 ID 规则，个别模型可能标错，后续可在界面上手工改。P0 到此完成。
+
+
 
 
 

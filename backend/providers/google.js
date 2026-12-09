@@ -106,7 +106,7 @@ async function testKey({ baseUrl, apiKey }) {
     timeout: 20000
   });
   const models = Array.isArray(data.models) ? data.models.map((m) => (m.name || '').replace(/^models\//, '')) : [];
-  return { ok: true, modelCount: models.length, sample: models.slice(0, 10) };
+  return { ok: true, modelCount: models.length, sample: models.slice(0, 10), models: models.slice(0, 200) };
 }
 
 /** 把参考图（data URL 或公网地址）转成 Veo 需要的 inline image */
