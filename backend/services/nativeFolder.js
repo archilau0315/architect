@@ -4,21 +4,16 @@
  */
 const { spawn } = require('child_process');
 
-const PICK_SCRIPT = [
-  'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-  '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
-  "$d.Description = '选择项目文件夹'",
-  '$d.ShowNewFolderButton = $true',
-  'if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }'
-].join('; ');
+const path = require('path');
 
+const SCRIPT_PATH = path.join(__dirname, 'pick-folder.ps1');
 function pickFolder(timeoutMs = 300000) {
   return new Promise((resolve, reject) => {
     if (process.platform !== 'win32') {
       return reject(Object.assign(new Error('仅支持 Windows'), { code: 'UNSUPPORTED_PLATFORM' }));
     }
 
-    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', PICK_SCRIPT], {
+    const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT_PATH, '-Title', '选择项目文件夹'], {
       windowsHide: true
     });
 

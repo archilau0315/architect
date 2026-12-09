@@ -1553,6 +1553,18 @@
 - 验证：`node --check`、`vite build` 通过；WinForms 程序集加载正常；系统弹窗未在无人值守时实际点击。
 - 备注：系统选择框是阻塞式请求，最长等待 5 分钟；远程部署时该接口天然被拒。
 
+## 2026-12-09｜文件夹选择改用现代资源管理器样式
+
+- 模块：`backend/services/pick-folder.ps1`（新增）、`backend/services/nativeFolder.js`
+- 变更：
+  - 不再用旧式 WinForms 树形框，改为 `IFileOpenDialog`（FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST），即 Win10/11 资源管理器同款文件夹选择框。
+  - PowerShell 脚本独立成文件，C# COM 互操作编译后调用；支持新建文件夹、地址栏、快速访问。
+  - 选择结果通过 SIGDN_FILESYSPATH 取真实路径；取消返回空，前端不报错。
+  - 脚本支持 `-TestOnly` 只编译不弹窗，便于排查。
+- 验证：`-TestOnly` 返回 compiled；`node --check`、`vite build` 通过；实际弹窗未在无人值守时点击。
+- 备注：必须重启后端生效；若系统组件异常，前端会自动回退到应用内浏览。
+
+
 
 
 
