@@ -1435,6 +1435,17 @@
 - 验证：`node --check` 通过；`vite build` 通过；本机到 openrouter.ai:443 可达，但未用真实 Key 实测。
 - 备注：OpenRouter 免费额度/模型可用性取决于账号；如失败会回落到其它视觉模型或报 NO_VISION_MODEL。
 
+## 2026-12-09｜OpenRouter 视觉 Key 的 env 兜底
+
+- 模块：`backend/services/visionService.js`、`backend/services/providerRegistry.js`、`backend/.env.example`
+- 变更：
+  - 用户没在模型市场配 OpenRouter 时，允许用 `OPENROUTER_API_KEY`（或 `OPENROUTER_KEY`）环境变量兜底，识图仍优先 Gemini Flash。
+  - 厂商状态接口把 env 兜底显示为已配置（hint=env），界面不再提示缺 Key。
+  - `.env.example` 增加 `OPENROUTER_API_KEY` 说明。
+- 验证：`node --check` 通过；未用有效 Key 实测。
+- 备注：用户提供的 `sk-...` Key 经 OpenRouter `/api/v1/key` 验证为 401（非 OpenRouter Key，形如 `sk-or-v1-...` 才有效）。
+
+
 
 
 

@@ -40,9 +40,19 @@ async function pickVision(userId) {
     }
   }
 
-  // 开发阶段优先：OpenRouter 的 Gemini Flash
+  // 开发阶段优先：OpenRouter 的 Gemini Flash；没有用户 Key 时用 env 兜底
   candidates.sort((a, b) => visionScore(b) - visionScore(a));
-  return candidates[0] || null;
+  if (candidates.length > 0) return candidates[0];
+
+  const envKey = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY;
+  if (envKey) {
+    const provider = await providerRegistry.getProvider('openrouter', userId);
+    const model = (provider?.models || []).find((item) => /gemini/i.test(item.id) && item.capabilities?.includes('vision'))
+      || (provider?.models || []).find((item) => item.capabilities?.includes('vision'));
+    if (provider && model) return { provider, model, apiKey: envKey };
+  }
+
+  return null;
 }
 
 async function analyzeSite(userId, projectId) {

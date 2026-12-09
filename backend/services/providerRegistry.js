@@ -98,6 +98,10 @@ async function getKeyStatuses(userId) {
         lastCheckedAt: row.last_checked_at
       };
     });
+    // 开发阶段：OpenRouter 允许用 env 兜底，无需在界面配 Key
+    if (process.env.OPENROUTER_API_KEY && !map.openrouter) {
+      map.openrouter = { configured: true, hint: 'env', status: 'active' };
+    }
     return map;
   } catch (err) {
     if (err.code === 'ER_NO_SUCH_TABLE') return {};
