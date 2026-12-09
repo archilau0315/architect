@@ -1,0 +1,152 @@
+/**
+ * 统一任务接口（创建 / 查询 / SSE 进度）
+ * 挂载：/api/jobs
+ */
+const express = require('express');
+const router = express.Router();
+const db = require('../db');
+const { requireStudioUser } = require('../services/studioAuth');
+const jobRunner = require('../services/jobRunner');
+
+const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
+
+function toClientJob(row) {
+  if (!row) return null;
+  const parse = (value, fallback) => {
+    if (!value) return fallback;
+    try {
+      return typeof value === 'string' ? JSON.parse(value) : value;
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    jobId: row.job_id,
+    type: row.type,
+    providerKey: row.provider_key,
+    model: row.model,
+    status: row.status,
+    progress: row.progress,
+    output: parse(row.output_json, null),
+    usage: parse(row.cost_json, null)?.usage || null,
+    error: row.error_code ? { code: row.error_code, message: row.error_message } : null,
+    createdAt: row.created_at,
+    finishedAt: row.finished_at
+  };
+}
+
+// 最近任务
+router.get('/', requireStudioUser, async (req, res) => {
+  try {
+    const limit = Math.min(parseInt(req.query.limit, 10) || 20, 50);
+    const [rows] = await db.query(
+      'SELECT * FROM kbit_jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
+      [req.studioUser.userId, limit]
+    );
+    res.json({ jobs: rows.map(toClientJob) });
+  } catch (err) {
+    console.error('[Jobs] 列表查询失败:', err.message);
+    res.status(500).json({ error: { code: 'JOB_LIST_FAILED', message: '任务列表加载失败' } });
+  }
+});
+
+// 创建任务
+router.post('/', requireStudioUser, async (req, res) => {
+  const type = String(req.body?.type || 'chat');
+  const providerKey = String(req.body?.providerKey || '').trim();
+  const model = String(req.body?.model || '').trim();
+  const input = req.body?.input && typeof req.body.input === 'object' ? { ...req.body.input } : {};
+
+  if (!jobRunner.SUPPORTED_TYPES.includes(type)) {
+    return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放（当前支持 chat / image）');
+  }
+  if (!providerKey) return fail(res, 400, 'PROVIDER_REQUIRED', '请选择厂商');
+  if (!model) return fail(res, 400, 'MODEL_REQUIRED', '请选择模型');
+  if (type === 'chat' && !Array.isArray(input.messages)) {
+    return fail(res, 400, 'MESSAGES_REQUIRED', 'messages 不能为空');
+  }
+  if (type === 'image' && !String(input.prompt || '').trim()) {
+    return fail(res, 400, 'PROMPT_REQUIRED', '提示词不能为空');
+  }
+
+  // 安全：前端不允许携带明文密钥
+  delete input.apiKey;
+  delete input.key;
+
+  try {
+    const [keyRows] = await db.query(
+      'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
+      [req.studioUser.userId, providerKey]
+    );
+    if (keyRows.length === 0) {
+      return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+    }
+
+    const jobId = await jobRunner.createJob({
+      userId: req.studioUser.userId,
+      type,
+      providerKey,
+      model,
+      input: { ...input, keyId: keyRows[0].id }
+    });
+    res.json({ jobId, status: 'queued' });
+  } catch (err) {
+    console.error('[Jobs] 创建失败:', err.message);
+    res.status(500).json({ error: { code: 'JOB_CREATE_FAILED', message: '任务创建失败，请确认数据库已迁移' } });
+  }
+});
+
+// 任务详情
+router.get('/:jobId', requireStudioUser, async (req, res) => {
+  try {
+    const row = await jobRunner.getJob(req.params.jobId);
+    if (!row || row.user_id !== req.studioUser.userId) {
+      return fail(res, 404, 'JOB_NOT_FOUND', '任务不存在或无权访问');
+    }
+    res.json({ job: toClientJob(row) });
+  } catch (err) {
+    console.error('[Jobs] 详情查询失败:', err.message);
+    res.status(500).json({ error: { code: 'JOB_QUERY_FAILED', message: '任务查询失败' } });
+  }
+});
+
+// SSE 进度流
+router.get('/:jobId/stream', requireStudioUser, async (req, res) => {
+  const jobId = req.params.jobId;
+  try {
+    const row = await jobRunner.getJob(jobId);
+    if (!row || row.user_id !== req.studioUser.userId) {
+      return fail(res, 404, 'JOB_NOT_FOUND', '任务不存在或无权访问');
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    const job = toClientJob(row);
+
+    if (['succeeded', 'failed', 'cancelled'].includes(job.status)) {
+      send(job.status === 'succeeded' ? 'done' : 'failed', { jobId, ...job });
+      return res.end();
+    }
+
+    send('snapshot', { jobId, status: job.status, progress: job.progress });
+
+    const unsubscribe = jobRunner.subscribe(jobId, res);
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), 15000);
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+  } catch (err) {
+    console.error('[Jobs] SSE 建立失败:', err.message);
+    res.status(500).json({ error: { code: 'STREAM_FAILED', message: '进度通道建立失败' } });
+  }
+});
+
+module.exports = router;

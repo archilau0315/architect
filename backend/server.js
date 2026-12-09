@@ -168,6 +168,15 @@ app.use('/api/analyze', analyzeRoutes);
 // Agnes 学习试用通道（功能开关默认关闭）
 app.use('/api/agnes', agnesRoutes);
 
+// ==================== Studio 数字工作室（纯 BYOK，P0） ====================
+// 厂商注册表 / 用户密钥 / 统一任务 / 项目与画布快照
+app.use('/api/providers', require('./routes/providers'));
+app.use('/api/keys', require('./routes/keys'));
+app.use('/api/jobs', require('./routes/jobs'));
+app.use('/api/studio', require('./routes/studio'));
+// 服务重启后把悬挂任务标记为失败，避免长期 running
+require('./services/jobRunner').recoverInterruptedJobs();
+
 // 兼容旧路由：/api/ph8/* 仍然可用
 // 后续可以逐步迁移到 /api/gateway/ph8/*
 

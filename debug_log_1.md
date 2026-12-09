@@ -949,3 +949,15 @@
 - 模块：主站 `index.html`（路径 `e:\works\Aidev\Kbitai绝对安全\kbitai_com_cn\index.html`，服务器 `/www/wwwroot/kbitai.com.cn/index.html`）
 - 变更：将展示卡 badge 由「已上线 / Live」改为「魔法学校 · 内测中 / Magic School · Beta」；描述段末尾追加「魔法学校内测开放中，会员体系筹备中，内测期间免费体验 / Magic School beta is open; membership in the works — free during beta.」。HTML 默认文本与 zh/en 双语翻译同步更新，未改动布局与功能。
 - 验证：源站 `127.0.0.1` 与公网 `https://www.kbitai.com.cn/` 均返回新文案（含中英）；仅改文案，无需前端构建。
+
+## 2026-12-09｜Studio P0 地基（统一画布数字工作室 · 纯 BYOK）
+
+- 模块：`database/studio_p0.sql`、`backend/providers/*`、`backend/services/keyVault.js|providerRegistry.js|jobRunner.js|studioAuth.js`、`backend/routes/providers.js|keys.js|jobs.js|studio.js`、`backend/server.js`、`backend/.env.example`、`src/studio/*`、`index.tsx`
+- 变更：
+  - 新增 5 张表（厂商注册表、用户密钥、项目空间、画布快照、统一任务），只增不改；附 8 个内置厂商种子数据。
+  - 新增 Provider 适配层：OpenAI 兼容 / Google Gemini / Anthropic 三种协议，统一错误码（密钥无效、余额不足、限流、模型不存在等）。
+  - 新增 Key Vault：AES-256-GCM 加密，主密钥取 `STUDIO_MASTER_KEY`，未配置时用 `JWT_SECRET` 派生并告警；密钥接口只返回掩码。
+  - 新增统一任务协议：`POST /api/jobs` → `GET /api/jobs/:id` → SSE `/:id/stream`，进程内并发 2，重启后悬挂任务标记失败。
+  - 新增项目与画布快照接口；新增 `#/studio` 前端入口，旧界面完全保留。
+- 验证：新增后端文件 `node --check` 全部通过；`npm run build` 成功（1837 模块）。
+- 备注：数据库迁移与上传**未执行**，等用户明确指令；P0 联调需先迁移表结构并配置 `STUDIO_MASTER_KEY`。P1（tldraw 无限画布、五类卡片）待 P0 验收后开始。

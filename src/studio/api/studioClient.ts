@@ -1,0 +1,193 @@
+/**
+ * Studio BFF 客户端
+ * 约定：身份使用现有会话（X-Session-Token），密钥与任务全部经服务端处理。
+ */
+
+const SESSION_KEY = 'architect-invite-session';
+
+export type Capability = 'chat' | 'vision' | 'image' | 'video';
+
+export interface StudioModel {
+  id: string;
+  label: string;
+  capabilities: Capability[];
+}
+
+export interface KeyStatus {
+  configured: boolean;
+  hint?: string;
+  status?: string;
+}
+
+export interface StudioProvider {
+  key: string;
+  name: string;
+  protocol: string;
+  baseUrl: string;
+  isBuiltin: boolean;
+  docsUrl?: string | null;
+  models: StudioModel[];
+  keyStatus: KeyStatus;
+}
+
+export interface StudioJob {
+  jobId: string;
+  type: string;
+  providerKey?: string;
+  model?: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  progress: number;
+  output?: { text?: string; images?: Array<{ url?: string | null; b64?: string | null }> } | null;
+  usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number } | null;
+  error?: { code: string; message: string } | null;
+}
+
+export class StudioError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const isDev = () =>
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.port === '3000';
+
+const apiBase = () => (isDev() ? '/aitools/architect' : 'https://api.kbitai.com.cn');
+
+export const getSessionToken = (): string => {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return '';
+  try {
+    return btoa(unescape(encodeURIComponent(raw)));
+  } catch {
+    return '';
+  }
+};
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getSessionToken();
+  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+
+  const response = await fetch(`${apiBase()}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Session-Token': token,
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = data?.error;
+    throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`);
+  }
+  return (data || {}) as T;
+}
+
+// ---------- 厂商与密钥 ----------
+
+export async function fetchProviders(): Promise<StudioProvider[]> {
+  const data = await request<{ providers: StudioProvider[] }>('/api/providers');
+  return data.providers || [];
+}
+
+export async function saveKey(providerKey: string, apiKey: string, label?: string) {
+  return request<{ success: boolean; hint: string }>('/api/keys', {
+    method: 'POST',
+    body: JSON.stringify({ providerKey, apiKey, label })
+  });
+}
+
+export async function testKey(providerKey: string) {
+  return request<{ success: boolean; modelCount: number; sample: string[] }>(`/api/keys/${providerKey}/test`, {
+    method: 'POST'
+  });
+}
+
+export async function deleteKey(providerKey: string) {
+  return request<{ success: boolean }>(`/api/keys/${providerKey}`, { method: 'DELETE' });
+}
+
+export async function createCustomProvider(payload: { name: string; baseUrl: string; models: string[] }) {
+  return request<{ provider: StudioProvider }>('/api/providers/custom', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+// ---------- 任务 ----------
+
+export async function createJob(payload: {
+  type: 'chat' | 'image';
+  providerKey: string;
+  model: string;
+  input: Record<string, unknown>;
+}): Promise<{ jobId: string }> {
+  return request<{ jobId: string }>('/api/jobs', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function getJob(jobId: string): Promise<StudioJob> {
+  const data = await request<{ job: StudioJob }>(`/api/jobs/${jobId}`);
+  return data.job;
+}
+
+/** 订阅任务进度（SSE 不支持自定义头，token 走 query） */
+export function openJobStream(jobId: string, handlers: {
+  onProgress?: (job: Partial<StudioJob>) => void;
+  onDone?: (job: Partial<StudioJob>) => void;
+  onFailed?: (job: Partial<StudioJob>) => void;
+}): () => void {
+  const url = `${apiBase()}/api/jobs/${jobId}/stream?sessionToken=${encodeURIComponent(getSessionToken())}`;
+  const source = new EventSource(url);
+
+  source.addEventListener('snapshot', (event) => {
+    handlers.onProgress?.(JSON.parse((event as MessageEvent).data));
+  });
+  source.addEventListener('progress', (event) => {
+    handlers.onProgress?.(JSON.parse((event as MessageEvent).data));
+  });
+  source.addEventListener('done', (event) => {
+    handlers.onDone?.(JSON.parse((event as MessageEvent).data));
+    source.close();
+  });
+  source.addEventListener('failed', (event) => {
+    handlers.onFailed?.(JSON.parse((event as MessageEvent).data));
+    source.close();
+  });
+  source.onerror = () => {
+    // 连接异常时交由调用方轮询兜底
+    source.close();
+  };
+
+  return () => source.close();
+}
+
+// ---------- 画布快照 ----------
+
+export async function saveDocument(payload: { id?: number; title: string; snapshot: unknown }) {
+  return request<{ success: boolean; id: number }>('/api/studio/documents', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function getDocument(id: number) {
+  const data = await request<{ document: { id: number; title: string; snapshot: any; updatedAt: string } }>(
+    `/api/studio/documents/${id}`
+  );
+  return data.document;
+}
+
+export async function listDocuments() {
+  const data = await request<{ documents: Array<{ id: number; title: string; updated_at: string }> }>(
+    '/api/studio/documents'
+  );
+  return data.documents || [];
+}

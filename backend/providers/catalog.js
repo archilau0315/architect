@@ -1,0 +1,122 @@
+/**
+ * Studio 内置厂商与模型目录（唯一事实来源）
+ *
+ * 说明：
+ * - 这里只声明"能接什么、怎么接"，具体 Key 由用户自备并加密存储在数据库；
+ * - 模型 ID 与上游保持一致，界面不写死任何清单；
+ * - capabilities 用于界面筛选：chat / vision / image / video。
+ */
+
+const BUILTIN_PROVIDERS = [
+  {
+    key: 'openai',
+    name: 'OpenAI',
+    protocol: 'openai',
+    baseUrl: 'https://api.openai.com/v1',
+    docsUrl: 'https://platform.openai.com/api-keys',
+    models: [
+      { id: 'gpt-4o', label: 'GPT-4o', capabilities: ['chat', 'vision'] },
+      { id: 'gpt-4o-mini', label: 'GPT-4o mini', capabilities: ['chat', 'vision'] },
+      { id: 'o3-mini', label: 'o3-mini', capabilities: ['chat'] },
+      { id: 'gpt-image-1', label: 'GPT Image 1', capabilities: ['image'] },
+      { id: 'dall-e-3', label: 'DALL·E 3', capabilities: ['image'] }
+    ]
+  },
+  {
+    key: 'openrouter',
+    name: 'OpenRouter',
+    protocol: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    docsUrl: 'https://openrouter.ai/keys',
+    models: [
+      { id: 'openai/gpt-4o', label: 'OpenAI GPT-4o', capabilities: ['chat', 'vision'] },
+      { id: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet', capabilities: ['chat', 'vision'] },
+      { id: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash', capabilities: ['chat', 'vision'] },
+      { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B', capabilities: ['chat'] }
+    ]
+  },
+  {
+    key: 'google',
+    name: 'Google Gemini',
+    protocol: 'google',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    docsUrl: 'https://aistudio.google.com/app/apikey',
+    models: [
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', capabilities: ['chat', 'vision'] },
+      { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro', capabilities: ['chat', 'vision'] },
+      { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash', capabilities: ['chat', 'vision'] },
+      { id: 'imagen-3.0-generate-002', label: 'Imagen 3', capabilities: ['image'] }
+    ]
+  },
+  {
+    key: 'anthropic',
+    name: 'Anthropic',
+    protocol: 'anthropic',
+    baseUrl: 'https://api.anthropic.com/v1',
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+    models: [
+      { id: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet', capabilities: ['chat', 'vision'] },
+      { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku', capabilities: ['chat', 'vision'] }
+    ]
+  },
+  {
+    key: 'deepseek',
+    name: 'DeepSeek',
+    protocol: 'openai',
+    baseUrl: 'https://api.deepseek.com/v1',
+    docsUrl: 'https://platform.deepseek.com/api_keys',
+    models: [
+      { id: 'deepseek-chat', label: 'DeepSeek Chat', capabilities: ['chat'] },
+      { id: 'deepseek-reasoner', label: 'DeepSeek Reasoner', capabilities: ['chat'] }
+    ]
+  },
+  {
+    key: 'moonshot',
+    name: 'Moonshot',
+    protocol: 'openai',
+    baseUrl: 'https://api.moonshot.cn/v1',
+    docsUrl: 'https://platform.moonshot.cn/console/api-keys',
+    models: [
+      { id: 'moonshot-v1-8k', label: 'Moonshot 8K', capabilities: ['chat'] },
+      { id: 'moonshot-v1-32k', label: 'Moonshot 32K', capabilities: ['chat'] }
+    ]
+  },
+  {
+    key: 'zhipu',
+    name: '智谱 GLM',
+    protocol: 'openai',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
+    models: [
+      { id: 'glm-4-plus', label: 'GLM-4 Plus', capabilities: ['chat'] },
+      { id: 'glm-4-flash', label: 'GLM-4 Flash', capabilities: ['chat'] },
+      { id: 'cogview-3-flash', label: 'CogView-3 Flash', capabilities: ['image'] }
+    ]
+  },
+  {
+    key: 'siliconflow',
+    name: '硅基流动',
+    protocol: 'openai',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    docsUrl: 'https://cloud.siliconflow.cn/account/ak',
+    models: [
+      { id: 'Qwen/Qwen2.5-72B-Instruct', label: 'Qwen2.5 72B', capabilities: ['chat'] },
+      { id: 'deepseek-ai/DeepSeek-V3', label: 'DeepSeek V3', capabilities: ['chat'] },
+      { id: 'stabilityai/stable-diffusion-3-5-large', label: 'SD 3.5 Large', capabilities: ['image'] }
+    ]
+  }
+];
+
+const PROTOCOLS = ['openai', 'google', 'anthropic'];
+
+function findBuiltin(providerKey) {
+  return BUILTIN_PROVIDERS.find((p) => p.key === providerKey) || null;
+}
+
+/** 自定义厂商的默认协议说明（界面向导用） */
+const CUSTOM_PROVIDER_TEMPLATE = {
+  protocol: 'openai',
+  hint: '填写兼容 OpenAI 协议的 Base URL（通常以 /v1 结尾），模型 ID 由你手动输入'
+};
+
+module.exports = { BUILTIN_PROVIDERS, PROTOCOLS, CUSTOM_PROVIDER_TEMPLATE, findBuiltin };

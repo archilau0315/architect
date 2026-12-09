@@ -1,0 +1,165 @@
+/**
+ * Studio 项目与画布快照接口
+ * 挂载：/api/studio
+ * 说明：画布只是视图，业务真相存于 snapshot_json，可序列化、可恢复。
+ */
+const express = require('express');
+const router = express.Router();
+const db = require('../db');
+const { requireStudioUser } = require('../services/studioAuth');
+
+const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
+
+// ---------- 项目空间 ----------
+router.get('/projects', requireStudioUser, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT id, name, description, template_key, status, created_at, updated_at FROM kbit_studio_projects WHERE user_id = ? AND status = 'active' ORDER BY updated_at DESC",
+      [req.studioUser.userId]
+    );
+    res.json({ projects: rows });
+  } catch (err) {
+    console.error('[Studio] 项目列表失败:', err.message);
+    res.status(500).json({ error: { code: 'PROJECT_LIST_FAILED', message: '项目列表加载失败，请确认数据库已迁移' } });
+  }
+});
+
+router.post('/projects', requireStudioUser, async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 200);
+  if (!name) return fail(res, 400, 'NAME_REQUIRED', '请填写项目名称');
+  try {
+    const [result] = await db.query(
+      'INSERT INTO kbit_studio_projects (user_id, name, description, template_key) VALUES (?, ?, ?, ?)',
+      [req.studioUser.userId, name, String(req.body?.description || '').slice(0, 2000), req.body?.templateKey || null]
+    );
+    res.json({ project: { id: result.insertId, name } });
+  } catch (err) {
+    console.error('[Studio] 项目创建失败:', err.message);
+    res.status(500).json({ error: { code: 'PROJECT_CREATE_FAILED', message: '项目创建失败' } });
+  }
+});
+
+router.patch('/projects/:id', requireStudioUser, async (req, res) => {
+  const fields = [];
+  const params = [];
+  if (typeof req.body?.name === 'string' && req.body.name.trim()) {
+    fields.push('name = ?');
+    params.push(req.body.name.trim().slice(0, 200));
+  }
+  if (typeof req.body?.description === 'string') {
+    fields.push('description = ?');
+    params.push(req.body.description.slice(0, 2000));
+  }
+  if (req.body?.status === 'archived' || req.body?.status === 'active') {
+    fields.push('status = ?');
+    params.push(req.body.status);
+  }
+  if (fields.length === 0) return fail(res, 400, 'NOTHING_TO_UPDATE', '没有可更新的字段');
+
+  try {
+    params.push(req.params.id, req.studioUser.userId);
+    const [result] = await db.query(`UPDATE kbit_studio_projects SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`, params);
+    if (result.affectedRows === 0) return fail(res, 404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Studio] 项目更新失败:', err.message);
+    res.status(500).json({ error: { code: 'PROJECT_UPDATE_FAILED', message: '项目更新失败' } });
+  }
+});
+
+// ---------- 画布快照 ----------
+router.get('/documents', requireStudioUser, async (req, res) => {
+  try {
+    const params = [req.studioUser.userId];
+    let sql = 'SELECT id, project_id, title, thumb_url, version, updated_at FROM kbit_studio_documents WHERE user_id = ?';
+    if (req.query.projectId) {
+      sql += ' AND project_id = ?';
+      params.push(req.query.projectId);
+    }
+    sql += ' ORDER BY updated_at DESC LIMIT 50';
+    const [rows] = await db.query(sql, params);
+    res.json({ documents: rows });
+  } catch (err) {
+    console.error('[Studio] 画布列表失败:', err.message);
+    res.status(500).json({ error: { code: 'DOC_LIST_FAILED', message: '画布列表加载失败' } });
+  }
+});
+
+router.get('/documents/:id', requireStudioUser, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      'SELECT * FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1',
+      [req.params.id, req.studioUser.userId]
+    );
+    if (rows.length === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+    const row = rows[0];
+    let snapshot = null;
+    try {
+      snapshot = row.snapshot_json ? JSON.parse(row.snapshot_json) : null;
+    } catch {
+      snapshot = null;
+    }
+    res.json({
+      document: {
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        snapshot,
+        thumbUrl: row.thumb_url,
+        version: row.version,
+        updatedAt: row.updated_at
+      }
+    });
+  } catch (err) {
+    console.error('[Studio] 画布读取失败:', err.message);
+    res.status(500).json({ error: { code: 'DOC_READ_FAILED', message: '画布读取失败' } });
+  }
+});
+
+// 保存（有 id 则更新，无 id 则新建）
+router.post('/documents', requireStudioUser, async (req, res) => {
+  const id = req.body?.id ? Number(req.body.id) : null;
+  const title = String(req.body?.title || '未命名画布').slice(0, 200);
+  const projectId = req.body?.projectId || null;
+  const snapshot = req.body?.snapshot;
+  if (!snapshot || typeof snapshot !== 'object') {
+    return fail(res, 400, 'SNAPSHOT_REQUIRED', '画布快照不能为空');
+  }
+  const snapshotJson = JSON.stringify(snapshot);
+
+  try {
+    if (id) {
+      const [result] = await db.query(
+        'UPDATE kbit_studio_documents SET title = ?, snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?',
+        [title, snapshotJson, id, req.studioUser.userId]
+      );
+      if (result.affectedRows === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+      return res.json({ success: true, id });
+    }
+
+    const [result] = await db.query(
+      'INSERT INTO kbit_studio_documents (user_id, project_id, title, snapshot_json) VALUES (?, ?, ?, ?)',
+      [req.studioUser.userId, projectId, title, snapshotJson]
+    );
+    res.json({ success: true, id: result.insertId });
+  } catch (err) {
+    console.error('[Studio] 画布保存失败:', err.message);
+    res.status(500).json({ error: { code: 'DOC_SAVE_FAILED', message: '画布保存失败' } });
+  }
+});
+
+router.delete('/documents/:id', requireStudioUser, async (req, res) => {
+  try {
+    const [result] = await db.query(
+      'DELETE FROM kbit_studio_documents WHERE id = ? AND user_id = ?',
+      [req.params.id, req.studioUser.userId]
+    );
+    if (result.affectedRows === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Studio] 画布删除失败:', err.message);
+    res.status(500).json({ error: { code: 'DOC_DELETE_FAILED', message: '画布删除失败' } });
+  }
+});
+
+module.exports = router;

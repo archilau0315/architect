@@ -2,6 +2,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
+import StudioApp from './src/studio/StudioApp.tsx';
 import { Provider } from 'react-redux';
 // [构建修复] 全局样式从独立文件导入，解决 Vite 6 内联 CSS 构建失败问题
 import './src/styles/global.css';
@@ -34,9 +35,14 @@ if (checkAdminResetPassword()) {
   }
 
   const root = ReactDOM.createRoot(rootElement);
+  // 新入口：#/studio（或 ?studio=1）进入数字工作室，旧界面完全保留
+  const isStudioRoute =
+    window.location.hash.startsWith('#/studio') ||
+    new URLSearchParams(window.location.search).get('studio') === '1';
+
   root.render(
     <Provider store={store}>
-      <App />
+      {isStudioRoute ? <StudioApp /> : <App />}
     </Provider>
   );
 }
