@@ -1344,6 +1344,18 @@
 - 验证：后端 `node --check` 通过；`vite build` 通过；未做端到端文件生成实测（需要先执行任务项）。
 - 备注：文本转幻灯片是规则式切分，版式仍由现有本地模板决定；文件地址取决于 `STUDIO_PUBLIC_BASE` 配置。
 
+## 2026-12-09｜P3 交付物：AI 分页与审核
+
+- 模块：`backend/services/modelPicker.js`（新增）、`backend/services/{briefService,deliverableService}.js`、`backend/routes/deliverables.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/DeliverablesScreen.tsx`
+- 变更：
+  - 抽出 `modelPicker.chooseProvider`，任务执行与文件生成共用同一套模型选择（员工绑定优先，其次第一个可用对话模型）。
+  - PPTX 生成前先让模型分页：8–12 页、每页 2–4 条要点、每条 ≤40 字，返回 JSON；解析失败或超时（60 秒）回落规则切分。
+  - 生成结果显示分页来源（ai / rule）。
+  - 交付物支持审核：`PATCH /api/deliverables/:id`（passed / rejected），卡片上提供通过/退回。
+- 验证：`node --check` 通过；`vite build` 通过；未接真实模型实测分页效果。
+- 备注：模型分页会多消耗一次对话调用，且请求同步等待；后续可把“生成 PPTX”整体挪到后台任务。
+
+
 
 
 

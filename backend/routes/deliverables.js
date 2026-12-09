@@ -14,6 +14,8 @@ function handle(res, err, code, fallback) {
     ITEM_NOT_FOUND: [404, '任务项不存在或无权访问'],
     NO_OUTPUT: [400, '该任务项还没有文本产物，先执行生成'],
     INVALID_TYPE: [400, '仅支持 pptx 或 html'],
+    INVALID_REVIEW: [400, '审核状态不合法'],
+    DELIVERABLE_NOT_FOUND: [404, '交付物不存在或无权访问'],
     GENERATE_FAILED: [502, '文件生成失败'],
     NO_FILE: [502, '生成结果缺少文件地址']
   };
@@ -40,6 +42,15 @@ router.post('/items/:id', requireStudioUser, async (req, res) => {
     res.json(result);
   } catch (err) {
     handle(res, err, 'DELIVERABLE_CREATE_FAILED', '生成交付物失败');
+  }
+});
+
+router.patch('/:id', requireStudioUser, async (req, res) => {
+  try {
+    await deliverables.updateReview(req.studioUser.userId, Number(req.params.id), String(req.body?.reviewStatus || 'none'));
+    res.json({ success: true });
+  } catch (err) {
+    handle(res, err, 'DELIVERABLE_REVIEW_FAILED', '审核更新失败');
   }
 });
 

@@ -4,7 +4,7 @@
  */
 const db = require('../db');
 const jobRunner = require('./jobRunner');
-const providerRegistry = require('./providerRegistry');
+const { chooseProvider } = require('./modelPicker');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -23,24 +23,6 @@ function parseJson(value, fallback) {
   } catch {
     return fallback;
   }
-}
-
-async function chooseProvider(userId, agent) {
-  const [keys] = await db.query('SELECT provider_key FROM kbit_user_api_keys WHERE user_id = ?', [userId]);
-  const userKeys = new Set(keys.map((row) => row.provider_key));
-
-  if (agent?.provider_key && userKeys.has(agent.provider_key)) {
-    const provider = await providerRegistry.getProvider(agent.provider_key, userId);
-    const model = agent.model_pref || provider?.models.find((m) => m.capabilities.includes('chat'))?.id;
-    if (provider && model) return { providerKey: agent.provider_key, model };
-  }
-
-  for (const key of keys) {
-    const provider = await providerRegistry.getProvider(key.provider_key, userId);
-    const model = provider?.models.find((m) => m.capabilities.includes('chat'))?.id;
-    if (model) return { providerKey: key.provider_key, model };
-  }
-  return null;
 }
 
 /** 开始执行某个任务项：按员工绑定模型建对话任务 */

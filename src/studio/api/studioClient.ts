@@ -496,8 +496,15 @@ export async function fetchDeliverables() {
 }
 
 export async function createItemDeliverable(itemId: number, type: 'pptx' | 'html') {
-  return request<{ id: number; title: string; type: string; fileUrl: string; version: number }>(
+  return request<{ id: number; title: string; type: string; fileUrl: string; version: number; slidesSource?: string }>(
     `/api/deliverables/items/${itemId}`,
     { method: 'POST', body: JSON.stringify({ type }) }
   );
+}
+
+export async function updateDeliverableReview(id: number, reviewStatus: 'passed' | 'rejected' | 'none') {
+  return request<{ success: boolean }>(`/api/deliverables/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reviewStatus })
+  });
 }

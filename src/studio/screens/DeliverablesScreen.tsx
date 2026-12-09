@@ -4,7 +4,7 @@ import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
 import { ScreenHeader } from './ScreenHeader';
-import { Deliverable, fetchDeliverables } from '../api/studioClient';
+import { Deliverable, fetchDeliverables, updateDeliverableReview } from '../api/studioClient';
 
 const typeIcon = (type: string) => {
   if (type === 'pptx') return <Presentation size={22} />;
@@ -38,6 +38,15 @@ const DeliverablesScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ on
   useEffect(() => {
     load();
   }, []);
+
+  const review = async (item: Deliverable, status: 'passed' | 'rejected') => {
+    try {
+      await updateDeliverableReview(item.id, status);
+      await load();
+    } catch (err: any) {
+      onNotify?.(err?.message || '审核更新失败');
+    }
+  };
 
   return (
     <div style={{ padding: 20 }}>
@@ -83,6 +92,12 @@ const DeliverablesScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ on
               </div>
               <div style={{ display: 'flex', alignItems: 'center', marginTop: 12 }}>
                 <span className="kb-caption">{String(item.createdAt).slice(0, 10)}</span>
+                {item.reviewStatus === 'none' && (
+                  <>
+                    <Button size="sm" variant="ghost" style={{ height: 26, padding: '0 6px', marginLeft: 8 }} onClick={() => review(item, 'passed')}>通过</Button>
+                    <Button size="sm" variant="ghost" style={{ height: 26, padding: '0 6px' }} onClick={() => review(item, 'rejected')}>退回</Button>
+                  </>
+                )}
                 <a
                   href={item.fileUrl}
                   target="_blank"

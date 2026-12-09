@@ -3,6 +3,7 @@
  */
 const db = require('../db');
 const jobRunner = require('./jobRunner');
+const { chooseProvider } = require('./modelPicker');
 
 function parseJson(value, fallback) {
   if (!value) return fallback;
@@ -72,6 +73,69 @@ function textToHtml(text, title) {
 </html>`;
 }
 
+function parseSlides(text) {
+  const raw = String(text || '').replace(/```json|```/gi, '').trim();
+  const objectStart = raw.indexOf('{');
+  const objectEnd = raw.lastIndexOf('}');
+  const arrayStart = raw.indexOf('[');
+  const arrayEnd = raw.lastIndexOf(']');
+
+  let data = null;
+  try {
+    if (objectStart >= 0 && objectEnd > objectStart) data = JSON.parse(raw.slice(objectStart, objectEnd + 1));
+    else if (arrayStart >= 0 && arrayEnd > arrayStart) data = JSON.parse(raw.slice(arrayStart, arrayEnd + 1));
+  } catch {
+    return null;
+  }
+
+  const list = Array.isArray(data) ? data : Array.isArray(data?.slides) ? data.slides : [];
+  const slides = list
+    .map((slide) => ({
+      title: String(slide?.title || '').trim().slice(0, 80),
+      bullets: Array.isArray(slide?.bullets)
+        ? slide.bullets.map((bullet) => String(bullet).trim().slice(0, 90)).filter(Boolean).slice(0, 4)
+        : []
+    }))
+    .filter((slide) => slide.title)
+    .slice(0, 12);
+
+  return slides.length >= 3 ? slides : null;
+}
+
+async function aiSlides(userId, text, title) {
+  const target = await chooseProvider(userId);
+  if (!target) return null;
+
+  const jobId = await jobRunner.createJob({
+    userId,
+    type: 'chat',
+    providerKey: target.providerKey,
+    model: target.model,
+    input: {
+      jsonMode: true,
+      temperature: 0.4,
+      maxTokens: 2000,
+      messages: [
+        { role: 'system', content: '你是提案版式设计师，擅长把段落整理成 8–12 页幻灯片。只输出 JSON。' },
+        {
+          role: 'user',
+          content: [
+            `标题：${title}`,
+            '要求：每页 {"title":"...","bullets":["...","..."]}，每页 2–4 条要点，每条不超过 40 字；第一页为封面，bullets 可为空。',
+            '只输出 {"slides":[...]}，不要解释。',
+            `内容：\n${String(text).slice(0, 6000)}`
+          ].join('\n')
+        }
+      ]
+    }
+  });
+
+  const job = await waitJob(jobId, 60000);
+  if (!job || job.status !== 'succeeded') return null;
+  const output = parseJson(job.output_json, {});
+  return parseSlides(output.text);
+}
+
 async function waitJob(jobId, timeoutMs = 30000) {
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
@@ -102,8 +166,21 @@ async function createFromItem(userId, itemId, type) {
   if (!text) throw Object.assign(new Error('该任务项还没有文本产物，先执行生成'), { code: 'NO_OUTPUT' });
 
   const title = `${rows[0].brief_title} · ${item.title}`.slice(0, 120);
+
+  let slides = null;
+  let slidesSource = 'rule';
+  if (type === 'pptx') {
+    try {
+      slides = await aiSlides(userId, text, item.title);
+    } catch (err) {
+      console.warn('[Deliverables] AI 分页失败，回落规则切分:', err.message);
+    }
+    if (slides) slidesSource = 'ai';
+    else slides = textToSlides(text, item.title);
+  }
+
   const input = type === 'pptx'
-    ? { title, slides: textToSlides(text, item.title) }
+    ? { title, slides }
     : { title, content: textToHtml(text, item.title) };
 
   const jobId = await jobRunner.createJob({
@@ -135,7 +212,7 @@ async function createFromItem(userId, itemId, type) {
     [userId, item.brief_id, itemId, title, type, fileUrl, version]
   );
 
-  return { id: Number(insert.insertId), title, type, fileUrl, version };
+  return { id: Number(insert.insertId), title, type, fileUrl, version, slidesSource };
 }
 
 async function list(userId) {
@@ -162,4 +239,17 @@ async function list(userId) {
   }));
 }
 
-module.exports = { createFromItem, list };
+async function updateReview(userId, id, reviewStatus) {
+  if (!['none', 'passed', 'rejected'].includes(reviewStatus)) {
+    throw Object.assign(new Error('审核状态不合法'), { code: 'INVALID_REVIEW' });
+  }
+  const [result] = await db.query(
+    'UPDATE kbit_deliverables SET review_status = ? WHERE id = ? AND user_id = ?',
+    [reviewStatus, id, userId]
+  );
+  if (result.affectedRows === 0) {
+    throw Object.assign(new Error('交付物不存在或无权访问'), { code: 'DELIVERABLE_NOT_FOUND' });
+  }
+}
+
+module.exports = { createFromItem, list, updateReview };
