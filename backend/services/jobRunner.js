@@ -306,7 +306,7 @@ async function execute(jobId) {
     try {
       await keyUsage.record({
         userId: job.user_id,
-        keyId: input.keyId,
+        keyId: input.keyId || (provider.key === 'openrouter' && process.env.OPENROUTER_API_KEY ? 0 : null),
         providerKey: job.provider_key,
         ok: true,
         usage,

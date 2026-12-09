@@ -1636,6 +1636,18 @@
 - 验证：无开关时默认根目录为项目目录；本地 `ALLOW_ANY_PATH=true` 下 `browse E:\media` 200；冒烟 7/7 PASS。
 - 备注：安全默认不影响本地开发；上线按清单删 `ALLOW_ANY_PATH`、关 `DEV_NO_AUTH`。
 
+## 2026-12-09｜P5 验收 8/8 通过
+
+- 模块：`backend/services/keyUsageService.js`、`backend/services/jobRunner.js`、`DOCS/Studio-P5-验收记录-2026-12-09.md`（新增）
+- 变更：
+  - OpenRouter env Key 的调用按 `key_id=0` 记入用量；用量汇总补一条 `openrouter/env` 虚拟 Key。
+  - `record` 允许 keyId 为 0，且不对虚拟 Key 做阈值评估，避免误报。
+  - 新增验收记录（8 步结果、耗时、限制）。
+- 验收结果：8/8 PASS，总耗时约 73 秒；创建项目、上传地形图、AI 解读、目录导入、模板拆解、任务执行、PPTX、用量全部通过。
+- 清理：验收项目/任务/交付物已删；另清理 767 条孤立知识来源与 1131 条导入清单。
+- 备注：验收用 `DEV_NO_AUTH=true`、`ALLOW_ANY_PATH=true`，生产按清单收紧。
+
+
 
 
 

@@ -6,6 +6,7 @@
  * 原则：监控失败绝不影响任务执行，所有写入都可降级。
  */
 const db = require('../db');
+const keyAlertNotifier = require('./keyAlertNotifier');
 
 const DEFAULT_ERROR_RATE = 20;
 const WARN_RATIO = 0.8;
@@ -23,7 +24,7 @@ function normalizeUsage(usage) {
 }
 
 async function record({ userId, keyId, providerKey, ok, usage, latencyMs }) {
-  if (!userId || !keyId || !providerKey) return;
+  if (!userId || keyId === undefined || keyId === null || !providerKey) return;
   const { input, output } = normalizeUsage(usage);
   const errors = ok ? 0 : 1;
   const latency = num(latencyMs);
@@ -47,11 +48,13 @@ async function record({ userId, keyId, providerKey, ok, usage, latencyMs }) {
     return;
   }
 
+  if (keyId !== 0) {
   try {
     await evaluate(userId, keyId, providerKey);
   } catch (err) {
     if (err.code !== 'ER_NO_SUCH_TABLE') console.warn('[KeyUsage] 告警评估失败:', err.message);
   }
+}
 }
 
 async function evaluate(userId, keyId, providerKey) {
@@ -128,6 +131,28 @@ async function summary(userId) {
       ORDER BY k.updated_at DESC`,
     [userId]
   );
+
+  if (process.env.OPENROUTER_API_KEY && !keys.some((row) => row.provider_key === 'openrouter')) {
+    const [envUsage] = await db.query(
+      'SELECT requests, errors, input_tokens + output_tokens AS tokens, last_used_at FROM kbit_key_usage_daily WHERE user_id = ? AND key_id = 0 AND day = CURDATE() LIMIT 1',
+      [userId]
+    );
+    const envRow = envUsage[0] || {};
+    keys.push({
+      key_id: 0,
+      provider_key: 'openrouter',
+      key_hint: 'env',
+      status: 'active',
+      daily_tokens: null,
+      daily_requests: null,
+      error_rate_pct: null,
+      alerts_enabled: 0,
+      requests: envRow.requests || 0,
+      errors: envRow.errors || 0,
+      tokens: envRow.tokens || 0,
+      last_used_at: envRow.last_used_at || null
+    });
+  }
 
   const [series] = await db.query(
     `SELECT key_id, day, requests, errors, input_tokens + output_tokens AS tokens
