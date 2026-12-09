@@ -11,6 +11,8 @@
 |---|---|---|---|
 | `DEV_NO_AUTH` | `true` | **删除或 false** | 免登录只用于开发 |
 | `IMPORT_ROOTS` | 空（所有盘） | 限定目录，如 `D:\projects;E:\media` | 限制可读范围 |
+| `ALLOW_ANY_PATH` | `true` | **删除** | 为 true 时允许所有盘；否则只允许项目目录 |
+| `ALLOW_LOCAL_FS` | 未设置 | 按需 | 生产环境默认关闭本地目录功能 |
 | `STUDIO_PUBLIC_BASE` | `http://localhost:3001` | 实际访问地址 | 交付物/图片链接 |
 | `AGNES_ENABLED` / Key | 按需 | 按需 | 平台试用模型 |
 | `OPENROUTER_API_KEY` | 开发兜底 | **删除或换正式 Key** | 免费额度有限 |
@@ -57,7 +59,8 @@ SHOW TABLES LIKE 'kbit_%';
 ## 3. 安全检查 / Security checklist
 
 - [ ] `DEV_NO_AUTH` 已关闭
-- [ ] `IMPORT_ROOTS` 已收紧，不再全盘可读
+- [ ] `ALLOW_ANY_PATH` 已删除（或 `IMPORT_ROOTS` 已收紧）
+- [ ] 生产环境本地目录功能默认关闭（`ALLOW_LOCAL_FS` 未开）
 - [ ] 目录浏览 / 系统文件夹选择仅本机可用（远程返回 403）
 - [ ] API Key 只在 `kbit_user_api_keys`（加密），不写日志
 - [ ] `.env` 未提交（`.gitignore` 已包含）

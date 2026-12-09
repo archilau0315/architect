@@ -1626,6 +1626,17 @@
 - 验证：本机跑冒烟全部 PASS（7/7），响应均在 50ms 内。
 - 备注：当前 `DEV_NO_AUTH=true`、`IMPORT_ROOTS` 为空，正式使用前必须按清单收紧。
 
+## 2026-12-09｜P5 安全收口：路径默认收紧
+
+- 模块：`backend/services/pathPolicy.js`、`backend/routes/projects.js`、`backend/.env.example`、`DOCS/Studio-P5-验收与部署清单.md`、`readme.md`
+- 变更：
+  - 路径默认只允许项目目录；全盘访问必须显式 `ALLOW_ANY_PATH=true`（本地 `.env` 已开启，生产删除）。
+  - `browse / mkdir / pick-folder / open-folder` 增加本机与生产环境门禁：生产默认关闭，需 `ALLOW_LOCAL_FS=true`。
+  - 清单与 README 补充两个新开关。
+- 验证：无开关时默认根目录为项目目录；本地 `ALLOW_ANY_PATH=true` 下 `browse E:\media` 200；冒烟 7/7 PASS。
+- 备注：安全默认不影响本地开发；上线按清单删 `ALLOW_ANY_PATH`、关 `DEV_NO_AUTH`。
+
+
 
 
 

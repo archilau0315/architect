@@ -21,9 +21,12 @@ const isLocalRequest = (req) => {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip.endsWith('127.0.0.1');
 };
 
-const allowNative = (req) => {
+const allowLocalFs = (req) => {
   const host = String(req.hostname || '');
-  return isLocalRequest(req) || host === '127.0.0.1' || host === 'localhost' || process.env.ALLOW_NATIVE_PICKER === 'true';
+  const local = isLocalRequest(req) || host === '127.0.0.1' || host === 'localhost' || process.env.ALLOW_NATIVE_PICKER === 'true';
+  if (!local) return false;
+  if (process.env.ALLOW_LOCAL_FS === 'true') return true;
+  return process.env.NODE_ENV !== 'production';
 };
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -84,6 +87,7 @@ router.get('/templates', requireStudioUser, (req, res) => {
 });
 
 router.get('/browse', requireStudioUser, async (req, res) => {
+  if (!allowLocalFs(req)) return fail(res, 403, 'LOCAL_FS_DISABLED', '本地目录功能仅限本机使用');
   try {
     const roots = allowedRoots();
     const target = String(req.query.path || '').trim();
@@ -103,6 +107,7 @@ router.get('/browse', requireStudioUser, async (req, res) => {
 
 // 新建文件夹（受限在白名单盘符内）
 router.post('/mkdir', requireStudioUser, async (req, res) => {
+  if (!allowLocalFs(req)) return fail(res, 403, 'LOCAL_FS_DISABLED', '本地目录功能仅限本机使用');
   const parent = String(req.body?.parent || '').trim();
   const name = String(req.body?.name || '').trim();
   if (!/^[^\\/:*?"<>|]{1,80}$/.test(name)) {
@@ -121,7 +126,7 @@ router.post('/mkdir', requireStudioUser, async (req, res) => {
 
 // 系统原生文件夹选择（仅本机）
 router.post('/pick-folder', requireStudioUser, async (req, res) => {
-  if (!allowNative(req)) return fail(res, 403, 'NATIVE_PICKER_DENIED', '仅允许本机调用系统文件夹选择');
+  if (!allowLocalFs(req)) return fail(res, 403, 'LOCAL_FS_DISABLED', '本地目录功能仅限本机使用');
   try {
     const picked = await nativeFolder.pickFolder();
     if (!picked) return res.json({ path: null, cancelled: true });
@@ -134,7 +139,7 @@ router.post('/pick-folder', requireStudioUser, async (req, res) => {
 
 // 在资源管理器中打开
 router.post('/open-folder', requireStudioUser, async (req, res) => {
-  if (!allowNative(req)) return fail(res, 403, 'NATIVE_PICKER_DENIED', '仅允许本机打开文件夹');
+  if (!allowLocalFs(req)) return fail(res, 403, 'LOCAL_FS_DISABLED', '本地目录功能仅限本机使用');
   try {
     const dir = String(req.body?.path || '').trim();
     const resolved = assertAllowed(dir);
