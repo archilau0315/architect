@@ -88,6 +88,7 @@ html.dark {
   --border-color: #272b31;
   --border-hover: #3a4048;
   --s-on-accent: #0a1220;
+  --s-warn: #e8b45f;
 
   --radius-sm: 10px;
   --radius-md: 12px;
@@ -153,6 +154,7 @@ html[data-theme="light"] {
   --border-color: #e2e7ee;
   --border-hover: #c8d1dc;
   --s-on-accent: #ffffff;
+  --s-warn: #9a5b00;
 }
 
 /* ---- 基底：字体、底色、滚动条 ---- */
@@ -209,4 +211,23 @@ a[class*="bg-gradient"],
 [class*="shadow-purple-"],
 [class*="shadow-[0_0"] {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 统一提示条：信息 / 警告，替代各页面散落的 amber 小块 */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.notice--warn {
+  border-color: color-mix(in srgb, var(--s-warn) 35%, transparent);
+  background: color-mix(in srgb, var(--s-warn) 8%, transparent);
+  color: var(--s-warn);
 }

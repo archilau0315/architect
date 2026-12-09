@@ -95,19 +95,19 @@ const renderTextWithCode = (text: string, isError: boolean, copyLabel = 'Copy', 
       const lang = match[1] || 'code';
       const code = match[2].trim();
       return (
-        <div key={i} className="mt-2 rounded-xl overflow-hidden"
+        <div key={i} className="mt-2 rounded-[10px] overflow-hidden"
           style={{
-            backgroundColor: isDark ? 'var(--bg-secondary)' : '#ffffff',
+            backgroundColor: 'var(--bg-secondary)',
             border: '1px solid var(--border-color)'
           }}>
           <div className="flex items-center justify-between px-3 py-1.5 border-b" style={{
-            backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+            backgroundColor: 'var(--bg-tertiary)',
             borderColor: 'var(--border-color)'
           }}>
-            <span className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--theme-primary-light)' }}>{lang}</span>
+            <span className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{lang}</span>
             <button
               onClick={() => navigator.clipboard.writeText(code)}
-              className="text-[10px] transition-colors px-2 py-0.5 rounded hover:opacity-80 flex items-center gap-1"
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-[10px] transition-colors hover:bg-white/[0.06]"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Copy className="w-3 h-3" strokeWidth={2} />
@@ -115,28 +115,17 @@ const renderTextWithCode = (text: string, isError: boolean, copyLabel = 'Copy', 
             </button>
           </div>
           <pre className="p-3 text-[12px] overflow-x-auto font-mono leading-relaxed custom-scrollbar"
-            style={{ color: isDark ? 'rgb(110,231,183)' : 'rgb(5,150,105)' }}>{code}</pre>
+            style={{ color: 'var(--text-primary)' }}>{code}</pre>
         </div>
       );
     }
-    // 正文文本：用主题色矩形块做背景，无边框竖线
+    // 正文：纯文本，不再铺主题色块
     return (
       <span key={i} className={`whitespace-pre-wrap ${part.length > 20 ? 'block' : ''}`}
-        style={part.length > 20 ? {
-          color: isError ? (isDark ? 'rgb(251,113,133)' : 'rgb(220,38,38)') : 'var(--text-primary)',
-          padding: '12px 16px',
-          marginTop: '8px',
-          borderRadius: '12px',
-          lineHeight: '1.75',
-          fontSize: '13.5px',
-          // 核心设计：纯矩形色块背景，用项目主题色的低透明度版本
-          backgroundColor: isDark
-            ? 'rgba(var(--theme-primary-rgb, 99, 102, 241), 0.08)'   // 暗色：8%透明度主题色
-            : 'rgba(var(--theme-primary-rgb, 99, 102, 241), 0.06)',   // 亮色：6%（更淡）
-          border: 'none',
-          boxShadow: isDark ? 'none' : '0 1px 2px rgba(0,0,0,0.04)'
-        } : {
-          color: isError ? (isDark ? 'rgb(251,113,133)' : 'rgb(220,38,38)') : 'var(--text-primary)'
+        style={{
+          color: isError ? 'var(--s-err, #e98b82)' : 'var(--text-primary)',
+          lineHeight: '1.7',
+          fontSize: '13.5px'
         }}>
         {part}
       </span>
@@ -550,7 +539,8 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
               <img 
                 key={i} 
                 src={src} 
-                className="max-h-32 max-w-32 rounded-xl object-cover border border-white/10 cursor-pointer hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-500/20 transition-all duration-200" 
+                className="max-h-32 max-w-32 rounded-[10px] object-cover border cursor-pointer transition-colors hover:border-[color:var(--theme-primary)]"
+                style={{ borderColor: 'var(--border-color)' }} 
                 loading="lazy"
                 onClick={() => setFullscreenImg(src)}
                 title="点击放大查看"
@@ -565,7 +555,8 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
               <img 
                 key={i} 
                 src={src} 
-                className="max-h-32 max-w-32 rounded-xl object-cover border border-white/10 cursor-pointer hover:border-amber-500/50 hover:shadow-lg hover:shadow-amber-500/20 transition-all duration-200" 
+                className="max-h-32 max-w-32 rounded-[10px] object-cover border cursor-pointer transition-colors hover:border-[color:var(--theme-primary)]"
+                style={{ borderColor: 'var(--border-color)' }} 
                 loading="lazy"
                 onClick={() => setFullscreenImg(src)}
                 title="点击放大查看"
