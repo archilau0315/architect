@@ -7,6 +7,7 @@ const jobRunner = require('./jobRunner');
 const { chooseProvider } = require('./modelPicker');
 const { getTemplate } = require('./templateService');
 const { listAgents } = require('./agentService');
+const { buildAreaProgram, parseTotal } = require('./areaProgramService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -54,12 +55,13 @@ async function startItem(userId, itemId) {
   ];
   if (item.raw_input) systemParts.push(`甲方原文：${String(item.raw_input).slice(0, 2000)}`);
 
+  let project = null;
   if (item.project_id) {
     const [projectRows] = await db.query(
       'SELECT name, design_conditions, site_analysis FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
       [item.project_id, userId]
     );
-    const project = projectRows[0];
+    project = projectRows[0];
     if (project?.design_conditions) systemParts.push(`设计条件：${String(project.design_conditions).slice(0, 1500)}`);
     if (project?.site_analysis) systemParts.push(`现状地形图解读：${String(project.site_analysis).slice(0, 1200)}`);
     if (!project?.design_conditions && !project?.site_analysis) {
@@ -68,6 +70,27 @@ async function startItem(userId, itemId) {
   }
 
   systemParts.push('规则：场地、规范、甲方要求等事实信息只使用已提供的内容，缺失写「资料未提供，需补充」，禁止编造；设计建议（房间面积分配、布局方案等）可以提出，但必须标注为「建议值」，并满足已知硬指标（如总建筑面积 350 平米）。');
+  const [prevItems] = await db.query(
+    `SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND id <> ? AND status IN ('review','done') ORDER BY seq ASC`,
+    [item.brief_id, userId, itemId]
+  );
+  if (prevItems.length > 0) {
+    const context = prevItems
+      .map((row) => {
+        const text = parseJson(row.output_json, {}).text || '';
+        return `- ${row.title}：${String(text).replace(/\s+/g, ' ').slice(0, 350)}`;
+      })
+      .join('\n');
+    systemParts.push(`本项目已完成的内容（保持一致）：\n${context}`);
+  }
+
+  if (item.kind === 'program') {
+    const total = parseTotal(`${item.raw_input || ''} ${project?.design_conditions || ''}`);
+    const text = buildAreaProgram({ total });
+    await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
+    return { jobId: null, instant: true };
+  }
+
 
   const jobId = await jobRunner.createJob({
     userId,

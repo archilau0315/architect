@@ -21,7 +21,7 @@ async function chooseProvider(userId, agent = null) {
   }
   const envKey = process.env.OPENROUTER_API_KEY;
   if (envKey) {
-    return { providerKey: 'openrouter', model: 'openrouter/free' };
+    return { providerKey: 'openrouter', model: process.env.OPENROUTER_DEFAULT_MODEL || 'deepseek/deepseek-chat' };
   }
 
   return null;
