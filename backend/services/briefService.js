@@ -69,7 +69,7 @@ async function startItem(userId, itemId) {
     }
   }
 
-  systemParts.push('规则：场地、规范、甲方要求等事实信息只使用已提供的内容，缺失写「资料未提供，需补充」，禁止编造；设计建议（房间面积分配、布局方案等）可以提出，但必须标注为「建议值」，并满足已知硬指标（如总建筑面积 350 平米）。');
+  systemParts.push('规则：场地、规范、甲方要求等事实信息只使用已提供的内容，缺失写「资料未提供，需补充」，禁止编造；设计建议（房间面积分配、布局方案等）可以提出，但必须标注为「建议值」，并满足已知硬指标（如总建筑面积 350 平米）。如果本项目已有面积分配表，房间名称、数量与面积必须与其一致，不得另立一套。');
   const [prevItems] = await db.query(
     `SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND id <> ? AND status IN ('review','done') ORDER BY seq ASC`,
     [item.brief_id, userId, itemId]
