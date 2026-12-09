@@ -1470,6 +1470,18 @@
 - 验证：`node --check`、`vite build` 通过；目录浏览器用 mock 截图核对。
 - 备注：浏览器只列目录，不列文件；根目录本身也可被选择。
 
+## 2026-12-09｜路径放开到所有本地盘 + 新建文件夹
+
+- 模块：`backend/services/pathPolicy.js`（新增）、`backend/services/knowledgeImportService.js`、`backend/routes/projects.js`、`backend/.env.example`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - 路径策略独立：`IMPORT_ROOTS` 留空时允许所有本地固定盘（C/D/E…），填了才收紧到指定目录。
+  - 目录浏览器支持直接输入任意路径「前往」，并新增「新建文件夹」（`POST /api/projects/mkdir`，名称做非法字符校验）。
+  - 项目目录不再局限于 `E:\media`；新建与更换目录都可用。
+  - `.env.example` 改为默认不限制。
+- 验证：`node --check`、`vite build` 通过；`pathPolicy` 实测识别 C/D/E/H/Z 盘，`E:\media`、`C:\Windows` 均通过校验。
+- 备注：这是本机开发应用，登录后可读到本机任意目录；如未来部署到公网，务必用 `IMPORT_ROOTS` 收紧，并关闭目录浏览接口。
+
+
 
 
 

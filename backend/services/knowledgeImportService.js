@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../db');
 const knowledge = require('./knowledgeService');
+const { allowedRoots, assertAllowed } = require('./pathPolicy');
 
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.json', '.csv', '.html', '.htm']);
 const DOC_EXT = new Set(['.pdf', '.docx']);
@@ -18,28 +19,6 @@ const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const IGNORE_DIRS = new Set(['.obsidian', '.git', 'node_modules', '_system', '.trash', '$RECYCLE.BIN', 'System Volume Information']);
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_DEPTH = 12;
-
-function allowedRoots() {
-  const raw = process.env.IMPORT_ROOTS || 'E:\\media';
-  return raw.split(/[;,]/).map((item) => item.trim()).filter(Boolean).map((item) => path.resolve(item));
-}
-
-function normalizePath(value) {
-  return path.resolve(String(value || '').trim());
-}
-
-function assertAllowed(target) {
-  const resolved = normalizePath(target);
-  const roots = allowedRoots();
-  const ok = roots.some((root) => resolved === root || resolved.startsWith(root + path.sep));
-  if (!ok) {
-    throw Object.assign(new Error('该目录不在允许导入的范围内'), { code: 'PATH_NOT_ALLOWED' });
-  }
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
-    throw Object.assign(new Error('目录不存在'), { code: 'PATH_NOT_FOUND' });
-  }
-  return resolved;
-}
 
 function walk(dir, depth = 0, out = []) {
   if (depth > MAX_DEPTH) return out;

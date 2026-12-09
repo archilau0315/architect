@@ -551,6 +551,13 @@ export async function browseProjectDirs(dirPath?: string | null) {
   return request<ProjectBrowse>(`/api/projects/browse${suffix}`);
 }
 
+export async function mkdirProjectDir(parent: string, name: string) {
+  return request<{ path: string }>('/api/projects/mkdir', {
+    method: 'POST',
+    body: JSON.stringify({ parent, name })
+  });
+}
+
 export async function createProject(payload: { name: string; description?: string; designConditions?: string; rootPath?: string }) {
   return request<{ id: number }>('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
 }

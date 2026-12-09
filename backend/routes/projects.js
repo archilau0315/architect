@@ -82,6 +82,24 @@ router.get('/browse', requireStudioUser, async (req, res) => {
   }
 });
 
+// 新建文件夹（受限在白名单盘符内）
+router.post('/mkdir', requireStudioUser, async (req, res) => {
+  const parent = String(req.body?.parent || '').trim();
+  const name = String(req.body?.name || '').trim();
+  if (!/^[^\\/:*?"<>|]{1,80}$/.test(name)) {
+    return fail(res, 400, 'NAME_INVALID', '文件夹名称不合法');
+  }
+  try {
+    const base = assertAllowed(parent);
+    const target = path.join(base, name);
+    if (fs.existsSync(target)) return fail(res, 409, 'FOLDER_EXISTS', '同名文件夹已存在');
+    fs.mkdirSync(target);
+    res.json({ path: target });
+  } catch (err) {
+    handle(res, err, 'MKDIR_FAILED', '新建文件夹失败');
+  }
+});
+
 router.get('/:id', requireStudioUser, async (req, res) => {
   try {
     res.json({ project: await projects.get(req.studioUser.userId, Number(req.params.id)) });

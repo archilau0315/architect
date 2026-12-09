@@ -15,6 +15,7 @@ import {
   analyzeProjectSite,
   importProjectDocs,
   browseProjectDirs,
+  mkdirProjectDir,
   ProjectBrowse,
   uploadProjectMasterPlan
 } from '../api/studioClient';
@@ -42,6 +43,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [pickerTarget, setPickerTarget] = useState<'create' | 'detail'>('create');
   const [picker, setPicker] = useState<ProjectBrowse | null>(null);
   const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerInput, setPickerInput] = useState('');
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -170,7 +172,9 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     setPickerOpen(true);
     setPickerLoading(true);
     try {
-      setPicker(await browseProjectDirs(startPath || null));
+      const data = await browseProjectDirs(startPath || null);
+      setPicker(data);
+      setPickerInput(data.path || '');
     } catch (err: any) {
       onNotify?.(err?.message || '目录读取失败');
     } finally {
@@ -182,11 +186,31 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     if (!dirPath) return;
     setPickerLoading(true);
     try {
-      setPicker(await browseProjectDirs(dirPath));
+      const data = await browseProjectDirs(dirPath);
+      setPicker(data);
+      setPickerInput(data.path || '');
     } catch (err: any) {
       onNotify?.(err?.message || '目录读取失败');
     } finally {
       setPickerLoading(false);
+    }
+  };
+
+  const goToPath = async () => {
+    if (!pickerInput.trim()) return;
+    await navigatePicker(pickerInput.trim());
+  };
+
+  const makeFolder = async () => {
+    if (!picker?.path) return;
+    const name = window.prompt('新文件夹名称');
+    if (!name) return;
+    try {
+      const result = await mkdirProjectDir(picker.path, name.trim());
+      onNotify?.('文件夹已创建');
+      await navigatePicker(result.path);
+    } catch (err: any) {
+      onNotify?.(err?.message || '新建文件夹失败');
     }
   };
 
@@ -417,10 +441,17 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
         }
       >
         <div style={{ display: 'grid', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="kb-caption" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-              {picker?.path || '从允许的根目录开始'}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              className="kb-input"
+              style={{ flex: 1, minWidth: 220 }}
+              value={pickerInput}
+              onChange={(e) => setPickerInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') goToPath(); }}
+              placeholder="输入任意本地路径，例如 D:\项目\湖畔民宿"
+            />
+            <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={goToPath}>前往</Button>
+            <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={makeFolder}>新建文件夹</Button>
             {picker?.parent && (
               <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => navigatePicker(picker.parent)}>
                 上一级
@@ -444,7 +475,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               </button>
             ))}
           </div>
-          <p className="kb-caption" style={{ margin: 0 }}>只能浏览 IMPORT_ROOTS 允许的目录（默认 E:\media）。</p>
+          <p className="kb-caption" style={{ margin: 0 }}>默认允许所有本地盘；如后端设置了 IMPORT_ROOTS，则只显示该范围内的目录。</p>
         </div>
       </Dialog>
 
@@ -456,10 +487,10 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             <div style={{ flex: 1 }}>
               <TextField
                 label="项目目录"
-                placeholder="例如：E:\media\redbook\cases\湖畔民宿"
+                placeholder="例如：D:\项目\湖畔民宿"
                 value={form.rootPath}
                 onChange={(e) => setForm({ ...form, rootPath: e.target.value })}
-                hint="只读取该目录；需在允许范围（默认 E:\media）内，创建后可一键从目录导入资料"
+                hint="任意本地盘路径；可点「浏览」逐级选择或新建文件夹"
               />
             </div>
             <Button size="sm" variant="ghost" style={{ height: 34 }} onClick={() => openPicker('create', form.rootPath)}>
