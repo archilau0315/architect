@@ -70,7 +70,7 @@ router.get('/browse', requireStudioUser, async (req, res) => {
     const target = String(req.query.path || '').trim();
     const resolved = assertAllowed(target || roots[0]);
     const dirs = fs.readdirSync(resolved, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('$'))
       .sort((a, b) => a.name.localeCompare(b.name, 'zh'))
       .slice(0, 200)
       .map((entry) => ({ name: entry.name, path: path.join(resolved, entry.name) }));

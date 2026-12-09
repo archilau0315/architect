@@ -1503,6 +1503,18 @@
 - 验证：`vite build` 通过；实际运行启动脚本，旧端口被清理、3000/3001 均能起来；停止脚本释放端口；`/api/projects/browse`、`/api/projects/mkdir` 路由存在（未登录 401）。
 - 备注：排查时确认后端未重启是最常见原因，启动脚本已自动规避。
 
+## 2026-12-09｜开发阶段免登录开关
+
+- 模块：`backend/services/studioAuth.js`、`backend/.env.example`、`backend/.env`（本地，不入库）、`src/studio/api/studioClient.ts`、`backend/routes/projects.js`
+- 变更：
+  - 后端新增 `DEV_NO_AUTH=true` 开关：开启且无令牌（或令牌为 `dev-local`）时，以 `dev-local` 身份放行；关闭时仍走原鉴权。
+  - 前端无会话时自动发送 `dev-local` 占位令牌；上传、图片地址同样使用。
+  - 本地 `backend/.env` 已启用该开关；`.env.example` 标注生产必须关闭。
+  - 目录浏览器隐藏 `$` 开头的系统目录。
+- 验证：`/api/projects` 无令牌 200、`dev-local` 200；`/api/projects/browse` 200 并返回各盘符；`vite build` 通过。
+- 备注：关闭登录只影响 Studio 系列接口；经典版与账号相关接口未改。上线前删除 `DEV_NO_AUTH` 或设为 false。
+
+
 
 
 

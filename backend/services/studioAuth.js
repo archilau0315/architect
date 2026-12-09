@@ -44,6 +44,14 @@ async function resolveUser(req) {
 
 async function requireStudioUser(req, res, next) {
   try {
+    const devBypass = process.env.DEV_NO_AUTH === 'true' || process.env.DEV_NO_AUTH === '1';
+    const token = readToken(req);
+
+    if (devBypass && (!token || token === 'dev-local')) {
+      req.studioUser = { userId: 'dev-local', email: 'dev@local', signed: false, dev: true };
+      return next();
+    }
+
     const user = await resolveUser(req);
     if (!user) {
       return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: '请先登录后再使用数字工作室' } });

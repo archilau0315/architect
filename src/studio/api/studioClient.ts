@@ -74,9 +74,12 @@ export const getSessionToken = (): string => {
   }
 };
 
+/** 开发阶段免登录：没有会话时用固定占位令牌，后端仅在 DEV_NO_AUTH=true 时接受 */
+const DEV_TOKEN = 'dev-local';
+export const requestToken = (): string => getSessionToken() || DEV_TOKEN;
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getSessionToken();
-  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+  const token = requestToken();
 
   const response = await fetch(`${apiBase()}${path}`, {
     ...options,
@@ -321,8 +324,7 @@ export interface KnowledgeSkill {
 }
 
 export async function uploadKnowledgeFile(file: File, projectId?: number | null) {
-  const token = getSessionToken();
-  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+  const token = requestToken();
   const form = new FormData();
   form.append('file', file);
   if (projectId) form.append('projectId', String(projectId));
@@ -349,7 +351,7 @@ export async function getKnowledgeSource(id: number) {
 }
 
 export function knowledgeAssetUrl(id: number) {
-  const token = getSessionToken();
+  const token = requestToken();
   return `${apiBase()}/api/knowledge/assets/${id}/file?sessionToken=${encodeURIComponent(token)}`;
 }
 
@@ -580,8 +582,7 @@ export async function importProjectDocs(id: number) {
 }
 
 export async function uploadProjectMasterPlan(id: number, file: File) {
-  const token = getSessionToken();
-  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+  const token = requestToken();
   const form = new FormData();
   form.append('file', file);
   const response = await fetch(`${apiBase()}/api/projects/${id}/master-plan`, {
