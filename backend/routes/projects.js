@@ -3,6 +3,7 @@
  * 挂载：/api/projects
  */
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const router = express.Router();
@@ -10,7 +11,7 @@ const { requireStudioUser } = require('../services/studioAuth');
 const projects = require('../services/projectsService');
 const vision = require('../services/visionService');
 const jobRunner = require('../services/jobRunner');
-const { assertAllowed } = require('../services/knowledgeImportService');
+const { assertAllowed, allowedRoots } = require('../services/knowledgeImportService');
 const { saveBuffer, publicUrl } = require('../services/studioAssets');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -59,6 +60,25 @@ router.post('/', requireStudioUser, async (req, res) => {
     res.json(await projects.create(req.studioUser.userId, { ...req.body, rootPath }));
   } catch (err) {
     handle(res, err, 'PROJECT_CREATE_FAILED', '新建项目失败');
+  }
+});
+
+// 目录浏览（仅白名单范围，只列子目录）
+router.get('/browse', requireStudioUser, async (req, res) => {
+  try {
+    const roots = allowedRoots();
+    const target = String(req.query.path || '').trim();
+    const resolved = assertAllowed(target || roots[0]);
+    const dirs = fs.readdirSync(resolved, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+      .slice(0, 200)
+      .map((entry) => ({ name: entry.name, path: path.join(resolved, entry.name) }));
+
+    const parent = roots.some((root) => resolved === root) ? null : path.dirname(resolved);
+    res.json({ path: resolved, parent, roots, dirs });
+  } catch (err) {
+    handle(res, err, 'PROJECT_BROWSE_FAILED', '目录读取失败');
   }
 });
 

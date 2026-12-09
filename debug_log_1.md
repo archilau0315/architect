@@ -1460,6 +1460,17 @@
   - `visionService.analyzeSite` 端到端通过：正确读出 120m×80m 红线、同心弧等高线、6m 道路、HOUSE 位置，并给出三条约束。
 - 备注：Key 已在对话中暴露，建议轮换；轮换后只需改 `backend/.env` 的 `OPENROUTER_API_KEY`。
 
+## 2026-12-09｜项目目录浏览器
+
+- 模块：`backend/routes/projects.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - 新增 `GET /api/projects/browse?path=`：只读白名单目录，返回当前路径、上级、根目录与子目录（最多 200，忽略隐藏目录）；不传 path 时默认进入第一个允许根目录。
+  - 新建项目弹窗的「项目目录」旁新增「浏览」：弹窗内逐级进入目录并「选择此目录」，与新建弹窗互斥切换，不叠加。
+  - 项目详情目录行新增「更换目录」，同样用浏览器修改并保存。
+- 验证：`node --check`、`vite build` 通过；目录浏览器用 mock 截图核对。
+- 备注：浏览器只列目录，不列文件；根目录本身也可被选择。
+
+
 
 
 

@@ -14,6 +14,8 @@ import {
   updateProject,
   analyzeProjectSite,
   importProjectDocs,
+  browseProjectDirs,
+  ProjectBrowse,
   uploadProjectMasterPlan
 } from '../api/studioClient';
 
@@ -36,6 +38,10 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState<'create' | 'detail'>('create');
+  const [picker, setPicker] = useState<ProjectBrowse | null>(null);
+  const [pickerLoading, setPickerLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -158,6 +164,50 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     }
   };
 
+  const openPicker = async (target: 'create' | 'detail', startPath?: string | null) => {
+    setPickerTarget(target);
+    if (target === 'create') setOpen(false);
+    setPickerOpen(true);
+    setPickerLoading(true);
+    try {
+      setPicker(await browseProjectDirs(startPath || null));
+    } catch (err: any) {
+      onNotify?.(err?.message || '目录读取失败');
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const navigatePicker = async (dirPath: string | null) => {
+    if (!dirPath) return;
+    setPickerLoading(true);
+    try {
+      setPicker(await browseProjectDirs(dirPath));
+    } catch (err: any) {
+      onNotify?.(err?.message || '目录读取失败');
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  const choosePicker = async () => {
+    if (!picker?.path) return;
+    if (pickerTarget === 'create') {
+      setForm((prev) => ({ ...prev, rootPath: picker.path as string }));
+      setOpen(true);
+    } else if (detail) {
+      try {
+        await updateProject(detail.id, { rootPath: picker.path });
+        setDetail(await fetchProject(detail.id));
+        onNotify?.('项目目录已更新');
+      } catch (err: any) {
+        onNotify?.(err?.message || '更新失败');
+        return;
+      }
+    }
+    setPickerOpen(false);
+  };
+
   return (
     <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ScreenHeader
@@ -239,6 +289,9 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                   <span className="kb-caption">项目目录：{detail.rootPath}</span>
                   <Button size="sm" variant="ghost" loading={importing} style={{ height: 26 }} onClick={importDocs}>
                     从目录导入资料
+                  </Button>
+                  <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => openPicker('detail', detail.rootPath)}>
+                    更换目录
                   </Button>
                 </div>
               )}
@@ -344,17 +397,75 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
         )}
       </div>
 
+      <Dialog
+        open={pickerOpen}
+        title="选择项目目录"
+        onClose={() => setPickerOpen(false)}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setPickerOpen(false);
+                if (pickerTarget === 'create') setOpen(true);
+              }}
+            >
+              取消
+            </Button>
+            <Button onClick={choosePicker} disabled={!picker?.path}>选择此目录</Button>
+          </>
+        }
+      >
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="kb-caption" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+              {picker?.path || '从允许的根目录开始'}
+            </span>
+            {picker?.parent && (
+              <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => navigatePicker(picker.parent)}>
+                上一级
+              </Button>
+            )}
+          </div>
+          <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid var(--kb-line)', borderRadius: 8 }}>
+            {pickerLoading && <div className="kb-caption" style={{ padding: 12 }}>读取中…</div>}
+            {!pickerLoading && picker?.dirs.length === 0 && (
+              <div className="kb-caption" style={{ padding: 12 }}>没有子目录</div>
+            )}
+            {!pickerLoading && picker?.dirs.map((dir) => (
+              <button
+                key={dir.path}
+                onClick={() => navigatePicker(dir.path)}
+                className="kb-row"
+                style={{ width: '100%', border: 0, borderRadius: 0, borderBottom: '1px solid var(--kb-line)', padding: '9px 12px', justifyContent: 'space-between' }}
+              >
+                <span className="kb-body" style={{ fontSize: 13 }}>{dir.name}</span>
+                <span className="kb-caption">进入 ›</span>
+              </button>
+            ))}
+          </div>
+          <p className="kb-caption" style={{ margin: 0 }}>只能浏览 IMPORT_ROOTS 允许的目录（默认 E:\media）。</p>
+        </div>
+      </Dialog>
+
       <Dialog open={open} title="新建项目" onClose={() => setOpen(false)} footer={<Button onClick={submit}>创建项目</Button>}>
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField label="项目名称" placeholder="例如：湖畔民宿 · 招商提案" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="一句话描述" placeholder="可选" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <TextField
-            label="项目目录"
-            placeholder="例如：E:\media\redbook\cases\湖畔民宿"
-            value={form.rootPath}
-            onChange={(e) => setForm({ ...form, rootPath: e.target.value })}
-            hint="只读取该目录；需在允许范围（默认 E:\media）内，创建后可一键从目录导入资料"
-          />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+            <div style={{ flex: 1 }}>
+              <TextField
+                label="项目目录"
+                placeholder="例如：E:\media\redbook\cases\湖畔民宿"
+                value={form.rootPath}
+                onChange={(e) => setForm({ ...form, rootPath: e.target.value })}
+                hint="只读取该目录；需在允许范围（默认 E:\media）内，创建后可一键从目录导入资料"
+              />
+            </div>
+            <Button size="sm" variant="ghost" style={{ height: 34 }} onClick={() => openPicker('create', form.rootPath)}>
+              浏览
+            </Button>
+          </div>
           <label className="kb-field">
             <span className="kb-field__label">设计条件（可稍后补充）</span>
             <textarea

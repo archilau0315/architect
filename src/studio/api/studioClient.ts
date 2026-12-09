@@ -539,6 +539,18 @@ export async function fetchProjects() {
   return data.projects || [];
 }
 
+export interface ProjectBrowse {
+  path: string | null;
+  parent: string | null;
+  roots: string[];
+  dirs: Array<{ name: string; path: string }>;
+}
+
+export async function browseProjectDirs(dirPath?: string | null) {
+  const suffix = dirPath ? `?path=${encodeURIComponent(dirPath)}` : '';
+  return request<ProjectBrowse>(`/api/projects/browse${suffix}`);
+}
+
 export async function createProject(payload: { name: string; description?: string; designConditions?: string; rootPath?: string }) {
   return request<{ id: number }>('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
 }
