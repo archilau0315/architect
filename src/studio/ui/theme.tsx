@@ -1,6 +1,7 @@
 /**
- * Studio 主题与语言上下文
+ * Studio 主题与语言上下文（Material 3 / Gemini 风格）
  * 主题：light / dark / system（跟随系统），语言：zh / en，均持久化在 localStorage。
+ * 色板：Google 蓝 #1a73e8，亮色白底 + #f8f9fa 面板，暗色 #202124 系。
  */
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Lang, translate } from './i18n';
@@ -8,67 +9,73 @@ import { Lang, translate } from './i18n';
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface Palette {
-  page: string;
-  panel: string;
-  panelSoft: string;
-  border: string;
+  app: string;
+  surface: string;
+  container: string;
+  containerHigh: string;
+  outline: string;
   text: string;
-  textMuted: string;
-  textFaint: string;
-  input: string;
-  chip: string;
-  option: string;
-  optionActive: string;
-  optionHover: string;
+  textSecondary: string;
+  textTertiary: string;
+  primary: string;
+  primaryButton: string;
+  tonal: string;
+  pill: string;
+  pillActive: string;
   card: string;
   cardBorder: string;
-  cardHeader: string;
-  primary: string;
-  ghost: string;
+  headerBorder: string;
   danger: string;
+  shadow: string;
+  input: string;
 }
 
-const darkPalette: Palette = {
-  page: 'bg-zinc-950 text-zinc-100',
-  panel: 'bg-zinc-900/60 border-zinc-800',
-  panelSoft: 'bg-zinc-900',
-  border: 'border-zinc-800',
-  text: 'text-zinc-100',
-  textMuted: 'text-zinc-400',
-  textFaint: 'text-zinc-500',
-  input: 'bg-zinc-950 border-zinc-700 text-zinc-200 placeholder:text-zinc-600',
-  chip: 'bg-zinc-800 text-zinc-300',
-  option: 'border-zinc-800 bg-zinc-900/60 text-zinc-300',
-  optionActive: 'border-blue-500/70 bg-blue-500/10 text-zinc-100',
-  optionHover: 'hover:border-zinc-600',
-  card: 'bg-zinc-900 text-zinc-200',
-  cardBorder: 'border-zinc-700',
-  cardHeader: 'border-zinc-800',
-  primary: 'bg-blue-600 text-white hover:bg-blue-500',
-  ghost: 'border border-zinc-700 text-zinc-300 hover:border-zinc-500',
-  danger: 'text-red-400'
+const lightPalette: Palette = {
+  app: 'bg-[#f8f9fa]',
+  surface: 'bg-white',
+  container: 'bg-[#f8f9fa]',
+  containerHigh: 'bg-[#f1f3f4]',
+  outline: 'border-[#dadce0]',
+  text: 'text-[#202124]',
+  textSecondary: 'text-[#5f6368]',
+  textTertiary: 'text-[#80868b]',
+  primary: 'text-[#1a73e8]',
+  primaryButton: 'bg-[#1a73e8] text-white hover:bg-[#1765cc]',
+  tonal: 'bg-[#e8f0fe] text-[#1a73e8] hover:bg-[#d2e3fc]',
+  pill: 'bg-[#f1f3f4] text-[#3c4043]',
+  pillActive: 'bg-[#1a73e8] text-white',
+  card: 'bg-white text-[#202124]',
+  cardBorder: 'border-[#dadce0]',
+  headerBorder: 'border-[#e8eaed]',
+  danger: 'text-[#d93025]',
+  shadow: 'shadow-[0_1px_2px_rgba(60,64,67,0.10),0_2px_6px_rgba(60,64,67,0.15)]',
+  input: 'bg-[#f8f9fa] border-[#dadce0] text-[#202124] placeholder:text-[#80868b]'
 };
 
-const lightPalette: Palette = {
-  page: 'bg-zinc-100 text-zinc-900',
-  panel: 'bg-white border-zinc-200',
-  panelSoft: 'bg-white',
-  border: 'border-zinc-200',
-  text: 'text-zinc-900',
-  textMuted: 'text-zinc-600',
-  textFaint: 'text-zinc-500',
-  input: 'bg-white border-zinc-300 text-zinc-900 placeholder:text-zinc-400',
-  chip: 'bg-zinc-100 text-zinc-600',
-  option: 'border-zinc-200 bg-white text-zinc-700',
-  optionActive: 'border-blue-500 bg-blue-50 text-zinc-900',
-  optionHover: 'hover:border-zinc-300',
-  card: 'bg-white text-zinc-800',
-  cardBorder: 'border-zinc-200',
-  cardHeader: 'border-zinc-100',
-  primary: 'bg-blue-600 text-white hover:bg-blue-500',
-  ghost: 'border border-zinc-300 text-zinc-600 hover:border-zinc-400',
-  danger: 'text-red-500'
+const darkPalette: Palette = {
+  app: 'bg-[#202124]',
+  surface: 'bg-[#292a2d]',
+  container: 'bg-[#202124]',
+  containerHigh: 'bg-[#3c4043]',
+  outline: 'border-[#3c4043]',
+  text: 'text-[#e8eaed]',
+  textSecondary: 'text-[#9aa0a6]',
+  textTertiary: 'text-[#80868b]',
+  primary: 'text-[#8ab4f8]',
+  primaryButton: 'bg-[#8ab4f8] text-[#202124] hover:bg-[#aecbfa]',
+  tonal: 'bg-[#394457] text-[#8ab4f8] hover:bg-[#43536b]',
+  pill: 'bg-[#3c4043] text-[#e8eaed]',
+  pillActive: 'bg-[#8ab4f8] text-[#202124]',
+  card: 'bg-[#292a2d] text-[#e8eaed]',
+  cardBorder: 'border-[#3c4043]',
+  headerBorder: 'border-[#3c4043]',
+  danger: 'text-[#f28b82]',
+  shadow: 'shadow-[0_1px_2px_rgba(0,0,0,0.30),0_2px_8px_rgba(0,0,0,0.45)]',
+  input: 'bg-[#292a2d] border-[#3c4043] text-[#e8eaed] placeholder:text-[#9aa0a6]'
 };
+
+export const STUDIO_FONT =
+  "'Google Sans', Roboto, 'Noto Sans SC', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
 
 interface StudioUiValue {
   lang: Lang;

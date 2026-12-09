@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-12-09｜数字工作室 UI 重构为 Material 3 / Gemini 风格
+
+- 模块：`src/studio/ui/theme.tsx`、`src/studio/ui/i18n.ts`、`src/studio/StudioApp.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/panels/ModelMarketPanel.tsx`、`src/studio/cards/CardBody.tsx`
+- 变更：
+  1. 色板改为 Material 3：主色 `#1a73e8`、亮色底 `#f8f9fa`、描边 `#dadce0`；暗色 `#202124` / `#292a2d` / `#3c4043`；字体 `Google Sans / Roboto / Noto Sans SC`。
+  2. 布局重排：左侧 68px 图标栏（画布/模型/主题/语言）+ 顶部应用栏（标题、状态、圆角“保存画布”）+ 右侧 340px 模型抽屉，主区保留 tldraw 无限画布。
+  3. 底部输入条改为 Gemini 式圆角 `rounded-[28px]`：五个药丸 chip 切换卡片类型、Enter 发送、圆形上箭头按钮。
+  4. 模型市场与卡片同步改为 M3 风格（2 列厂商卡、胶囊按钮、能力 chip、状态色 `#f9ab00` / `#188038`）。
+- 验证：`npm run build` 通过（Studio 分包 1,904.67 kB，13.75s）；本地 dev + 浏览器实测 6 项全部 PASS（图标栏、应用栏保存按钮、抽屉开关、五个 chip、圆形发送、亮色主题）。
+- 备注：本次仅改 `src/studio/` 新界面，旧界面按 UI 保护规则未动；未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx，等待用户指令。
+
 ## 2026-12-02｜按官网能力开放 1.5 / 2.0 / 2.0F 首尾帧
 
 - 模块：`config/video_capabilities.json`、`components/VideoGenerator.tsx`、`services/geminiVideoService.ts`
