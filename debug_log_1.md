@@ -1,5 +1,18 @@
 # 调试日志
 
+## 2026-12-09｜Studio 改为 Gemini 深色玻璃风格
+
+- 模块：`src/studio/ui/theme.tsx`、`src/studio/ui/studio.css`（新增）、`src/studio/StudioApp.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/cards/CardBody.tsx`、`src/studio/cards/StudioCardShape.tsx`、`src/studio/panels/ModelMarketPanel.tsx`
+- 变更：
+  1. 色板换成 Gemini 三色渐变（`#4285f4 → #7c6ff0 → #d96570`），暗色底 `#080a0f`，亮色底 `#eef3fb`，面板统一半透明玻璃 + `backdrop-blur`。
+  2. 页面加多层极光径向渐变背景，画布容器与 tldraw 背景改为透明，让柔光透出；画布顶部再加一层紫色柔光。
+  3. 左侧图标栏 64px、图标按钮 44px 圆角 15px，选中态渐变；顶部标题渐变文字、“保存画布”渐变胶囊；右侧抽屉 360px。
+  4. 底部输入条上移至距底 84px，圆角 26px 玻璃卡片，聚焦时有渐变描边光晕；五个 chip 选中态渐变。
+  5. 新增 `studio.css` 覆盖 tldraw 外观：隐藏样式面板、工具栏/菜单改玻璃圆角，不改行为。
+  6. 画布卡片圆角 12→16，顶部加三色渐变细条，状态用圆点 + 文字。
+- 验证：`npm run build` 通过（Studio 分包 1,908.85 kB，14.73s）；本地 dev 浏览器实测暗/亮两套主题，极光、玻璃、渐变按钮、抽屉、输入条均正常，控制台无 error。
+- 备注：仅改 `src/studio/` 新界面，旧界面未动；未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。
+
 ## 2026-12-09｜数字工作室 UI 重构为 Material 3 / Gemini 风格
 
 - 模块：`src/studio/ui/theme.tsx`、`src/studio/ui/i18n.ts`、`src/studio/StudioApp.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/panels/ModelMarketPanel.tsx`、`src/studio/cards/CardBody.tsx`

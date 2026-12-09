@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
+import '../ui/studio.css';
 import { ArrowUp } from 'lucide-react';
 import { StudioModel, saveDocument } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
@@ -37,7 +38,7 @@ const StudioCanvas: React.FC<Props> = ({
   onStatus,
   onSaveReady
 }) => {
-  const { lang, t, p, themeMode } = useStudioUi();
+  const { lang, t, p, themeMode, isDark } = useStudioUi();
   const editorRef = useRef<Editor | null>(null);
   const [ready, setReady] = useState(false);
   const [docId, setDocId] = useState<number | null>(initialDoc?.id ?? null);
@@ -134,27 +135,39 @@ const StudioCanvas: React.FC<Props> = ({
   };
 
   return (
-    <div className={`relative h-full w-full overflow-hidden rounded-3xl border ${p.outline} ${p.surface}`}>
+    <div
+      className={`studio-canvas relative h-full w-full overflow-hidden rounded-[24px] border ${
+        isDark ? 'studio-canvas--dark bg-white/[0.03]' : 'studio-canvas--light bg-white/55'
+      } ${p.outline} ${p.cardShadow}`}
+      style={
+        {
+          '--tl-color-background': 'transparent',
+          backgroundImage: isDark
+            ? 'radial-gradient(120% 90% at 50% -10%, rgba(124,111,240,0.16), transparent 60%)'
+            : 'radial-gradient(120% 90% at 50% -10%, rgba(66,133,244,0.10), transparent 60%)'
+        } as React.CSSProperties
+      }
+    >
       <Tldraw shapeUtils={[StudioCardShapeUtil]} onMount={handleMount} />
 
       {/* 底部 Gemini 式输入条 */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-[84px] flex justify-center px-4">
         <div
-          className={`pointer-events-auto w-[720px] max-w-full rounded-[28px] border p-3 ${p.surface} ${p.outline} ${p.shadow}`}
+          className={`pointer-events-auto w-[780px] max-w-full rounded-[26px] border p-2.5 transition-shadow duration-200 ${p.surface} ${p.outline} ${p.shadow} ${p.composerFocus}`}
         >
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1 pt-0.5">
             {KINDS.map((item) => (
               <button
                 key={item}
                 onClick={() => setKind(item)}
-                className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                className={`rounded-full px-3 py-1 text-[11px] font-medium transition-all duration-200 ${
                   kind === item ? p.pillActive : p.pill
                 }`}
               >
                 {cardLabel(lang, item)}
               </button>
             ))}
-            <span className={`ml-auto truncate text-[10px] ${p.textTertiary}`}>
+            <span className={`ml-auto truncate text-[10px] tracking-wide ${p.textTertiary}`}>
               {model?.label || '—'}
             </span>
           </div>
@@ -171,18 +184,19 @@ const StudioCanvas: React.FC<Props> = ({
               }}
               rows={2}
               placeholder={t('composerPlaceholder')}
-              className={`max-h-32 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm outline-none ${p.text}`}
+              className={`max-h-32 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none ${p.text}`}
             />
             <button
               onClick={createCard}
               title={t('send')}
-              className={`mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${p.primaryButton}`}
+              aria-label={t('send')}
+              className={`mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:brightness-110 active:scale-95 ${p.primaryButton}`}
             >
               <ArrowUp size={18} />
             </button>
           </div>
 
-          <div className={`mt-1 px-2 text-[10px] ${p.textTertiary}`}>
+          <div className={`mt-1 px-2.5 text-[10px] ${p.textTertiary}`}>
             {t('referenceHint')} · {t('byokNote')}
           </div>
         </div>

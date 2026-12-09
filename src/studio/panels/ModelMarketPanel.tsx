@@ -143,7 +143,7 @@ const ModelMarketPanel: React.FC<Props> = ({
               className={`rounded-2xl border px-3 py-2 text-left transition ${
                 active
                   ? p.tonal
-                  : `border ${p.outline} ${p.surface} ${p.textSecondary} hover:bg-black/5`
+                  : `border ${p.outline} ${p.container} ${p.textSecondary} ${p.hover}`
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -166,7 +166,7 @@ const ModelMarketPanel: React.FC<Props> = ({
       {/* 自定义厂商 */}
       <button
         onClick={() => setShowCustom((prev) => !prev)}
-        className={`w-full rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${p.outline} ${p.textSecondary} hover:bg-black/5`}
+        className={`w-full rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${p.outline} ${p.textSecondary} ${p.hover}`}
       >
         {showCustom ? t('cancel') : t('customProvider')}
       </button>
@@ -281,7 +281,7 @@ const ModelMarketPanel: React.FC<Props> = ({
                 key={model.id}
                 onClick={() => current && onSelect(current.key, model.id)}
                 className={`w-full rounded-xl border px-3 py-2 text-left transition ${
-                  active ? p.tonal : 'border-transparent hover:bg-black/5'
+                  active ? p.tonal : `border-transparent ${p.hover}`
                 }`}
               >
                 <div className="truncate text-xs">{model.label}</div>

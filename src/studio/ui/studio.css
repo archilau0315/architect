@@ -1,0 +1,36 @@
+/*
+ * Studio 画布内的 tldraw 界面微调
+ * 目标：让画布工具条、页面菜单呈现玻璃质感，隐藏与卡片无关的样式面板。
+ * 只做外观覆盖，不改 tldraw 行为。
+ */
+
+.studio-canvas .tlui-style-panel {
+  display: none;
+}
+
+.studio-canvas .tlui-main-toolbar,
+.studio-canvas .tlui-navigation-panel,
+.studio-canvas .tlui-menu {
+  border-radius: 16px;
+  border: 1px solid var(--studio-line);
+  background: var(--studio-glass);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: var(--studio-elev);
+}
+
+.studio-canvas .tlui-button {
+  border-radius: 10px;
+}
+
+.studio-canvas--dark {
+  --studio-glass: rgba(24, 27, 35, 0.72);
+  --studio-line: rgba(255, 255, 255, 0.1);
+  --studio-elev: 0 18px 48px -20px rgba(0, 0, 0, 0.9);
+}
+
+.studio-canvas--light {
+  --studio-glass: rgba(255, 255, 255, 0.78);
+  --studio-line: rgba(16, 24, 40, 0.08);
+  --studio-elev: 0 18px 44px -22px rgba(16, 24, 40, 0.35);
+}

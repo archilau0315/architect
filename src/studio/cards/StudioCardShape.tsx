@@ -53,7 +53,7 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
           height: shape.props.h,
           pointerEvents: 'all',
           overflow: 'hidden',
-          borderRadius: 12
+          borderRadius: 16
         }}
       >
         <CardBody data={toCardData(shape.props)} />
@@ -66,8 +66,8 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
       <rect
         width={shape.props.w}
         height={shape.props.h}
-        rx={12}
-        ry={12}
+        rx={16}
+        ry={16}
         fill="none"
         stroke="currentColor"
         strokeWidth={1.5}
