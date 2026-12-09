@@ -1,0 +1,96 @@
+/**
+ * 卡片属性检查器（v4）
+ * 只读展示选中卡片的类型、状态、提示词与产物入口。
+ */
+import React from 'react';
+import { Copy, ExternalLink } from 'lucide-react';
+import Chip from '../../ui/Chip';
+import { StudioCardData, StudioCardKind } from '../cards/types';
+import { cardLabel, statusLabel } from '../ui/i18n';
+import { useStudioUi } from '../ui/theme';
+
+const KIND_LABEL: Record<StudioCardKind, string> = {
+  chat: '对话',
+  image: '图片',
+  video: '视频',
+  ppt: 'PPT',
+  html: 'HTML'
+};
+
+const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--kb-line)' }}>
+    <span className="kb-caption" style={{ width: 56, flex: 'none', paddingTop: 2 }}>{label}</span>
+    <div style={{ minWidth: 0, flex: 1 }}>{children}</div>
+  </div>
+);
+
+const CardInspector: React.FC<{ card: StudioCardData | null }> = ({ card }) => {
+  const { lang } = useStudioUi();
+
+  if (!card) {
+    return (
+      <div style={{ padding: '32px 8px', textAlign: 'center' }}>
+        <p className="kb-body" style={{ margin: 0, color: 'var(--kb-text-2)' }}>未选中卡片</p>
+        <p className="kb-caption" style={{ marginTop: 6 }}>在画布上点选一张卡片，这里会显示它的参数与产物。</p>
+      </div>
+    );
+  }
+
+  const tone = card.status === 'failed' ? 'err' : card.status === 'running' ? 'warn' : 'ok';
+  const fileUrl = card.fileUrl || card.videoUrl || card.images?.[0]?.url || '';
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span className="kb-subtitle" style={{ fontSize: 14 }}>{card.title || cardLabel(lang, card.kind)}</span>
+        <Chip tone={tone as 'ok' | 'warn' | 'err'} dot>{statusLabel(lang, card.status)}</Chip>
+      </div>
+
+      <Row label="类型"><span className="kb-body" style={{ fontSize: 13 }}>{KIND_LABEL[card.kind] || card.kind}</span></Row>
+      <Row label="状态"><span className="kb-body" style={{ fontSize: 13 }}>{statusLabel(lang, card.status)}</span></Row>
+
+      <Row label="提示词">
+        <p className="kb-body" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--kb-text-2)', wordBreak: 'break-word' }}>
+          {card.prompt || '—'}
+        </p>
+        {card.prompt && (
+          <button
+            className="kb-btn kb-btn--ghost kb-btn--sm"
+            style={{ marginTop: 6, height: 28, padding: '0 8px' }}
+            onClick={() => navigator.clipboard?.writeText(card.prompt)}
+          >
+            <Copy size={12} /> 复制
+          </button>
+        )}
+      </Row>
+
+      {card.text && card.kind === 'chat' && (
+        <Row label="回答">
+          <p className="kb-caption" style={{ margin: 0, maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
+            {card.text}
+          </p>
+        </Row>
+      )}
+
+      {card.error && (
+        <Row label="错误">
+          <p className="kb-caption" style={{ margin: 0, color: 'var(--kb-err)' }}>{card.error}</p>
+        </Row>
+      )}
+
+      {fileUrl && (
+        <a
+          href={fileUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="kb-btn kb-btn--tonal kb-btn--sm"
+          style={{ marginTop: 12, textDecoration: 'none', display: 'inline-flex' }}
+        >
+          <ExternalLink size={13} /> 打开产物
+        </a>
+      )}
+    </div>
+  );
+};
+
+export default CardInspector;

@@ -10,7 +10,7 @@ import '../ui/studio.css';
 import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
 import { StudioModel, saveDocument } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
-import { CARD_SIZES, StudioCardKind, createCardProps } from '../cards/types';
+import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { collectLinkedInput, runCardJob } from './cardJobs';
@@ -33,6 +33,8 @@ interface Props {
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
   onSaveReady?: (save: () => void) => void;
+  /** 选中卡片变化时上报，供右侧检查器显示属性 */
+  onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
 }
 
 const capabilityOf = (kind: StudioCardKind) =>
@@ -44,7 +46,8 @@ const StudioCanvas: React.FC<Props> = ({
   initialDoc,
   onNeedLogin,
   onStatus,
-  onSaveReady
+  onSaveReady,
+  onSelectionChange
 }) => {
   const { lang, t, p, themeMode } = useStudioUi();
   const editorRef = useRef<Editor | null>(null);
@@ -79,6 +82,30 @@ const StudioCanvas: React.FC<Props> = ({
     if (!ready) return;
     editorRef.current?.user.updateUserPreferences({ colorScheme: themeMode });
   }, [themeMode, ready]);
+
+  // 选中卡片变化上报给外壳（属性检查器）
+  useEffect(() => {
+    if (!ready) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const emit = () => {
+      const shape = editor.getSelectedShapes()[0];
+      if (shape && shape.type === 'studio-card') {
+        onSelectionChange?.(toCardData(shape.props as unknown as StudioCardProps));
+      } else {
+        onSelectionChange?.(null);
+      }
+    };
+
+    emit();
+    const offDoc = editor.store.listen(emit, { scope: 'document' });
+    const offSession = editor.store.listen(emit, { scope: 'session' });
+    return () => {
+      offDoc();
+      offSession();
+    };
+  }, [ready, onSelectionChange]);
 
   const handleSave = async () => {
     const editor = editorRef.current;

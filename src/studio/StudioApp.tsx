@@ -3,7 +3,7 @@
  * 布局：统一 AppShell（Rail 64 / Topbar 56 / 内容 / Inspector 360 / Dock 40）。
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Frame, Monitor, Moon, Store, Sun } from 'lucide-react';
 import {
   StudioProvider,
@@ -12,8 +12,11 @@ import {
   listDocuments
 } from './api/studioClient';
 import ModelMarketPanel from './panels/ModelMarketPanel';
+import CardInspector from './panels/CardInspector';
 import StudioCanvas from './canvas/StudioCanvas';
 import AppShell from '../shell/AppShell';
+import Tabs from '../ui/Tabs';
+import { StudioCardData } from './cards/types';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
@@ -30,7 +33,17 @@ const StudioShell: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
   const [showMarket, setShowMarket] = useState(true);
+  const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
+  const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
   const saveRef = useRef<(() => void) | null>(null);
+
+  const handleSelectionChange = useCallback((card: StudioCardData | null) => {
+    setSelectedCard(card);
+    if (card) {
+      setShowMarket(true);
+      setInspectorTab('props');
+    }
+  }, []);
 
   const currentProvider = useMemo(
     () => providers.find((item) => item.key === providerKey) || null,
@@ -108,7 +121,10 @@ const StudioShell: React.FC = () => {
       id: 'market',
       label: t('navMarket'),
       icon: <Store size={18} />,
-      onClick: () => setShowMarket(true)
+      onClick: () => {
+        setShowMarket(true);
+        setInspectorTab('market');
+      }
     }
   ];
 
@@ -165,23 +181,35 @@ const StudioShell: React.FC = () => {
         </>
       }
       inspector={
-        loading ? (
-          <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
-        ) : (
-          <ModelMarketPanel
-            providers={providers}
-            selectedProviderKey={providerKey}
-            selectedModelId={modelId}
-            onSelect={(nextProviderKey, nextModelId) => {
-              setProviderKey(nextProviderKey);
-              setModelId(nextModelId);
-            }}
-            onRefresh={loadProviders}
+        <div style={{ display: 'grid', gap: 14 }}>
+          <Tabs
+            items={[
+              { id: 'props', label: lang === 'zh' ? '属性' : 'Properties' },
+              { id: 'market', label: t('modelMarket') }
+            ]}
+            value={inspectorTab}
+            onChange={(v) => setInspectorTab(v as 'props' | 'market')}
           />
-        )
+          {inspectorTab === 'props' ? (
+            <CardInspector card={selectedCard} />
+          ) : loading ? (
+            <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+          ) : (
+            <ModelMarketPanel
+              providers={providers}
+              selectedProviderKey={providerKey}
+              selectedModelId={modelId}
+              onSelect={(nextProviderKey, nextModelId) => {
+                setProviderKey(nextProviderKey);
+                setModelId(nextModelId);
+              }}
+              onRefresh={loadProviders}
+            />
+          )}
+        </div>
       }
       inspectorOpen={showMarket}
-      inspectorTitle={t('modelMarket')}
+      inspectorTitle={lang === 'zh' ? '检查器' : 'Inspector'}
       onCloseInspector={() => setShowMarket(false)}
       dock={
         <>
@@ -227,6 +255,7 @@ const StudioShell: React.FC = () => {
               onSaveReady={(save) => {
                 saveRef.current = save;
               }}
+              onSelectionChange={handleSelectionChange}
             />
           ) : (
             <div className={`px-1 text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>

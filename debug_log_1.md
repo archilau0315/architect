@@ -1132,6 +1132,18 @@
 - 验证：`vite build` 通过；本地 1600×1000 截图核对 Studio 亮/暗两套，Rail/Topbar/Inspector/Dock 均正常。
 - 备注：经典版尚未接入同一壳（计划 UI-4）；tldraw 免费版水印仍在。
 
+## 2026-12-09｜UI-2 画布卡片与属性检查器
+
+- 模块：`src/studio/cards/CardBody.tsx`、`src/studio/cards/StudioCardShape.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/panels/CardInspector.tsx`（新增）、`src/studio/StudioApp.tsx`、`design/ui2-card-inspector.png`
+- 变更：
+  - 卡片改用 kb 令牌：标题行（类型图标 + 标题 + 状态点）、内容区、底部元信息（类型 / 字数）；圆角 12，状态用语义点色，错误块统一细描边。
+  - 画布把选中卡片上报外壳：`onSelectionChange` 订阅 tldraw 的 document + session 两个作用域，任务回填后属性同步刷新。
+  - 检查器拆为「属性 / 模型市场」两个页签：属性页显示类型、状态、提示词（可复制）、回答、错误与产物入口；选中卡片自动打开并切到属性页。
+  - 卡片刻度与外壳统一：shape 圆角 14→12，与 `--kb-r2` 对齐。
+- 验证：`vite build` 通过；本地 1600×1000 实测建卡 → 完成 → 选中 → 属性页同步，卡片与检查器视觉均使用新令牌。
+- 备注：知识 / 员工 / 任务 / 交付四类新卡片依赖后端 P1–P2，放在 UI-3 与升级计划同步做；tldraw 水印仍在。
+
+
 
 
 
