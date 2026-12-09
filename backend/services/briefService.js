@@ -30,7 +30,7 @@ function parseJson(value, fallback) {
 /** 开始执行某个任务项：按员工绑定模型建对话任务 */
 async function startItem(userId, itemId) {
   const [rows] = await db.query(
-    `SELECT i.*, b.title AS brief_title, b.raw_input
+    `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id
        FROM kbit_brief_items i
        JOIN kbit_briefs b ON b.id = i.brief_id
       WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
@@ -53,6 +53,21 @@ async function startItem(userId, itemId) {
     `任务单：${item.brief_title}`
   ];
   if (item.raw_input) systemParts.push(`甲方原文：${String(item.raw_input).slice(0, 2000)}`);
+
+  if (item.project_id) {
+    const [projectRows] = await db.query(
+      'SELECT name, design_conditions, site_analysis FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      [item.project_id, userId]
+    );
+    const project = projectRows[0];
+    if (project?.design_conditions) systemParts.push(`设计条件：${String(project.design_conditions).slice(0, 1500)}`);
+    if (project?.site_analysis) systemParts.push(`现状地形图解读：${String(project.site_analysis).slice(0, 1200)}`);
+    if (!project?.design_conditions && !project?.site_analysis) {
+      systemParts.push('注意：本项目尚未提供现状地形图或设计条件。');
+    }
+  }
+
+  systemParts.push('规则：只使用任务单、设计条件、地形图解读和资料片段中出现的信息；缺失的信息写「资料未提供，需补充」，禁止编造具体数值、规范条款或甲方要求。');
 
   const jobId = await jobRunner.createJob({
     userId,
