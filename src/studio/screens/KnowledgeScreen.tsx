@@ -1,63 +1,210 @@
-import React, { useState } from 'react';
-import { FileText, GitBranch, FolderOpen, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { FileText, Search, Trash2, Upload, Plus } from 'lucide-react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Dialog from '../../ui/Dialog';
+import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
-import { knowledgeSkills, knowledgeSources } from './mock';
+import {
+  KnowledgeChunk,
+  KnowledgeSearchHit,
+  KnowledgeSkill,
+  KnowledgeSource,
+  createSkill,
+  deleteKnowledgeSource,
+  deleteSkill,
+  fetchKnowledgeSources,
+  fetchSkills,
+  getKnowledgeSource,
+  ingestKnowledge,
+  searchKnowledge,
+  updateSkill
+} from '../api/studioClient';
 
-const kindIcon = (kind: string) => {
-  if (kind === 'Git') return <GitBranch size={15} />;
-  if (kind === '目录') return <FolderOpen size={15} />;
-  return <FileText size={15} />;
-};
-
-const statusChip = (status: string) => {
-  if (status === 'ready') return <Chip tone="ok" dot>已就绪</Chip>;
-  if (status === 'parsing') return <Chip tone="warn" dot>解析中</Chip>;
-  return <Chip tone="err" dot>失败</Chip>;
-};
+const fmtSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
-  const [activeId, setActiveId] = useState(knowledgeSources[0].id);
-  const [skills, setSkills] = useState(knowledgeSkills);
-  const active = knowledgeSources.find((s) => s.id === activeId) || knowledgeSources[0];
+  const [sources, setSources] = useState<KnowledgeSource[]>([]);
+  const [skills, setSkills] = useState<KnowledgeSkill[]>([]);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<{ source: KnowledgeSource; chunks: KnowledgeChunk[] } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<KnowledgeSearchHit[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [skillOpen, setSkillOpen] = useState(false);
+  const [skillForm, setSkillForm] = useState({ name: '', content: '' });
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [list, skillList] = await Promise.all([fetchKnowledgeSources(), fetchSkills()]);
+      setSources(list);
+      setSkills(skillList);
+      if (list.length > 0 && activeId === null) setActiveId(list[0].id);
+    } catch (err: any) {
+      setError(err?.message || '知识库加载失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (activeId === null) {
+      setDetail(null);
+      return;
+    }
+    getKnowledgeSource(activeId)
+      .then(setDetail)
+      .catch((err: any) => setError(err?.message || '来源读取失败'));
+  }, [activeId]);
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setImporting(true);
+    let ok = 0;
+    const failed: string[] = [];
+
+    for (const file of Array.from(files)) {
+      const name = file.name.toLowerCase();
+      const supported = /\.(txt|md|markdown|html|htm|json|csv)$/.test(name);
+      if (!supported) {
+        failed.push(`${file.name}（暂支持 txt/md/html/json/csv）`);
+        continue;
+      }
+      try {
+        const content = await file.text();
+        await ingestKnowledge({ name: file.name, content, mime: file.type || undefined });
+        ok += 1;
+      } catch (err: any) {
+        failed.push(`${file.name}（${err?.message || '导入失败'}）`);
+      }
+    }
+
+    setImporting(false);
+    if (fileRef.current) fileRef.current.value = '';
+    if (ok > 0) onNotify?.(`已导入 ${ok} 份资料`);
+    if (failed.length > 0) setError(failed.join('；'));
+    await load();
+  };
+
+  const runSearch = async () => {
+    if (!query.trim()) {
+      setHits(null);
+      return;
+    }
+    setSearching(true);
+    try {
+      const results = await searchKnowledge(query.trim());
+      setHits(results);
+    } catch (err: any) {
+      setError(err?.message || '检索失败');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const toggleSkill = async (skill: KnowledgeSkill) => {
+    setSkills((prev) => prev.map((s) => s.id === skill.id ? { ...s, enabled: !s.enabled } : s));
+    try {
+      await updateSkill(skill.id, { enabled: !skill.enabled });
+    } catch (err: any) {
+      onNotify?.(err?.message || '更新失败');
+      load();
+    }
+  };
+
+  const submitSkill = async () => {
+    try {
+      await createSkill({ name: skillForm.name, content: skillForm.content, kind: 'style' });
+      setSkillOpen(false);
+      setSkillForm({ name: '', content: '' });
+      onNotify?.('技能已创建');
+      load();
+    } catch (err: any) {
+      onNotify?.(err?.message || '创建失败');
+    }
+  };
+
+  const removeSource = async (source: KnowledgeSource) => {
+    if (!window.confirm(`删除「${source.name}」？片段也会一并删除。`)) return;
+    try {
+      await deleteKnowledgeSource(source.id);
+      if (activeId === source.id) setActiveId(null);
+      load();
+    } catch (err: any) {
+      onNotify?.(err?.message || '删除失败');
+    }
+  };
 
   return (
     <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ScreenHeader
         title="知识库"
-        desc="接入你自己的项目资料，沉淀成可检索的知识与可开关的技能"
+        desc="导入你自己的资料，切分成可检索的片段；技能可单独开关"
         actions={
-          <Button size="sm" icon={<Upload size={14} />} onClick={() => onNotify?.('导入入口已就绪，接入解析服务后可用')}>
-            导入资料
-          </Button>
+          <>
+            <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setSkillOpen(true)}>
+              新建技能
+            </Button>
+            <Button size="sm" icon={<Upload size={14} />} loading={importing} onClick={() => fileRef.current?.click()}>
+              导入资料
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept=".txt,.md,.markdown,.html,.htm,.json,.csv"
+              style={{ display: 'none' }}
+              onChange={(e) => handleFiles(e.target.files)}
+            />
+          </>
         }
       />
+
+      {error && (
+        <div className="notice notice--warn" style={{ marginBottom: 12 }}>
+          <span>{error}</span>
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 16, minHeight: 0, flex: 1 }}>
         <Card style={{ padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--kb-line)' }}>
             <span className="kb-label">资料</span>
-            <Chip>{knowledgeSources.length}</Chip>
+            <Chip>{sources.length}</Chip>
           </div>
           <div style={{ overflow: 'auto', padding: 6 }}>
-            {knowledgeSources.map((s) => (
+            {loading && <div className="kb-caption" style={{ padding: 12 }}>加载中…</div>}
+            {!loading && sources.length === 0 && (
+              <div style={{ padding: 16 }}>
+                <p className="kb-body" style={{ margin: 0, fontSize: 13 }}>还没有资料</p>
+                <p className="kb-caption" style={{ marginTop: 4 }}>点右上角「导入资料」，支持 txt / md / html / json / csv。</p>
+              </div>
+            )}
+            {sources.map((source) => (
               <button
-                key={s.id}
-                onClick={() => setActiveId(s.id)}
-                className={`kb-row${s.id === activeId ? ' kb-row--active' : ''}`}
-                style={{ height: 'auto', padding: '10px 10px', alignItems: 'flex-start' }}
+                key={source.id}
+                onClick={() => { setActiveId(source.id); setHits(null); }}
+                className={`kb-row${source.id === activeId ? ' kb-row--active' : ''}`}
+                style={{ height: 'auto', padding: '10px', alignItems: 'flex-start' }}
               >
-                <span style={{ color: 'var(--kb-text-3)', marginTop: 2 }}>{kindIcon(s.kind)}</span>
+                <FileText size={15} style={{ marginTop: 2, color: 'var(--kb-text-3)' }} />
                 <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
-                  <span className="kb-body" style={{ fontSize: 13, color: 'inherit', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {s.name}
+                  <span className="kb-body" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {source.name}
                   </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="kb-caption">{s.kind} · {s.chunks} 片段</span>
-                    <span style={{ marginLeft: 'auto' }}>{statusChip(s.status)}</span>
-                  </span>
+                  <span className="kb-caption">{source.chunkCount} 片段 · {fmtSize(source.sizeBytes)}</span>
                 </span>
               </button>
             ))}
@@ -66,66 +213,154 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
 
         <div style={{ overflow: 'auto', display: 'grid', gap: 12, alignContent: 'start' }}>
           <Card>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <div>
-                <h3 className="kb-subtitle" style={{ margin: 0, fontSize: 15 }}>{active.name}</h3>
-                <p className="kb-caption" style={{ marginTop: 4 }}>{active.kind} · {active.chunks} 个片段 · 更新于 {active.updatedAt}</p>
-              </div>
-              <div style={{ marginLeft: 'auto' }}>{statusChip(active.status)}</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                className="kb-input"
+                style={{ flex: 1 }}
+                placeholder="在资料里搜索，例如：品牌语调"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') runSearch(); }}
+              />
+              <Button variant="tonal" icon={<Search size={14} />} loading={searching} onClick={runSearch}>检索</Button>
+              {hits && (
+                <Button variant="ghost" onClick={() => { setHits(null); setQuery(''); }}>清除</Button>
+              )}
             </div>
-            <p className="kb-body" style={{ marginTop: 12, marginBottom: 0, fontSize: 13, color: 'var(--kb-text-2)' }}>
-              已提取品牌定位、材料偏好与三条硬性约束；生成提案时会自动引用，并在交付物中标注出处。
-            </p>
           </Card>
 
-          <Card>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <span className="kb-label">关键片段</span>
-              <Chip>3</Chip>
-            </div>
-            <div style={{ display: 'grid', gap: 8 }}>
-              {[
-                '“克制的材料，才留得住天气。”——品牌手册 P12',
-                '主色不超过两种，禁用高饱和渐变色——设计条件 §2.1',
-                '每页提案不超过 28 字标题——往期评审意见'
-              ].map((text) => (
-                <div key={text} style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--kb-surface-2)', fontSize: 12.5, lineHeight: 1.6, color: 'var(--kb-text-2)' }}>
-                  {text}
+          {hits ? (
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <span className="kb-label">检索结果</span>
+                <Chip>{hits.length}</Chip>
+              </div>
+              {hits.length === 0 ? (
+                <p className="kb-caption" style={{ margin: 0 }}>没有命中，换个关键词试试。</p>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {hits.map((hit) => (
+                    <div key={hit.id} style={{ padding: 10, borderRadius: 8, background: 'var(--kb-surface-2)' }}>
+                      <div className="kb-caption" style={{ marginBottom: 4 }}>{hit.sourceName} · 片段 {hit.seq + 1}</div>
+                      <div className="kb-body" style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--kb-text-2)' }}>
+                        {hit.content.slice(0, 220)}{hit.content.length > 220 ? '…' : ''}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </Card>
+              )}
+            </Card>
+          ) : detail ? (
+            <>
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 className="kb-subtitle" style={{ margin: 0, fontSize: 15 }}>{detail.source.name}</h3>
+                    <p className="kb-caption" style={{ marginTop: 4 }}>
+                      {detail.source.chunkCount} 个片段 · {fmtSize(detail.source.sizeBytes)}
+                    </p>
+                  </div>
+                  <Chip tone="ok" dot>已就绪</Chip>
+                  <button
+                    className="kb-icon-btn"
+                    style={{ marginLeft: 'auto' }}
+                    aria-label="删除来源"
+                    onClick={() => removeSource(detail.source)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </Card>
+
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span className="kb-label">片段</span>
+                  <Chip>{detail.chunks.length}</Chip>
+                </div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {detail.chunks.map((chunk) => (
+                    <div key={chunk.id} style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--kb-surface-2)' }}>
+                      <div className="kb-caption" style={{ marginBottom: 4 }}>#{chunk.seq + 1}</div>
+                      <div className="kb-body" style={{ fontSize: 12.5, lineHeight: 1.65, color: 'var(--kb-text-2)', whiteSpace: 'pre-wrap' }}>
+                        {chunk.content.slice(0, 360)}{chunk.content.length > 360 ? '…' : ''}
+                      </div>
+                    </div>
+                  ))}
+                  {detail.chunks.length === 0 && <p className="kb-caption" style={{ margin: 0 }}>这份资料没有可用片段。</p>}
+                </div>
+              </Card>
+            </>
+          ) : (
+            <Card><p className="kb-caption" style={{ margin: 0 }}>从左侧选择一份资料查看片段，或在上方搜索。</p></Card>
+          )}
 
           <Card>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <span className="kb-label">技能</span>
-              <span className="kb-caption">关闭后不再注入生成上下文</span>
+              <span className="kb-caption">关闭后不参与生成</span>
             </div>
+            {skills.length === 0 && <p className="kb-caption" style={{ margin: '6px 0 0' }}>还没有技能，可手动新建风格、清单或模板。</p>}
             {skills.map((skill) => (
               <div key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid var(--kb-line)' }}>
                 <div style={{ minWidth: 0 }}>
                   <div className="kb-body" style={{ fontSize: 13 }}>{skill.name}</div>
-                  <div className="kb-caption">{skill.kind}</div>
+                  <div className="kb-caption">{skill.content.slice(0, 50)}{skill.content.length > 50 ? '…' : ''}</div>
                 </div>
                 <button
                   role="switch"
                   aria-checked={skill.enabled}
-                  onClick={() => setSkills((prev) => prev.map((s) => s.id === skill.id ? { ...s, enabled: !s.enabled } : s))}
+                  onClick={() => toggleSkill(skill)}
                   style={{
                     marginLeft: 'auto', width: 36, height: 20, borderRadius: 999, border: 0, cursor: 'pointer',
-                    background: skill.enabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative', transition: 'background 180ms'
+                    background: skill.enabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative'
                   }}
                 >
                   <span style={{
-                    position: 'absolute', top: 2, left: skill.enabled ? 18 : 2, width: 16, height: 16, borderRadius: '50%',
-                    background: '#fff', transition: 'left 180ms', boxShadow: '0 1px 2px rgba(0,0,0,.2)'
+                    position: 'absolute', top: 2, left: skill.enabled ? 18 : 2, width: 16, height: 16,
+                    borderRadius: '50%', background: '#fff', transition: 'left 160ms'
                   }} />
+                </button>
+                <button
+                  className="kb-icon-btn"
+                  aria-label="删除技能"
+                  onClick={async () => {
+                    if (!window.confirm(`删除技能「${skill.name}」？`)) return;
+                    try { await deleteSkill(skill.id); load(); } catch (err: any) { onNotify?.(err?.message || '删除失败'); }
+                  }}
+                >
+                  <Trash2 size={14} />
                 </button>
               </div>
             ))}
           </Card>
         </div>
       </div>
+
+      <Dialog
+        open={skillOpen}
+        title="新建技能"
+        onClose={() => setSkillOpen(false)}
+        footer={<Button onClick={submitSkill}>保存技能</Button>}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <TextField
+            label="名称"
+            placeholder="例如：品牌语调：克制、不煽情"
+            value={skillForm.name}
+            onChange={(e) => setSkillForm({ ...skillForm, name: e.target.value })}
+          />
+          <label className="kb-field">
+            <span className="kb-field__label">内容</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 120, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+              placeholder="写下可复用的风格、清单或模板，生成时会作为约束"
+              value={skillForm.content}
+              onChange={(e) => setSkillForm({ ...skillForm, content: e.target.value })}
+            />
+          </label>
+        </div>
+      </Dialog>
     </div>
   );
 };

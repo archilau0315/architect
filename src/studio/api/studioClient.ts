@@ -271,3 +271,89 @@ export async function saveKeyLimits(payload: { keyId: number } & KeyUsageLimit) 
 export async function ackKeyAlert(alertId: number) {
   return request<{ success: boolean }>(`/api/keys/usage/alerts/${alertId}/ack`, { method: 'POST' });
 }
+
+// ---------- 知识库 ----------
+
+export interface KnowledgeSource {
+  id: number;
+  name: string;
+  kind: string;
+  mime?: string | null;
+  sizeBytes: number;
+  status: string;
+  error?: string | null;
+  chunkCount: number;
+  createdAt: string;
+}
+
+export interface KnowledgeChunk {
+  id: number;
+  seq: number;
+  content: string;
+  tokens: number;
+}
+
+export interface KnowledgeSearchHit {
+  id: number;
+  sourceId: number;
+  sourceName: string;
+  seq: number;
+  content: string;
+  score: number;
+}
+
+export interface KnowledgeSkill {
+  id: number;
+  name: string;
+  kind: string;
+  content: string;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export async function fetchKnowledgeSources() {
+  const data = await request<{ sources: KnowledgeSource[] }>('/api/knowledge/sources');
+  return data.sources || [];
+}
+
+export async function getKnowledgeSource(id: number) {
+  return request<{ source: KnowledgeSource; chunks: KnowledgeChunk[] }>(`/api/knowledge/sources/${id}`);
+}
+
+export async function deleteKnowledgeSource(id: number) {
+  return request<{ success: boolean }>(`/api/knowledge/sources/${id}`, { method: 'DELETE' });
+}
+
+export async function ingestKnowledge(payload: { name: string; content: string; mime?: string; kind?: string }) {
+  return request<{ id: number; duplicate: boolean; chunkCount: number | null }>('/api/knowledge/sources', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function searchKnowledge(query: string) {
+  const data = await request<{ query: string; results: KnowledgeSearchHit[] }>(
+    `/api/knowledge/search?q=${encodeURIComponent(query)}`
+  );
+  return data.results || [];
+}
+
+export async function fetchSkills() {
+  const data = await request<{ skills: KnowledgeSkill[] }>('/api/knowledge/skills');
+  return data.skills || [];
+}
+
+export async function createSkill(payload: { name: string; content: string; kind?: string }) {
+  return request<{ id: number }>('/api/knowledge/skills', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function updateSkill(id: number, patch: { enabled?: boolean; name?: string; content?: string }) {
+  return request<{ success: boolean }>(`/api/knowledge/skills/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch)
+  });
+}
+
+export async function deleteSkill(id: number) {
+  return request<{ success: boolean }>(`/api/knowledge/skills/${id}`, { method: 'DELETE' });
+}

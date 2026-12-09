@@ -1,0 +1,119 @@
+/**
+ * 知识库接口
+ * 挂载：/api/knowledge（全部要求登录）
+ */
+const express = require('express');
+const router = express.Router();
+const { requireStudioUser } = require('../services/studioAuth');
+const knowledge = require('../services/knowledgeService');
+
+const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
+
+function handle(res, err, fallbackCode, fallbackMessage) {
+  const map = {
+    CONTENT_REQUIRED: [400, '内容为空'],
+    CONTENT_TOO_LARGE: [413, '单个文件不能超过 2MB'],
+    SOURCE_NOT_FOUND: [404, '来源不存在或无权访问'],
+    QUERY_REQUIRED: [400, '请输入检索词'],
+    QUERY_TOO_LONG: [400, '检索词过长'],
+    NAME_REQUIRED: [400, '请填写技能名称'],
+    SKILL_NOT_FOUND: [404, '技能不存在或无权访问'],
+    NOTHING_TO_UPDATE: [400, '没有可更新的字段']
+  };
+  if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
+  if (err.code === 'ER_NO_SUCH_TABLE') {
+    return fail(res, 503, 'KNOWLEDGE_NOT_READY', '知识表尚未迁移，请先执行 database/knowledge.sql');
+  }
+  console.error(`[Knowledge] ${fallbackCode}:`, err.message);
+  return fail(res, 500, fallbackCode, fallbackMessage);
+}
+
+router.post('/sources', requireStudioUser, async (req, res) => {
+  try {
+    const result = await knowledge.ingestText({
+      userId: req.studioUser.userId,
+      projectId: req.body?.projectId || null,
+      name: req.body?.name,
+      kind: req.body?.kind || 'file',
+      mime: req.body?.mime || null,
+      content: req.body?.content
+    });
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'INGEST_FAILED', '导入失败');
+  }
+});
+
+router.get('/sources', requireStudioUser, async (req, res) => {
+  try {
+    const sources = await knowledge.listSources(req.studioUser.userId, req.query.projectId || null);
+    res.json({ sources });
+  } catch (err) {
+    handle(res, err, 'SOURCE_LIST_FAILED', '来源列表加载失败');
+  }
+});
+
+router.get('/sources/:id', requireStudioUser, async (req, res) => {
+  try {
+    const data = await knowledge.getSource(req.studioUser.userId, Number(req.params.id));
+    res.json(data);
+  } catch (err) {
+    handle(res, err, 'SOURCE_READ_FAILED', '来源读取失败');
+  }
+});
+
+router.delete('/sources/:id', requireStudioUser, async (req, res) => {
+  try {
+    await knowledge.deleteSource(req.studioUser.userId, Number(req.params.id));
+    res.json({ success: true });
+  } catch (err) {
+    handle(res, err, 'SOURCE_DELETE_FAILED', '删除失败');
+  }
+});
+
+router.get('/search', requireStudioUser, async (req, res) => {
+  try {
+    const data = await knowledge.search(req.studioUser.userId, req.query.q, req.query.projectId || null);
+    res.json(data);
+  } catch (err) {
+    handle(res, err, 'SEARCH_FAILED', '检索失败');
+  }
+});
+
+router.get('/skills', requireStudioUser, async (req, res) => {
+  try {
+    const skills = await knowledge.listSkills(req.studioUser.userId);
+    res.json({ skills });
+  } catch (err) {
+    handle(res, err, 'SKILL_LIST_FAILED', '技能列表加载失败');
+  }
+});
+
+router.post('/skills', requireStudioUser, async (req, res) => {
+  try {
+    const result = await knowledge.createSkill(req.studioUser.userId, req.body || {});
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'SKILL_CREATE_FAILED', '技能创建失败');
+  }
+});
+
+router.patch('/skills/:id', requireStudioUser, async (req, res) => {
+  try {
+    await knowledge.updateSkill(req.studioUser.userId, Number(req.params.id), req.body || {});
+    res.json({ success: true });
+  } catch (err) {
+    handle(res, err, 'SKILL_UPDATE_FAILED', '技能更新失败');
+  }
+});
+
+router.delete('/skills/:id', requireStudioUser, async (req, res) => {
+  try {
+    await knowledge.deleteSkill(req.studioUser.userId, Number(req.params.id));
+    res.json({ success: true });
+  } catch (err) {
+    handle(res, err, 'SKILL_DELETE_FAILED', '技能删除失败');
+  }
+});
+
+module.exports = router;

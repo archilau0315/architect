@@ -174,6 +174,7 @@ app.use('/api/providers', require('./routes/providers'));
 app.use('/api/keys', require('./routes/keys'));
 app.use('/api/jobs', require('./routes/jobs'));
 app.use('/api/studio', require('./routes/studio'));
+app.use('/api/knowledge', require('./routes/knowledge'));
 // P1 生成产物（图片 / 视频 / PPTX / HTML）静态访问
 app.use('/api/upload/studio', express.static(path.join(__dirname, 'uploads', 'studio'), { maxAge: '7d' }));
 // 服务重启后把悬挂任务标记为失败，避免长期 running

@@ -1238,6 +1238,20 @@
 - 验证：相关后端文件 `node --check` 通过；`vite build` 通过；未在本机真实调用 Agnes（需配 Key 后建一张图片卡/视频卡实测）。
 - 备注：Agnes 免费额度与队列有限，开发阶段用作默认通道；正式上线前需确认免费政策与限流。
 
+## 2026-12-09｜P1 知识层：导入、切分、检索、技能
+
+- 模块：`database/knowledge.sql`（新增）、`backend/services/knowledgeService.js`（新增）、`backend/routes/knowledge.js`（新增）、`backend/server.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`、`design/knowledge-real.png`
+- 变更：
+  - 三张表：来源、分块、技能；可重复执行。
+  - 导入：单文件 ≤2MB，按内容 SHA-256 去重；段落优先切分，块 900 字、重叠 120，单来源上限 500 块。
+  - 检索：关键词命中 + 来源标题加权，返回前 8 条片段与出处；空查询与超长查询有校验。
+  - 技能：手动新建（风格/清单/模板），可启用/停用、删除；停用后不参与生成（预留注入点）。
+  - 接口：`POST/GET/DELETE /api/knowledge/sources`、`GET /sources/:id`、`GET /search`、`GET/POST/PATCH/DELETE /skills`。
+  - 知识页改为真实数据：资料列表、片段详情、搜索、技能开关与新建，空态与错误态齐备。
+- 验证：`node --check` 通过；`vite build` 通过；用 mock 接口在 1600×1000 截图核对列表、片段、技能。
+- 备注：当前只支持 txt / md / html / json / csv；PDF / DOCX 需要加解析依赖后再开；技能尚未自动注入生成上下文（下一步）。
+
+
 
 
 

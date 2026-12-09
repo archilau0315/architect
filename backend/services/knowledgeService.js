@@ -1,0 +1,273 @@
+/**
+ * 知识库：文本导入 → 切分 → 关键词检索 → 技能开关
+ * 说明：开发阶段先支持纯文本类（txt/md/html/json）；PDF/DOCX 待解析依赖接入。
+ */
+const crypto = require('crypto');
+const db = require('../db');
+
+const MAX_BYTES = 2 * 1024 * 1024;
+const CHUNK_SIZE = 900;
+const CHUNK_OVERLAP = 120;
+const MAX_CHUNKS = 500;
+
+function bad(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function normalizeText(content) {
+  return String(content || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** 按段落优先、定长兜底切块 */
+function chunkText(content) {
+  const text = normalizeText(content);
+  if (!text) return [];
+
+  const paragraphs = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const chunks = [];
+  let buffer = '';
+
+  const flush = () => {
+    if (buffer.trim()) chunks.push(buffer.trim());
+    buffer = '';
+  };
+
+  for (const paragraph of paragraphs) {
+    if (paragraph.length > CHUNK_SIZE) {
+      flush();
+      for (let i = 0; i < paragraph.length && chunks.length < MAX_CHUNKS; i += CHUNK_SIZE - CHUNK_OVERLAP) {
+        chunks.push(paragraph.slice(i, i + CHUNK_SIZE));
+      }
+      continue;
+    }
+    if ((buffer + '\n\n' + paragraph).length > CHUNK_SIZE) {
+      flush();
+      buffer = paragraph;
+    } else {
+      buffer = buffer ? `${buffer}\n\n${paragraph}` : paragraph;
+    }
+    if (chunks.length >= MAX_CHUNKS) break;
+  }
+  flush();
+
+  return chunks.slice(0, MAX_CHUNKS).filter((c) => c.length >= 20);
+}
+
+async function ingestText({ userId, projectId = null, name, kind = 'file', mime = null, content }) {
+  const text = normalizeText(content);
+  if (!text) throw bad('CONTENT_REQUIRED', '内容为空');
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > MAX_BYTES) throw bad('CONTENT_TOO_LARGE', '单个文件不能超过 2MB');
+
+  const hash = crypto.createHash('sha256').update(text).digest('hex');
+  const [dup] = await db.query(
+    'SELECT id FROM kbit_knowledge_sources WHERE user_id = ? AND content_hash = ? LIMIT 1',
+    [userId, hash]
+  );
+  if (dup.length > 0) {
+    return { id: Number(dup[0].id), duplicate: true, chunkCount: null };
+  }
+
+  const [result] = await db.query(
+    `INSERT INTO kbit_knowledge_sources (user_id, project_id, name, kind, mime, size_bytes, content_hash, status, chunk_count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', 0)`,
+    [userId, projectId, String(name || '未命名').slice(0, 255), kind, mime, bytes, hash]
+  );
+  const sourceId = result.insertId;
+
+  const chunks = chunkText(text);
+  if (chunks.length > 0) {
+    const values = chunks.map((chunk, index) => [sourceId, userId, index, chunk, Math.round(chunk.length / 2)]);
+    await db.query(
+      'INSERT INTO kbit_knowledge_chunks (source_id, user_id, seq, content, tokens) VALUES ?',
+      [values]
+    );
+  }
+
+  await db.query('UPDATE kbit_knowledge_sources SET chunk_count = ? WHERE id = ?', [chunks.length, sourceId]);
+  return { id: Number(sourceId), duplicate: false, chunkCount: chunks.length };
+}
+
+async function listSources(userId, projectId = null) {
+  const params = [userId];
+  let sql = `SELECT id, name, kind, mime, size_bytes, status, error, chunk_count, created_at
+               FROM kbit_knowledge_sources WHERE user_id = ?`;
+  if (projectId) {
+    sql += ' AND project_id = ?';
+    params.push(projectId);
+  }
+  sql += ' ORDER BY created_at DESC LIMIT 200';
+  const [rows] = await db.query(sql, params);
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: row.name,
+    kind: row.kind,
+    mime: row.mime,
+    sizeBytes: Number(row.size_bytes) || 0,
+    status: row.status,
+    error: row.error,
+    chunkCount: Number(row.chunk_count) || 0,
+    createdAt: row.created_at
+  }));
+}
+
+async function getSource(userId, sourceId) {
+  const [rows] = await db.query(
+    'SELECT * FROM kbit_knowledge_sources WHERE id = ? AND user_id = ? LIMIT 1',
+    [sourceId, userId]
+  );
+  if (rows.length === 0) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+
+  const [chunks] = await db.query(
+    'SELECT id, seq, content, tokens FROM kbit_knowledge_chunks WHERE source_id = ? ORDER BY seq ASC LIMIT 50',
+    [sourceId]
+  );
+
+  return {
+    source: {
+      id: Number(rows[0].id),
+      name: rows[0].name,
+      kind: rows[0].kind,
+      status: rows[0].status,
+      sizeBytes: Number(rows[0].size_bytes) || 0,
+      chunkCount: Number(rows[0].chunk_count) || 0,
+      createdAt: rows[0].created_at
+    },
+    chunks: chunks.map((row) => ({
+      id: Number(row.id),
+      seq: Number(row.seq),
+      content: row.content,
+      tokens: Number(row.tokens) || 0
+    }))
+  };
+}
+
+async function deleteSource(userId, sourceId) {
+  const [result] = await db.query(
+    'DELETE FROM kbit_knowledge_sources WHERE id = ? AND user_id = ?',
+    [sourceId, userId]
+  );
+  if (result.affectedRows === 0) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+  await db.query('DELETE FROM kbit_knowledge_chunks WHERE source_id = ? AND user_id = ?', [sourceId, userId]);
+}
+
+/** 关键词检索：命中次数 + 标题加权，返回片段与出处 */
+async function search(userId, query, projectId = null) {
+  const q = String(query || '').trim();
+  if (!q) throw bad('QUERY_REQUIRED', '请输入检索词');
+  if (q.length > 100) throw bad('QUERY_TOO_LONG', '检索词过长');
+
+  const like = `%${q.replace(/[%_]/g, '')}%`;
+  const params = [userId, like];
+  let sql = `SELECT c.id, c.source_id, c.content, c.seq, s.name AS source_name
+               FROM kbit_knowledge_chunks c
+               JOIN kbit_knowledge_sources s ON s.id = c.source_id
+              WHERE c.user_id = ? AND c.content LIKE ?`;
+  if (projectId) {
+    sql += ' AND s.project_id = ?';
+    params.push(projectId);
+  }
+  sql += ' LIMIT 120';
+
+  const [rows] = await db.query(sql, params);
+  const lower = q.toLowerCase();
+
+  const scored = rows
+    .map((row) => {
+      const content = String(row.content);
+      const hits = content.toLowerCase().split(lower).length - 1;
+      const titleHit = String(row.source_name).toLowerCase().includes(lower) ? 3 : 0;
+      return {
+        id: Number(row.id),
+        sourceId: Number(row.source_id),
+        sourceName: row.source_name,
+        seq: Number(row.seq),
+        content,
+        score: hits + titleHit
+      };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8);
+
+  return { query: q, results: scored };
+}
+
+async function listSkills(userId) {
+  const [rows] = await db.query(
+    'SELECT id, name, kind, content, enabled, updated_at FROM kbit_knowledge_skills WHERE user_id = ? ORDER BY updated_at DESC',
+    [userId]
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: row.name,
+    kind: row.kind,
+    content: row.content,
+    enabled: row.enabled !== 0,
+    updatedAt: row.updated_at
+  }));
+}
+
+async function createSkill(userId, { name, kind = 'style', content }) {
+  const title = String(name || '').trim().slice(0, 200);
+  const body = String(content || '').trim();
+  if (!title) throw bad('NAME_REQUIRED', '请填写技能名称');
+  if (!body) throw bad('CONTENT_REQUIRED', '请填写技能内容');
+  const kinds = ['style', 'checklist', 'template', 'fact'];
+  const safeKind = kinds.includes(kind) ? kind : 'style';
+
+  const [result] = await db.query(
+    'INSERT INTO kbit_knowledge_skills (user_id, name, kind, content, enabled) VALUES (?, ?, ?, ?, 1)',
+    [userId, title, safeKind, body.slice(0, 20000)]
+  );
+  return { id: Number(result.insertId) };
+}
+
+async function updateSkill(userId, skillId, patch = {}) {
+  const fields = [];
+  const params = [];
+  if (typeof patch.enabled === 'boolean') {
+    fields.push('enabled = ?');
+    params.push(patch.enabled ? 1 : 0);
+  }
+  if (typeof patch.name === 'string' && patch.name.trim()) {
+    fields.push('name = ?');
+    params.push(patch.name.trim().slice(0, 200));
+  }
+  if (typeof patch.content === 'string' && patch.content.trim()) {
+    fields.push('content = ?');
+    params.push(patch.content.trim().slice(0, 20000));
+  }
+  if (fields.length === 0) throw bad('NOTHING_TO_UPDATE', '没有可更新的字段');
+
+  params.push(skillId, userId);
+  const [result] = await db.query(
+    `UPDATE kbit_knowledge_skills SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
+    params
+  );
+  if (result.affectedRows === 0) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
+}
+
+async function deleteSkill(userId, skillId) {
+  const [result] = await db.query(
+    'DELETE FROM kbit_knowledge_skills WHERE id = ? AND user_id = ?',
+    [skillId, userId]
+  );
+  if (result.affectedRows === 0) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
+}
+
+module.exports = {
+  ingestText,
+  listSources,
+  getSource,
+  deleteSource,
+  search,
+  listSkills,
+  createSkill,
+  updateSkill,
+  deleteSkill,
+  chunkText
+};
