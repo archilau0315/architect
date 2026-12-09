@@ -141,7 +141,7 @@ export async function createCustomProvider(payload: {
 // ---------- 任务 ----------
 
 export async function createJob(payload: {
-  type: 'chat' | 'image' | 'video' | 'ppt' | 'html';
+  type: 'chat' | 'image' | 'video' | 'ppt' | 'html' | 'knowledge_import';
   providerKey: string;
   model: string;
   input: Record<string, unknown>;

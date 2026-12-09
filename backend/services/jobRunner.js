@@ -14,11 +14,12 @@ const { saveBase64, saveBuffer } = require('./studioAssets');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
 const keyUsage = require('./keyUsageService');
 const knowledgeService = require('./knowledgeService');
+const knowledgeImport = require('./knowledgeImportService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
 const LOCAL_TYPES = ['ppt', 'html'];
-const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html'];
+const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'knowledge_import'];
 
 const queue = [];
 const listeners = new Map(); // jobId -> Set<res>
@@ -193,6 +194,36 @@ async function execute(jobId) {
     const input = await applyKnowledge(job, parsedInput);
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
+    }
+
+    // 本地目录导入（不走厂商与密钥）
+    if (job.type === 'knowledge_import') {
+      const rootPath = String(input.path || '').trim();
+      if (!rootPath) throw Object.assign(new Error('缺少目录路径'), { code: 'PATH_REQUIRED' });
+
+      emit(jobId, 'progress', { jobId, status: 'running', progress: 5 });
+      await updateJob(jobId, { progress: 5 });
+
+      const result = await knowledgeImport.runImport({
+        userId: job.user_id,
+        root: rootPath,
+        limit: Number(input.limit) || 300,
+        onProgress: (progress) => {
+          const percent = Math.min(95, 10 + Math.round((progress.processed / Math.max(1, progress.processed + progress.remaining)) * 85));
+          updateJob(jobId, { progress: percent }).catch(() => {});
+          emit(jobId, 'progress', { jobId, status: 'running', progress: percent, detail: progress });
+        }
+      });
+
+      await updateJob(jobId, {
+        status: 'succeeded',
+        progress: 100,
+        output_json: JSON.stringify(result),
+        cost_json: JSON.stringify({ usage: null, billing: 'local' }),
+        finished_at: new Date()
+      });
+      emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output: result });
+      return;
     }
 
     // PPT / HTML 属本地导出，不需要上游密钥与厂商

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, Search, Trash2, Upload, Plus } from 'lucide-react';
+import { FileText, FolderInput, Search, Trash2, Upload, Plus } from 'lucide-react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
@@ -11,6 +11,9 @@ import {
   KnowledgeSearchHit,
   KnowledgeSkill,
   KnowledgeSource,
+  createJob,
+  getJob,
+  StudioJob,
   createSkill,
   deleteKnowledgeSource,
   deleteSkill,
@@ -37,6 +40,10 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
   const [hits, setHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [skillOpen, setSkillOpen] = useState(false);
+  const [dirOpen, setDirOpen] = useState(false);
+  const [dirPath, setDirPath] = useState('E:\\\\media\\\\redbook');
+  const [dirJob, setDirJob] = useState<StudioJob | null>(null);
+  const [dirBusy, setDirBusy] = useState(false);
   const [skillForm, setSkillForm] = useState({ name: '', content: '' });
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -103,6 +110,45 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
     await load();
   };
 
+  const startDirImport = async () => {
+    if (!dirPath.trim()) return;
+    setDirBusy(true);
+    setDirJob(null);
+    try {
+      const { jobId } = await createJob({
+        type: 'knowledge_import',
+        providerKey: 'local',
+        model: 'local',
+        input: { path: dirPath.trim(), limit: 300 }
+      });
+      const poll = async () => {
+        try {
+          const job = await getJob(jobId);
+          setDirJob(job);
+          if (job.status === 'succeeded') {
+            setDirBusy(false);
+            await load();
+            onNotify?.('目录导入完成');
+            return;
+          }
+          if (job.status === 'failed' || job.status === 'cancelled') {
+            setDirBusy(false);
+            onNotify?.(job.error?.message || '导入失败');
+            return;
+          }
+          setTimeout(poll, 2000);
+        } catch (err: any) {
+          setDirBusy(false);
+          onNotify?.(err?.message || '导入失败');
+        }
+      };
+      poll();
+    } catch (err: any) {
+      setDirBusy(false);
+      onNotify?.(err?.message || '导入失败');
+    }
+  };
+
   const runSearch = async () => {
     if (!query.trim()) {
       setHits(null);
@@ -161,6 +207,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
           <>
             <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setSkillOpen(true)}>
               新建技能
+            </Button>
+            <Button size="sm" variant="ghost" icon={<FolderInput size={14} />} onClick={() => setDirOpen(true)}>
+              导入目录
             </Button>
             <Button size="sm" icon={<Upload size={14} />} loading={importing} onClick={() => fileRef.current?.click()}>
               导入资料
@@ -364,6 +413,33 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
               onChange={(e) => setSkillForm({ ...skillForm, content: e.target.value })}
             />
           </label>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={dirOpen}
+        title="导入本地目录"
+        onClose={() => { if (!dirBusy) setDirOpen(false); }}
+        footer={<Button onClick={startDirImport} loading={dirBusy}>开始导入</Button>}
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <TextField
+            label="目录路径"
+            value={dirPath}
+            onChange={(e) => setDirPath(e.target.value)}
+            hint="只允许白名单目录（默认 E:\\media）；单次最多处理 300 个新文件，可重复执行续跑"
+          />
+          {dirJob && (
+            <div className="notice" style={{ display: 'grid', gap: 6 }}>
+              <span>状态：{dirJob.status} · 进度 {dirJob.progress}%</span>
+              {dirJob.output && (
+                <span className="kb-caption">
+                  已导入 {String((dirJob.output as any).imported ?? 0)} · 跳过 {String((dirJob.output as any).skipped ?? 0)} ·
+                  失败 {String((dirJob.output as any).failed ?? 0)} · 关联图片 {String((dirJob.output as any).imagesLinked ?? 0)}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </Dialog>
     </div>

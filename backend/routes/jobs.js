@@ -59,10 +59,10 @@ router.post('/', requireStudioUser, async (req, res) => {
   const input = req.body?.input && typeof req.body.input === 'object' ? { ...req.body.input } : {};
 
   if (!jobRunner.SUPPORTED_TYPES.includes(type)) {
-    return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放（当前支持 chat / image / video / ppt / html）');
+    return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放');
   }
 
-  const isLocal = type === 'ppt' || type === 'html';
+  const isLocal = type === 'ppt' || type === 'html' || type === 'knowledge_import';
   if (!isLocal && !providerKey) return fail(res, 400, 'PROVIDER_REQUIRED', '请选择厂商');
   if (!isLocal && !model) return fail(res, 400, 'MODEL_REQUIRED', '请选择模型');
   if (type === 'chat' && !Array.isArray(input.messages)) {
@@ -70,6 +70,9 @@ router.post('/', requireStudioUser, async (req, res) => {
   }
   if ((type === 'image' || type === 'video') && !String(input.prompt || '').trim()) {
     return fail(res, 400, 'PROMPT_REQUIRED', '提示词不能为空');
+  }
+  if (type === 'knowledge_import' && !String(input.path || '').trim()) {
+    return fail(res, 400, 'PATH_REQUIRED', '请填写要导入的目录');
   }
   if (type === 'ppt' && !Array.isArray(input.slides)) {
     return fail(res, 400, 'SLIDES_REQUIRED', '幻灯片大纲不能为空');

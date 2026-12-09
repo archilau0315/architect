@@ -1273,6 +1273,20 @@
 - 验证：`node --check` 通过；`vite build` 通过；未用真实 PDF/DOCX 做端到端解析（需要你上传一份确认）。
 - 备注：扫描版 PDF 没有文本层，会返回“没有解析出文本”；OCR 暂不做。部署时后端需要重新 `npm install`。
 
+## 2026-12-09｜P1 本地目录导入（E:\media 只读、图片引用原路径）
+
+- 模块：`database/knowledge_import.sql`（新增）、`backend/services/knowledgeImportService.js`（新增）、`backend/services/jobRunner.js`、`backend/routes/jobs.js`、`backend/.env.example`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`
+- 变更：
+  - 新增增量清单表 `kbit_knowledge_import_files`（path + size + mtime）与图片资产表 `kbit_knowledge_assets`（只存原路径与说明，不复制文件）。
+  - 新增目录导入服务：只读白名单 `IMPORT_ROOTS`（默认 `E:\media`），递归扫描并忽略 `.obsidian`、`_system`、`.git`、`node_modules` 等；md/txt/json/csv/html 走文本切分，pdf/docx 走解析，图片只登记。
+  - md 笔记解析 `![[图片]]` 与 `![](路径)`，把图片登记为资产，说明取笔记文件名；图片不复制，引用原路径。
+  - 单次最多处理 300 个新文件，未变化文件按 size+mtime 跳过，可重复执行续跑；超过 10MB 的文档记失败。
+  - 新增任务类型 `knowledge_import`：不需要厂商与密钥，进度写回任务表，支持取消（任务级）。
+  - 知识页新增「导入目录」按钮与对话框：填路径 → 开始导入 → 轮询显示进度与导入/跳过/失败/关联图片数；完成后自动刷新列表。
+- 验证：`node --check` 通过；`vite build` 通过；未对 `E:\media\redbook` 真实跑（需要建表并启动后端）。
+- 备注：17,142 个文件 / 约 2GB，第一次需分批多次点击（每次 300 个新文件）；缩略图与图像说明增强留到下一步。
+
+
 
 
 
