@@ -3,6 +3,8 @@
  * 说明：P2 第一阶段先做“拆解 + 看板 + 审核”，AI 执行放下一批。
  */
 const db = require('../db');
+const jobRunner = require('./jobRunner');
+const providerRegistry = require('./providerRegistry');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -20,6 +22,100 @@ function parseJson(value, fallback) {
     return JSON.parse(value);
   } catch {
     return fallback;
+  }
+}
+
+async function chooseProvider(userId, agent) {
+  const [keys] = await db.query('SELECT provider_key FROM kbit_user_api_keys WHERE user_id = ?', [userId]);
+  const userKeys = new Set(keys.map((row) => row.provider_key));
+
+  if (agent?.provider_key && userKeys.has(agent.provider_key)) {
+    const provider = await providerRegistry.getProvider(agent.provider_key, userId);
+    const model = agent.model_pref || provider?.models.find((m) => m.capabilities.includes('chat'))?.id;
+    if (provider && model) return { providerKey: agent.provider_key, model };
+  }
+
+  for (const key of keys) {
+    const provider = await providerRegistry.getProvider(key.provider_key, userId);
+    const model = provider?.models.find((m) => m.capabilities.includes('chat'))?.id;
+    if (model) return { providerKey: key.provider_key, model };
+  }
+  return null;
+}
+
+/** 开始执行某个任务项：按员工绑定模型建对话任务 */
+async function startItem(userId, itemId) {
+  const [rows] = await db.query(
+    `SELECT i.*, b.title AS brief_title, b.raw_input
+       FROM kbit_brief_items i
+       JOIN kbit_briefs b ON b.id = i.brief_id
+      WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
+    [itemId, userId]
+  );
+  if (rows.length === 0) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
+  const item = rows[0];
+
+  let agent = null;
+  if (item.agent_id) {
+    const [agents] = await db.query('SELECT * FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [item.agent_id, userId]);
+    agent = agents[0] || null;
+  }
+
+  const target = await chooseProvider(userId, agent);
+  if (!target) throw Object.assign(new Error('还没有可用的对话模型，请先在模型市场配置 Key'), { code: 'NO_MODEL' });
+
+  const systemParts = [
+    agent?.system_prompt || '你是内容制作团队的一员，输出直接、可执行。',
+    `任务单：${item.brief_title}`
+  ];
+  if (item.raw_input) systemParts.push(`甲方原文：${String(item.raw_input).slice(0, 2000)}`);
+
+  const jobId = await jobRunner.createJob({
+    userId,
+    type: 'chat',
+    providerKey: target.providerKey,
+    model: target.model,
+    input: {
+      useKnowledge: true,
+      messages: [
+        { role: 'system', content: systemParts.join('\n\n') },
+        { role: 'user', content: item.instruction || item.title }
+      ],
+      temperature: 0.6,
+      maxTokens: 2048
+    }
+  });
+
+  await db.query("UPDATE kbit_brief_items SET status = 'running', job_id = ? WHERE id = ?", [jobId, itemId]);
+  return { jobId };
+}
+
+/** 把执行中的任务项与任务表对齐：成功 → 待审核，失败 → 失败 */
+async function syncRunningItems(userId, briefId) {
+  const [items] = await db.query(
+    "SELECT id, job_id FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status = 'running' AND job_id IS NOT NULL",
+    [briefId, userId]
+  );
+
+  for (const item of items) {
+    try {
+      const job = await jobRunner.getJob(item.job_id);
+      if (!job) continue;
+      if (job.status === 'succeeded') {
+        const output = parseJson(job.output_json, {});
+        await db.query(
+          "UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?",
+          [JSON.stringify({ text: output.text || '' }), item.id]
+        );
+      } else if (job.status === 'failed' || job.status === 'cancelled') {
+        await db.query(
+          "UPDATE kbit_brief_items SET status = 'failed', output_json = ? WHERE id = ?",
+          [JSON.stringify({ error: job.error_message || '任务失败' }), item.id]
+        );
+      }
+    } catch {
+      /* 同步失败忽略，下次再试 */
+    }
   }
 }
 
@@ -73,6 +169,11 @@ async function listBriefs(userId) {
 }
 
 async function getBrief(userId, briefId) {
+  try {
+    await syncRunningItems(userId, briefId);
+  } catch {
+    /* 同步失败不影响读取 */
+  }
   const [rows] = await db.query(
     'SELECT * FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1',
     [briefId, userId]
@@ -112,6 +213,8 @@ async function getBrief(userId, briefId) {
       status: item.status,
       reviewStatus: item.review_status,
       jobId: item.job_id,
+      output: parseJson(item.output_json, null)?.text || null,
+      itemError: parseJson(item.output_json, null)?.error || null,
       updatedAt: item.updated_at
     }))
   };
@@ -182,4 +285,4 @@ async function deleteBrief(userId, briefId) {
   await db.query('DELETE FROM kbit_brief_items WHERE brief_id = ? AND user_id = ?', [briefId, userId]);
 }
 
-module.exports = { createBrief, listBriefs, getBrief, planBrief, updateItem, deleteBrief };
+module.exports = { createBrief, listBriefs, getBrief, planBrief, updateItem, deleteBrief, startItem };

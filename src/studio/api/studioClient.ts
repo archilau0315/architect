@@ -414,6 +414,8 @@ export interface BriefItem {
   status: 'todo' | 'running' | 'review' | 'done' | 'failed';
   reviewStatus: 'none' | 'passed' | 'rejected';
   jobId?: string | null;
+  output?: string | null;
+  itemError?: string | null;
 }
 
 export interface BriefSummary {
@@ -468,4 +470,8 @@ export async function planBrief(id: number) {
 
 export async function updateBriefItem(id: number, patch: { status?: string; reviewStatus?: string }) {
   return request<{ success: boolean }>(`/api/briefs/items/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function runBriefItem(id: number) {
+  return request<{ jobId: string }>(`/api/briefs/items/${id}/run`, { method: 'POST' });
 }

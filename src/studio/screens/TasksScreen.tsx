@@ -14,6 +14,7 @@ import {
   fetchBrief,
   fetchBriefs,
   planBrief,
+  runBriefItem,
   updateBriefItem
 } from '../api/studioClient';
 
@@ -42,6 +43,20 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: '', industry: '', rawInput: '' });
   const [planning, setPlanning] = useState(false);
+  const [outputItem, setOutputItem] = useState<BriefItem | null>(null);
+
+  // 有执行中的任务项时每 4 秒同步一次（后端会顺带把任务结果回填）
+  useEffect(() => {
+    if (!selectedId || !detail?.items.some((item) => item.status === 'running')) return;
+    const timer = setInterval(async () => {
+      try {
+        setDetail(await fetchBrief(selectedId));
+      } catch {
+        /* 忽略轮询失败 */
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [selectedId, detail]);
 
   const loadBriefs = async (preferId?: number) => {
     setLoading(true);
@@ -117,6 +132,16 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
     }
   };
 
+  const start = async (item: BriefItem) => {
+    try {
+      await runBriefItem(item.id);
+      if (selectedId) setDetail(await fetchBrief(selectedId));
+      onNotify?.('已提交执行，完成后自动进入待审核');
+    } catch (err: any) {
+      onNotify?.(err?.message || '执行失败');
+    }
+  };
+
   const renderItem = (item: BriefItem) => (
     <div key={item.id} className="kb-card" style={{ padding: 12 }}>
       <div className="kb-body" style={{ fontSize: 13, fontWeight: 500 }}>{item.seq}. {item.title}</div>
@@ -127,7 +152,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
         {item.status === 'todo' && (
-          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} onClick={() => move(item, { status: 'running' })}>开始</Button>
+          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Sparkles size={12} />} onClick={() => start(item)}>开始执行</Button>
         )}
         {item.status === 'running' && (
           <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Send size={12} />} onClick={() => move(item, { status: 'review' })}>提交审核</Button>
@@ -142,6 +167,10 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
           <Chip tone={item.reviewStatus === 'rejected' ? 'warn' : 'ok'} dot>
             {item.reviewStatus === 'rejected' ? '已退回' : '已完成'}
           </Chip>
+        )}
+        {item.status === 'failed' && <Chip tone="err" dot>执行失败</Chip>}
+        {item.output && (
+          <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 8px' }} onClick={() => setOutputItem(item)}>查看产物</Button>
         )}
       </div>
     </div>
@@ -223,6 +252,17 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
       ) : (
         !loading && <Card><p className="kb-caption" style={{ margin: 0 }}>选择或新建一个任务单开始。</p></Card>
       )}
+
+      <Dialog
+        open={!!outputItem}
+        title={outputItem ? `产物 · ${outputItem.title}` : '产物'}
+        onClose={() => setOutputItem(null)}
+        footer={<Button variant="ghost" onClick={() => setOutputItem(null)}>关闭</Button>}
+      >
+        <pre style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.7, fontSize: 12.5, fontFamily: 'var(--kb-font)', color: 'var(--kb-text-2)' }}>
+          {outputItem?.output || '暂无产物'}
+        </pre>
+      </Dialog>
 
       <Dialog open={open} title="新建任务单" onClose={() => setOpen(false)} footer={<Button onClick={submit}>创建</Button>}>
         <div style={{ display: 'grid', gap: 12 }}>

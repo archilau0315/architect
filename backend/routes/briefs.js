@@ -58,6 +58,17 @@ router.post('/:id/plan', requireStudioUser, async (req, res) => {
   }
 });
 
+// 开始执行任务项（按员工绑定的模型建对话任务）
+router.post('/items/:id/run', requireStudioUser, async (req, res) => {
+  try {
+    const result = await briefs.startItem(req.studioUser.userId, Number(req.params.id));
+    res.json(result);
+  } catch (err) {
+    if (err.code === 'NO_MODEL') return fail(res, 400, 'NO_MODEL', '还没有可用的对话模型，请先配置 Key');
+    handle(res, err, 'ITEM_RUN_FAILED', '执行失败');
+  }
+});
+
 router.patch('/items/:id', requireStudioUser, async (req, res) => {
   try {
     await briefs.updateItem(req.studioUser.userId, Number(req.params.id), req.body || {});

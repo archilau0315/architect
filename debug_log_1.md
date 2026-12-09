@@ -1310,6 +1310,18 @@
 - 验证：后端 `node --check` 通过；`vite build` 通过；员工页与任务单页用 mock 数据截图核对。
 - 备注：任务项“执行”还未接生成任务（下一批：执行 → 产物 → 自动回填）；拆解目前是固定模板，AI 拆解后续替换。
 
+## 2026-12-09｜P2 任务项执行与产物回填
+
+- 模块：`backend/services/briefService.js`、`backend/routes/briefs.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/TasksScreen.tsx`
+- 变更：
+  - `POST /api/briefs/items/:id/run`：按员工绑定的厂商/模型建对话任务；员工未绑定或没有 Key 时，自动回退到用户第一个可用的对话模型；都没有则返回 `NO_MODEL`。
+  - 任务提示词 = 员工系统提示 + 任务单标题 + 甲方原文（截断 2000 字）+ 任务项指令；默认带知识注入（`useKnowledge: true`）。
+  - `getBrief` 读取前自动同步执行中的任务项：任务成功 → `review` 并写入产物文本；失败/取消 → `failed` 并写入错误。
+  - 前端「开始执行」按钮改为真实建任务；有执行中任务项时每 4 秒刷新一次看板；产物可点「查看产物」弹窗阅读。
+- 验证：`node --check` 通过；`vite build` 通过；未接真实模型做端到端执行（需要配置 Key 或 Agnes 对话模型）。
+- 备注：Agnes 试用通道不开放对话，任务执行需要用户自备对话 Key；后续可加“执行前确认预计用量”。
+
+
 
 
 
