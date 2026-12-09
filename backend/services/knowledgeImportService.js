@@ -136,13 +136,17 @@ async function runImport({ userId, root, limit = 300, onProgress }) {
       continue;
     }
 
+    // 独立图片不占导入配额；只有被笔记引用时才登记为资产
+    if (isImage) {
+      assetsFound += 1;
+      continue;
+    }
+
     const manifest = await readManifest(userId, file);
     const unchanged = manifest && manifest.size_bytes === stat.size && manifest.mtime_ms === Math.round(stat.mtimeMs) && manifest.status === 'imported';
-    const imageLinked = manifest && manifest.status === 'skipped';
 
-    if (unchanged || imageLinked) {
+    if (unchanged) {
       skipped += 1;
-      if (isImage) assetsFound += 1;
       continue;
     }
 
@@ -150,12 +154,7 @@ async function runImport({ userId, root, limit = 300, onProgress }) {
     processed += 1;
 
     try {
-      if (isImage) {
-        // 独立图片不建来源；等关联笔记时再登记资产
-        await upsertManifest(userId, file, 'image', stat.size, Math.round(stat.mtimeMs), null, 'skipped');
-        skipped += 1;
-        assetsFound += 1;
-      } else if (isText || isDoc) {
+      if (isText || isDoc) {
         if (stat.size > MAX_FILE_BYTES) {
           await upsertManifest(userId, file, 'file', stat.size, Math.round(stat.mtimeMs), null, 'failed', '文件超过 10MB');
           failed += 1;
@@ -187,7 +186,12 @@ async function runImport({ userId, root, limit = 300, onProgress }) {
             const text = fs.readFileSync(file, 'utf8');
             const caption = path.basename(file, ext);
             for (const link of extractImageLinks(text)) {
-              const candidate = path.resolve(path.dirname(file), decodeURIComponent(link));
+              let candidate;
+              try {
+                candidate = path.resolve(path.dirname(file), decodeURIComponent(link));
+              } catch {
+                candidate = path.resolve(path.dirname(file), link);
+              }
               if (!candidate.startsWith(base)) continue;
               if (!fs.existsSync(candidate) || !IMAGE_EXT.has(path.extname(candidate).toLowerCase())) continue;
               await upsertAsset(userId, sourceId, candidate, caption);
