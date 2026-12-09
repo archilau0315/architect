@@ -1188,6 +1188,20 @@
 - 验证：`vite build` 通过；本地打开根路径直接进入 Studio 画布，经典版 `#/classic` 可回退。
 - 备注：线上仍是旧版，需部署后才会变；经典版聊天正文（欢迎页、消息流、输入区）仍未重做，只是换了壳。
 
+## 2026-12-09｜API Key 用量监控与报警（不做计费）
+
+- 模块：`database/key_usage.sql`（新增）、`backend/services/keyUsageService.js`（新增）、`backend/routes/keys.js`、`backend/services/jobRunner.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/UsageScreen.tsx`（新增）、`src/studio/StudioApp.tsx`、`DOCS/Studio升级开发计划-2026-12-09.md`、`design/usage-monitor.png`
+- 变更：
+  - 新增 3 张表：每日用量（请求/错误/输入输出 token/累计耗时）、Key 阈值、告警记录；告警按「Key + 类型 + 天」去重。
+  - `keyUsageService`：任务结束后记录用量；按阈值评估——token / 请求数 80% 提醒、100% 严重，错误率超阈值（当天请求 ≥5）提醒；全程 try/catch，监控失败不影响任务。
+  - `jobRunner`：成功与失败都记账，失败计入错误数；本地导出（PPT/HTML）不计。
+  - 接口：`GET /api/keys/usage/summary`、`PUT /api/keys/usage/limits`、`POST /api/keys/usage/alerts/:id/ack`。
+  - 新界面「API 用量」：今日请求 / Token / 错误率汇总，按 Key 的用量条、近 7 天柱状、阈值编辑抽屉、报警列表与确认。
+  - 升级计划第 9 节决策 6 改为「不做商业化、不做计费，只监控用量并报警」。
+- 验证：后端三个文件 `node --check` 通过；`vite build` 通过；用量页用 mock 数据截图核对（告警、阈值、柱状图）。
+- 备注：需先执行 `database/key_usage.sql`；当前报警只在站内展示，邮件通知未接；经典版不再重做。
+
+
 
 
 

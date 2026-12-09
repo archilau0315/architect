@@ -13,6 +13,7 @@ const db = require('../db');
 const { requireStudioUser } = require('../services/studioAuth');
 const providerRegistry = require('../services/providerRegistry');
 const keyVault = require('../services/keyVault');
+const keyUsage = require('../services/keyUsageService');
 const adapters = require('../providers');
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
@@ -77,6 +78,49 @@ router.post('/', requireStudioUser, async (req, res) => {
   } catch (err) {
     console.error('[Keys] 保存失败:', err.message);
     res.status(500).json({ error: { code: 'KEY_SAVE_FAILED', message: '密钥保存失败' } });
+  }
+});
+
+// 用量汇总（今日 + 近 7 天 + 告警）
+router.get('/usage/summary', requireStudioUser, async (req, res) => {
+  try {
+    const data = await keyUsage.summary(req.studioUser.userId);
+    res.json(data);
+  } catch (err) {
+    console.error('[Keys] 用量汇总失败:', err.message);
+    const notReady = err.code === 'ER_NO_SUCH_TABLE';
+    res.status(notReady ? 503 : 500).json({
+      error: {
+        code: notReady ? 'USAGE_NOT_READY' : 'USAGE_SUMMARY_FAILED',
+        message: notReady ? '用量表尚未迁移，请先执行 database/key_usage.sql' : '用量加载失败'
+      }
+    });
+  }
+});
+
+// 保存告警阈值
+router.put('/usage/limits', requireStudioUser, async (req, res) => {
+  const keyId = Number(req.body?.keyId);
+  if (!keyId) return fail(res, 400, 'KEY_REQUIRED', '缺少密钥 ID');
+  try {
+    await keyUsage.setLimits(req.studioUser.userId, keyId, req.body || {});
+    res.json({ success: true });
+  } catch (err) {
+    if (err.code === 'KEY_NOT_FOUND') return fail(res, 404, 'KEY_NOT_FOUND', '密钥不存在或无权访问');
+    console.error('[Keys] 保存阈值失败:', err.message);
+    res.status(500).json({ error: { code: 'LIMIT_SAVE_FAILED', message: '阈值保存失败' } });
+  }
+});
+
+// 确认/忽略告警
+router.post('/usage/alerts/:id/ack', requireStudioUser, async (req, res) => {
+  try {
+    const ok = await keyUsage.acknowledgeAlert(req.studioUser.userId, Number(req.params.id));
+    if (!ok) return fail(res, 404, 'ALERT_NOT_FOUND', '告警不存在');
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Keys] 告警确认失败:', err.message);
+    res.status(500).json({ error: { code: 'ALERT_ACK_FAILED', message: '操作失败' } });
   }
 });
 

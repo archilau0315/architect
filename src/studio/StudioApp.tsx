@@ -4,7 +4,7 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ClipboardList, Frame, Monitor, Moon, PackageCheck, Store, Sun, Users } from 'lucide-react';
+import { BookOpen, ClipboardList, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users } from 'lucide-react';
 import {
   StudioProvider,
   fetchProviders,
@@ -21,6 +21,7 @@ import KnowledgeScreen from './screens/KnowledgeScreen';
 import AgentsScreen from './screens/AgentsScreen';
 import TasksScreen from './screens/TasksScreen';
 import DeliverablesScreen from './screens/DeliverablesScreen';
+import UsageScreen from './screens/UsageScreen';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
@@ -39,7 +40,7 @@ const StudioShell: React.FC = () => {
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
-  const [view, setView] = useState<'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables'>('canvas');
+  const [view, setView] = useState<'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const saveRef = useRef<(() => void) | null>(null);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
@@ -162,6 +163,15 @@ const StudioShell: React.FC = () => {
       }
     },
     {
+      id: 'usage',
+      label: lang === 'zh' ? '用量' : 'Usage',
+      icon: <Gauge size={18} />,
+      onClick: () => {
+        setView('usage');
+        setShowMarket(false);
+      }
+    },
+    {
       id: 'market',
       label: t('navMarket'),
       icon: <Store size={18} />,
@@ -203,7 +213,9 @@ const StudioShell: React.FC = () => {
       ? (lang === 'zh' ? '数字员工' : 'Digital team')
       : view === 'tasks'
       ? (lang === 'zh' ? '任务单' : 'Task board')
-      : (lang === 'zh' ? '交付物' : 'Deliverables');
+      : view === 'deliverables'
+      ? (lang === 'zh' ? '交付物' : 'Deliverables')
+      : (lang === 'zh' ? 'API 用量' : 'API usage');
 
   return (
     <AppShell
@@ -329,8 +341,10 @@ const StudioShell: React.FC = () => {
         <AgentsScreen onNotify={setStatus} />
       ) : view === 'tasks' ? (
         <TasksScreen onNotify={setStatus} />
-      ) : (
+      ) : view === 'deliverables' ? (
         <DeliverablesScreen onNotify={setStatus} />
+      ) : (
+        <UsageScreen onNotify={setStatus} />
       )}
     </AppShell>
   );

@@ -12,6 +12,7 @@ const adapters = require('../providers');
 const { fetchBinary } = require('../providers/http');
 const { saveBase64, saveBuffer } = require('./studioAssets');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
+const keyUsage = require('./keyUsageService');
 
 const MAX_CONCURRENCY = 2;
 const LOCAL_TYPES = ['ppt', 'html'];
@@ -132,6 +133,7 @@ async function runHtml(job, input) {
 async function execute(jobId) {
   const job = await getJob(jobId);
   if (!job || job.status !== 'queued') return;
+  const startedAt = Date.now();
 
   await updateJob(jobId, { status: 'running', progress: 5, started_at: new Date() });
   emit(jobId, 'progress', { jobId, status: 'running', progress: 5 });
@@ -203,6 +205,21 @@ async function execute(jobId) {
       cost_json: JSON.stringify({ usage, billing: 'byok' }),
       finished_at: new Date()
     });
+
+    // 监控：记录该 Key 的本次用量（失败不影响任务结果）
+    try {
+      await keyUsage.record({
+        userId: job.user_id,
+        keyId: input.keyId,
+        providerKey: job.provider_key,
+        ok: true,
+        usage,
+        latencyMs: Date.now() - startedAt
+      });
+    } catch (monitorErr) {
+      console.warn('[JobRunner] 用量记录失败:', monitorErr.message);
+    }
+
     emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output });
   } catch (err) {
     const code = err.code || 'JOB_FAILED';
@@ -218,6 +235,24 @@ async function execute(jobId) {
     } catch (dbErr) {
       console.error('[JobRunner] 写入失败状态出错:', dbErr.message);
     }
+
+    // 监控：失败也计入请求数与错误数
+    try {
+      const failedInput = parseJson(job.input_json, {});
+      if (failedInput.keyId) {
+        await keyUsage.record({
+          userId: job.user_id,
+          keyId: failedInput.keyId,
+          providerKey: job.provider_key,
+          ok: false,
+          usage: null,
+          latencyMs: Date.now() - startedAt
+        });
+      }
+    } catch (monitorErr) {
+      console.warn('[JobRunner] 失败用量记录失败:', monitorErr.message);
+    }
+
     emit(jobId, 'failed', { jobId, status: 'failed', error: { code, message } });
   }
 }

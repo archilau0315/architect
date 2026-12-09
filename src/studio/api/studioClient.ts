@@ -200,3 +200,54 @@ export async function listDocuments() {
   );
   return data.documents || [];
 }
+
+// ---------- Key 用量与告警 ----------
+
+export interface KeyUsagePoint { day: string; requests: number; errors: number; tokens: number }
+
+export interface KeyUsageLimit {
+  dailyTokens: number;
+  dailyRequests: number;
+  errorRatePct: number;
+  alertsEnabled: boolean;
+}
+
+export interface KeyUsageItem {
+  keyId: number;
+  providerKey: string;
+  hint?: string;
+  status?: string;
+  requests: number;
+  errors: number;
+  tokens: number;
+  lastUsedAt?: string;
+  limits: KeyUsageLimit;
+  series: KeyUsagePoint[];
+}
+
+export interface KeyAlert {
+  id: number;
+  keyId: number;
+  providerKey: string;
+  level: 'warn' | 'critical';
+  kind: string;
+  message: string;
+  day: string;
+  acknowledged: boolean;
+  createdAt: string;
+}
+
+export async function fetchKeyUsage(): Promise<{ keys: KeyUsageItem[]; alerts: KeyAlert[] }> {
+  return request<{ keys: KeyUsageItem[]; alerts: KeyAlert[] }>('/api/keys/usage/summary');
+}
+
+export async function saveKeyLimits(payload: { keyId: number } & KeyUsageLimit) {
+  return request<{ success: boolean }>('/api/keys/usage/limits', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function ackKeyAlert(alertId: number) {
+  return request<{ success: boolean }>(`/api/keys/usage/alerts/${alertId}/ack`, { method: 'POST' });
+}
