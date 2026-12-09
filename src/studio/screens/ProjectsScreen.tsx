@@ -12,6 +12,8 @@ import {
   fetchProject,
   fetchProjects,
   updateProject,
+  analyzeProjectSite,
+  importProjectDocs,
   uploadProjectMasterPlan
 } from '../api/studioClient';
 
@@ -29,10 +31,12 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', description: '', designConditions: '' });
+  const [form, setForm] = useState({ name: '', description: '', designConditions: '', rootPath: '' });
   const [conditions, setConditions] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async (preferId?: number) => {
@@ -77,7 +81,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     try {
       const { id } = await createProject(form);
       setOpen(false);
-      setForm({ name: '', description: '', designConditions: '' });
+      setForm({ name: '', description: '', designConditions: '', rootPath: '' });
       onNotify?.('项目已创建');
       await load(id);
     } catch (err: any) {
@@ -112,6 +116,45 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const analyze = async () => {
+    if (!detail) return;
+    setAnalyzing(true);
+    try {
+      const result = await analyzeProjectSite(detail.id);
+      onNotify?.(`地形图解读完成（${result.model}）`);
+      setDetail(await fetchProject(detail.id));
+    } catch (err: any) {
+      onNotify?.(err?.message || '解读失败');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const importDocs = async () => {
+    if (!detail) return;
+    setImporting(true);
+    try {
+      await importProjectDocs(detail.id);
+      onNotify?.('已开始从项目目录导入资料，稍后刷新查看');
+    } catch (err: any) {
+      onNotify?.(err?.message || '导入失败');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const applyAnalysis = async () => {
+    if (!detail?.siteAnalysis) return;
+    const next = `${conditions}\n\n【现状地形图解读】\n${detail.siteAnalysis}`.trim();
+    setConditions(next);
+    try {
+      await updateProject(detail.id, { designConditions: next });
+      onNotify?.('解读已写入设计条件');
+    } catch (err: any) {
+      onNotify?.(err?.message || '写入失败');
     }
   };
 
@@ -191,6 +234,15 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 <span className="kb-caption">交付物 {detail.deliverableCount}</span>
               </div>
 
+              {detail.rootPath && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <span className="kb-caption">项目目录：{detail.rootPath}</span>
+                  <Button size="sm" variant="ghost" loading={importing} style={{ height: 26 }} onClick={importDocs}>
+                    从目录导入资料
+                  </Button>
+                </div>
+              )}
+
               <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                 <Button size="sm" variant="ghost" onClick={() => onNavigate?.('tasks')}>打开任务单</Button>
                 <Button size="sm" variant="ghost" onClick={() => onNavigate?.('knowledge')}>打开知识库</Button>
@@ -211,6 +263,11 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span className="kb-label">现状地形图</span>
                 {detail.masterPlanName && <span className="kb-caption">{detail.masterPlanName}</span>}
+                {detail.masterPlanUrl && !detail.masterPlanMime?.includes('pdf') && (
+                  <Button size="sm" variant="ghost" loading={analyzing} style={{ marginLeft: 'auto', height: 26 }} onClick={analyze}>
+                    AI 解读
+                  </Button>
+                )}
               </div>
               {detail.masterPlanUrl ? (
                 detail.masterPlanMime?.includes('pdf') ? (
@@ -228,6 +285,26 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 <p className="kb-caption" style={{ margin: 0 }}>还没有现状地形图，支持 jpg / png / webp / pdf，单文件 ≤10MB；DWG 请先导出 PDF。</p>
               )}
             </Card>
+
+            {detail.siteAnalysis && (
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span className="kb-label">场地解读</span>
+                  {detail.siteAnalysisAt && (
+                    <span className="kb-caption">{String(detail.siteAnalysisAt).slice(0, 16).replace('T', ' ')}</span>
+                  )}
+                  <Button size="sm" variant="ghost" style={{ marginLeft: 'auto', height: 26 }} onClick={applyAnalysis}>
+                    写入设计条件
+                  </Button>
+                </div>
+                <pre style={{
+                  margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.7, fontSize: 12.5,
+                  fontFamily: 'var(--kb-font)', color: 'var(--kb-text-2)'
+                }}>
+                  {detail.siteAnalysis}
+                </pre>
+              </Card>
+            )}
 
             <Card>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -268,6 +345,13 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField label="项目名称" placeholder="例如：湖畔民宿 · 招商提案" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="一句话描述" placeholder="可选" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <TextField
+            label="项目目录"
+            placeholder="例如：E:\media\redbook\cases\湖畔民宿"
+            value={form.rootPath}
+            onChange={(e) => setForm({ ...form, rootPath: e.target.value })}
+            hint="只读取该目录；需在允许范围（默认 E:\media）内，创建后可一键从目录导入资料"
+          />
           <label className="kb-field">
             <span className="kb-field__label">设计条件（可稍后补充）</span>
             <textarea

@@ -8,6 +8,9 @@ const multer = require('multer');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const projects = require('../services/projectsService');
+const vision = require('../services/visionService');
+const jobRunner = require('../services/jobRunner');
+const { assertAllowed } = require('../services/knowledgeImportService');
 const { saveBuffer, publicUrl } = require('../services/studioAssets');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -17,7 +20,15 @@ function handle(res, err, code, fallback) {
   const map = {
     NAME_REQUIRED: [400, '请填写项目名称'],
     PROJECT_NOT_FOUND: [404, '项目不存在或无权访问'],
-    NOTHING_TO_UPDATE: [400, '没有可更新的字段']
+    NOTHING_TO_UPDATE: [400, '没有可更新的字段'],
+    NO_PLAN: [400, '还没有上传现状地形图'],
+    PDF_UNSUPPORTED: [400, 'PDF 地形图暂不能直接解读，请上传图片版'],
+    NO_VISION_MODEL: [400, '没有可用的视觉模型，请配置支持识图的 Key'],
+    FILE_MISSING: [404, '地形图文件不存在，请重新上传'],
+    EMPTY_ANALYSIS: [502, '模型没有返回解读内容'],
+    PATH_NOT_ALLOWED: [400, '该目录不在允许范围（IMPORT_ROOTS）内'],
+    PATH_NOT_FOUND: [400, '目录不存在'],
+    NO_ROOT_PATH: [400, '项目还没有设置目录']
   };
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR') {
@@ -36,8 +47,16 @@ router.get('/', requireStudioUser, async (req, res) => {
 });
 
 router.post('/', requireStudioUser, async (req, res) => {
+  const rootPath = String(req.body?.rootPath || '').trim();
+  if (rootPath) {
+    try {
+      assertAllowed(rootPath);
+    } catch (err) {
+      return handle(res, err, 'PROJECT_CREATE_FAILED', '新建项目失败');
+    }
+  }
   try {
-    res.json(await projects.create(req.studioUser.userId, req.body || {}));
+    res.json(await projects.create(req.studioUser.userId, { ...req.body, rootPath }));
   } catch (err) {
     handle(res, err, 'PROJECT_CREATE_FAILED', '新建项目失败');
   }
@@ -52,6 +71,13 @@ router.get('/:id', requireStudioUser, async (req, res) => {
 });
 
 router.patch('/:id', requireStudioUser, async (req, res) => {
+  if (typeof req.body?.rootPath === 'string' && req.body.rootPath.trim()) {
+    try {
+      assertAllowed(req.body.rootPath);
+    } catch (err) {
+      return handle(res, err, 'PROJECT_UPDATE_FAILED', '项目更新失败');
+    }
+  }
   try {
     await projects.update(req.studioUser.userId, Number(req.params.id), req.body || {});
     res.json({ success: true });
@@ -78,6 +104,38 @@ router.post('/:id/master-plan', requireStudioUser, upload.single('file'), async 
     res.json({ url, name: req.file.originalname, viewUrl: url || publicUrl(filename) });
   } catch (err) {
     handle(res, err, 'MASTER_PLAN_FAILED', '现状地形图上传失败');
+  }
+});
+
+// 视觉模型解读现状地形图
+router.post('/:id/analyze-site', requireStudioUser, async (req, res) => {
+  try {
+    const result = await vision.analyzeSite(req.studioUser.userId, Number(req.params.id));
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'SITE_ANALYZE_FAILED', '地形图解读失败');
+  }
+});
+
+// 从项目目录导入资料（后台任务）
+router.post('/:id/import-docs', requireStudioUser, async (req, res) => {
+  try {
+    const project = await projects.get(req.studioUser.userId, Number(req.params.id));
+    if (!project.rootPath) {
+      throw Object.assign(new Error('项目还没有设置目录'), { code: 'NO_ROOT_PATH' });
+    }
+    assertAllowed(project.rootPath);
+
+    const jobId = await jobRunner.createJob({
+      userId: req.studioUser.userId,
+      type: 'knowledge_import',
+      providerKey: 'local',
+      model: 'local',
+      input: { path: project.rootPath, projectId: project.id, limit: 300 }
+    });
+    res.json({ jobId });
+  } catch (err) {
+    handle(res, err, 'PROJECT_IMPORT_FAILED', '导入失败');
   }
 });
 

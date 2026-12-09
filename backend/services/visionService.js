@@ -1,0 +1,96 @@
+/**
+ * 现状地形图解读：用用户自己的视觉模型读图，结果写回项目
+ */
+const fs = require('fs');
+const path = require('path');
+const db = require('../db');
+const providerRegistry = require('./providerRegistry');
+const { decrypt } = require('./keyVault');
+const adapters = require('../providers');
+const { STUDIO_DIR } = require('./studioAssets');
+
+function fail(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+async function pickVision(userId) {
+  const [keys] = await db.query('SELECT * FROM kbit_user_api_keys WHERE user_id = ?', [userId]);
+  for (const row of keys) {
+    const provider = await providerRegistry.getProvider(row.provider_key, userId);
+    if (!provider || !['google', 'openai'].includes(provider.protocol)) continue;
+    const model = (provider.models || []).find((item) => item.capabilities?.includes('vision'));
+    if (!model) continue;
+    try {
+      const apiKey = decrypt({ cipher: row.key_cipher, iv: row.key_iv, tag: row.key_tag });
+      return { provider, model, apiKey };
+    } catch {
+      /* 密钥解密失败就换下一个 */
+    }
+  }
+  return null;
+}
+
+async function analyzeSite(userId, projectId) {
+  const [rows] = await db.query(
+    'SELECT * FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+    [projectId, userId]
+  );
+  if (rows.length === 0) throw fail('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+
+  const project = rows[0];
+  if (!project.master_plan_url) throw fail('NO_PLAN', '还没有上传现状地形图');
+  if (String(project.master_plan_mime || '').includes('pdf') || String(project.master_plan_url).toLowerCase().includes('.pdf')) {
+    throw fail('PDF_UNSUPPORTED', 'PDF 地形图暂不能直接解读，请上传图片版（jpg/png/webp）');
+  }
+
+  const filename = decodeURIComponent(String(project.master_plan_url).split('?')[0].split('/').pop());
+  const filePath = path.join(STUDIO_DIR, filename);
+  if (!fs.existsSync(filePath)) throw fail('FILE_MISSING', '地形图文件不存在，请重新上传');
+
+  const mime = project.master_plan_mime || 'image/jpeg';
+  const b64 = fs.readFileSync(filePath).toString('base64');
+
+  const target = await pickVision(userId);
+  if (!target) {
+    throw fail('NO_VISION_MODEL', '没有可用的视觉模型，请在模型市场配置 Gemini / GPT-4o 等支持识图的 Key');
+  }
+
+  const prompt = [
+    '这是建筑项目的现状地形图。只根据图上可见信息输出，看不清写“不可见”，不要编造。',
+    '1. 用地边界与退界',
+    '2. 等高线走向与坡度（陡缓、制高点）',
+    '3. 道路、出入口与停车',
+    '4. 周边建筑、水体、植被、遮挡',
+    '5. 对设计的 3 条硬约束',
+    '用短句，分 5 段，不要客套。'
+  ].join('\n');
+
+  const messages = target.provider.protocol === 'google'
+    ? [{ role: 'user', content: [{ text: prompt }, { inlineData: { mimeType: mime, data: b64 } }] }]
+    : [{
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }
+        ]
+      }];
+
+  const result = await adapters.chat(target.provider, target.apiKey, {
+    model: target.model.id,
+    messages,
+    temperature: 0.2,
+    maxTokens: 1200
+  });
+
+  const text = String(result?.text || '').trim();
+  if (!text) throw fail('EMPTY_ANALYSIS', '模型没有返回解读内容');
+
+  await db.query(
+    'UPDATE kbit_studio_projects SET site_analysis = ?, site_analysis_at = NOW() WHERE id = ? AND user_id = ?',
+    [text, projectId, userId]
+  );
+
+  return { text, model: target.model.id, provider: target.provider.key };
+}
+
+module.exports = { analyzeSite };

@@ -17,6 +17,9 @@ function mapProject(row, withDetail = false) {
     name: row.name,
     description: row.description || '',
     designConditions: row.design_conditions || '',
+    rootPath: row.root_path || null,
+    siteAnalysis: row.site_analysis || null,
+    siteAnalysisAt: row.site_analysis_at || null,
     masterPlanUrl: row.master_plan_url || null,
     masterPlanName: row.master_plan_name || null,
     masterPlanMime: row.master_plan_mime || null,
@@ -72,9 +75,15 @@ async function create(userId, payload = {}) {
   if (!name) throw Object.assign(new Error('请填写项目名称'), { code: 'NAME_REQUIRED' });
 
   const [result] = await db.query(
-    `INSERT INTO kbit_studio_projects (user_id, name, description, design_conditions)
-     VALUES (?, ?, ?, ?)`,
-    [userId, name, String(payload.description || '').slice(0, 5000), String(payload.designConditions || '').slice(0, 50000)]
+    `INSERT INTO kbit_studio_projects (user_id, name, description, design_conditions, root_path)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      userId,
+      name,
+      String(payload.description || '').slice(0, 5000),
+      String(payload.designConditions || '').slice(0, 50000),
+      payload.rootPath ? String(payload.rootPath).slice(0, 1024) : null
+    ]
   );
   return { id: Number(result.insertId) };
 }
@@ -94,6 +103,10 @@ async function update(userId, projectId, patch = {}) {
     fields.push('design_conditions = ?');
     params.push(patch.designConditions.slice(0, 50000));
   }
+  if (typeof patch.rootPath === 'string') {
+    fields.push('root_path = ?');
+    params.push(patch.rootPath.trim() ? patch.rootPath.trim().slice(0, 1024) : null);
+  }
   if (fields.length === 0) throw Object.assign(new Error('没有可更新的字段'), { code: 'NOTHING_TO_UPDATE' });
 
   params.push(projectId, userId);
@@ -106,7 +119,7 @@ async function update(userId, projectId, patch = {}) {
 
 async function setMasterPlan(userId, projectId, { url, name, mime }) {
   const [result] = await db.query(
-    'UPDATE kbit_studio_projects SET master_plan_url = ?, master_plan_name = ?, master_plan_mime = ? WHERE id = ? AND user_id = ?',
+    'UPDATE kbit_studio_projects SET master_plan_url = ?, master_plan_name = ?, master_plan_mime = ?, site_analysis = NULL, site_analysis_at = NULL WHERE id = ? AND user_id = ?',
     [url, String(name || '').slice(0, 255), String(mime || '').slice(0, 120), projectId, userId]
   );
   if (result.affectedRows === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });

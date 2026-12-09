@@ -1413,6 +1413,19 @@
 - 变更：项目里的“总图”统一改为“现状地形图”（上传按钮、板块标题、空态、PDF 链接、错误提示）；空态补充“DWG 请先导出 PDF”。
 - 备注：数据库列名仍是 `master_plan_*`（内部字段，前端已不出现“总图”字样），避免无谓迁移。
 
+## 2026-12-09｜项目目录 + 地形图视觉解读
+
+- 模块：`database/p5_project_site.sql`（新增）、`backend/services/visionService.js`（新增）、`backend/services/projectsService.js`、`backend/routes/projects.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - 项目表新增 `root_path`、`site_analysis`、`site_analysis_at`（可重复执行）。
+  - 新建项目可填「项目目录」：创建/更新时校验目录存在且在 `IMPORT_ROOTS` 以内。
+  - 项目详情显示目录，并提供「从目录导入资料」：后台创建 `knowledge_import` 任务，自动带上项目 ID。
+  - 「AI 解读」：读取已上传的现状地形图（jpg/png/webp），按协议发送给视觉模型（Gemini inlineData / OpenAI image_url），输出边界、等高线与坡度、道路、周边与三条硬约束；结果写回项目，可一键「写入设计条件」。
+  - 重新上传地形图会清空旧解读，避免错配。
+- 验证：`node --check` 通过；`vite build` 通过；`p5_project_site.sql` 已在本地库执行成功；未接真实视觉 Key 实测。
+- 备注：目前视觉解读只走 Google / OpenAI 协议（Claude 暂未接）；PDF 地形图不能直接读图，需图片版。
+
+
 
 
 

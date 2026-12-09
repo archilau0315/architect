@@ -520,6 +520,9 @@ export interface Project {
   name: string;
   description: string;
   designConditions: string;
+  rootPath?: string | null;
+  siteAnalysis?: string | null;
+  siteAnalysisAt?: string | null;
   masterPlanUrl?: string | null;
   masterPlanName?: string | null;
   masterPlanMime?: string | null;
@@ -536,7 +539,7 @@ export async function fetchProjects() {
   return data.projects || [];
 }
 
-export async function createProject(payload: { name: string; description?: string; designConditions?: string }) {
+export async function createProject(payload: { name: string; description?: string; designConditions?: string; rootPath?: string }) {
   return request<{ id: number }>('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
 }
 
@@ -545,8 +548,16 @@ export async function fetchProject(id: number) {
   return data.project;
 }
 
-export async function updateProject(id: number, patch: { name?: string; description?: string; designConditions?: string }) {
+export async function updateProject(id: number, patch: { name?: string; description?: string; designConditions?: string; rootPath?: string }) {
   return request<{ success: boolean }>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function analyzeProjectSite(id: number) {
+  return request<{ text: string; model: string; provider: string }>(`/api/projects/${id}/analyze-site`, { method: 'POST' });
+}
+
+export async function importProjectDocs(id: number) {
+  return request<{ jobId: string }>(`/api/projects/${id}/import-docs`, { method: 'POST' });
 }
 
 export async function uploadProjectMasterPlan(id: number, file: File) {
