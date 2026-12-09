@@ -44,7 +44,7 @@ const StudioShell: React.FC = () => {
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
-  const saveRef = useRef<(() => void) | null>(null);
+  const saveRef = useRef<(() => void | Promise<void>) | null>(null);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
     setSelectedCard(card);
@@ -227,6 +227,23 @@ const StudioShell: React.FC = () => {
     ? t('loginBannerShort')
     : status || (currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected'));
 
+  // 切换项目前先保存当前画布，避免未保存改动丢失
+  const switchProject = async (project: Project | null) => {
+    if (view === 'canvas' && canvasReady && saveRef.current) {
+      try {
+        await saveRef.current();
+      } catch {
+        /* 保存失败也继续切换 */
+      }
+    }
+    setActiveProject(project);
+  };
+
+  const handleSetProject = async (project: Project | null) => {
+    const next = project && activeProject?.id === project.id ? null : project;
+    await switchProject(next);
+  };
+
   const viewTitle =
     view === 'projects'
       ? (lang === 'zh' ? '项目' : 'Projects')
@@ -274,7 +291,7 @@ const StudioShell: React.FC = () => {
             <FolderKanban size={11} /> {activeProject.name}
             <button
               aria-label="退出项目"
-              onClick={() => setActiveProject(null)}
+              onClick={() => { void switchProject(null); }}
               style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}
             >
               <X size={11} />
@@ -382,7 +399,7 @@ const StudioShell: React.FC = () => {
       ) : view === 'projects' ? (
         <ProjectsScreen
           activeProjectId={activeProject?.id || null}
-          onSetActiveProject={(project) => setActiveProject((prev) => (project && prev?.id === project.id ? null : project))}
+          onSetActiveProject={handleSetProject}
           onNavigate={(target) => setView(target)}
           onNotify={setStatus}
         />
