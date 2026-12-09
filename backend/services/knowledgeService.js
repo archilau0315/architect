@@ -259,6 +259,47 @@ async function deleteSkill(userId, skillId) {
   if (result.affectedRows === 0) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
 }
 
+/**
+ * 生成上下文：启用的技能 + 与提示词相关的资料片段。
+ * 任何一步失败都返回空上下文，不影响生成。
+ */
+async function buildContext(userId, query, { limit = 4 } = {}) {
+  let skills = [];
+  try {
+    skills = (await listSkills(userId)).filter((s) => s.enabled);
+  } catch {
+    skills = [];
+  }
+
+  let hits = [];
+  const q = String(query || '').trim();
+  if (q) {
+    try {
+      hits = (await search(userId, q.slice(0, 100))).results.slice(0, limit);
+    } catch {
+      hits = [];
+    }
+  }
+
+  const parts = [];
+  if (skills.length > 0) {
+    parts.push('【技能与约束】');
+    skills.slice(0, 6).forEach((skill) => {
+      parts.push(`- ${skill.name}：${String(skill.content).slice(0, 300)}`);
+    });
+  }
+
+  if (hits.length > 0) {
+    parts.push('【资料片段】');
+    hits.forEach((hit) => {
+      parts.push(`- [${hit.sourceName}] ${String(hit.content).replace(/\s+/g, ' ').slice(0, 500)}`);
+    });
+  }
+
+  const text = parts.join('\n').slice(0, 4000);
+  return { text, skillCount: skills.length, hitCount: hits.length };
+}
+
 module.exports = {
   ingestText,
   listSources,
@@ -269,5 +310,6 @@ module.exports = {
   createSkill,
   updateSkill,
   deleteSkill,
+  buildContext,
   chunkText
 };

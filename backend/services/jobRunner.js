@@ -13,6 +13,7 @@ const { fetchBinary } = require('../providers/http');
 const { saveBase64, saveBuffer } = require('./studioAssets');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
 const keyUsage = require('./keyUsageService');
+const knowledgeService = require('./knowledgeService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -132,6 +133,30 @@ async function runHtml(job, input) {
   return { files: [{ url: result.url, kind: 'html' }] };
 }
 
+/** 对话任务：把启用的技能与相关片段注入 system 上下文（失败不阻塞） */
+async function applyKnowledge(job, input) {
+  if (job.type !== 'chat' || input.useKnowledge === false) return input;
+  const messages = Array.isArray(input.messages) ? input.messages : [];
+  const lastUser = [...messages].reverse().find((item) => item?.role === 'user');
+  const query = typeof lastUser?.content === 'string' ? lastUser.content : '';
+  if (!query) return input;
+
+  try {
+    const context = await knowledgeService.buildContext(job.user_id, query);
+    if (!context.text) return input;
+    return {
+      ...input,
+      messages: [
+        { role: 'system', content: `以下是该用户的知识与技能，生成时必须遵守：\n${context.text}` },
+        ...messages
+      ]
+    };
+  } catch (err) {
+    console.warn('[JobRunner] 知识注入失败:', err.message);
+    return input;
+  }
+}
+
 async function execute(jobId) {
   const job = await getJob(jobId);
   if (!job || job.status !== 'queued') return;
@@ -164,7 +189,8 @@ async function execute(jobId) {
   emit(jobId, 'progress', { jobId, status: 'running', progress: 5 });
 
   try {
-    const input = parseJson(job.input_json, {});
+    const parsedInput = parseJson(job.input_json, {});
+    const input = await applyKnowledge(job, parsedInput);
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
     }

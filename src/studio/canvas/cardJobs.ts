@@ -167,6 +167,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         providerKey,
         model: model.id,
         input: {
+          useKnowledge: true,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: prompt + contextText }
@@ -217,6 +218,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         providerKey,
         model: model.id,
         input: {
+          useKnowledge: true,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             {
@@ -252,6 +254,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       providerKey,
       model: model.id,
       input: {
+        useKnowledge: true,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {

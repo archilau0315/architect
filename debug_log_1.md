@@ -1251,6 +1251,17 @@
 - 验证：`node --check` 通过；`vite build` 通过；用 mock 接口在 1600×1000 截图核对列表、片段、技能。
 - 备注：当前只支持 txt / md / html / json / csv；PDF / DOCX 需要加解析依赖后再开；技能尚未自动注入生成上下文（下一步）。
 
+## 2026-12-09｜P1 知识注入生成链路
+
+- 模块：`backend/services/knowledgeService.js`、`backend/services/jobRunner.js`、`src/studio/canvas/cardJobs.ts`
+- 变更：
+  - 新增 `buildContext(userId, query)`：取启用技能（最多 6 条，每条 300 字）+ 关键词相关片段（默认 4 条，每条 500 字），总长上限 4000 字；任一步失败返回空上下文。
+  - 对话类任务执行前自动注入：把上下文拼成一条 system 消息放在最前，标记「生成时必须遵守」；`useKnowledge: false` 可显式关闭；注入失败只告警，不影响任务。
+  - 卡片侧：对话、PPT 大纲、HTML 页面三类任务默认带 `useKnowledge: true`；图片与视频暂不注入。
+- 验证：`node --check` 通过；`vite build` 通过；需要真实知识表与启用技能后做一次对话实测。
+- 备注：注入内容是纯文本提示，不做向量检索；PDF/DOCX 仍未支持；下一步可做“引用出处”标记与前端开关。
+
+
 
 
 
