@@ -12,7 +12,7 @@ const TEMPLATES = [
     tasks: [
       { title: '场地与约束', kind: 'research', agentKey: 'strategist', instruction: '梳理现状地形图与设计条件：红线、退界、高差、周边关系，提炼 5 条硬约束。' },
       { title: '概念叙事', kind: 'strategy', agentKey: 'strategist', instruction: '给出一句概念主张与三条设计策略，每条不超过 30 字。' },
-      { title: '面积分配与房间表', kind: 'program', agentKey: 'layout', instruction: '按总建筑面积 350 平米、两层做面积分配表：逐项列出房间/功能区与面积（平米），一层与二层分别小计，总计必须等于 350；含 5 间卧室、5 个卫生间、两个主卧套间（卫生间+衣帽间）、大厨房连餐厅、双车位车库。只做表格与说明，不编造缺失的地块数据。' },
+      { title: '面积分配与房间表', kind: 'program', agentKey: 'layout', instruction: '按总建筑面积 350 平米、两层做面积分配表：逐项列出房间/功能区与面积（平米），一层与二层分别小计，总计必须等于 350；必须逐个列出 5 间卧室（含 2 个主卧套间：卧室+卫生间+衣帽间）、5 个卫生间（主卫 2 个 + 其余 3 个，逐个列面积，不允许合并）、大厨房连餐厅、双车位车库；卫生间数量必须正好 5 个。只做表格与说明，不编造缺失的地块数据。' },
       { title: '主视觉方向', kind: 'visual', agentKey: 'visual', instruction: '描述 3 张主视觉：构图、材质、光线、色彩，避免形容词堆砌。' },
       { title: '材料与构造', kind: 'materials', agentKey: 'visual', instruction: '列出主材 5 种（含替代方案）与对应构造做法，说明为什么。' },
       { title: '提案大纲', kind: 'outline', agentKey: 'layout', instruction: '给出 12 页提案页序与每页一句话要点。' },
