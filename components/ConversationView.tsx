@@ -491,19 +491,20 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
     <>
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'} items-end mb-4`}>
       {/* avatar */}
-      <div className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center shadow-lg transition-all duration-200 overflow-hidden
-        ${isUser
-          ? 'bg-gradient-to-br from-indigo-500 to-purple-600 ring-2 ring-indigo-400/30'
-          : 'bg-gradient-to-br from-slate-800 to-slate-900 ring-2 ring-white/[0.08]'}`}>
+      <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden border"
+        style={{
+          backgroundColor: isUser ? 'color-mix(in srgb, var(--theme-primary) 16%, transparent)' : 'var(--bg-tertiary)',
+          borderColor: 'var(--border-color)'
+        }}>
         {isUser ? (
           userAvatar ? (
             <img src={userAvatar} className="w-full h-full object-cover" alt="User" />
           ) : (
-            <UserCircle className="w-5 h-5 text-white" strokeWidth={2} />
+            <UserCircle className="w-[18px] h-[18px]" style={{ color: 'var(--theme-primary)' }} strokeWidth={2} />
           )
         ) : (
           aiLogoError ? (
-            <svg className="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-[18px] h-[18px]" style={{ color: 'var(--theme-primary)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
             </svg>
           ) : (
@@ -513,24 +514,15 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
       </div>
 
       {/* bubble */}
-      <div className={`max-w-[75%] rounded-2xl px-4 py-3 text-[13px] leading-relaxed transition-all duration-200 card-hover
-        ${isUser
-          ? 'rounded-tr-sm'
-          : 'rounded-tl-sm'}`}
-        style={isUser ? {
-          background: `linear-gradient(135deg, color-mix(in srgb, var(--theme-primary) 18%, var(--bg-secondary)), var(--bg-secondary))`,
+      <div className={`max-w-[75%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-[1.65] transition-colors
+        ${isUser ? 'rounded-tr-[4px]' : 'rounded-tl-[4px]'}`}
+        style={{
+          backgroundColor: isUser
+            ? 'color-mix(in srgb, var(--theme-primary) 12%, var(--bg-secondary))'
+            : 'var(--bg-card)',
           color: 'var(--text-primary)',
-          borderColor: 'var(--border-color)',
-          borderWidth: '1px',
-          borderStyle: 'solid',
-          boxShadow: 'var(--shadow-md)'
-        } : {
-          backgroundColor: 'var(--bg-card)',
-          color: 'var(--text-primary)',
-          borderColor: 'var(--border-color)',
-          borderWidth: '1px',
-          borderStyle: 'solid',
-          boxShadow: 'var(--shadow-sm)'
+          border: '1px solid var(--border-color)',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.22)'
         }}>
 
         {/* thinking */}

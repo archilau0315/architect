@@ -178,6 +178,13 @@ body {
 ::-webkit-scrollbar-thumb:hover { background-color: var(--border-hover); background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
+/* 输入框占位文字提高一档对比度，避免大片空白里找不到提示 */
+textarea::placeholder,
+input::placeholder {
+  color: var(--text-tertiary) !important;
+  opacity: 1;
+}
+
 /* 旧版渐变标题字压成纯色 */
 .text-gradient-theme {
   background: none !important;

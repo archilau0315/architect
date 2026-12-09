@@ -1,21 +1,27 @@
 /* 视频工作台 P0 设计令牌（作用域限定 .video-workbench，避免影响其它页面） */
 .video-workbench {
-  --vw-bg-canvas: #0b0d11;
-  --vw-bg-panel: #14171c;
-  --vw-bg-float: rgba(20, 23, 28, 0.94);
-  --vw-border: rgba(255, 255, 255, 0.08);
-  --vw-border-strong: rgba(255, 255, 255, 0.14);
-  --vw-text: rgba(255, 255, 255, 0.88);
-  --vw-text-2: rgba(255, 255, 255, 0.55);
-  --vw-text-3: rgba(255, 255, 255, 0.32);
-  --vw-accent: #3b82f6;
-  --vw-success: #10b981;
-  --vw-warning: #f59e0b;
-  --vw-danger: #f43f5e;
-  --vw-radius-card: 16px;
-  --vw-radius-panel: 20px;
+  --vw-bg-canvas: #0e0f11;
+  --vw-bg-panel: #15171a;
+  --vw-bg-float: rgba(21, 23, 26, 0.94);
+  --vw-border: rgba(255, 255, 255, 0.09);
+  --vw-border-strong: rgba(255, 255, 255, 0.16);
+  --vw-text: rgba(255, 255, 255, 0.9);
+  --vw-text-2: rgba(255, 255, 255, 0.62);
+  --vw-text-3: rgba(255, 255, 255, 0.45);
+  --vw-accent: #8ab4f8;
+  --vw-success: #63c384;
+  --vw-warning: #e8b45f;
+  --vw-danger: #e98b82;
+  --vw-radius-card: 14px;
+  --vw-radius-panel: 18px;
   --vw-radius-control: 10px;
-  --vw-shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --vw-shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* 10px 标签提到 11px，工作台里的小字不再“糊成一片” */
+.video-workbench [class*="text-[10px]"] {
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 /* 亮色模式：工作台原本按深色设计，这里统一映射为亮色，避免整页发暗 */

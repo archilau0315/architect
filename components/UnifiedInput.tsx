@@ -273,7 +273,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
   const activeColor = 'text-blue-400 border-blue-500/30 bg-blue-500/10';
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4">
+    <div className="w-full max-w-4xl mx-auto px-4">
       <div
         className="relative rounded-[16px] border transition-colors duration-200 focus-within:border-[color:var(--theme-primary)]"
         style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', boxShadow: '0 1px 2px rgba(0,0,0,0.35)' }}
