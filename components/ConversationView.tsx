@@ -1043,7 +1043,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   return (
-    <div className="relative flex flex-col h-screen transition-colors duration-300" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+    <div className="relative flex flex-col h-full transition-colors duration-300" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
 
       {/* ── messages ── */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-6">

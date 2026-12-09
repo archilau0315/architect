@@ -9,6 +9,7 @@ import {
 import { AVATAR_KEY } from '../constants.ts';
 import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
 import MagicSchoolPolicy from './MagicSchoolPolicy.tsx';
+import AppShell from '../src/shell/AppShell.tsx';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LayoutProps {
@@ -342,252 +343,140 @@ const Layout: React.FC<LayoutProps> = ({
       !window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   return (
-    <div className="flex min-h-screen w-full font-sans" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-
-      {/* ════════════════════════════════ SIDEBAR ════════════════════════════ */}
-      <aside className={`${collapsed ? 'w-14' : 'w-60'} shrink-0 h-screen sticky top-0 flex flex-col
-          border-r
-          transition-all duration-300 ease-in-out z-50 overflow-hidden`}
-          style={{ 
-            borderColor: 'var(--border-color)',
-            backgroundColor: 'var(--bg-secondary)'
-          }}>
-
-        {/* ── Brand header ── */}
-        <div className="flex items-center gap-2.5 px-3 py-3 border-b shrink-0 min-h-[60px]" style={{ borderColor: 'var(--border-color)' }}>
-          {!collapsed && (
-            <>
-              <div className="relative shrink-0">
-                <div onClick={() => avatarInputRef.current?.click()}
-                  className="w-8 h-8 rounded-[10px] border flex items-center justify-center cursor-pointer overflow-hidden transition-colors hover:border-white/20"
-                  style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)' }}>
-                  {avatarUrl
-                    ? <img src={avatarUrl} className="w-full h-full object-cover" />
-                    : <span className="text-[11px] font-semibold tracking-tight" style={{ color: 'var(--theme-primary)' }}>KB</span>}
-                </div>
-                {(isDeveloperMode || userTier === 'plus' || userTier === 'pro') && (
-                  <div style={{
-                    position: 'absolute', bottom: '-5px', right: '-6px',
-                    background: isDeveloperMode
-                      ? 'linear-gradient(135deg,#7f1d1d,#e11d48)'
-                      : userTier === 'plus'
-                      ? 'linear-gradient(135deg,#d97706,#f97316)'
-                      : 'linear-gradient(135deg,#1d4ed8,#7c3aed)',
-                    color: '#fff',
-                    fontSize: '7px', fontWeight: 900, letterSpacing: '0.08em',
-                    padding: '2px 5px', borderRadius: '5px',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-                    zIndex: 30, lineHeight: 1.4,
-                    border: '1px solid rgba(255,255,255,0.25)'
-                  }}>
-                    {isDeveloperMode ? 'DEV' : userTier === 'plus' ? 'PLUS' : 'PRO'}
-                  </div>
-                )}
-              </div>
-              <input ref={avatarInputRef} type="file" accept="image/*" className="hidden"
-                onChange={e => handleFileChange(e, setAvatarUrl, AVATAR_KEY)} />
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] font-semibold tracking-tight truncate leading-tight" style={{ color: 'var(--text-primary)' }}>首席图像架构师</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[9px] font-mono tracking-widest uppercase opacity-50" style={{ color: 'var(--text-secondary)' }}>Chief Image Architect</span>
-                  <span onClick={handleVersionClick} className={`text-[9px] font-mono cursor-pointer px-1 py-0.5 rounded border leading-none ${isDeveloperMode ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' : 'border-white/10 bg-white/5'}`}
-                    style={{ color: isDeveloperMode ? undefined : 'var(--text-tertiary)' }}>
-                    v2.0
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* collapse toggle - always visible */}
-          <button onClick={() => setCollapsed(p => !p)}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition-all duration-150 shrink-0 ml-auto active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-            style={{ color: 'var(--text-secondary)' }}>
-            {collapsed ? <ChevronRight className="w-4 h-4" strokeWidth={2.5} /> : <ChevronRight className="w-4 h-4 rotate-180" strokeWidth={2.5} />}
+    <AppShell
+      theme={effectiveLight ? 'light' : 'dark'}
+      nav={[
+        { id: 'chat', label: MODE_META.chat.label, icon: <IconChat className="w-[18px] h-[18px]" />, onClick: () => onTabChange('chat') },
+        { id: 'architect', label: MODE_META.architect.label, icon: <IconRender className="w-[18px] h-[18px]" />, onClick: () => onTabChange('architect') },
+        { id: 'video', label: MODE_META.video.label, icon: <IconVideo className="w-[18px] h-[18px]" />, onClick: () => onTabChange('video') }
+      ]}
+      activeNav={activeTab}
+      railFooter={(
+        <>
+          <button
+            className="app-rail__item"
+            title={effectiveLight ? t.buttons.toggleDark : t.buttons.toggleLight}
+            aria-label={t.buttons.toggleLight}
+            onClick={toggleTheme}
+          >
+            {effectiveLight ? <Moon size={17} /> : <Sun size={17} />}
           </button>
-        </div>
+          <button className="app-rail__item" title={t.main.settings} aria-label={t.main.settings} onClick={onOpenSettings}>
+            <Settings size={17} />
+          </button>
+          <div className="app-rail__avatar" title={userTier || 'user'}>
+            {(userTier || 'U').slice(0, 1).toUpperCase()}
+          </div>
+        </>
+      )}
+      title="首席图像架构师"
+      subtitle={(
+        <>
+          <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+          <span>{currentModelName}</span>
+        </>
+      )}
+      actions={(
+        <span className="kb-chip kb-chip--accent kb-num">
+          {t.sidebar.balance}: {balance.toLocaleString()}
+        </span>
+      )}
+      sidebar={(
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 12px 10px' }}>
+            <div
+              onClick={() => avatarInputRef.current?.click()}
+              style={{
+                width: 30, height: 30, borderRadius: 9, flex: 'none',
+                display: 'grid', placeItems: 'center', overflow: 'hidden', cursor: 'pointer',
+                background: 'var(--kb-surface-2)', border: '1px solid var(--kb-line)'
+              }}
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--kb-accent)' }}>KB</span>
+              )}
+            </div>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={(e) => handleFileChange(e, setAvatarUrl, AVATAR_KEY)}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--kb-text)', lineHeight: 1.2 }}>首席图像架构师</div>
+              <div style={{ fontSize: 10, color: 'var(--kb-text-3)', marginTop: 2 }}>Chief Image Architect</div>
+            </div>
+          </div>
 
-        {/* ── New conversation button ── */}
-        {!collapsed && (
-          <div className="px-3 pt-3 pb-1 shrink-0">
-            <button onClick={() => handleAddSession()}
-              className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-[10px]
-                text-[12px] font-medium transition-colors group"
-              style={{ 
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-tertiary)',
-                color: 'var(--text-primary)'
-              }}>
-              <Plus className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-90" strokeWidth={2} />
+          <div style={{ padding: '0 12px 8px' }}>
+            <button className="kb-btn kb-btn--tonal kb-btn--block" onClick={() => handleAddSession()}>
+              <Plus size={14} />
               {t.main.newConversation}
             </button>
           </div>
-        )}
 
-        {/* ── Magic School switch ── */}
-        {!collapsed && (
-          <div className="px-3 pb-1 shrink-0">
-            <div
-              className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-all duration-200"
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px' }}>
+            <Sparkles size={14} style={{ color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-3)' }} />
+            <span style={{ fontSize: 12, color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-2)' }}>
+              {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={magicSchoolEnabled}
+              aria-label={preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+              onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
               style={{
-                border: magicSchoolEnabled
-                  ? '1px solid color-mix(in srgb, var(--theme-primary) 55%, transparent)'
-                  : '1px solid var(--border-color)',
-                background: magicSchoolEnabled
-                  ? 'color-mix(in srgb, var(--theme-primary) 12%, transparent)'
-                  : 'transparent'
+                marginLeft: 'auto', width: 34, height: 18, borderRadius: 999, border: 0, cursor: 'pointer',
+                background: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative'
               }}
             >
-              <span
-                className="flex items-center gap-2 text-[12px] font-medium tracking-wide"
-                style={{ color: magicSchoolEnabled ? 'var(--theme-primary)' : 'var(--text-secondary)' }}
-              >
-                <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
-                {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
-                {magicSchoolEnabled && (
-                  <span
-                    className="px-1.5 py-0.5 rounded text-[9px] font-semibold tracking-wide"
-                    style={{ background: 'color-mix(in srgb, var(--theme-primary) 18%, transparent)', color: 'var(--theme-primary)' }}
-                  >
-                    Beta
-                  </span>
-                )}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={magicSchoolEnabled}
-                aria-label={preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
-                onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
-                className="relative w-9 h-5 rounded-full shrink-0 transition-colors duration-200"
-                style={{ background: magicSchoolEnabled ? 'var(--theme-primary)' : 'var(--border-hover)' }}
-              >
-                <span
-                  className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform duration-200"
-                  style={{ transform: magicSchoolEnabled ? 'translateX(16px)' : 'translateX(0)' }}
-                />
-              </button>
-            </div>
-            {magicSchoolEnabled && (
-              <MagicSchoolPolicy language={preferences?.language} />
-            )}
-          </div>
-        )}
-
-        {/* ── Conversation tree ── */}
-        {!collapsed && (
-          <div className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5 custom-scrollbar">
-            {tree.map(node => (
-              <TreeNode key={node.id} node={node} depth={0} activeId={activeSessionId}
-                onSelect={handleSelectSession} onRename={handleRename} onDelete={handleDelete}
-                onAddGroup={handleAddGroup} onAddSession={handleAddSession} onToggle={handleToggle} t={t} />
-            ))}
-            <button onClick={() => handleAddGroup()}
-              className="w-full flex items-center gap-1.5 px-3 py-1.5 text-[10px] text-slate-600 hover:text-slate-400 transition-all">
-              <Plus className="w-3 h-3" strokeWidth={2} /> {t.sidebar.newGroup}
+              <span style={{
+                position: 'absolute', top: 2, left: magicSchoolEnabled ? 18 : 2, width: 14, height: 14,
+                borderRadius: '50%', background: '#fff', transition: 'left 160ms'
+              }} />
             </button>
           </div>
-        )}
-
-        {/* ── Company info ── */}
-        {!collapsed && (
-          <div className="px-3 py-3 border-t shrink-0 space-y-3" style={{ borderColor: 'var(--border-color)' }}>
-            {/* 口号 */}
-            <div className="space-y-1.5">
-              <p className="text-[10px] text-blue-400/70 font-medium tracking-[0.2em] uppercase leading-none italic">Finite Form Infinite Tech</p>
-              <div className="border-l-2 pl-2" style={{ borderColor: 'var(--border-hover)' }}>
-                <p className="text-[13px] font-semibold tracking-[0.08em] uppercase leading-none" style={{ color: 'var(--text-primary)' }}>设计有形 科技无界</p>
-              </div>
-            </div>
-
-            {/* 公司信息 */}
-            <div className="flex items-center gap-2.5">
-              <div onClick={() => companyLogoInputRef.current?.click()}
-                className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 overflow-hidden cursor-pointer hover:border-white/20 transition-all p-1.5"
-                style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)' }}>
-                {companyLogoUrl
-                  ? <img src={companyLogoUrl} onError={() => { setCompanyLogoUrl(null); localStorage.removeItem(COMPANY_LOGO_KEY); }} className="w-full h-full object-contain" />
-                  : !logoLoadError
-                    ? <img src="/public/Com_Logo.png" onError={() => setLogoLoadError(true)} className="w-full h-full object-contain" alt="Logo" />
-                    : <span className="text-[11px] font-black text-indigo-400">KF</span>}
-              </div>
-              <input ref={companyLogoInputRef} type="file" accept="image/*" className="hidden"
-                onChange={e => handleFileChange(e, setCompanyLogoUrl, COMPANY_LOGO_KEY)} />
-              <div className="flex-1 min-w-0 space-y-0.5">
-                <p className="text-[10px] font-medium leading-tight" style={{ color: 'var(--text-tertiary)' }}>Author: 刘珂（Archilau）</p>
-                <p className="text-[12px] font-semibold tracking-tight leading-tight truncate" style={{ color: 'var(--text-secondary)' }}>匡形无界智能科技有限公司</p>
-                <p className="text-[10px] font-medium leading-tight uppercase tracking-tighter" style={{ color: 'var(--text-tertiary)' }}>Kuanform Boundless Intelligent Technology Co., Ltd.</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Bottom status bar ── */}
-        <div className={`border-t shrink-0 ${collapsed ? 'px-2 py-3' : 'px-3 py-2'}`} style={{ borderColor: 'var(--border-color)' }}>
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${statusDot}`} />
-              <button onClick={onOpenSettings} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-white/5 transition-all" style={{ color: 'var(--text-tertiary)' }}>
-                <Settings className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              {/* 状态指示灯（仅图标，无文字） */}
-              <div className="flex items-center justify-center w-6 h-6 rounded-lg shrink-0" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <div className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
-              </div>
-              
-              {/* 积分显示区（带标签文字，无钻石图标） */}
-              <div className="flex-1 flex items-center justify-end gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                <span className="text-[9px] opacity-50 whitespace-nowrap" style={{ color: 'var(--text-tertiary)' }}>{t.sidebar.balance}:</span>
-                <span className={`text-[11px] font-black tabular-nums ${balance < 10 ? 'text-rose-400' : 'text-theme-light'}`}>
-                  {balance.toLocaleString()}
-                </span>
-              </div>
-              
-              {/* 右侧按钮组（国际化 title） */}
-              <div className="flex items-center gap-1 shrink-0">
-                <button onClick={toggleTheme} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-all duration-150 btn-scale" style={{ color: 'var(--text-tertiary)' }} title={effectiveLight ? t.buttons.toggleDark : t.buttons.toggleLight}>
-                  {effectiveLight ? <Moon className="w-4 h-4" strokeWidth={1.5} /> : <Sun className="w-4 h-4" strokeWidth={1.5} />}
-                </button>
-                <button onClick={onOpenSettings} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-all duration-150 btn-scale" style={{ color: 'var(--text-tertiary)' }} title={t.main.settings}>
-                  <Settings className="w-4 h-4" strokeWidth={1.5} />
-                </button>
-              </div>
+          {magicSchoolEnabled && (
+            <div style={{ padding: '0 12px 8px' }}>
+              <MagicSchoolPolicy language={preferences?.language} />
             </div>
           )}
-        </div>
 
-        {/* ICP & 版权 */}
-        {!collapsed && (
-          <div className="px-3 pb-3 shrink-0 border-t pt-2" style={{ borderColor: 'var(--border-color)' }}>
-            {/* 版权 */}
-            <p className="text-center text-[10px] mb-1.5 opacity-70" style={{ color: 'var(--text-tertiary)' }}>
-              © 天津匡形无界智能科技有限公司
-            </p>
-            {/* ICP + 公安备案 */}
-            <div className="flex flex-col items-center gap-1 opacity-40 hover:opacity-70 transition-opacity">
-              <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer"
-                className="text-[9px] transition-opacity whitespace-nowrap"
-                style={{ color: 'var(--text-tertiary)' }}>
-                津ICP备2026002055号-1
-              </a>
-              <a href="https://beian.mps.gov.cn/#/query/webSearch?code=12010402002460" target="_blank" rel="noreferrer"
-                className="flex items-center gap-0.5 transition-opacity whitespace-nowrap">
-                <img src="/public/备案图标.png" className="w-2.5 h-2.5 shrink-0" alt="公安备案" />
-                <span className="text-[9px]" style={{ color: 'var(--text-tertiary)' }}>津公网安备12010402002460号</span>
-              </a>
-            </div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2px 8px 8px' }}>
+            {tree.map((node) => (
+              <TreeNode
+                key={node.id}
+                node={node}
+                depth={0}
+                activeId={activeSessionId}
+                onSelect={handleSelectSession}
+                onRename={handleRename}
+                onDelete={handleDelete}
+                onAddGroup={handleAddGroup}
+                onAddSession={handleAddSession}
+                onToggle={handleToggle}
+                t={t}
+              />
+            ))}
+            <button
+              onClick={() => handleAddGroup()}
+              style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px',
+                border: 0, background: 'none', cursor: 'pointer', fontSize: 11, color: 'var(--kb-text-3)'
+              }}
+            >
+              <Plus size={12} /> {t.sidebar.newGroup}
+            </button>
           </div>
-        )}
-      </aside>
-
-      {/* ════════════════════════════════ MAIN ═══════════════════════════════ */}
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto custom-scrollbar relative" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
-        {children}
-      </main>
-    </div>
+        </div>
+      )}
+    >
+      {children}
+    </AppShell>
   );
 };
 

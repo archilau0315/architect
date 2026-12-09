@@ -25,6 +25,8 @@ export interface AppShellProps {
   inspectorOpen?: boolean;
   inspectorTitle?: string;
   onCloseInspector?: () => void;
+  /** 可选左侧栏（经典版会话树等），宽 240 */
+  sidebar?: React.ReactNode;
   dock?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
@@ -48,6 +50,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   inspectorOpen,
   inspectorTitle,
   onCloseInspector,
+  sidebar,
   dock,
   className = '',
   children
@@ -75,6 +78,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="app-rail__spacer" />
       {railFooter}
     </aside>
+
+    {sidebar && <aside className="app-sidebar">{sidebar}</aside>}
 
     <div className="app-main">
       <header className="app-topbar">

@@ -712,7 +712,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   );
 
   return (
-    <div className="video-workbench relative flex flex-col w-full h-screen supports-[height:100dvh]:h-[100dvh] overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
+    <div className="video-workbench relative flex flex-col w-full h-full overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
       {/* 顶栏 */}
       <header className="vw-topbar relative z-40 h-12 shrink-0 flex items-center gap-2 px-3">
         <button

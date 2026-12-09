@@ -1157,6 +1157,18 @@
 - 验证：`vite build` 通过；本地 1600×1000 逐屏截图核对，Rail 选中态、标题、空态与暗色一致。
 - 备注：四屏为版式与信息架构验收用，接口就绪后把 mock 换成真实数据；当前文案以中文为主，英文待随接口一起补。
 
+## 2026-12-09｜UI-4 经典版接入应用壳（聊天 + 视频）
+
+- 模块：`src/shell/AppShell.tsx`、`src/shell/shell.css`、`components/Layout.tsx`、`components/ConversationView.tsx`、`components/VideoWorkbench.tsx`、`design/ui4-{chat,video}-shell.png`
+- 变更：
+  - AppShell 新增可选 240px 侧栏插槽（`.app-sidebar`），<1024 自动隐藏；Studio 不传侧栏，行为不变。
+  - `Layout` 外壳重写为 AppShell：Rail 放 对话 / 渲染 / 视频，底部 主题 / 设置 / 头像；顶栏显示标题、模型状态点与名称、余额；侧栏保留品牌、新建对话、魔法学校、会话树。
+  - 按既定决策移除侧栏底部的口号、公司信息与 ICP 备案（信息保留在设置的“关于”页）。
+  - `ConversationView` 与 `VideoWorkbench` 根节点由 `h-screen` 改为 `h-full`，适配壳内容区高度。
+- 验证：`vite build` 通过；本地 1600×1000 截图核对聊天页与视频页，Rail 选中态、侧栏、顶栏、余额均正常。
+- 备注：视频工作台自带一条顶栏（生成 / 画布切换），当前与壳顶栏形成双层，下一步把视图切换并入壳顶栏；魔法学校策略组件在侧栏内直接展开。
+
+
 
 
 
