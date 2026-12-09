@@ -14,6 +14,8 @@ import {
   fetchProject,
   fetchProjects,
   importProjectDocs,
+  pickProjectFolder,
+  openProjectFolder,
   updateProject,
   uploadProjectMasterPlan
 } from '../api/studioClient';
@@ -46,6 +48,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>('create');
   const [pickerStart, setPickerStart] = useState<string | null>(null);
+  const [nativeBusy, setNativeBusy] = useState(false);
 
   const [conditions, setConditions] = useState('');
   const [saving, setSaving] = useState(false);
@@ -105,13 +108,17 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
 
   const chooseNative = async (target: PickerTarget) => {
     setPickerTarget(target);
+    setNativeBusy(true);
+    onNotify?.('已打开系统选择框，若没看到请查看任务栏');
     try {
       const result = await pickProjectFolder();
       if (result.cancelled || !result.path) return;
       await handlePick(result.path);
     } catch (err: any) {
-      onNotify?.('系统选择框不可用，已改用应用内浏览');
+      onNotify?.(`系统选择框不可用（${err?.message || '未知错误'}），已改用应用内浏览`);
       openPicker(target, null);
+    } finally {
+      setNativeBusy(false);
     }
   };
 
@@ -236,7 +243,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
         desc="新建项目，或直接打开一个已有文件夹"
         actions={
           <>
-            <Button size="sm" variant="ghost" icon={<FolderOpen size={14} />} onClick={() => chooseNative('open')}>
+            <Button size="sm" variant="ghost" icon={<FolderOpen size={14} />} loading={nativeBusy} onClick={() => chooseNative('open')}>
               打开本地文件夹
             </Button>
             <Button size="sm" icon={<FolderKanban size={14} />} onClick={() => openCreate()}>
@@ -318,7 +325,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                     <Button size="sm" variant="ghost" loading={importing} style={{ height: 26 }} onClick={importDocs}>
                       导入资料
                     </Button>
-                    <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => chooseNative('detail')}>
+                    <Button size="sm" variant="ghost" style={{ height: 26 }} loading={nativeBusy} onClick={() => chooseNative('detail')}>
                       更换
                     </Button>
                     <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={async () => { try { await openProjectFolder(detail.rootPath as string); } catch (err: any) { onNotify?.(err?.message || '打开文件夹失败'); } }}>打开文件夹</Button>
@@ -326,7 +333,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 ) : (
                   <>
                     <span className="kb-caption">未关联本地文件夹</span>
-                    <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => chooseNative('detail')}>
+                    <Button size="sm" variant="ghost" style={{ height: 26 }} loading={nativeBusy} onClick={() => chooseNative('detail')}>
                       选择文件夹
                     </Button>
                   </>
@@ -457,9 +464,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               <span className="kb-body" style={{ flex: 1, fontSize: 12.5, color: form.rootPath ? 'var(--kb-text)' : 'var(--kb-text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {form.rootPath || '未选择'}
               </span>
-              <Button size="sm" variant="ghost" style={{ height: 28 }} onClick={() => chooseNative('create')}>
+              <Button size="sm" variant="ghost" style={{ height: 28 }} loading={nativeBusy} onClick={() => chooseNative('create')}>
                 选择文件夹
-              <Button size="sm" variant="ghost" style={{ height: 28 }} onClick={() => openPicker('create', form.rootPath || null)}>浏览</Button>
               </Button>
               {form.rootPath && (
                 <Button size="sm" variant="ghost" style={{ height: 28 }} onClick={() => setForm({ ...form, rootPath: '' })}>清除</Button>

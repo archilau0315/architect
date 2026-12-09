@@ -20,7 +20,10 @@ const isLocalRequest = (req) => {
   return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip.endsWith('127.0.0.1');
 };
 
-const allowNative = (req) => isLocalRequest(req) || process.env.ALLOW_NATIVE_PICKER === 'true';
+const allowNative = (req) => {
+  const host = String(req.hostname || '');
+  return isLocalRequest(req) || host === '127.0.0.1' || host === 'localhost' || process.env.ALLOW_NATIVE_PICKER === 'true';
+};
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });

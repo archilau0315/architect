@@ -54,11 +54,21 @@ async function requireStudioUser(req, res, next) {
 
     const user = await resolveUser(req);
     if (!user) {
+      // 开发模式：令牌失效也回落到 dev-local
+      if (devBypass) {
+        req.studioUser = { userId: 'dev-local', email: 'dev@local', signed: false, dev: true };
+        return next();
+      }
       return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: '请先登录后再使用数字工作室' } });
     }
     req.studioUser = user;
     next();
   } catch (err) {
+    const devFallback = process.env.DEV_NO_AUTH === 'true' || process.env.DEV_NO_AUTH === '1';
+    if (devFallback) {
+      req.studioUser = { userId: 'dev-local', email: 'dev@local', signed: false, dev: true };
+      return next();
+    }
     console.error('[StudioAuth] 身份解析失败:', err.message);
     res.status(500).json({ error: { code: 'AUTH_FAILED', message: '身份校验失败' } });
   }

@@ -1564,6 +1564,17 @@
 - 验证：`-TestOnly` 返回 compiled；`node --check`、`vite build` 通过；实际弹窗未在无人值守时点击。
 - 备注：必须重启后端生效；若系统组件异常，前端会自动回退到应用内浏览。
 
+## 2026-12-09｜修复文件夹选择总是回退到应用内浏览
+
+- 根因：`ProjectsScreen` 新增的 `pickProjectFolder` / `openProjectFolder` **没有 import**，点击时抛 `ReferenceError`，被 catch 吞掉后走了应用内浏览兜底。
+- 修复：
+  - 补上两个 API 的 import；删除临时的调试日志。
+  - 认证：开发模式（`DEV_NO_AUTH=true`）下，令牌无效或解析异常也回落到 `dev-local`，避免旧会话把请求打成 500。
+  - `allowNative` 增加 `req.hostname` 本机判断，兼容 Vite 代理。
+- 验证：点击「选择文件夹」只保留「新建项目」弹窗，系统文件夹选择框进程实际拉起（已手动结束），不再回退。
+- 备注：这次是低级遗漏，已加日志排查后定位；后续新增 API 会先跑类型检查。
+
+
 
 
 
