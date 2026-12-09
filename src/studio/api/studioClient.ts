@@ -387,3 +387,85 @@ export async function updateSkill(id: number, patch: { enabled?: boolean; name?:
 export async function deleteSkill(id: number) {
   return request<{ success: boolean }>(`/api/knowledge/skills/${id}`, { method: 'DELETE' });
 }
+
+// ---------- 数字员工与任务单 ----------
+
+export interface Agent {
+  id: number;
+  key: string;
+  name: string;
+  role: string;
+  prompt: string;
+  providerKey?: string | null;
+  model?: string | null;
+  capabilities: string[];
+  enabled: boolean;
+}
+
+export interface BriefItem {
+  id: number;
+  seq: number;
+  kind: string;
+  title: string;
+  instruction: string;
+  agentId: number | null;
+  agentName: string | null;
+  agentRole: string | null;
+  status: 'todo' | 'running' | 'review' | 'done' | 'failed';
+  reviewStatus: 'none' | 'passed' | 'rejected';
+  jobId?: string | null;
+}
+
+export interface BriefSummary {
+  id: number;
+  title: string;
+  industry?: string | null;
+  status: string;
+  deliverables: string[];
+  itemCount: number;
+  doneCount: number;
+  createdAt: string;
+}
+
+export interface BriefDetail {
+  brief: BriefSummary & { rawInput?: string | null; constraints?: string[] };
+  items: BriefItem[];
+}
+
+export async function fetchAgents() {
+  const data = await request<{ agents: Agent[] }>('/api/agents');
+  return data.agents || [];
+}
+
+export async function createAgent(payload: { name: string; role: string; prompt?: string }) {
+  return request<{ id: number }>('/api/agents', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function updateAgent(id: number, patch: { enabled?: boolean; name?: string; role?: string; prompt?: string }) {
+  return request<{ success: boolean }>(`/api/agents/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function deleteAgent(id: number) {
+  return request<{ success: boolean }>(`/api/agents/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchBriefs() {
+  const data = await request<{ briefs: BriefSummary[] }>('/api/briefs');
+  return data.briefs || [];
+}
+
+export async function createBrief(payload: { title: string; industry?: string; rawInput?: string; deliverables?: string[] }) {
+  return request<{ id: number }>('/api/briefs', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function fetchBrief(id: number) {
+  return request<BriefDetail>(`/api/briefs/${id}`);
+}
+
+export async function planBrief(id: number) {
+  return request<BriefDetail>(`/api/briefs/${id}/plan`, { method: 'POST' });
+}
+
+export async function updateBriefItem(id: number, patch: { status?: string; reviewStatus?: string }) {
+  return request<{ success: boolean }>(`/api/briefs/items/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}

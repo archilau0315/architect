@@ -1,28 +1,85 @@
-import React, { useState } from 'react';
-import { Plus, UserRound } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, Trash2, UserRound } from 'lucide-react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Dialog from '../../ui/Dialog';
+import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
-import { agents as mockAgents } from './mock';
+import { Agent, createAgent, deleteAgent, fetchAgents, updateAgent } from '../api/studioClient';
 
 const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
-  const [list, setList] = useState(mockAgents);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', role: '', prompt: '' });
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setAgents(await fetchAgents());
+    } catch (err: any) {
+      setError(err?.message || '员工加载失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const toggle = async (agent: Agent) => {
+    setAgents((prev) => prev.map((item) => item.id === agent.id ? { ...item, enabled: !item.enabled } : item));
+    try {
+      await updateAgent(agent.id, { enabled: !agent.enabled });
+    } catch (err: any) {
+      onNotify?.(err?.message || '更新失败');
+      load();
+    }
+  };
+
+  const remove = async (agent: Agent) => {
+    if (!window.confirm(`删除员工「${agent.name}」？`)) return;
+    try {
+      await deleteAgent(agent.id);
+      load();
+    } catch (err: any) {
+      onNotify?.(err?.message || '删除失败');
+    }
+  };
+
+  const submit = async () => {
+    try {
+      await createAgent({ name: form.name, role: form.role, prompt: form.prompt });
+      setOpen(false);
+      setForm({ name: '', role: '', prompt: '' });
+      onNotify?.('员工已创建');
+      load();
+    } catch (err: any) {
+      onNotify?.(err?.message || '创建失败');
+    }
+  };
 
   return (
     <div style={{ padding: 20 }}>
       <ScreenHeader
         title="数字员工"
-        desc="每个角色绑定模型与知识域，各司其职；可随时启停"
+        desc="每个角色绑定模型与职责；默认 5 个角色，可增删启停"
         actions={
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => onNotify?.('新建员工：接入 P2 后可用')}>
+          <Button size="sm" icon={<Plus size={14} />} onClick={() => setOpen(true)}>
             新建员工
           </Button>
         }
       />
 
+      {error && <div className="notice notice--warn" style={{ marginBottom: 12 }}>{error}</div>}
+      {loading && <div className="kb-caption" style={{ padding: 12 }}>加载中…</div>}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-        {list.map((agent) => (
+        {agents.map((agent) => (
           <Card key={agent.id} hover>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{
@@ -40,34 +97,56 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
                 role="switch"
                 aria-checked={agent.enabled}
                 aria-label={`${agent.name} 启停`}
-                onClick={() => setList((prev) => prev.map((a) => a.id === agent.id ? { ...a, enabled: !a.enabled } : a))}
+                onClick={() => toggle(agent)}
                 style={{
                   marginLeft: 'auto', width: 36, height: 20, borderRadius: 999, border: 0, cursor: 'pointer',
-                  background: agent.enabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative', transition: 'background 180ms'
+                  background: agent.enabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative'
                 }}
               >
                 <span style={{
-                  position: 'absolute', top: 2, left: agent.enabled ? 18 : 2, width: 16, height: 16, borderRadius: '50%',
-                  background: '#fff', transition: 'left 180ms', boxShadow: '0 1px 2px rgba(0,0,0,.2)'
+                  position: 'absolute', top: 2, left: agent.enabled ? 18 : 2, width: 16, height: 16,
+                  borderRadius: '50%', background: '#fff', transition: 'left 160ms'
                 }} />
               </button>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-              <Chip>{agent.model}</Chip>
-              <Chip>{agent.scope}</Chip>
+            <p className="kb-caption" style={{ margin: '10px 0 0', lineHeight: 1.55, minHeight: 32 }}>
+              {agent.prompt.slice(0, 72)}{agent.prompt.length > 72 ? '…' : ''}
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+              {agent.capabilities.map((cap) => <Chip key={cap}>{cap}</Chip>)}
             </div>
 
             <div style={{
               display: 'flex', alignItems: 'center', marginTop: 12, paddingTop: 10,
               borderTop: '1px solid var(--kb-line)', fontSize: 11, color: 'var(--kb-text-3)'
             }}>
-              <span>最近运行：{agent.lastRun}</span>
-              <span style={{ marginLeft: 'auto' }} className="kb-num">{agent.runs} 次</span>
+              <span>{agent.model || '跟随当前模型'}</span>
+              <button className="kb-icon-btn" style={{ marginLeft: 'auto', width: 26, height: 26 }} aria-label="删除员工" onClick={() => remove(agent)}>
+                <Trash2 size={13} />
+              </button>
             </div>
           </Card>
         ))}
       </div>
+
+      <Dialog open={open} title="新建员工" onClose={() => setOpen(false)} footer={<Button onClick={submit}>保存</Button>}>
+        <div style={{ display: 'grid', gap: 12 }}>
+          <TextField label="名称" placeholder="例如：甲方监理" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <TextField label="职责" placeholder="例如：验收与风险检查" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
+          <label className="kb-field">
+            <span className="kb-field__label">系统提示词（可留空）</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+              placeholder="描述这个员工的工作方式与输出要求"
+              value={form.prompt}
+              onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+            />
+          </label>
+        </div>
+      </Dialog>
     </div>
   );
 };

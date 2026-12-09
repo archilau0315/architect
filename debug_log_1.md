@@ -1298,6 +1298,19 @@
 - 验证：后端 `node --check` 通过；`vite build` 通过；未接真实 vault 做图片加载测试。
 - 备注：缩略图仍是原图直出，单张较大时首屏会慢；后续可加 jimp 压缩缓存。
 
+## 2026-12-09｜P2 数字员工与任务单（拆解 / 看板 / 审核）
+
+- 模块：`database/p2_agents_briefs.sql`（新增）、`backend/services/agentService.js`（新增）、`backend/services/briefService.js`（新增）、`backend/routes/agents.js`（新增）、`backend/routes/briefs.js`（新增）、`backend/server.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/{AgentsScreen,TasksScreen}.tsx`、`design/p2-{agents,tasks}.png`
+- 变更：
+  - 三张表：员工、任务单、任务项；可重复执行。
+  - 员工：首次访问自动种入 5 个角色（策略 / 视觉 / 分镜 / 版式 / 前端），支持新建、启停、改提示词、删除。
+  - 任务单：新建（标题 / 行业 / 甲方原文），模板化拆解为 7 个任务项并按角色分派；看板四列（待开始 / 进行中 / 待审核 / 已完成），支持开始、提交审核、通过、退回。
+  - 接口：`/api/agents` CRUD、`/api/briefs` 列表/创建/详情/拆解、`/api/briefs/items/:id` 状态与审核更新。
+  - 界面：员工卡片墙与新建弹窗；任务单列表 + 看板；状态文案中文化。
+- 验证：后端 `node --check` 通过；`vite build` 通过；员工页与任务单页用 mock 数据截图核对。
+- 备注：任务项“执行”还未接生成任务（下一批：执行 → 产物 → 自动回填）；拆解目前是固定模板，AI 拆解后续替换。
+
+
 
 
 

@@ -1,78 +1,247 @@
-import React from 'react';
-import { Plus, Play } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Plus, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import Button from '../../ui/Button';
+import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Dialog from '../../ui/Dialog';
+import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
-import { taskCards, taskColumns } from './mock';
+import {
+  BriefDetail,
+  BriefItem,
+  BriefSummary,
+  createBrief,
+  fetchBrief,
+  fetchBriefs,
+  planBrief,
+  updateBriefItem
+} from '../api/studioClient';
 
-const tagTone = (tag: string): 'accent' | 'ok' | 'warn' | 'neutral' => {
-  if (tag === 'PPT') return 'accent';
-  if (tag === '图片') return 'ok';
-  if (tag === '视频') return 'warn';
-  return 'neutral';
+const STATUS_LABEL: Record<string, string> = {
+  draft: '草稿',
+  planned: '已拆解',
+  running: '执行中',
+  review: '待审核',
+  done: '完成',
+  cancelled: '已取消'
 };
 
-const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => (
-  <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
-    <ScreenHeader
-      title="任务单"
-      desc="拆解、分派、审核；执行前确认范围与预算"
-      actions={
-        <>
-          <Button size="sm" variant="ghost" icon={<Play size={13} />} onClick={() => onNotify?.('批量执行：接入 P2 后可用')}>
-            批量执行
-          </Button>
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => onNotify?.('新建任务单：接入 P2 后可用')}>
-            新建任务单
-          </Button>
-        </>
-      }
-    />
+const COLUMNS: Array<{ id: BriefItem['status']; title: string }> = [
+  { id: 'todo', title: '待开始' },
+  { id: 'running', title: '进行中' },
+  { id: 'review', title: '待审核' },
+  { id: 'done', title: '已完成' }
+];
 
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12, flex: 1, minHeight: 0 }}>
-      {taskColumns.map((col) => {
-        const items = taskCards.filter((t) => t.status === col.id);
-        return (
-          <div key={col.id} style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 10px' }}>
-              <span className="kb-label">{col.title}</span>
-              <Chip>{items.length}</Chip>
-            </div>
-            <div style={{ display: 'grid', gap: 8, overflow: 'auto', paddingRight: 4 }}>
-              {items.map((task) => (
-                <div key={task.id} className="kb-card" style={{ padding: 12 }}>
-                  <div className="kb-body" style={{ fontSize: 13, fontWeight: 500 }}>{task.title}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                    <Chip tone={tagTone(task.tag)}>{task.tag}</Chip>
-                    <span
-                      className="kb-caption"
-                      style={{
-                        marginLeft: 'auto',
-                        maxWidth: '58%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {task.agent}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 10.5, color: 'var(--kb-text-3)' }}>
-                    <span>{task.cost}</span>
-                  </div>
-                </div>
-              ))}
-              {items.length === 0 && (
-                <div style={{ border: '1px dashed var(--kb-line)', borderRadius: 12, padding: 16, textAlign: 'center' }}>
-                  <span className="kb-caption">暂无任务</span>
-                </div>
+const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
+  const [briefs, setBriefs] = useState<BriefSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<BriefDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ title: '', industry: '', rawInput: '' });
+  const [planning, setPlanning] = useState(false);
+
+  const loadBriefs = async (preferId?: number) => {
+    setLoading(true);
+    setError('');
+    try {
+      const list = await fetchBriefs();
+      setBriefs(list);
+      const nextId = preferId || (selectedId && list.some((b) => b.id === selectedId) ? selectedId : list[0]?.id) || null;
+      setSelectedId(nextId);
+      if (nextId) setDetail(await fetchBrief(nextId));
+      else setDetail(null);
+    } catch (err: any) {
+      setError(err?.message || '任务单加载失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBriefs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const select = async (id: number) => {
+    setSelectedId(id);
+    try {
+      setDetail(await fetchBrief(id));
+    } catch (err: any) {
+      onNotify?.(err?.message || '读取失败');
+    }
+  };
+
+  const submit = async () => {
+    try {
+      const { id } = await createBrief({
+        title: form.title,
+        industry: form.industry,
+        rawInput: form.rawInput
+      });
+      setOpen(false);
+      setForm({ title: '', industry: '', rawInput: '' });
+      onNotify?.('任务单已创建');
+      await loadBriefs(id);
+    } catch (err: any) {
+      onNotify?.(err?.message || '创建失败');
+    }
+  };
+
+  const plan = async () => {
+    if (!selectedId) return;
+    setPlanning(true);
+    try {
+      setDetail(await planBrief(selectedId));
+      await loadBriefs(selectedId);
+    } catch (err: any) {
+      onNotify?.(err?.message || '拆解失败');
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  const move = async (item: BriefItem, patch: { status?: string; reviewStatus?: string }) => {
+    try {
+      await updateBriefItem(item.id, patch);
+      if (selectedId) {
+        setDetail(await fetchBrief(selectedId));
+        setBriefs((prev) => prev.map((b) => b.id === selectedId
+          ? { ...b, doneCount: Math.max(0, b.doneCount + (patch.status === 'done' ? 1 : 0)) }
+          : b));
+      }
+    } catch (err: any) {
+      onNotify?.(err?.message || '更新失败');
+    }
+  };
+
+  const renderItem = (item: BriefItem) => (
+    <div key={item.id} className="kb-card" style={{ padding: 12 }}>
+      <div className="kb-body" style={{ fontSize: 13, fontWeight: 500 }}>{item.seq}. {item.title}</div>
+      <p className="kb-caption" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>{item.instruction}</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+        <Chip>{item.kind}</Chip>
+        <span className="kb-caption" style={{ marginLeft: 'auto' }}>{item.agentName || '未分派'}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+        {item.status === 'todo' && (
+          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} onClick={() => move(item, { status: 'running' })}>开始</Button>
+        )}
+        {item.status === 'running' && (
+          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Send size={12} />} onClick={() => move(item, { status: 'review' })}>提交审核</Button>
+        )}
+        {item.status === 'review' && (
+          <>
+            <Button size="sm" style={{ height: 28, padding: '0 10px' }} icon={<Check size={12} />} onClick={() => move(item, { status: 'done', reviewStatus: 'passed' })}>通过</Button>
+            <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 10px' }} icon={<RotateCcw size={12} />} onClick={() => move(item, { status: 'todo', reviewStatus: 'rejected' })}>退回</Button>
+          </>
+        )}
+        {item.status === 'done' && (
+          <Chip tone={item.reviewStatus === 'rejected' ? 'warn' : 'ok'} dot>
+            {item.reviewStatus === 'rejected' ? '已退回' : '已完成'}
+          </Chip>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <ScreenHeader
+        title="任务单"
+        desc="拆解、分派、审核；先确认范围，再进入执行"
+        actions={
+          <Button size="sm" icon={<Plus size={14} />} onClick={() => setOpen(true)}>新建任务单</Button>
+        }
+      />
+
+      {error && <div className="notice notice--warn" style={{ marginBottom: 12 }}>{error}</div>}
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        {briefs.map((brief) => (
+          <button
+            key={brief.id}
+            onClick={() => select(brief.id)}
+            className={`kb-chip${brief.id === selectedId ? ' kb-chip--accent' : ''}`}
+            style={{ height: 30, padding: '0 12px', cursor: 'pointer', border: 0 }}
+          >
+            {brief.title}
+          </button>
+        ))}
+        {!loading && briefs.length === 0 && <span className="kb-caption">还没有任务单，先新建一个。</span>}
+      </div>
+
+      {detail ? (
+        <>
+          <Card style={{ marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className="kb-subtitle" style={{ fontSize: 15 }}>{detail.brief.title}</span>
+              <Chip>{detail.brief.industry || '未填行业'}</Chip>
+              <Chip tone="accent">{STATUS_LABEL[detail.brief.status] || detail.brief.status}</Chip>
+              <span className="kb-caption">{detail.items.length} 个任务项</span>
+              {detail.items.length === 0 && (
+                <Button size="sm" loading={planning} icon={<Sparkles size={13} />} style={{ marginLeft: 'auto' }} onClick={plan}>
+                  拆解为任务项
+                </Button>
               )}
             </div>
-          </div>
-        );
-      })}
+            {detail.brief.rawInput && (
+              <p className="kb-caption" style={{ margin: '10px 0 0', lineHeight: 1.6, maxHeight: 64, overflow: 'auto' }}>
+                {detail.brief.rawInput}
+              </p>
+            )}
+          </Card>
+
+          {detail.items.length > 0 ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12, flex: 1, minHeight: 0 }}>
+              {COLUMNS.map((column) => {
+                const items = detail.items.filter((item) => item.status === column.id);
+                return (
+                  <div key={column.id} style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 10px' }}>
+                      <span className="kb-label">{column.title}</span>
+                      <Chip>{items.length}</Chip>
+                    </div>
+                    <div style={{ display: 'grid', gap: 8, overflow: 'auto', paddingRight: 4 }}>
+                      {items.map(renderItem)}
+                      {items.length === 0 && (
+                        <div style={{ border: '1px dashed var(--kb-line)', borderRadius: 12, padding: 16, textAlign: 'center' }}>
+                          <span className="kb-caption">空</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <Card><p className="kb-caption" style={{ margin: 0 }}>点“拆解为任务项”，系统会按员工职责生成 7 条任务。</p></Card>
+          )}
+        </>
+      ) : (
+        !loading && <Card><p className="kb-caption" style={{ margin: 0 }}>选择或新建一个任务单开始。</p></Card>
+      )}
+
+      <Dialog open={open} title="新建任务单" onClose={() => setOpen(false)} footer={<Button onClick={submit}>创建</Button>}>
+        <div style={{ display: 'grid', gap: 12 }}>
+          <TextField label="标题" placeholder="例如：湖畔民宿 · 招商提案" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <TextField label="行业" placeholder="建筑 / 品牌 / 电商 / 教育 / 游戏" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
+          <label className="kb-field">
+            <span className="kb-field__label">设计条件 / 甲方原文</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+              placeholder="把甲方要求粘进来，拆解时会作为约束"
+              value={form.rawInput}
+              onChange={(e) => setForm({ ...form, rawInput: e.target.value })}
+            />
+          </label>
+        </div>
+      </Dialog>
     </div>
-  </div>
-);
+  );
+};
 
 export default TasksScreen;
