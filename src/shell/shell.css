@@ -166,7 +166,7 @@
   }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   .app-sidebar { display: none; }
 }
 

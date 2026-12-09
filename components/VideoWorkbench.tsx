@@ -628,8 +628,10 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   }, [pollExportJob, addTrackedJobs]);
 
   const tabClass = (active: boolean) =>
-    `px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-      active ? 'bg-blue-500/20 text-blue-300' : 'text-white/40 hover:text-white/70'
+    `px-3 h-7 rounded-full text-[11px] font-medium transition-colors ${
+      active
+        ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-[var(--kb-e1)]'
+        : 'text-[var(--kb-text-3)] hover:text-[var(--kb-text)]'
     }`;
 
   // 生成视图在桌面端为大纲/资产留出空间，避免被浮动面板遮挡
@@ -714,7 +716,10 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   return (
     <div className="video-workbench relative flex flex-col w-full h-full overflow-hidden bg-[var(--vw-bg-canvas)] text-[var(--vw-text)]">
       {/* 顶栏 */}
-      <header className="vw-topbar relative z-40 h-12 shrink-0 flex items-center gap-2 px-3">
+      <header
+        className="vw-topbar relative z-40 h-11 shrink-0 flex items-center gap-2 px-3"
+        style={{ background: 'var(--kb-surface)', borderBottom: '1px solid var(--kb-line)' }}
+      >
         <button
           type="button"
           onClick={toggleLeft}
@@ -726,7 +731,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
           <PanelLeft size={15} />
         </button>
 
-        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-white/[0.04] border border-[var(--vw-border)]">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--kb-surface-2)] border border-[var(--kb-line)]">
           <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')} aria-pressed={centerView === 'generate'}>
             <span className="sm:hidden">生成</span>
             <span className="hidden sm:inline">生成 / Generate</span>

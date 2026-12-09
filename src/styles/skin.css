@@ -187,6 +187,37 @@ input::placeholder {
   opacity: 1;
 }
 
+/* ---- 亮色下旧组件的白色透明度写法统一翻成深色 ---- */
+html[data-theme="light"] [class*="text-white/9"],
+html[data-theme="light"] [class*="text-white/8"] {
+  color: rgba(16, 24, 40, 0.92) !important;
+}
+html[data-theme="light"] [class*="text-white/7"],
+html[data-theme="light"] [class*="text-white/6"] {
+  color: rgba(16, 24, 40, 0.74) !important;
+}
+html[data-theme="light"] [class*="text-white/5"],
+html[data-theme="light"] [class*="text-white/4"],
+html[data-theme="light"] [class*="text-white/3"],
+html[data-theme="light"] [class*="text-white/2"] {
+  color: rgba(16, 24, 40, 0.52) !important;
+}
+html[data-theme="light"] [class*="bg-white/[0.0"],
+html[data-theme="light"] [class*="bg-white/5"],
+html[data-theme="light"] [class*="bg-white/6"] {
+  background-color: rgba(16, 24, 40, 0.04) !important;
+}
+html[data-theme="light"] [class*="bg-white/[0.1"],
+html[data-theme="light"] [class*="bg-white/10"] {
+  background-color: rgba(16, 24, 40, 0.07) !important;
+}
+html[data-theme="light"] [class*="border-white"] {
+  border-color: rgba(16, 24, 40, 0.1) !important;
+}
+html[data-theme="light"] [class*="placeholder-white"]::placeholder {
+  color: rgba(16, 24, 40, 0.38) !important;
+}
+
 /* 旧版渐变标题字压成纯色 */
 .text-gradient-theme {
   background: none !important;
