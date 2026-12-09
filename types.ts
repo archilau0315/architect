@@ -69,7 +69,7 @@ export interface ChatSession {
   timestamp: number;
 }
 
-export type AppTheme = 'dark' | 'indigo' | 'ocean' | 'forest' | 'sunset' | 'minimal';
+export type AppTheme = 'light' | 'dark' | 'system';
 export type Language = 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR' | 'es-ES' | 'fr-FR' | 'de-DE' | 'ru-RU';
 
 export interface UserPreferences {

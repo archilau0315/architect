@@ -255,10 +255,11 @@ const Layout: React.FC<LayoutProps> = ({
       return;
     }
 
-    // Toggle between light and dark themes
+    // 亮 / 暗快速切换；当前是“随系统”时按实际显示切到相反一档
+    const isLight = document.documentElement.classList.contains('light-mode');
     onPreferencesChange({
       ...preferences,
-      lightMode: !preferences.lightMode
+      theme: isLight ? 'dark' : 'light'
     });
   };
 
@@ -333,6 +334,12 @@ const Layout: React.FC<LayoutProps> = ({
   const statusDot = { connected: 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]', assigning: 'bg-amber-500 animate-pulse', error: 'bg-rose-500' }[modelStatus];
 
   const domain = DOMAIN_CONFIG[currentDomain];
+  // 当前实际显示是否为亮色（含“随系统”）
+  const effectiveLight =
+    preferences?.theme === 'light' ||
+    (preferences?.theme === 'system' &&
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   return (
     <div className="flex min-h-screen w-full font-sans" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
@@ -541,8 +548,8 @@ const Layout: React.FC<LayoutProps> = ({
               
               {/* 右侧按钮组（国际化 title） */}
               <div className="flex items-center gap-1 shrink-0">
-                <button onClick={toggleTheme} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-all duration-150 btn-scale" style={{ color: 'var(--text-tertiary)' }} title={preferences?.lightMode ? t.buttons.toggleDark : t.buttons.toggleLight}>
-                  {preferences?.lightMode ? <Moon className="w-4 h-4" strokeWidth={1.5} /> : <Sun className="w-4 h-4" strokeWidth={1.5} />}
+                <button onClick={toggleTheme} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-all duration-150 btn-scale" style={{ color: 'var(--text-tertiary)' }} title={effectiveLight ? t.buttons.toggleDark : t.buttons.toggleLight}>
+                  {effectiveLight ? <Moon className="w-4 h-4" strokeWidth={1.5} /> : <Sun className="w-4 h-4" strokeWidth={1.5} />}
                 </button>
                 <button onClick={onOpenSettings} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/10 transition-all duration-150 btn-scale" style={{ color: 'var(--text-tertiary)' }} title={t.main.settings}>
                   <Settings className="w-4 h-4" strokeWidth={1.5} />

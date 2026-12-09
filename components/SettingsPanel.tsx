@@ -976,77 +976,39 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     <label className="text-[10px] font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.theme}</label>
                     <p className="text-[9px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themeDesc}</p>
                   </div>
-                  <div className="grid grid-cols-6 gap-3">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
-                      { id: 'dark', name: t.settings.themes.dark, color: '#3B82F6', lightColor: '#60A5FA', icon: '✦' },
-                      { id: 'indigo', name: t.settings.themes.indigo, color: '#8B5CF6', lightColor: '#A78BFA', icon: '💜' },
-                      { id: 'ocean', name: t.settings.themes.ocean, color: '#06B6D4', lightColor: '#22D3EE', icon: '🌊' },
-                      { id: 'forest', name: t.settings.themes.forest, color: '#10B981', lightColor: '#34D399', icon: '🌲' },
-                      { id: 'sunset', name: t.settings.themes.sunset, color: '#F59E0B', lightColor: '#FBBF24', icon: '🌅' },
-                      { id: 'minimal', name: t.settings.themes.minimal, color: '#6B7280', lightColor: '#9CA3AF', icon: '⚪' }
-                    ].map(theme => (
-                      <button
-                        key={theme.id}
-                        onClick={() => onPreferencesChange({...preferences, theme: theme.id as AppTheme})}
-                        className={`relative p-3 rounded-xl border-2 transition-all duration-300 hover:scale-110 hover:shadow-xl group ${
-                          preferences.theme === theme.id
-                            ? 'shadow-lg shadow-blue-500/30 scale-105'
-                            : 'hover:border-border-hover'
-                        }`}
-                        style={preferences.theme === theme.id ? {
-                          borderColor: theme.color,
-                          backgroundColor: `${theme.color}20`,
-                          boxShadow: `0 0 20px ${theme.color}40`
-                        } : {
-                          borderColor: 'var(--border-color)',
-                          backgroundColor: 'var(--bg-secondary)'
-                        }}
-                      >
-                        <div className="relative">
-                          <div
-                            className="w-10 h-10 rounded-lg mx-auto mb-2 shadow-lg transition-transform group-hover:scale-110"
-                            style={{
-                              background: `linear-gradient(135deg, ${theme.color}, ${theme.lightColor})`,
-                              boxShadow: `0 4px 12px ${theme.color}60`
-                            }}
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center text-xl opacity-0 group-hover:opacity-100 transition-opacity">
-                            {theme.icon}
-                          </div>
-                        </div>
-                        <p className="text-[9px] font-medium text-center transition-colors" style={{ color: 'var(--text-secondary)' }}>{theme.name}</p>
-                        {preferences.theme === theme.id && (
-                          <div className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center animate-pulse"
-                            style={{ backgroundColor: theme.color }}>
-                            <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                          </div>
-                        )}
-                      </button>
-                    ))}
+                      { id: 'light' as AppTheme, name: t.settings.themes.light, icon: '☀️' },
+                      { id: 'dark' as AppTheme, name: t.settings.themes.dark, icon: '🌙' },
+                      { id: 'system' as AppTheme, name: t.settings.themes.system, icon: '🖥️' }
+                    ].map(theme => {
+                      const active = preferences.theme === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          onClick={() => onPreferencesChange({ ...preferences, theme: theme.id })}
+                          className="relative flex flex-col items-center gap-2 rounded-[12px] border px-3 py-4 transition-colors hover:border-border-hover"
+                          style={active ? {
+                            borderColor: 'var(--theme-primary)',
+                            backgroundColor: 'color-mix(in srgb, var(--theme-primary) 10%, transparent)'
+                          } : {
+                            borderColor: 'var(--border-color)',
+                            backgroundColor: 'transparent'
+                          }}
+                        >
+                          <span className="text-[20px] leading-none">{theme.icon}</span>
+                          <span className="text-[11px] font-medium"
+                            style={{ color: active ? 'var(--theme-primary)' : 'var(--text-secondary)' }}>
+                            {theme.name}
+                          </span>
+                          {active && (
+                            <span className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: 'var(--theme-primary)' }} />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-
-                {/* 亮/暗模式切换 */}
-                <div className="flex items-center justify-between p-3 rounded-xl" style={{ 
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-secondary)'
-                }}>
-                  <div>
-                    <p className="text-[10px] font-medium" style={{ color: 'var(--text-secondary)' }}>{preferences.lightMode ? '☀️ 亮色模式' : '🌙 暗色模式'}</p>
-                    <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-tertiary)' }}>当前主题的背景亮度</p>
-                  </div>
-                  <button
-                    onClick={() => onPreferencesChange({...preferences, lightMode: !preferences.lightMode})}
-                    className="relative w-11 h-6 rounded-full transition-colors duration-300"
-                    style={{ 
-                      backgroundColor: preferences.lightMode ? 'var(--theme-primary)' : 'var(--bg-tertiary)',
-                      boxShadow: preferences.lightMode ? '0 0 8px var(--theme-shadow)' : 'none'
-                    }}
-                  >
-                    <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-transform duration-300" style={{ 
-                      left: preferences.lightMode ? '20px' : '2px'
-                    }} />
-                  </button>
                 </div>
 
                 {/* 字号调整 */}

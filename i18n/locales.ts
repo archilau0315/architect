@@ -100,6 +100,7 @@ export interface Translations {
     themes: {
       dark: string;
       light: string;
+      system: string;
       indigo: string;
       ocean: string;
       forest: string;
@@ -307,6 +308,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: '暗黑',
         light: '明亮',
+        system: '随系统',
         indigo: '紫罗兰',
         ocean: '赛博青',
         forest: '翡翠绿',
@@ -512,6 +514,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'Dark',
         light: 'Light',
+        system: 'System',
         indigo: 'Indigo',
         ocean: 'Ocean',
         forest: 'Forest',
@@ -717,6 +720,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'ダーク',
         light: 'ライト',
+        system: 'システム',
         indigo: 'インディゴ',
         ocean: 'オーシャン',
         forest: 'フォレスト',
@@ -922,6 +926,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: '다크',
         light: '라이트',
+        system: '시스템',
         indigo: '인디고',
         ocean: '오션',
         forest: '포레스트',
@@ -1127,6 +1132,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'Oscuro',
         light: 'Claro',
+        system: 'Sistema',
         indigo: 'Índigo',
         ocean: 'Océano',
         forest: 'Bosque',
@@ -1332,6 +1338,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'Sombre',
         light: 'Clair',
+        system: 'Système',
         indigo: 'Indigo',
         ocean: 'Océan',
         forest: 'Forêt',
@@ -1537,6 +1544,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'Dunkel',
         light: 'Hell',
+        system: 'System',
         indigo: 'Indigo',
         ocean: 'Ozean',
         forest: 'Wald',
@@ -1742,6 +1750,7 @@ export const translations: Record<Language, Translations> = {
       themes: {
         dark: 'Темная',
         light: 'Светлая',
+        system: 'Системная',
         indigo: 'Индиго',
         ocean: 'Океан',
         forest: 'Лес',

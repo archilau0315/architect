@@ -25,6 +25,24 @@ const TOTAL_CONSUMED_POINTS_KEY = 'architect-total-consumed-points-v100';
 const LIFETIME_TOKENS_KEY = 'architect-lifetime-tokens-v100';
 const PROMPT_ENHANCE_KEY = 'architect-prompt-enhance-v100';
 
+/** 主题只有三档：light / dark / system；system 解析为系统当前的明暗 */
+const resolveThemeMode = (theme?: string): 'light' | 'dark' => {
+  if (theme === 'light' || theme === 'dark') return theme;
+  if (theme === 'system' && typeof window !== 'undefined') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'dark';
+};
+
+/** 统一写 data-theme 与旧版 dark / light-mode 类，供 Tailwind 与旧组件共用 */
+const applyThemeToDocument = (theme?: string) => {
+  const resolved = resolveThemeMode(theme);
+  const root = document.documentElement;
+  root.setAttribute('data-theme', resolved);
+  root.classList.toggle('dark', resolved === 'dark');
+  root.classList.toggle('light-mode', resolved === 'light');
+};
+
 // [性能优化] localStorage 防抖写入工具，防止流式响应场景高频同步写入阻塞主线程
 const debouncedLocalStorageWrites = new Map<string, NodeJS.Timeout>();
 const setItemDebounced = (key: string, value: string, delay: number = 300) => {
@@ -375,22 +393,11 @@ const App: React.FC = () => {
             };
             setPreferences(mergedPrefs);
 
-            // Clean up old theme classes
-            document.documentElement.classList.remove('light', 'dark');
-
-            // Apply saved theme
-            if (mergedPrefs.theme && mergedPrefs.theme !== 'dark') {
-              document.documentElement.setAttribute('data-theme', mergedPrefs.theme);
-            } else {
-              document.documentElement.removeAttribute('data-theme');
+            // 兼容旧数据：非三档主题一律回落到暗色
+            if (!['light', 'dark', 'system'].includes(mergedPrefs.theme)) {
+              mergedPrefs.theme = 'dark';
             }
-
-            // light-mode class controlled solely by lightMode flag
-            if (mergedPrefs.lightMode) {
-              document.documentElement.classList.add('light-mode');
-            } else {
-              document.documentElement.classList.remove('light-mode');
-            }
+            applyThemeToDocument(mergedPrefs.theme);
 
             // Apply all CSS variables
             document.documentElement.style.setProperty('--accent-color', mergedPrefs.accentColor);
@@ -451,33 +458,29 @@ const App: React.FC = () => {
     if (active) setDynamicModelName(active.name || active.modelId);
   }, [activeModelId, models]);
 
+  // 首次挂载先落地一次主题（新用户没有本地偏好时也要写入 data-theme）
+  useEffect(() => {
+    applyThemeToDocument(preferences.theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 选“随系统”时跟随系统明暗变化实时切换
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => {
+      if (preferences.theme === 'system') applyThemeToDocument('system');
+    };
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [preferences.theme]);
+
   // Handler for updating user preferences
   const handlePreferencesChange = (newPrefs: UserPreferences) => {
-    console.log('[handlePreferencesChange] New theme:', newPrefs.theme, 'lightMode:', newPrefs.lightMode);
     setPreferences(newPrefs);
     localStorage.setItem(PREFS_KEY, JSON.stringify(newPrefs));
 
-    // Clean up old theme classes
-    document.documentElement.classList.remove('light', 'dark');
-
-    // Add light-mode class controlled solely by lightMode flag
-    if (newPrefs.lightMode) {
-      document.documentElement.classList.add('light-mode');
-      // 亮模式下也应用 data-theme，使主题色 CSS 变量生效
-      if (newPrefs.theme && newPrefs.theme !== 'dark') {
-        document.documentElement.setAttribute('data-theme', newPrefs.theme);
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-      }
-    } else {
-      document.documentElement.classList.remove('light-mode');
-      // Apply theme to document only in dark mode
-      if (newPrefs.theme === 'dark') {
-        document.documentElement.removeAttribute('data-theme');
-      } else {
-        document.documentElement.setAttribute('data-theme', newPrefs.theme);
-      }
-    }
+    // 三档主题：亮 / 暗 / 随系统，统一写 data-theme 与旧版类名
+    applyThemeToDocument(newPrefs.theme);
 
     // Apply accent color as CSS variable
     document.documentElement.style.setProperty('--accent-color', newPrefs.accentColor);
@@ -843,7 +846,7 @@ const App: React.FC = () => {
         showPresetPanel={showPresetPanel}
         onTogglePresetPanel={() => setShowPresetPanel(p => !p)}
         language={preferences.language}
-        theme={preferences.theme}
+        theme={resolveThemeMode(preferences.theme)}
         userTier={userTier}
         pendingVideoMessage={pendingVideoMessage}
         onClearPendingVideo={() => setPendingVideoMessage(null)}

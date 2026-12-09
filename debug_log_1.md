@@ -1063,6 +1063,18 @@
 - 验证：`vite build` 通过；本地聊天首页截图确认输入区宽度与占位文字对比度；视频工作台只改令牌数值，未动组件结构。
 - 备注：设置面板仍有 6 套旧主题色（indigo / ocean / forest / sunset / minimal），与新的单强调色冲突，建议下一步收敛为「暗 / 亮」两套再加一个强调色选项；重绘与设置面板尚未逐项走查。
 
+## 2026-12-09｜主题收敛为亮 / 暗 / 随系统 + Studio 升级开发计划
+
+- 模块：`types.ts`、`App.tsx`、`components/Layout.tsx`、`components/SettingsPanel.tsx`、`i18n/locales.ts`、`DOCS/Studio升级开发计划-2026-12-09.md`（新增）
+- 变更：
+  - `AppTheme` 收敛为 `light | dark | system`；新增 `resolveThemeMode` / `applyThemeToDocument`，统一写 `data-theme` 与旧版 `dark` / `light-mode` 类，兼容 Tailwind 与旧组件。
+  - 设置面板 6 套配色改为三张卡片（明亮 / 暗黑 / 随系统），删除独立亮暗开关；侧栏快速切换按当前实际显示切到相反一档；system 下监听系统明暗变化。
+  - 旧存档里的 indigo / ocean / forest / sunset / minimal 自动回落 dark。
+  - 新增《Studio 升级开发计划》：六条要求 → 画布/知识/员工/任务单四层模型，P0–P4 分期、数据模型、接口、验收与 8 个待拍板决策。
+- 验证：本次改动文件 `tsc` 零错误；`vite build` 通过；本地设置面板截图确认三档主题。
+- 备注：按用户要求只在本地开发，未部署、未推远端；计划文档第 9 节列出 8 个决策点，确认后再进入 P0 实施。
+
+
 
 
 
