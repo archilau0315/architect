@@ -19,6 +19,11 @@ async function chooseProvider(userId, agent = null) {
     const model = provider?.models.find((m) => m.capabilities.includes('chat'))?.id;
     if (model) return { providerKey: key.provider_key, model };
   }
+  const envKey = process.env.OPENROUTER_API_KEY;
+  if (envKey) {
+    return { providerKey: 'openrouter', model: 'openrouter/free' };
+  }
+
   return null;
 }
 

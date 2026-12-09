@@ -1594,6 +1594,20 @@
 - 验证：接口返回 5 套模板；建「模板冒烟」+ brief → 拆解得到 8 项、`template:architecture`、首项分派「策略顾问」；测试数据已清理；`vite build` 通过。
 - 备注：模板任务为预置文本，后续可按项目内容让 AI 微调；README 仍待补 Studio 模块清单。
 
+## 2026-12-09｜建筑模板端到端跑通（执行 → 交付）
+
+- 模块：`backend/services/modelPicker.js`、`backend/routes/jobs.js`、`backend/services/jobRunner.js`、`backend/.env(.example)`
+- 变更：
+  - 开发阶段允许用 `OPENROUTER_API_KEY` 兜底对话任务：模型选择回落到 `openrouter/free`，任务创建与执行跳过用户 Key 校验。
+  - `STUDIO_PUBLIC_BASE` 本地设为 `http://localhost:3001`，交付物链接不再指向生产域名。
+- 验证（真实接口）：
+  - 建建筑模板项目 → brief → 拆解 8 项（`template:architecture`）；
+  - 执行首项「场地与约束」，OpenRouter 免费模型返回结果，状态进入 `review`；
+  - 生成 PPTX v1，交付物列表可查；
+  - 测试项目/任务单/交付物已清理，后端已重启加载新配置。
+- 备注：免费模型速度一般，单任务约 20–60 秒；正式使用建议配付费 Key。
+
+
 
 
 

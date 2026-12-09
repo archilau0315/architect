@@ -88,17 +88,18 @@ router.post('/', requireStudioUser, async (req, res) => {
   try {
     let keyId = null;
     if (!isLocal) {
-      const provider = await providerRegistry.getProvider(providerKey, req.studioUser.userId);
-      if (!provider) return fail(res, 404, 'PROVIDER_NOT_FOUND', '厂商不存在');
       if (!provider.platform) {
-        const [keyRows] = await db.query(
-          'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
-          [req.studioUser.userId, providerKey]
-        );
-        if (keyRows.length === 0) {
-          return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+        const envKey = providerKey === 'openrouter' ? process.env.OPENROUTER_API_KEY : '';
+        if (!envKey) {
+          const [keyRows] = await db.query(
+            'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
+            [req.studioUser.userId, providerKey]
+          );
+          if (keyRows.length === 0) {
+            return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+          }
+          keyId = keyRows[0].id;
         }
-        keyId = keyRows[0].id;
       }
     }
 
