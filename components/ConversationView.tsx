@@ -205,9 +205,10 @@ const ImageBubble: React.FC<{
   return (
     <div className="mt-2 flex flex-col gap-3">
       {/* 层1：主图区 */}
-      <div className="relative group cursor-zoom-in rounded-xl overflow-hidden border border-white/10 shadow-lg"
+      <div className="relative group cursor-zoom-in rounded-[12px] overflow-hidden border"
+        style={{ borderColor: 'var(--border-color)' }}
         onClick={() => { setFsIdx(safeIdx); setFullscreen(true); }}>
-        <img src={images[safeIdx]} className="w-full rounded-xl object-contain transition-transform duration-200 group-hover:scale-[1.01]" />
+        <img src={images[safeIdx]} className="w-full rounded-[12px] object-contain transition-transform duration-200 group-hover:scale-[1.01]" />
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
           <div className="bg-black/50 backdrop-blur-sm rounded-full p-2.5">
             <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
@@ -216,7 +217,7 @@ const ImageBubble: React.FC<{
       </div>
 
       {/* 层2：操作栏 */}
-      <div className="flex items-center gap-3 pt-3 pb-2 border-t flex-wrap" style={{ borderColor: 'var(--border-color)' }}>
+      <div className="flex items-center gap-2 pt-2.5 pb-1.5 border-t flex-wrap" style={{ borderColor: 'var(--border-color)' }}>
         {/* 左侧：图片计数 */}
         <span className="text-[11px] mr-2 shrink-0" style={{ color: 'var(--text-tertiary)' }}>{t.buttons.imageCount} {safeIdx + 1}/{images.length}</span>
 

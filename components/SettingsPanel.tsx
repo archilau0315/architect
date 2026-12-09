@@ -879,44 +879,45 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 md:p-10 animate-in fade-in duration-300">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-xl" onClick={onClose} />
-      <div className="relative w-full max-w-6xl h-full max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden" style={{ 
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="relative w-full max-w-5xl h-full max-h-[88vh] rounded-[18px] flex flex-col overflow-hidden" style={{ 
         backgroundColor: 'var(--bg-primary)',
         borderColor: 'var(--border-color)',
         borderWidth: '1px',
-        borderStyle: 'solid'
+        borderStyle: 'solid',
+        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)'
       }}>
-        <div className="px-6 py-4 flex items-center justify-between" style={{ 
+        <div className="px-5 py-3.5 flex items-center justify-between" style={{ 
           borderBottomWidth: '1px', 
           borderBottomStyle: 'solid', 
           borderBottomColor: 'var(--border-color)'
         }}>
-          <div className="flex items-center gap-4">
-             <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ 
+          <div className="flex items-center gap-3">
+             <div className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0" style={{ 
                backgroundColor: 'var(--bg-secondary)',
                borderColor: 'var(--border-color)',
                borderWidth: '1px',
                borderStyle: 'solid',
                color: 'var(--text-secondary)'
              }}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924-1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                   <circle cx="12" cy="12" r="3" strokeWidth={2} />
                 </svg>
              </div>
-             <h2 className="text-xl font-semibold tracking-tight" style={{ 
+             <h2 className="text-[15px] font-semibold tracking-tight" style={{ 
                color: 'var(--text-primary)'
              }}>{t.settings.title} <span style={{ 
                color: 'var(--text-tertiary)'
-             }} className="font-normal text-base">{t.settings.subtitle}</span></h2>
+             }} className="font-normal text-[12px]">{t.settings.subtitle}</span></h2>
           </div>
-          <button onClick={onClose} className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:bg-white/5" style={{ color: 'var(--text-tertiary)' }}>
-             <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/[0.06]" style={{ color: 'var(--text-tertiary)' }}>
+             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
 
         <div className="flex-1 flex min-h-0">
-          <div className="w-56 p-4 flex flex-col gap-1 shrink-0" style={{ borderRight: '1px solid var(--border-color)' }}>
+          <div className="w-52 p-3 flex flex-col gap-0.5 shrink-0" style={{ borderRight: '1px solid var(--border-color)' }}>
             {[
               { id: 'prefs',     label: t.settings.tabs.preferences, icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.098 19.902a3.75 3.75 0 005.304 0l6.401-6.402M6.75 21A3.75 3.75 0 013 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 003.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008z" /></svg> },
               { id: 'account',   label: t.settings.tabs.account, icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg> },
@@ -926,47 +927,49 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
               { id: 'system',    label: '核心指令', icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg>, hidden: !isSystemVisible }
             ].filter(tabItem => !tabItem.hidden).map(tab => (
               <button key={tab.id} onClick={() => { setActiveTab(tab.id as any); setIsCheckout(false); }}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all hover:bg-white/5 ${activeTab === tab.id ? 'bg-theme/10 ring-1 ring-theme/30' : ''}`}
-                style={{ color: activeTab === tab.id ? 'var(--theme-primary)' : 'var(--text-secondary)' }}>
+                className="flex items-center gap-2.5 h-9 px-3 rounded-[9px] text-[12.5px] font-medium transition-colors hover:bg-white/[0.06]"
+                style={activeTab === tab.id
+                  ? { color: 'var(--theme-primary)', backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, transparent)' }
+                  : { color: 'var(--text-secondary)' }}>
                 {tab.icon}
                 <span>{tab.label}</span>
               </button>
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             {activeTab === 'prefs' && (
-              <div className="space-y-8">
+              <div className="space-y-6">
                 <div>
-                  <h3 className="text-base font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.title}</h3>
+                  <h3 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.title}</h3>
                   <p className="text-[10px] uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.subtitle}</p>
                 </div>
 
                 {/* 主题效果演示区 */}
-                <div className="p-6 rounded-xl space-y-4" style={{ 
-                  border: '2px solid var(--border-color)',
+                <div className="p-4 rounded-[12px] space-y-3" style={{ 
+                  border: '1px solid var(--border-color)',
                   backgroundColor: 'var(--bg-secondary)'
                 }}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.themePreview}</h4>
-                      <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>{t.settings.preferences.themePreviewDesc}</p>
+                      <h4 className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.themePreview}</h4>
+                      <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themePreviewDesc}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="w-12 h-12 rounded-lg" style={{ backgroundColor: 'var(--theme-primary)', boxShadow: '0 4px 12px var(--theme-shadow)' }}></div>
-                      <div className="w-12 h-12 rounded-lg" style={{ backgroundColor: 'var(--theme-primary-light)', boxShadow: '0 4px 12px var(--theme-shadow)' }}></div>
+                      <div className="w-9 h-9 rounded-[8px]" style={{ backgroundColor: 'var(--theme-primary)' }}></div>
+                      <div className="w-9 h-9 rounded-[8px]" style={{ backgroundColor: 'var(--theme-primary-light)' }}></div>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button className="px-4 py-2 rounded-lg transition-all" style={{ backgroundColor: 'var(--theme-primary)', color: '#ffffff' }}>
+                    <button className="h-9 px-3.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90" style={{ backgroundColor: 'var(--theme-primary)', color: 'var(--s-on-accent, #fff)' }}>
                       {t.buttons.themeButton}
                     </button>
-                    <button className="px-4 py-2 border-2 rounded-lg transition-all" style={{ borderColor: 'var(--theme-primary)', color: 'var(--theme-primary)' }}>
+                    <button className="h-9 px-3.5 rounded-[8px] border text-[12px] font-medium transition-colors" style={{ borderColor: 'var(--theme-primary)', color: 'var(--theme-primary)' }}>
                       {t.buttons.borderButton}
                     </button>
                   </div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
-                    <div className="h-full rounded-full" style={{ width: '66%', backgroundColor: 'var(--theme-primary)', boxShadow: '0 0 8px var(--theme-shadow)' }}></div>
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
+                    <div className="h-full rounded-full" style={{ width: '66%', backgroundColor: 'var(--theme-primary)' }}></div>
                   </div>
                 </div>
 

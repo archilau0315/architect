@@ -652,10 +652,11 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
     : { brush: 'Brush', rect: 'Rect', ellipse: 'Ellipse', lasso: 'Lasso' };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#111111] rounded-2xl shadow-2xl border border-white/[0.08] max-w-6xl w-full max-h-[95vh] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-[200] bg-black/70 flex items-center justify-center p-4">
+      <div className="rounded-[16px] border max-w-6xl w-full max-h-[95vh] overflow-hidden flex flex-col"
+        style={{ backgroundColor: 'var(--bg-primary)', borderColor: 'var(--border-color)', boxShadow: '0 24px 60px rgba(0,0,0,0.55)' }}>
 
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-color)' }}>
           <div className="flex items-center gap-4">
             <h3 className="text-base font-semibold text-white/80">{language === 'zh-CN' ? '局部修改 Inpaint' : 'Inpaint Editor'}</h3>
             <div className="flex items-center gap-2 bg-white/[0.04] rounded-lg px-3 py-1">
