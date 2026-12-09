@@ -37,7 +37,12 @@ export interface StudioJob {
   model?: string;
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   progress: number;
-  output?: { text?: string; images?: Array<{ url?: string | null; b64?: string | null }> } | null;
+  output?: {
+    text?: string;
+    images?: Array<{ url?: string | null; b64?: string | null }>;
+    videos?: Array<{ url?: string }>;
+    files?: Array<{ url: string; kind: string }>;
+  } | null;
   usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number } | null;
   error?: { code: string; message: string } | null;
 }
@@ -122,7 +127,7 @@ export async function createCustomProvider(payload: { name: string; baseUrl: str
 // ---------- 任务 ----------
 
 export async function createJob(payload: {
-  type: 'chat' | 'image';
+  type: 'chat' | 'image' | 'video' | 'ppt' | 'html';
   providerKey: string;
   model: string;
   input: Record<string, unknown>;

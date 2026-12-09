@@ -66,6 +66,32 @@ export default defineConfig(({ mode }) => {
             secure: true,
             timeout: 60000
           },
+          // Studio 数字工作室：本地联调指向本地后端 3001
+          '/aitools/architect/api/providers': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 30000
+          },
+          '/aitools/architect/api/keys': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 30000
+          },
+          '/aitools/architect/api/jobs': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 600000,
+            proxyTimeout: 600000
+          },
+          '/aitools/architect/api/studio': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
           // PH8 用户信息（用户等级）走生产后端（必须排在通用 /api/ph8 之前，避免被 wellai 通配捕获）
           '/aitools/architect/api/ph8/user-info': {
             target: 'https://api.kbitai.com.cn',

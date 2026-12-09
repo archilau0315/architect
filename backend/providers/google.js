@@ -106,4 +106,83 @@ async function testKey({ baseUrl, apiKey }) {
   return { ok: true, modelCount: models.length, sample: models.slice(0, 10) };
 }
 
-module.exports = { chat, image, testKey };
+/** 把参考图（data URL 或公网地址）转成 Veo 需要的 inline image */
+async function toInlineImage(url) {
+  const value = String(url || '');
+  const match = value.match(/^data:([^;]+);base64,(.*)$/);
+  if (match) return { mimeType: match[1], bytesBase64Encoded: match[2] };
+  if (/^https?:\/\//i.test(value)) {
+    const response = await fetch(value);
+    if (!response.ok) throw new ProviderError('NETWORK_ERROR', '参考图下载失败', response.status);
+    const mimeType = response.headers.get('content-type') || 'image/png';
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return { mimeType, bytesBase64Encoded: buffer.toString('base64') };
+  }
+  return null;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * 视频生成（Veo predictLongRunning + 轮询）
+ * 返回上游临时地址与下载所需请求头，由任务执行器落盘到本地。
+ */
+async function video({
+  baseUrl,
+  apiKey,
+  model,
+  prompt,
+  imageUrl,
+  aspectRatio = '16:9',
+  durationSeconds = 4,
+  onProgress
+}) {
+  if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
+  if (!model) throw new ProviderError('BAD_REQUEST', '缺少模型 ID');
+
+  const instance = { prompt };
+  if (imageUrl) {
+    const inline = await toInlineImage(imageUrl);
+    if (inline) instance.image = inline;
+  }
+
+  const key = encodeURIComponent(apiKey);
+  const started = await requestJson(
+    `${joinUrl(baseUrl, `/models/${encodeURIComponent(model)}:predictLongRunning`)}?key=${key}`,
+    {
+      method: 'POST',
+      body: { instances: [instance], parameters: { aspectRatio, durationSeconds } },
+      timeout: 60000
+    }
+  );
+  const operationName = started.name;
+  if (!operationName) throw new ProviderError('BAD_RESPONSE', '上游未返回任务编号');
+
+  onProgress?.(10);
+  const deadline = Date.now() + 10 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await sleep(8000);
+    const operation = await requestJson(`${joinUrl(baseUrl, `/${operationName}`)}?key=${key}`, {
+      timeout: 60000
+    });
+    if (operation.error) {
+      throw new ProviderError('UPSTREAM_ERROR', operation.error.message || '视频生成失败');
+    }
+    if (operation.done) {
+      const sample = operation.response?.generateVideoResponse?.generatedSamples?.[0]
+        || operation.response?.generatedVideos?.[0];
+      const uri = sample?.video?.uri || sample?.video?.url;
+      if (!uri) throw new ProviderError('EMPTY_OUTPUT', '上游没有返回视频地址');
+      return {
+        videos: [{ url: uri, headers: { 'x-goog-api-key': apiKey } }],
+        usage: null,
+        raw: operation
+      };
+    }
+    const percent = Number(operation.metadata?.progressPercent ?? operation.metadata?.progress_percent);
+    if (Number.isFinite(percent)) onProgress?.(Math.min(60 + percent * 0.35, 95));
+  }
+  throw new ProviderError('TIMEOUT', '视频生成超时（超过 10 分钟）');
+}
+
+module.exports = { chat, image, video, testKey };

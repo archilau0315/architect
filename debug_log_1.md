@@ -961,3 +961,21 @@
   - 新增项目与画布快照接口；新增 `#/studio` 前端入口，旧界面完全保留。
 - 验证：新增后端文件 `node --check` 全部通过；`npm run build` 成功（1837 模块）。
 - 备注：数据库迁移与上传**未执行**，等用户明确指令；P0 联调需先迁移表结构并配置 `STUDIO_MASTER_KEY`。P1（tldraw 无限画布、五类卡片）待 P0 验收后开始。
+
+## 2026-12-09｜Studio P1 无限画布 + 五类卡片
+
+- 模块：`src/studio/canvas/StudioCanvas.tsx`、`src/studio/canvas/cardJobs.ts`、`src/studio/cards/{types.ts,CardBody.tsx,StudioCardShape.tsx}`、`src/studio/StudioApp.tsx`、`src/studio/api/studioClient.ts`、`index.tsx`、`vite.config.ts`
+- 变更：
+  - 引入 tldraw 5.7.0（免费版，保留官方标识），画布成为 Studio 主界面；Studio 入口改为懒加载，旧界面首屏不加载画布代码（主包约 1.0MB，Studio 独立分包约 1.9MB）。
+  - 新增统一卡片形状 `studio-card`，按 kind 渲染对话 / 图片 / 视频 / PPT / HTML 五类；卡片 props 全部为字符串数字，快照可序列化。
+  - 卡片创建后自动走统一任务协议，SSE + 5 秒轮询兜底；选中其他卡片或用箭头连线即作为本次生成的参考输入（文本参考、视频首帧参考）。
+  - PPT：先由对话模型产出大纲 JSON，再本地导出 PPTX；HTML：先由对话模型产出单文件页面，再本地打包。
+  - 旧的 P0 卡片流面板 `WorkspacePanel.tsx` 已由画布取代并删除。
+- 后端：`backend/services/{studioAssets.js,studioExport.js,jobRunner.js}`、`backend/providers/{google.js,http.js,index.js}`、`backend/routes/jobs.js`、`backend/server.js`、`backend/.env.example`
+  - 任务类型扩展到 chat / image / video / ppt / html；PPT / HTML 为本地导出，无需上游密钥。
+  - 图片结果落盘为固定 URL，避免 base64 撑大任务表与画布快照；产物统一存放 `backend/uploads/studio`，经 `/api/upload/studio/*` 访问。
+  - 视频接入 Google Veo（predictLongRunning + 轮询 + 下载落盘），其他协议明确报错；新增依赖 pptxgenjs（backend）。
+  - 新增环境变量 `STUDIO_PUBLIC_BASE`（产物对外基地址，默认 `https://api.kbitai.com.cn`）。
+  - 本地 Vite 代理新增 studio 相关接口指向 `http://localhost:3001`。
+- 验证：新增/修改后端文件 `node --check` 通过；`npm run build` 成功，代码分割生效。
+- 备注：仍未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。P1 已知限制：图生图需各家 edit 接口，当前仅视频支持首帧参考；PPT 样式为通用深色封面 + 白底内容页，模板化留到 P4。

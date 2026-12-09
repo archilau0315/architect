@@ -30,9 +30,20 @@ async function image(provider, apiKey, params) {
   return adapter.image({ baseUrl: provider.baseUrl, apiKey, ...params });
 }
 
+async function video(provider, apiKey, params) {
+  const adapter = getAdapter(provider.protocol);
+  if (typeof adapter.video !== 'function') {
+    throw new ProviderError(
+      'UNSUPPORTED_PROTOCOL',
+      '该厂商协议暂不支持视频生成（当前仅 Google Veo）'
+    );
+  }
+  return adapter.video({ baseUrl: provider.baseUrl, apiKey, ...params });
+}
+
 async function testConnection(provider, apiKey) {
   const adapter = getAdapter(provider.protocol);
   return adapter.testKey({ baseUrl: provider.baseUrl, apiKey });
 }
 
-module.exports = { chat, image, testConnection, getAdapter, ProviderError };
+module.exports = { chat, image, video, testConnection, getAdapter, ProviderError };

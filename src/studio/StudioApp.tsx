@@ -1,6 +1,6 @@
 /**
- * Studio 入口（P0）
- * 独立于旧界面的新工作台：模型市场 + BYOK 密钥 + 统一任务 + 画布快照。
+ * Studio 入口（P1）
+ * 独立于旧界面的新工作台：模型市场 + 无限画布 + BYOK 密钥。
  * 访问方式：#/studio（旧界面不受影响）
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -8,11 +8,10 @@ import {
   StudioProvider,
   fetchProviders,
   getDocument,
-  listDocuments,
-  saveDocument
+  listDocuments
 } from './api/studioClient';
 import ModelMarketPanel from './panels/ModelMarketPanel';
-import WorkspacePanel, { WorkspaceCard } from './panels/WorkspacePanel';
+import StudioCanvas from './canvas/StudioCanvas';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
 
@@ -20,8 +19,8 @@ const StudioApp: React.FC = () => {
   const [providers, setProviders] = useState<StudioProvider[]>([]);
   const [providerKey, setProviderKey] = useState('');
   const [modelId, setModelId] = useState('');
-  const [cards, setCards] = useState<WorkspaceCard[]>([]);
-  const [docId, setDocId] = useState<number | null>(null);
+  const [initialDoc, setInitialDoc] = useState<{ id: number | null; snapshot: any } | null>(null);
+  const [canvasReady, setCanvasReady] = useState(false);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
@@ -55,22 +54,22 @@ const StudioApp: React.FC = () => {
 
   useEffect(() => {
     loadProviders();
-    // 恢复最近一次画布快照
     (async () => {
       try {
         const savedId = Number(localStorage.getItem(LAST_DOC_KEY) || 0);
         const docs = await listDocuments();
         const targetId = savedId || docs[0]?.id;
-        if (!targetId) return;
-        const doc = await getDocument(targetId);
-        if (doc?.snapshot?.cards) {
-          setCards(doc.snapshot.cards);
-          setDocId(doc.id);
-          if (doc.snapshot.model?.providerKey) setProviderKey(doc.snapshot.model.providerKey);
-          if (doc.snapshot.model?.modelId) setModelId(doc.snapshot.model.modelId);
+        if (!targetId) {
+          setInitialDoc({ id: null, snapshot: null });
+          return;
         }
+        const doc = await getDocument(targetId);
+        setInitialDoc({ id: doc.id, snapshot: doc.snapshot });
       } catch {
-        /* 未登录或无快照时静默跳过 */
+        // 未登录或没有历史画布时使用空白画布
+        setInitialDoc({ id: null, snapshot: null });
+      } finally {
+        setCanvasReady(true);
       }
     })();
   }, []);
@@ -80,37 +79,14 @@ const StudioApp: React.FC = () => {
     setModelId(nextModelId);
   };
 
-  const handleSave = async () => {
-    setStatus('保存中…');
-    try {
-      const result = await saveDocument({
-        id: docId || undefined,
-        title: `画布 ${new Date().toLocaleString('zh-CN')}`,
-        snapshot: { version: 1, cards, model: { providerKey, modelId } }
-      });
-      setDocId(result.id);
-      localStorage.setItem(LAST_DOC_KEY, String(result.id));
-      setStatus('画布已保存');
-    } catch (err: any) {
-      if (err?.code === 'UNAUTHORIZED') setNeedLogin(true);
-      setStatus(err?.message || '保存失败');
-    }
-  };
-
   return (
     <div className="flex h-screen w-full flex-col bg-zinc-950 text-zinc-100">
       {/* 顶栏 */}
       <header className="flex items-center gap-3 border-b border-zinc-800 px-4 py-2.5">
         <div className="text-sm font-semibold">KBITAI 数字工作室</div>
-        <span className="rounded bg-blue-500/10 px-2 py-0.5 text-[11px] text-blue-300">P0 · 纯 BYOK</span>
+        <span className="rounded bg-blue-500/10 px-2 py-0.5 text-[11px] text-blue-300">P1 · 无限画布 · 纯 BYOK</span>
         <div className="ml-auto flex items-center gap-3 text-xs">
           {status && <span className="text-zinc-400">{status}</span>}
-          <button
-            onClick={handleSave}
-            className="rounded-md border border-zinc-700 px-3 py-1.5 text-zinc-200 hover:border-zinc-500"
-          >
-            保存画布
-          </button>
           <a href="./" className="text-zinc-400 hover:text-zinc-200">返回旧版</a>
         </div>
       </header>
@@ -138,16 +114,16 @@ const StudioApp: React.FC = () => {
           )}
         </aside>
 
-        {/* 右：工作区 */}
+        {/* 右：无限画布 */}
         <main className="min-w-0 flex-1 p-3">
-          <WorkspacePanel
-            providerKey={providerKey}
-            providerName={currentProvider?.name || ''}
-            model={currentModel}
-            cards={cards}
-            onCardsChange={setCards}
-            onNeedLogin={() => setNeedLogin(true)}
-          />
+          {canvasReady && (
+            <StudioCanvas
+              providerKey={providerKey}
+              model={currentModel}
+              initialDoc={initialDoc}
+              onNeedLogin={() => setNeedLogin(true)}
+            />
+          )}
         </main>
       </div>
     </div>

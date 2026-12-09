@@ -83,6 +83,30 @@ async function requestJson(url, options = {}) {
   }
 }
 
+/** 下载二进制内容（视频等），返回 Buffer */
+async function fetchBinary(url, options = {}) {
+  const { headers = {}, timeout = 180000 } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(url, { method: 'GET', headers, signal: controller.signal });
+    if (!response.ok) {
+      throw mapHttpError(response.status, await response.text().catch(() => ''));
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+      throw new ProviderError('EMPTY_OUTPUT', '上游返回了空文件');
+    }
+    return Buffer.from(arrayBuffer);
+  } catch (err) {
+    if (err instanceof ProviderError) throw err;
+    if (err?.name === 'AbortError') throw new ProviderError('TIMEOUT', '文件下载超时', 0);
+    throw new ProviderError('NETWORK_ERROR', err?.message || '文件下载失败', 0);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 统一用量字段，缺失时返回 null */
 function normalizeUsage(usage) {
   if (!usage) return null;
@@ -93,4 +117,4 @@ function normalizeUsage(usage) {
   };
 }
 
-module.exports = { ProviderError, joinUrl, requestJson, normalizeUsage };
+module.exports = { ProviderError, joinUrl, requestJson, fetchBinary, normalizeUsage };

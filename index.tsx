@@ -2,12 +2,14 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
-import StudioApp from './src/studio/StudioApp.tsx';
 import { Provider } from 'react-redux';
 // [构建修复] 全局样式从独立文件导入，解决 Vite 6 内联 CSS 构建失败问题
 import './src/styles/global.css';
 import { store } from './src/store';
 import './index.css';
+
+// Studio（含 tldraw 画布）体积较大，按需加载，避免拖慢旧界面首屏
+const StudioApp = React.lazy(() => import('./src/studio/StudioApp.tsx'));
 
 const checkAdminResetPassword = () => {
   const pathname = window.location.pathname;
@@ -42,7 +44,19 @@ if (checkAdminResetPassword()) {
 
   root.render(
     <Provider store={store}>
-      {isStudioRoute ? <StudioApp /> : <App />}
+      {isStudioRoute ? (
+        <React.Suspense
+          fallback={
+            <div style={{ padding: 24, fontFamily: 'sans-serif', color: '#e4e4e7', background: '#09090b', height: '100vh' }}>
+              正在加载数字工作室…
+            </div>
+          }
+        >
+          <StudioApp />
+        </React.Suspense>
+      ) : (
+        <App />
+      )}
     </Provider>
   );
 }

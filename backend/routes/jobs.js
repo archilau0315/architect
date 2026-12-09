@@ -58,15 +58,23 @@ router.post('/', requireStudioUser, async (req, res) => {
   const input = req.body?.input && typeof req.body.input === 'object' ? { ...req.body.input } : {};
 
   if (!jobRunner.SUPPORTED_TYPES.includes(type)) {
-    return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放（当前支持 chat / image）');
+    return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放（当前支持 chat / image / video / ppt / html）');
   }
-  if (!providerKey) return fail(res, 400, 'PROVIDER_REQUIRED', '请选择厂商');
-  if (!model) return fail(res, 400, 'MODEL_REQUIRED', '请选择模型');
+
+  const isLocal = type === 'ppt' || type === 'html';
+  if (!isLocal && !providerKey) return fail(res, 400, 'PROVIDER_REQUIRED', '请选择厂商');
+  if (!isLocal && !model) return fail(res, 400, 'MODEL_REQUIRED', '请选择模型');
   if (type === 'chat' && !Array.isArray(input.messages)) {
     return fail(res, 400, 'MESSAGES_REQUIRED', 'messages 不能为空');
   }
-  if (type === 'image' && !String(input.prompt || '').trim()) {
+  if ((type === 'image' || type === 'video') && !String(input.prompt || '').trim()) {
     return fail(res, 400, 'PROMPT_REQUIRED', '提示词不能为空');
+  }
+  if (type === 'ppt' && !Array.isArray(input.slides)) {
+    return fail(res, 400, 'SLIDES_REQUIRED', '幻灯片大纲不能为空');
+  }
+  if (type === 'html' && !String(input.content || input.html || '').trim()) {
+    return fail(res, 400, 'CONTENT_REQUIRED', 'HTML 内容不能为空');
   }
 
   // 安全：前端不允许携带明文密钥
@@ -74,20 +82,24 @@ router.post('/', requireStudioUser, async (req, res) => {
   delete input.key;
 
   try {
-    const [keyRows] = await db.query(
-      'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
-      [req.studioUser.userId, providerKey]
-    );
-    if (keyRows.length === 0) {
-      return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+    let keyId = null;
+    if (!isLocal) {
+      const [keyRows] = await db.query(
+        'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
+        [req.studioUser.userId, providerKey]
+      );
+      if (keyRows.length === 0) {
+        return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+      }
+      keyId = keyRows[0].id;
     }
 
     const jobId = await jobRunner.createJob({
       userId: req.studioUser.userId,
       type,
-      providerKey,
-      model,
-      input: { ...input, keyId: keyRows[0].id }
+      providerKey: providerKey || 'local',
+      model: model || 'local',
+      input: keyId ? { ...input, keyId } : input
     });
     res.json({ jobId, status: 'queued' });
   } catch (err) {

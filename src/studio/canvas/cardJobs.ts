@@ -1,0 +1,276 @@
+/**
+ * 卡片任务编排（P1）
+ * 负责：创建任务 → 订阅进度 → 回填卡片；PPT / HTML 先由对话模型产出内容再本地导出。
+ */
+import { Editor, TLShapeId } from 'tldraw';
+import {
+  StudioJob,
+  StudioModel,
+  createJob,
+  getJob,
+  openJobStream
+} from '../api/studioClient';
+import { STUDIO_CARD_TYPE, StudioCardShape } from '../cards/StudioCardShape';
+import { StudioCardKind, StudioCardProps } from '../cards/types';
+
+export interface LinkedInput {
+  text: string;
+  imageUrl: string;
+}
+
+const SYSTEM_PROMPT =
+  '你是 KBITAI 数字工作室的助理，输出直接、可执行，默认使用简体中文。';
+
+function updateCard(
+  editor: Editor,
+  shapeId: TLShapeId,
+  patch: Partial<StudioCardProps>
+) {
+  editor.updateShape<StudioCardShape>({ id: shapeId, type: STUDIO_CARD_TYPE, props: patch });
+}
+
+/** 收集画布上与本卡片相连（箭头）或当前选中的卡片内容，作为本次生成输入 */
+export function collectLinkedInput(editor: Editor, shapeId: TLShapeId): LinkedInput {
+  const sources = new Set<TLShapeId>();
+
+  editor.getSelectedShapeIds().forEach((id) => {
+    if (id !== shapeId) sources.add(id);
+  });
+
+  editor.getBindingsInvolvingShape(shapeId, 'arrow').forEach((binding) => {
+    const arrowId = binding.fromId;
+    editor.getBindingsFromShape(arrowId, 'arrow').forEach((other) => {
+      if (other.toId !== shapeId) sources.add(other.toId);
+    });
+  });
+
+  const result: LinkedInput = { text: '', imageUrl: '' };
+  sources.forEach((id) => {
+    const shape = editor.getShape(id);
+    if (!shape || shape.type !== STUDIO_CARD_TYPE) return;
+    const props = shape.props as unknown as StudioCardProps;
+    if (!result.text && props.text) result.text = props.text;
+    if (!result.imageUrl && props.imagesJson) {
+      try {
+        const images = JSON.parse(props.imagesJson);
+        if (Array.isArray(images) && images[0]?.url) result.imageUrl = images[0].url;
+      } catch {
+        /* 忽略解析失败的旧数据 */
+      }
+    }
+  });
+  return result;
+}
+
+/** 等待任务结束：SSE 为主，轮询兜底 */
+function waitJob(jobId: string): Promise<StudioJob> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let poller: ReturnType<typeof setInterval> | null = null;
+    let unsubscribe: (() => void) | null = null;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      if (poller) clearInterval(poller);
+      unsubscribe?.();
+    };
+    const finish = (job: StudioJob) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (job.status === 'failed') reject(new Error(job.error?.message || '任务失败'));
+      else resolve(job);
+    };
+
+    timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('任务超时，请稍后在任务列表查看'));
+    }, 15 * 60 * 1000);
+
+    unsubscribe = openJobStream(jobId, {
+      onDone: (job) => finish(job as StudioJob),
+      onFailed: (job) => finish(job as StudioJob)
+    });
+
+    poller = setInterval(async () => {
+      if (settled) return;
+      try {
+        const job = await getJob(jobId);
+        if (job.status === 'succeeded' || job.status === 'failed') finish(job);
+      } catch {
+        /* 轮询失败继续等待 */
+      }
+    }, 5000);
+  });
+}
+
+function parseSlides(text: string): Array<{ title: string; bullets: string[] }> {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('模型没有返回可用的大纲');
+  const data = JSON.parse(text.slice(start, end + 1));
+  const slides = Array.isArray(data.slides) ? data.slides : [];
+  if (slides.length === 0) throw new Error('大纲中没有幻灯片');
+  return slides.map((slide: any) => ({
+    title: String(slide?.title || ''),
+    bullets: (Array.isArray(slide?.bullets) ? slide.bullets : []).map((item: unknown) => String(item))
+  }));
+}
+
+function stripCodeFence(text: string): string {
+  return String(text || '')
+    .replace(/^```[a-zA-Z]*\s*/, '')
+    .replace(/```\s*$/, '')
+    .trim();
+}
+
+export interface RunCardParams {
+  editor: Editor;
+  shapeId: TLShapeId;
+  kind: StudioCardKind;
+  prompt: string;
+  providerKey: string;
+  model: StudioModel | null;
+  linked: LinkedInput;
+}
+
+export async function runCardJob(params: RunCardParams): Promise<void> {
+  const { editor, shapeId, kind, prompt, providerKey, model, linked } = params;
+
+  const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
+  const succeed = (patch: Partial<StudioCardProps>) =>
+    updateCard(editor, shapeId, { status: 'succeeded', ...patch });
+
+  if (!model) return fail('请先在左侧选择模型');
+  const required = kind === 'chat' || kind === 'ppt' || kind === 'html' ? 'chat' : kind;
+  if (!model.capabilities.includes(required as never)) {
+    return fail(`当前模型不支持${required === 'chat' ? '对话' : required === 'image' ? '生图' : '生视频'}，请切换模型`);
+  }
+
+  const contextText = linked.text ? `\n\n参考内容：\n${linked.text.slice(0, 6000)}` : '';
+
+  try {
+    if (kind === 'chat') {
+      const { jobId } = await createJob({
+        type: 'chat',
+        providerKey,
+        model: model.id,
+        input: {
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: prompt + contextText }
+          ],
+          temperature: 0.7,
+          maxTokens: 2048
+        }
+      });
+      const job = await waitJob(jobId);
+      succeed({ text: job.output?.text || '' });
+      return;
+    }
+
+    if (kind === 'image') {
+      const { jobId } = await createJob({
+        type: 'image',
+        providerKey,
+        model: model.id,
+        input: { prompt: prompt + contextText, size: '1024x1024', n: 1 }
+      });
+      const job = await waitJob(jobId);
+      succeed({ imagesJson: JSON.stringify(job.output?.images || []) });
+      return;
+    }
+
+    if (kind === 'video') {
+      const { jobId } = await createJob({
+        type: 'video',
+        providerKey,
+        model: model.id,
+        input: {
+          prompt: prompt + contextText,
+          imageUrl: linked.imageUrl || undefined,
+          aspectRatio: '16:9',
+          durationSeconds: 4
+        }
+      });
+      const job = await waitJob(jobId);
+      const videoUrl = job.output?.videos?.[0]?.url || '';
+      if (!videoUrl) throw new Error('没有拿到视频地址');
+      succeed({ videoUrl });
+      return;
+    }
+
+    if (kind === 'ppt') {
+      const { jobId } = await createJob({
+        type: 'chat',
+        providerKey,
+        model: model.id,
+        input: {
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            {
+              role: 'user',
+              content: `请为主题「${prompt}」编写演示大纲${contextText}\n只返回 JSON，不要解释：{"slides":[{"title":"页标题","bullets":["要点1","要点2"]}]}，共 6-10 页。`
+            }
+          ],
+          temperature: 0.5,
+          maxTokens: 2048,
+          jsonMode: true
+        }
+      });
+      const outline = await waitJob(jobId);
+      const slides = parseSlides(outline.output?.text || '');
+      updateCard(editor, shapeId, { text: `已生成 ${slides.length} 页大纲，正在导出 PPTX…` });
+
+      const ppt = await createJob({
+        type: 'ppt',
+        providerKey: 'local',
+        model: 'local',
+        input: { title: prompt, slides }
+      });
+      const result = await waitJob(ppt.jobId);
+      const fileUrl = result.output?.files?.[0]?.url || '';
+      if (!fileUrl) throw new Error('PPT 导出失败');
+      succeed({ fileUrl, text: `共 ${slides.length} 页` });
+      return;
+    }
+
+    // html
+    const { jobId } = await createJob({
+      type: 'chat',
+      providerKey,
+      model: model.id,
+      input: {
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: `请输出一个完整的单文件 HTML 页面，主题：${prompt}${contextText}\n要求：内联 CSS、可直接打开、不要外部依赖；只输出 HTML 代码。`
+          }
+        ],
+        temperature: 0.6,
+        maxTokens: 4096
+      }
+    });
+    const page = await waitJob(jobId);
+    const content = stripCodeFence(page.output?.text || '');
+    if (!content) throw new Error('模型没有返回 HTML 内容');
+    updateCard(editor, shapeId, { text: '页面内容已生成，正在打包…' });
+
+    const html = await createJob({
+      type: 'html',
+      providerKey: 'local',
+      model: 'local',
+      input: { title: prompt, content }
+    });
+    const result = await waitJob(html.jobId);
+    const fileUrl = result.output?.files?.[0]?.url || '';
+    if (!fileUrl) throw new Error('HTML 打包失败');
+    succeed({ fileUrl });
+  } catch (err: any) {
+    fail(err?.message || '生成失败');
+  }
+}

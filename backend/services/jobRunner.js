@@ -9,9 +9,13 @@ const db = require('../db');
 const { decrypt } = require('./keyVault');
 const providerRegistry = require('./providerRegistry');
 const adapters = require('../providers');
+const { fetchBinary } = require('../providers/http');
+const { saveBase64, saveBuffer } = require('./studioAssets');
+const { buildPptx, buildHtmlFile } = require('./studioExport');
 
 const MAX_CONCURRENCY = 2;
-const SUPPORTED_TYPES = ['chat', 'image'];
+const LOCAL_TYPES = ['ppt', 'html'];
+const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html'];
 
 const queue = [];
 const listeners = new Map(); // jobId -> Set<res>
@@ -61,13 +65,67 @@ async function runChat(job, input, provider, apiKey) {
 }
 
 async function runImage(job, input, provider, apiKey) {
-  return adapters.image(provider, apiKey, {
+  const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt: input.prompt,
     size: input.size,
     n: input.n,
     aspectRatio: input.aspectRatio
   });
+  // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
+  const images = result.images.map((item, index) => {
+    if (item.b64) {
+      return { url: saveBase64(item.b64, `${job.job_id}-${index + 1}.png`) };
+    }
+    return { url: item.url || null };
+  });
+  return { images, usage: result.usage || null };
+}
+
+async function runVideo(job, input, provider, apiKey) {
+  const result = await adapters.video(provider, apiKey, {
+    model: job.model,
+    prompt: input.prompt,
+    imageUrl: input.imageUrl,
+    aspectRatio: input.aspectRatio || '16:9',
+    durationSeconds: input.durationSeconds || 4,
+    onProgress: (percent) => {
+      const value = Math.max(10, Math.min(95, Math.round(percent)));
+      updateJob(job.job_id, { progress: value }).catch(() => {});
+      emit(job.job_id, 'progress', { jobId: job.job_id, status: 'running', progress: value });
+    }
+  });
+
+  const videos = [];
+  for (const item of result.videos) {
+    const buffer = await fetchBinary(item.url, { headers: item.headers });
+    videos.push({ url: saveBuffer(buffer, `${job.job_id}.mp4`) });
+  }
+  if (videos.length === 0) {
+    throw Object.assign(new Error('上游没有返回视频文件'), { code: 'EMPTY_OUTPUT' });
+  }
+  return { videos, usage: result.usage || null };
+}
+
+async function runPpt(job, input) {
+  if (!Array.isArray(input.slides) || input.slides.length === 0) {
+    throw Object.assign(new Error('缺少幻灯片大纲'), { code: 'SLIDES_REQUIRED' });
+  }
+  const result = await buildPptx({
+    title: input.title,
+    slides: input.slides,
+    filename: `${job.job_id}.pptx`
+  });
+  return { files: [{ url: result.url, kind: 'pptx' }], slideCount: result.slideCount };
+}
+
+async function runHtml(job, input) {
+  const result = buildHtmlFile({
+    title: input.title,
+    html: input.content || input.html,
+    filename: `${job.job_id}.html`
+  });
+  return { files: [{ url: result.url, kind: 'html' }] };
 }
 
 async function execute(jobId) {
@@ -81,6 +139,22 @@ async function execute(jobId) {
     const input = parseJson(job.input_json, {});
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
+    }
+
+    // PPT / HTML 属本地导出，不需要上游密钥与厂商
+    if (LOCAL_TYPES.includes(job.type)) {
+      emit(jobId, 'progress', { jobId, status: 'running', progress: 50 });
+      await updateJob(jobId, { progress: 50 });
+      const result = job.type === 'ppt' ? await runPpt(job, input) : await runHtml(job, input);
+      await updateJob(jobId, {
+        status: 'succeeded',
+        progress: 100,
+        output_json: JSON.stringify(result),
+        cost_json: JSON.stringify({ usage: null, billing: 'local' }),
+        finished_at: new Date()
+      });
+      emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output: result });
+      return;
     }
 
     const [keyRows] = await db.query(
@@ -105,19 +179,27 @@ async function execute(jobId) {
       tag: keyRows[0].key_tag
     });
 
-    const result = job.type === 'chat'
-      ? await runChat(job, input, provider, apiKey)
-      : await runImage(job, input, provider, apiKey);
-
-    const output = job.type === 'chat'
-      ? { text: result.text, finishReason: result.finishReason }
-      : { images: result.images };
+    let output;
+    let usage = null;
+    if (job.type === 'chat') {
+      const result = await runChat(job, input, provider, apiKey);
+      output = { text: result.text, finishReason: result.finishReason };
+      usage = result.usage || null;
+    } else if (job.type === 'image') {
+      const result = await runImage(job, input, provider, apiKey);
+      output = { images: result.images };
+      usage = result.usage || null;
+    } else {
+      const result = await runVideo(job, input, provider, apiKey);
+      output = { videos: result.videos };
+      usage = result.usage || null;
+    }
 
     await updateJob(jobId, {
       status: 'succeeded',
       progress: 100,
       output_json: JSON.stringify(output),
-      cost_json: JSON.stringify({ usage: result.usage || null, billing: 'byok' }),
+      cost_json: JSON.stringify({ usage, billing: 'byok' }),
       finished_at: new Date()
     });
     emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output });
