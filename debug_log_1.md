@@ -1321,6 +1321,18 @@
 - 验证：`node --check` 通过；`vite build` 通过；未接真实模型做端到端执行（需要配置 Key 或 Agnes 对话模型）。
 - 备注：Agnes 试用通道不开放对话，任务执行需要用户自备对话 Key；后续可加“执行前确认预计用量”。
 
+## 2026-12-09｜P2 AI 拆解任务单
+
+- 模块：`backend/services/briefService.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/TasksScreen.tsx`
+- 变更：
+  - 新增 AI 拆解：优先用用户可用的对话模型，把标题、行业、交付物、甲方原文交给模型，输出 6–10 个任务项 JSON（标题 / 指令 / 角色 / 类型）。
+  - 解析容错：去代码围栏、兼容 `{items:[]}` 与裸数组、校验标题、上限 12 项。
+  - 失败回落：没有可用模型、任务失败、超时（60 秒）或 JSON 解析失败，自动用原固定模板，不阻塞用户。
+  - 返回 `planSource`（ai / template / existing），前端提示“AI 拆解 N 项”或“已用模板拆解 N 项”。
+- 验证：`node --check` 通过；`vite build` 通过；未接真实模型实测（需要对话 Key）。
+- 备注：拆解请求同步等待最多 60 秒，本地可用；后续可改为后台任务 + 进度提示。
+
+
 
 
 

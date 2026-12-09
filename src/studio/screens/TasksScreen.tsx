@@ -109,7 +109,11 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
     if (!selectedId) return;
     setPlanning(true);
     try {
-      setDetail(await planBrief(selectedId));
+      const result = await planBrief(selectedId);
+      setDetail(result);
+      onNotify?.(result.planSource === 'ai'
+        ? `AI 拆解 ${result.items.length} 项`
+        : `已用模板拆解 ${result.items.length} 项`);
       await loadBriefs(selectedId);
     } catch (err: any) {
       onNotify?.(err?.message || '拆解失败');

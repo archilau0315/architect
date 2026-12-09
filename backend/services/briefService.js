@@ -220,10 +220,91 @@ async function getBrief(userId, briefId) {
   };
 }
 
-/** 模板化拆解：按角色分配任务；已有任务项时直接返回，避免重复拆 */
+async function waitJob(jobId, timeoutMs = 60000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const job = await jobRunner.getJob(jobId);
+    if (!job) return null;
+    if (job.status === 'succeeded' || job.status === 'failed' || job.status === 'cancelled') return job;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return null;
+}
+
+function parsePlan(text) {
+  const raw = String(text || '').replace(/```json|```/gi, '').trim();
+  const objectStart = raw.indexOf('{');
+  const objectEnd = raw.lastIndexOf('}');
+  const arrayStart = raw.indexOf('[');
+  const arrayEnd = raw.lastIndexOf(']');
+
+  let data = null;
+  try {
+    if (objectStart >= 0 && objectEnd > objectStart) data = JSON.parse(raw.slice(objectStart, objectEnd + 1));
+    else if (arrayStart >= 0 && arrayEnd > arrayStart) data = JSON.parse(raw.slice(arrayStart, arrayEnd + 1));
+  } catch {
+    return [];
+  }
+
+  const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+  return list
+    .map((item) => ({
+      key: String(item?.agent || item?.role || '').trim(),
+      title: String(item?.title || '').trim().slice(0, 200),
+      instruction: String(item?.instruction || '').trim().slice(0, 2000),
+      kind: String(item?.kind || 'task').trim().slice(0, 32) || 'task'
+    }))
+    .filter((item) => item.title)
+    .slice(0, 12);
+}
+
+async function aiPlan(userId, brief) {
+  const target = await chooseProvider(userId, null);
+  if (!target) return null;
+
+  const deliverables = Array.isArray(brief.deliverables) && brief.deliverables.length
+    ? brief.deliverables.join('、')
+    : 'pptx、html';
+
+  const instruction = [
+    '把下面的需求拆成 6–10 个可执行任务项，交给不同角色。',
+    '角色 key 只能从：strategist（策略）、visual（视觉）、storyboard（分镜）、layout（版式）、frontend（前端）里选。',
+    '只输出 JSON，不要解释，格式：',
+    '{"items":[{"title":"任务标题","instruction":"一句可执行的要求","agent":"strategist","kind":"research"}]}',
+    `任务单：${brief.title}`,
+    brief.industry ? `行业：${brief.industry}` : '',
+    `交付物：${deliverables}`,
+    brief.rawInput ? `甲方原文：${String(brief.rawInput).slice(0, 4000)}` : ''
+  ].filter(Boolean).join('\n');
+
+  const jobId = await jobRunner.createJob({
+    userId,
+    type: 'chat',
+    providerKey: target.providerKey,
+    model: target.model,
+    input: {
+      useKnowledge: true,
+      jsonMode: true,
+      temperature: 0.4,
+      maxTokens: 1500,
+      messages: [
+        { role: 'system', content: '你是制作总监，擅长把模糊需求拆成可执行的分工。只输出 JSON。' },
+        { role: 'user', content: instruction }
+      ]
+    }
+  });
+
+  const job = await waitJob(jobId, 60000);
+  if (!job || job.status !== 'succeeded') return null;
+  const output = parseJson(job.output_json, {});
+  const items = parsePlan(output.text);
+  return items.length > 0 ? items : null;
+}
+
+/** 拆解：优先 AI，失败回落固定模板；已有任务项时直接返回 */
 async function planBrief(userId, briefId) {
   const current = await getBrief(userId, briefId);
-  if (current.items.length > 0) return current;
+  if (current.items.length > 0) return { ...current, planSource: 'existing' };
 
   const [agents] = await db.query(
     'SELECT id, agent_key FROM kbit_agents WHERE user_id = ? AND enabled = 1',
@@ -231,13 +312,23 @@ async function planBrief(userId, briefId) {
   );
   const byKey = new Map(agents.map((agent) => [agent.agent_key, Number(agent.id)]));
 
-  const values = TEMPLATE.map((item, index) => [
+  let items = null;
+  let source = 'template';
+  try {
+    items = await aiPlan(userId, current.brief);
+    if (items && items.length > 0) source = 'ai';
+  } catch (err) {
+    console.warn('[Brief] AI 拆解失败，回落模板:', err.message);
+  }
+
+  const list = items && items.length > 0 ? items : TEMPLATE;
+  const values = list.map((item, index) => [
     briefId,
     userId,
     index + 1,
-    item.kind,
+    item.kind || 'task',
     item.title,
-    item.instruction,
+    item.instruction || '',
     byKey.get(item.key) || null,
     'todo',
     'none'
@@ -250,7 +341,8 @@ async function planBrief(userId, briefId) {
   );
   await db.query("UPDATE kbit_briefs SET status = 'planned' WHERE id = ? AND user_id = ?", [briefId, userId]);
 
-  return getBrief(userId, briefId);
+  const detail = await getBrief(userId, briefId);
+  return { ...detail, planSource: source };
 }
 
 async function updateItem(userId, itemId, patch = {}) {

@@ -432,6 +432,7 @@ export interface BriefSummary {
 export interface BriefDetail {
   brief: BriefSummary & { rawInput?: string | null; constraints?: string[] };
   items: BriefItem[];
+  planSource?: 'ai' | 'template' | 'existing';
 }
 
 export async function fetchAgents() {
