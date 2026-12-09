@@ -29,7 +29,7 @@ import {
 
 const fmtSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
+const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [skills, setSkills] = useState<KnowledgeSkill[]>([]);
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -48,14 +48,15 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
   const [skillForm, setSkillForm] = useState({ name: '', content: '' });
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const load = async () => {
+  const load = async (reset = false) => {
     setLoading(true);
     setError('');
     try {
-      const [list, skillList] = await Promise.all([fetchKnowledgeSources(), fetchSkills()]);
+      const [list, skillList] = await Promise.all([fetchKnowledgeSources(projectId), fetchSkills()]);
       setSources(list);
       setSkills(skillList);
-      if (list.length > 0 && activeId === null) setActiveId(list[0].id);
+      if (list.length > 0 && (reset || activeId === null)) setActiveId(list[0].id);
+      if (list.length === 0) setActiveId(null);
     } catch (err: any) {
       setError(err?.message || '知识库加载失败');
     } finally {
@@ -64,9 +65,12 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
   };
 
   useEffect(() => {
-    load();
+    setActiveId(null);
+    setDetail(null);
+    setHits(null);
+    load(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     if (activeId === null) {
@@ -93,10 +97,10 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
       }
       try {
         if (/\.(pdf|docx)$/.test(name)) {
-          await uploadKnowledgeFile(file);
+          await uploadKnowledgeFile(file, projectId);
         } else {
           const content = await file.text();
-          await ingestKnowledge({ name: file.name, content, mime: file.type || undefined });
+          await ingestKnowledge({ name: file.name, content, mime: file.type || undefined, projectId: projectId || undefined });
         }
         ok += 1;
       } catch (err: any) {
@@ -120,7 +124,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
         type: 'knowledge_import',
         providerKey: 'local',
         model: 'local',
-        input: { path: dirPath.trim(), limit: 300 }
+        input: { path: dirPath.trim(), limit: 300, projectId: projectId || undefined }
       });
       const poll = async () => {
         try {
@@ -157,7 +161,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
     }
     setSearching(true);
     try {
-      const results = await searchKnowledge(query.trim());
+      const results = await searchKnowledge(query.trim(), projectId);
       setHits(results);
     } catch (err: any) {
       setError(err?.message || '检索失败');

@@ -1380,6 +1380,17 @@
 - 验证：`node --check` 通过；`vite build` 通过；`p4_projects.sql` 已在本地库执行成功；项目页用 mock 数据截图核对。
 - 备注：知识库导入目录暂未带 `project_id`（项目资料计数会偏小）；总图上传已可用，PDF 以链接形式打开。
 
+## 2026-12-09｜知识库绑定当前项目
+
+- 模块：`backend/services/knowledgeImportService.js`、`backend/services/jobRunner.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`、`src/studio/StudioApp.tsx`
+- 变更：
+  - 目录导入任务接收 `projectId` 并写入来源；上传接口与文本导入同样带项目 ID。
+  - 知识列表按当前项目过滤（`?projectId=`），检索也在项目范围内。
+  - 切换项目时知识页自动清空选择并重新加载；项目「资料」计数随之准确。
+- 验证：相关后端 `node --check` 通过；`vite build` 通过；未做真实导入（逻辑与已冒烟路径一致）。
+- 备注：画布文档尚未绑定项目（下一步：保存/读取带 projectId，按项目切换画布）。
+
+
 
 
 

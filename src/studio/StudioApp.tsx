@@ -374,7 +374,7 @@ const StudioShell: React.FC = () => {
           onNotify={setStatus}
         />
       ) : view === 'knowledge' ? (
-        <KnowledgeScreen onNotify={setStatus} />
+        <KnowledgeScreen projectId={activeProject?.id || null} onNotify={setStatus} />
       ) : view === 'agents' ? (
         <AgentsScreen onNotify={setStatus} />
       ) : view === 'tasks' ? (

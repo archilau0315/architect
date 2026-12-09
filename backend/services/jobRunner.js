@@ -206,6 +206,7 @@ async function execute(jobId) {
 
       const result = await knowledgeImport.runImport({
         userId: job.user_id,
+        projectId: input.projectId || null,
         root: rootPath,
         limit: Number(input.limit) || 300,
         onProgress: (progress) => {

@@ -107,7 +107,7 @@ async function upsertAsset(userId, sourceId, assetPath, caption) {
  * 执行一次导入。
  * onProgress({processed,total,imported,skipped,failed,imagesLinked,remaining,current})
  */
-async function runImport({ userId, root, limit = 300, onProgress }) {
+async function runImport({ userId, projectId = null, root, limit = 300, onProgress }) {
   const base = assertAllowed(root);
   const files = walk(base);
   const total = files.length;
@@ -163,6 +163,7 @@ async function runImport({ userId, root, limit = 300, onProgress }) {
           if (isDoc) {
             result = await knowledge.ingestFile({
               userId,
+              projectId,
               buffer: fs.readFileSync(file),
               filename: path.basename(file),
               mime: ext === '.pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -170,6 +171,7 @@ async function runImport({ userId, root, limit = 300, onProgress }) {
           } else {
             result = await knowledge.ingestText({
               userId,
+              projectId,
               name: path.relative(base, file) || path.basename(file),
               kind: ext === '.md' || ext === '.markdown' ? 'note' : 'file',
               mime: ext === '.md' ? 'text/markdown' : 'text/plain',

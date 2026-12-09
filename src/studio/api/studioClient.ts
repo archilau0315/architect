@@ -319,11 +319,12 @@ export interface KnowledgeSkill {
   updatedAt: string;
 }
 
-export async function uploadKnowledgeFile(file: File) {
+export async function uploadKnowledgeFile(file: File, projectId?: number | null) {
   const token = getSessionToken();
   if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
   const form = new FormData();
   form.append('file', file);
+  if (projectId) form.append('projectId', String(projectId));
   const response = await fetch(`${apiBase()}/api/knowledge/upload`, {
     method: 'POST',
     headers: { 'X-Session-Token': token },
@@ -336,8 +337,9 @@ export async function uploadKnowledgeFile(file: File) {
   return data as { id: number; duplicate: boolean; chunkCount: number | null };
 }
 
-export async function fetchKnowledgeSources() {
-  const data = await request<{ sources: KnowledgeSource[] }>('/api/knowledge/sources');
+export async function fetchKnowledgeSources(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  const data = await request<{ sources: KnowledgeSource[] }>(`/api/knowledge/sources${suffix}`);
   return data.sources || [];
 }
 
@@ -354,16 +356,17 @@ export async function deleteKnowledgeSource(id: number) {
   return request<{ success: boolean }>(`/api/knowledge/sources/${id}`, { method: 'DELETE' });
 }
 
-export async function ingestKnowledge(payload: { name: string; content: string; mime?: string; kind?: string }) {
+export async function ingestKnowledge(payload: { name: string; content: string; mime?: string; kind?: string; projectId?: number }) {
   return request<{ id: number; duplicate: boolean; chunkCount: number | null }>('/api/knowledge/sources', {
     method: 'POST',
     body: JSON.stringify(payload)
   });
 }
 
-export async function searchKnowledge(query: string) {
+export async function searchKnowledge(query: string, projectId?: number | null) {
+  const suffix = projectId ? `&projectId=${projectId}` : '';
   const data = await request<{ query: string; results: KnowledgeSearchHit[] }>(
-    `/api/knowledge/search?q=${encodeURIComponent(query)}`
+    `/api/knowledge/search?q=${encodeURIComponent(query)}${suffix}`
   );
   return data.results || [];
 }
