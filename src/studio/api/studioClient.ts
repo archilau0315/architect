@@ -293,6 +293,14 @@ export interface KnowledgeChunk {
   tokens: number;
 }
 
+export interface KnowledgeAsset {
+  id: number;
+  name: string;
+  mime?: string | null;
+  sizeBytes: number;
+  caption?: string | null;
+}
+
 export interface KnowledgeSearchHit {
   id: number;
   sourceId: number;
@@ -335,6 +343,11 @@ export async function fetchKnowledgeSources() {
 
 export async function getKnowledgeSource(id: number) {
   return request<{ source: KnowledgeSource; chunks: KnowledgeChunk[] }>(`/api/knowledge/sources/${id}`);
+}
+
+export function knowledgeAssetUrl(id: number) {
+  const token = getSessionToken();
+  return `${apiBase()}/api/knowledge/assets/${id}/file?sessionToken=${encodeURIComponent(token)}`;
 }
 
 export async function deleteKnowledgeSource(id: number) {

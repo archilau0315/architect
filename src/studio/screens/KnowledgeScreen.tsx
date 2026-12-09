@@ -23,6 +23,7 @@ import {
   ingestKnowledge,
   uploadKnowledgeFile,
   searchKnowledge,
+  knowledgeAssetUrl,
   updateSkill
 } from '../api/studioClient';
 
@@ -324,6 +325,33 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
                     <Trash2 size={15} />
                   </button>
                 </div>
+              </Card>
+
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span className="kb-label">关联图片</span>
+                  <Chip>{detail.assets?.length || 0}</Chip>
+                  <span className="kb-caption">引用原路径，不占存储</span>
+                </div>
+                {detail.assets && detail.assets.length > 0 ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                    {detail.assets.map((asset) => (
+                      <figure key={asset.id} style={{ margin: 0 }}>
+                        <img
+                          src={knowledgeAssetUrl(asset.id)}
+                          alt={asset.caption || asset.name}
+                          loading="lazy"
+                          style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 8, background: 'var(--kb-surface-2)' }}
+                        />
+                        <figcaption className="kb-caption" style={{ marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {asset.caption || asset.name}
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="kb-caption" style={{ margin: 0 }}>这份笔记没有引用图片。</p>
+                )}
               </Card>
 
               <Card>

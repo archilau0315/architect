@@ -175,6 +175,11 @@ async function getSource(userId, sourceId) {
     [sourceId]
   );
 
+  const [assets] = await db.query(
+    'SELECT id, name, mime, size_bytes, caption FROM kbit_knowledge_assets WHERE source_id = ? AND user_id = ? ORDER BY id ASC LIMIT 60',
+    [sourceId, userId]
+  );
+
   return {
     source: {
       id: Number(rows[0].id),
@@ -190,8 +195,24 @@ async function getSource(userId, sourceId) {
       seq: Number(row.seq),
       content: row.content,
       tokens: Number(row.tokens) || 0
+    })),
+    assets: assets.map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      mime: row.mime,
+      sizeBytes: Number(row.size_bytes) || 0,
+      caption: row.caption
     }))
   };
+}
+
+async function getAsset(userId, assetId) {
+  const [rows] = await db.query(
+    'SELECT id, user_id, path, name, mime, size_bytes FROM kbit_knowledge_assets WHERE id = ? AND user_id = ? LIMIT 1',
+    [assetId, userId]
+  );
+  if (rows.length === 0) throw bad('ASSET_NOT_FOUND', '图片不存在或无权访问');
+  return rows[0];
 }
 
 async function deleteSource(userId, sourceId) {
@@ -354,6 +375,7 @@ module.exports = {
   ingestFile,
   listSources,
   getSource,
+  getAsset,
   deleteSource,
   search,
   listSkills,

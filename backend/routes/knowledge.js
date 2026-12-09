@@ -3,10 +3,13 @@
  * 挂载：/api/knowledge（全部要求登录）
  */
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const multer = require('multer');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const knowledge = require('../services/knowledgeService');
+const { allowedRoots } = require('../services/knowledgeImportService');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -24,6 +27,9 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     QUERY_TOO_LONG: [400, '检索词过长'],
     NAME_REQUIRED: [400, '请填写技能名称'],
     SKILL_NOT_FOUND: [404, '技能不存在或无权访问'],
+    ASSET_NOT_FOUND: [404, '图片不存在或无权访问'],
+    ASSET_FORBIDDEN: [403, '图片不在允许目录内'],
+    ASSET_MISSING: [404, '图片文件不存在'],
     NOTHING_TO_UPDATE: [400, '没有可更新的字段']
   };
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
@@ -82,6 +88,23 @@ router.get('/sources/:id', requireStudioUser, async (req, res) => {
     res.json(data);
   } catch (err) {
     handle(res, err, 'SOURCE_READ_FAILED', '来源读取失败');
+  }
+});
+
+// 读取关联图片（只读原路径，限制在白名单目录内）
+router.get('/assets/:id/file', requireStudioUser, async (req, res) => {
+  try {
+    const asset = await knowledge.getAsset(req.studioUser.userId, Number(req.params.id));
+    const resolved = path.resolve(asset.path);
+    const allowed = allowedRoots().some((root) => resolved === root || resolved.startsWith(root + path.sep));
+    if (!allowed) return fail(res, 403, 'ASSET_FORBIDDEN', '图片不在允许目录内');
+    if (!fs.existsSync(resolved)) return fail(res, 404, 'ASSET_MISSING', '图片文件不存在');
+
+    res.setHeader('Content-Type', asset.mime || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    fs.createReadStream(resolved).pipe(res);
+  } catch (err) {
+    handle(res, err, 'ASSET_READ_FAILED', '图片读取失败');
   }
 });
 

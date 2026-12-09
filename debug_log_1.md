@@ -1287,6 +1287,18 @@
 - 备注：17,142 个文件 / 约 2GB，第一次需分批多次点击（每次 300 个新文件）；缩略图与图像说明增强留到下一步。
 - 补充：独立图片不占导入配额、不做清单写入，只有被笔记引用时才登记资产，避免 1.3 万张图把前几十次配额吃光。
 
+## 2026-12-09｜P1 第 2 步：来源详情显示关联图片
+
+- 模块：`backend/services/knowledgeService.js`、`backend/routes/knowledge.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`
+- 变更：
+  - `GET /api/knowledge/sources/:id` 返回值新增 `assets`（最多 60 张，含名称、说明、大小）。
+  - 新增 `GET /api/knowledge/assets/:id/file`：校验归属与白名单目录后流式返回原图，`Cache-Control: private, max-age=86400`；路径越界、文件丢失、无权限分别报错。
+  - 前端新增 `knowledgeAssetUrl(id)`（带 sessionToken 查询参数，img 标签可用）。
+  - 知识来源详情新增「关联图片」网格：懒加载、4:3 裁切、说明取笔记文件名；无图时显示空态。
+- 验证：后端 `node --check` 通过；`vite build` 通过；未接真实 vault 做图片加载测试。
+- 备注：缩略图仍是原图直出，单张较大时首屏会慢；后续可加 jimp 压缩缓存。
+
+
 
 
 
