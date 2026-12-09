@@ -26,6 +26,7 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
     imagesJson: T.string,
     videoUrl: T.string,
     fileUrl: T.string,
+    jobId: T.string,
     error: T.string
   };
 
@@ -41,6 +42,7 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
       imagesJson: '',
       videoUrl: '',
       fileUrl: '',
+      jobId: '',
       error: ''
     };
   }

@@ -108,6 +108,43 @@ router.post('/', requireStudioUser, async (req, res) => {
   }
 });
 
+// 取消任务
+router.post('/:jobId/cancel', requireStudioUser, async (req, res) => {
+  try {
+    const result = await jobRunner.cancelJob(req.params.jobId, req.studioUser.userId);
+    if (result.ok) return res.json({ success: true, status: 'cancelled' });
+    const map = {
+      NOT_FOUND: [404, 'JOB_NOT_FOUND', '任务不存在'],
+      FORBIDDEN: [403, 'JOB_FORBIDDEN', '无权操作该任务'],
+      NOT_CANCELLABLE: [409, 'JOB_NOT_CANCELLABLE', '任务已结束，无法取消']
+    };
+    const [status, code, message] = map[result.reason] || [400, 'CANCEL_FAILED', '取消失败'];
+    fail(res, status, code, message);
+  } catch (err) {
+    console.error('[Jobs] 取消失败:', err.message);
+    res.status(500).json({ error: { code: 'CANCEL_FAILED', message: '取消失败' } });
+  }
+});
+
+// 重试任务
+router.post('/:jobId/retry', requireStudioUser, async (req, res) => {
+  try {
+    const result = await jobRunner.retryJob(req.params.jobId, req.studioUser.userId);
+    if (result.ok) return res.json({ success: true, status: 'queued' });
+    const map = {
+      NOT_FOUND: [404, 'JOB_NOT_FOUND', '任务不存在'],
+      FORBIDDEN: [403, 'JOB_FORBIDDEN', '无权操作该任务'],
+      NOT_RETRYABLE: [409, 'JOB_NOT_RETRYABLE', '只有失败或已取消的任务可以重试'],
+      MAX_ATTEMPTS: [429, 'JOB_MAX_ATTEMPTS', '重试次数已用尽']
+    };
+    const [status, code, message] = map[result.reason] || [400, 'RETRY_FAILED', '重试失败'];
+    fail(res, status, code, message);
+  } catch (err) {
+    console.error('[Jobs] 重试失败:', err.message);
+    res.status(500).json({ error: { code: 'RETRY_FAILED', message: '重试失败' } });
+  }
+});
+
 // 任务详情
 router.get('/:jobId', requireStudioUser, async (req, res) => {
   try {

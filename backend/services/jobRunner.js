@@ -15,11 +15,13 @@ const { buildPptx, buildHtmlFile } = require('./studioExport');
 const keyUsage = require('./keyUsageService');
 
 const MAX_CONCURRENCY = 2;
+const MAX_ATTEMPTS = 3;
 const LOCAL_TYPES = ['ppt', 'html'];
 const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html'];
 
 const queue = [];
 const listeners = new Map(); // jobId -> Set<res>
+const cancels = new Set(); // jobId 已被用户取消
 let running = 0;
 
 function parseJson(value, fallback = null) {
@@ -135,6 +137,29 @@ async function execute(jobId) {
   if (!job || job.status !== 'queued') return;
   const startedAt = Date.now();
 
+  if (cancels.has(jobId)) {
+    cancels.delete(jobId);
+    return;
+  }
+
+  const attempts = Number(job.attempts || 0);
+  if (attempts >= MAX_ATTEMPTS) {
+    await updateJob(jobId, {
+      status: 'failed',
+      error_code: 'MAX_ATTEMPTS',
+      error_message: '重试次数已用尽',
+      finished_at: new Date()
+    });
+    emit(jobId, 'failed', { jobId, status: 'failed', error: { code: 'MAX_ATTEMPTS', message: '重试次数已用尽' } });
+    return;
+  }
+
+  try {
+    await updateJob(jobId, { attempts: attempts + 1 });
+  } catch {
+    /* 未迁移 attempts 列时忽略 */
+  }
+
   await updateJob(jobId, { status: 'running', progress: 5, started_at: new Date() });
   emit(jobId, 'progress', { jobId, status: 'running', progress: 5 });
 
@@ -198,6 +223,11 @@ async function execute(jobId) {
       usage = result.usage || null;
     }
 
+    if (cancels.has(jobId)) {
+      cancels.delete(jobId);
+      throw Object.assign(new Error('任务已取消'), { code: 'CANCELLED' });
+    }
+
     await updateJob(jobId, {
       status: 'succeeded',
       progress: 100,
@@ -223,6 +253,23 @@ async function execute(jobId) {
     emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output });
   } catch (err) {
     const code = err.code || 'JOB_FAILED';
+
+    if (code === 'CANCELLED' || cancels.has(jobId)) {
+      cancels.delete(jobId);
+      try {
+        await updateJob(jobId, {
+          status: 'cancelled',
+          error_code: 'CANCELLED',
+          error_message: '用户取消',
+          finished_at: new Date()
+        });
+      } catch {
+        /* 忽略状态写入失败 */
+      }
+      emit(jobId, 'failed', { jobId, status: 'cancelled', error: { code: 'CANCELLED', message: '用户取消' } });
+      return;
+    }
+
     const message = String(err.message || '任务执行失败').slice(0, 500);
     console.error(`[JobRunner] 任务失败 ${jobId} [${code}]: ${message}`);
     try {
@@ -293,17 +340,85 @@ function subscribe(jobId, res) {
   };
 }
 
-/** 服务重启后清理悬挂任务，避免永远 running */
+/** 用户取消：排队中直接取消；执行中打标，任务在下一次检查点终止 */
+async function cancelJob(jobId, userId) {
+  const job = await getJob(jobId);
+  if (!job) return { ok: false, reason: 'NOT_FOUND' };
+  if (userId && String(job.user_id) !== String(userId)) return { ok: false, reason: 'FORBIDDEN' };
+  if (!['queued', 'running'].includes(job.status)) return { ok: false, reason: 'NOT_CANCELLABLE' };
+
+  cancels.add(jobId);
+  await updateJob(jobId, {
+    status: 'cancelled',
+    error_code: 'CANCELLED',
+    error_message: '用户取消',
+    finished_at: new Date()
+  });
+  emit(jobId, 'failed', { jobId, status: 'cancelled', error: { code: 'CANCELLED', message: '用户取消' } });
+  return { ok: true };
+}
+
+/** 失败 / 取消的任务重新排队；已达最大尝试次数则拒绝 */
+async function retryJob(jobId, userId) {
+  const job = await getJob(jobId);
+  if (!job) return { ok: false, reason: 'NOT_FOUND' };
+  if (userId && String(job.user_id) !== String(userId)) return { ok: false, reason: 'FORBIDDEN' };
+  if (!['failed', 'cancelled'].includes(job.status)) return { ok: false, reason: 'NOT_RETRYABLE' };
+  if (Number(job.attempts || 0) >= MAX_ATTEMPTS) return { ok: false, reason: 'MAX_ATTEMPTS' };
+
+  cancels.delete(jobId);
+  await updateJob(jobId, {
+    status: 'queued',
+    progress: 0,
+    error_code: null,
+    error_message: null,
+    output_json: null,
+    started_at: null,
+    finished_at: null
+  });
+  queue.push(jobId);
+  setImmediate(pump);
+  return { ok: true };
+}
+
+/** 服务重启后把未完成任务重新入队；超过最大尝试次数才判失败 */
 async function recoverInterruptedJobs() {
   try {
-    await db.query(
-      "UPDATE kbit_jobs SET status='failed', error_code='SERVER_RESTART', error_message='服务重启，任务中断' WHERE status IN ('queued','running')"
+    const [cols] = await db.query("SHOW COLUMNS FROM kbit_jobs LIKE 'attempts'");
+    const hasAttempts = cols.length > 0;
+
+    if (hasAttempts) {
+      await db.query(
+        "UPDATE kbit_jobs SET status='failed', error_code='SERVER_RESTART', error_message='服务重启，重试次数已用尽' WHERE status='running' AND attempts >= ?",
+        [MAX_ATTEMPTS]
+      );
+      await db.query(
+        "UPDATE kbit_jobs SET status='queued', progress=0 WHERE status='running' AND attempts < ?",
+        [MAX_ATTEMPTS]
+      );
+    } else {
+      await db.query("UPDATE kbit_jobs SET status='queued', progress=0 WHERE status='running'");
+    }
+
+    const [rows] = await db.query(
+      "SELECT job_id FROM kbit_jobs WHERE status='queued' ORDER BY created_at ASC LIMIT 200"
     );
+    rows.forEach((row) => queue.push(row.job_id));
+    if (rows.length > 0) setImmediate(pump);
   } catch (err) {
     if (err.code !== 'ER_NO_SUCH_TABLE') {
-      console.warn('[JobRunner] 悬挂任务清理失败:', err.message);
+      console.warn('[JobRunner] 任务恢复失败:', err.message);
     }
   }
 }
 
-module.exports = { createJob, getJob, subscribe, emit, recoverInterruptedJobs, SUPPORTED_TYPES };
+module.exports = {
+  createJob,
+  getJob,
+  cancelJob,
+  retryJob,
+  subscribe,
+  emit,
+  recoverInterruptedJobs,
+  SUPPORTED_TYPES
+};

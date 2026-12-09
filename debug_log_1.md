@@ -1201,6 +1201,20 @@
 - 验证：后端三个文件 `node --check` 通过；`vite build` 通过；用量页用 mock 数据截图核对（告警、阈值、柱状图）。
 - 备注：需先执行 `database/key_usage.sql`；当前报警只在站内展示，邮件通知未接；经典版不再重做。
 
+## 2026-12-09｜P0 任务可靠性：取消 / 重试 / 重启恢复
+
+- 模块：`database/job_reliability.sql`（新增）、`backend/services/jobRunner.js`、`backend/routes/jobs.js`、`src/studio/api/studioClient.ts`、`src/studio/cards/{types.ts,StudioCardShape.tsx}`、`src/studio/canvas/cardJobs.ts`、`src/studio/panels/CardInspector.tsx`
+- 变更：
+  - 任务表新增 `attempts`（可重复执行的迁移），最大尝试 3 次；新增 `(user_id,status,created_at)` 索引。
+  - 取消：排队中直接置 `cancelled`；执行中打标，任务在下一个检查点终止（上游请求无法中断，结果不会写入）。
+  - 重试：失败/取消的任务重置为 `queued` 并重新入队，超过 3 次拒绝。
+  - 重启恢复：`running` 任务按尝试次数回到队列，只有超过上限才判失败；启动时把 `queued` 任务重新入队（上限 200）。
+  - 接口：`POST /api/jobs/:jobId/cancel`、`POST /api/jobs/:jobId/retry`，含归属校验与状态码。
+  - 卡片保存 `jobId`，检查器在“生成中”时提供“停止生成”，取消请求经接口生效，卡片随轮询落到失败/取消态。
+- 验证：`node --check` 通过；`vite build` 通过；本轮未连真实 MySQL 做重启演练（需先执行迁移）。
+- 备注：模型目录动态化（P0 剩余项）尚未做；重试入口暂未放到界面，接口已可用。经典版不动。
+
+
 
 
 

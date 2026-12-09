@@ -2,12 +2,13 @@
  * 卡片属性检查器（v4）
  * 只读展示选中卡片的类型、状态、提示词与产物入口。
  */
-import React from 'react';
-import { Copy, ExternalLink } from 'lucide-react';
+import React, { useState } from 'react';
+import { Copy, ExternalLink, Square } from 'lucide-react';
 import Chip from '../../ui/Chip';
 import { StudioCardData, StudioCardKind } from '../cards/types';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
+import { cancelJob } from '../api/studioClient';
 
 const KIND_LABEL: Record<StudioCardKind, string> = {
   chat: '对话',
@@ -26,6 +27,20 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 
 const CardInspector: React.FC<{ card: StudioCardData | null }> = ({ card }) => {
   const { lang } = useStudioUi();
+  const [notice, setNotice] = useState('');
+
+  const handleCancel = async () => {
+    if (!card?.jobId) {
+      setNotice('该卡片没有关联任务');
+      return;
+    }
+    try {
+      await cancelJob(card.jobId);
+      setNotice('已请求取消，任务会在下一个检查点停止');
+    } catch (err: any) {
+      setNotice(err?.message || '取消失败');
+    }
+  };
 
   if (!card) {
     return (
@@ -76,6 +91,23 @@ const CardInspector: React.FC<{ card: StudioCardData | null }> = ({ card }) => {
         <Row label="错误">
           <p className="kb-caption" style={{ margin: 0, color: 'var(--kb-err)' }}>{card.error}</p>
         </Row>
+      )}
+
+      {card.status === 'running' && (
+        <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            className="kb-btn kb-btn--ghost kb-btn--sm"
+            onClick={handleCancel}
+            disabled={!card.jobId}
+          >
+            <Square size={12} /> 停止生成
+          </button>
+          {notice && <span className="kb-caption">{notice}</span>}
+        </div>
+      )}
+
+      {card.status !== 'running' && notice && (
+        <p className="kb-caption" style={{ marginTop: 8 }}>{notice}</p>
       )}
 
       {fileUrl && (

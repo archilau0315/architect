@@ -147,6 +147,16 @@ export async function getJob(jobId: string): Promise<StudioJob> {
   return data.job;
 }
 
+/** 取消任务：排队中立即取消，执行中在下一个检查点停止 */
+export async function cancelJob(jobId: string) {
+  return request<{ success: boolean; status: string }>(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+}
+
+/** 重试失败或已取消的任务 */
+export async function retryJob(jobId: string) {
+  return request<{ success: boolean; status: string }>(`/api/jobs/${jobId}/retry`, { method: 'POST' });
+}
+
 /** 订阅任务进度（SSE 不支持自定义头，token 走 query） */
 export function openJobStream(jobId: string, handlers: {
   onProgress?: (job: Partial<StudioJob>) => void;

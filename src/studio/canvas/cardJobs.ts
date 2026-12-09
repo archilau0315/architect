@@ -81,6 +81,7 @@ function waitJob(jobId: string): Promise<StudioJob> {
       settled = true;
       cleanup();
       if (job.status === 'failed') reject(new Error(job.error?.message || '任务失败'));
+      else if (job.status === 'cancelled') reject(new Error(job.error?.message || '任务已取消'));
       else resolve(job);
     };
 
@@ -100,7 +101,7 @@ function waitJob(jobId: string): Promise<StudioJob> {
       if (settled) return;
       try {
         const job = await getJob(jobId);
-        if (job.status === 'succeeded' || job.status === 'failed') finish(job);
+        if (job.status === 'succeeded' || job.status === 'failed' || job.status === 'cancelled') finish(job);
       } catch {
         /* 轮询失败继续等待 */
       }
@@ -145,6 +146,11 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
   const succeed = (patch: Partial<StudioCardProps>) =>
     updateCard(editor, shapeId, { status: 'succeeded', ...patch });
+  const startJob = async (payload: Parameters<typeof createJob>[0]) => {
+    const res = await createJob(payload);
+    updateCard(editor, shapeId, { jobId: res.jobId });
+    return res;
+  };
 
   if (!model) return fail(translate(lang, 'needModel'));
   const required = kind === 'chat' || kind === 'ppt' || kind === 'html' ? 'chat' : kind;
@@ -156,7 +162,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
 
   try {
     if (kind === 'chat') {
-      const { jobId } = await createJob({
+      const { jobId } = await startJob({
         type: 'chat',
         providerKey,
         model: model.id,
@@ -175,7 +181,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     }
 
     if (kind === 'image') {
-      const { jobId } = await createJob({
+      const { jobId } = await startJob({
         type: 'image',
         providerKey,
         model: model.id,
@@ -187,7 +193,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     }
 
     if (kind === 'video') {
-      const { jobId } = await createJob({
+      const { jobId } = await startJob({
         type: 'video',
         providerKey,
         model: model.id,
@@ -206,7 +212,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     }
 
     if (kind === 'ppt') {
-      const { jobId } = await createJob({
+      const { jobId } = await startJob({
         type: 'chat',
         providerKey,
         model: model.id,
@@ -227,7 +233,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       const slides = parseSlides(outline.output?.text || '');
       updateCard(editor, shapeId, { text: translate(lang, 'outlineReady', { n: slides.length }) });
 
-      const ppt = await createJob({
+      const ppt = await startJob({
         type: 'ppt',
         providerKey: 'local',
         model: 'local',
@@ -241,7 +247,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     }
 
     // html
-    const { jobId } = await createJob({
+    const { jobId } = await startJob({
       type: 'chat',
       providerKey,
       model: model.id,
@@ -262,7 +268,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     if (!content) throw new Error('模型没有返回 HTML 内容');
     updateCard(editor, shapeId, { text: translate(lang, 'pageReady') });
 
-    const html = await createJob({
+    const html = await startJob({
       type: 'html',
       providerKey: 'local',
       model: 'local',

@@ -21,6 +21,7 @@ export interface StudioCardProps {
   imagesJson: string;
   videoUrl: string;
   fileUrl: string;
+  jobId: string;
   error: string;
 }
 
@@ -33,6 +34,7 @@ export interface StudioCardData {
   images?: StudioCardImage[];
   videoUrl?: string;
   fileUrl?: string;
+  jobId?: string;
   error?: string;
 }
 
@@ -66,6 +68,7 @@ export function createCardProps(kind: StudioCardKind, prompt: string, title?: st
     imagesJson: '',
     videoUrl: '',
     fileUrl: '',
+    jobId: '',
     error: ''
   };
 }
@@ -88,6 +91,7 @@ export function toCardData(props: StudioCardProps): StudioCardData {
     images,
     videoUrl: props.videoUrl,
     fileUrl: props.fileUrl,
+    jobId: props.jobId,
     error: props.error
   };
 }
