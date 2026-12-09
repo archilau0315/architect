@@ -4,7 +4,7 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Frame, Monitor, Moon, Store, Sun } from 'lucide-react';
+import { BookOpen, ClipboardList, Frame, Monitor, Moon, PackageCheck, Store, Sun, Users } from 'lucide-react';
 import {
   StudioProvider,
   fetchProviders,
@@ -17,6 +17,10 @@ import StudioCanvas from './canvas/StudioCanvas';
 import AppShell from '../shell/AppShell';
 import Tabs from '../ui/Tabs';
 import { StudioCardData } from './cards/types';
+import KnowledgeScreen from './screens/KnowledgeScreen';
+import AgentsScreen from './screens/AgentsScreen';
+import TasksScreen from './screens/TasksScreen';
+import DeliverablesScreen from './screens/DeliverablesScreen';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
@@ -35,6 +39,7 @@ const StudioShell: React.FC = () => {
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
+  const [view, setView] = useState<'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables'>('canvas');
   const saveRef = useRef<(() => void) | null>(null);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
@@ -115,13 +120,53 @@ const StudioShell: React.FC = () => {
       id: 'canvas',
       label: t('navCanvas'),
       icon: <Frame size={18} />,
-      onClick: () => setShowMarket(false)
+      onClick: () => {
+        setView('canvas');
+        setShowMarket(false);
+      }
+    },
+    {
+      id: 'knowledge',
+      label: lang === 'zh' ? '知识库' : 'Knowledge',
+      icon: <BookOpen size={18} />,
+      onClick: () => {
+        setView('knowledge');
+        setShowMarket(false);
+      }
+    },
+    {
+      id: 'agents',
+      label: lang === 'zh' ? '数字员工' : 'Team',
+      icon: <Users size={18} />,
+      onClick: () => {
+        setView('agents');
+        setShowMarket(false);
+      }
+    },
+    {
+      id: 'tasks',
+      label: lang === 'zh' ? '任务单' : 'Tasks',
+      icon: <ClipboardList size={18} />,
+      onClick: () => {
+        setView('tasks');
+        setShowMarket(false);
+      }
+    },
+    {
+      id: 'deliverables',
+      label: lang === 'zh' ? '交付物' : 'Deliverables',
+      icon: <PackageCheck size={18} />,
+      onClick: () => {
+        setView('deliverables');
+        setShowMarket(false);
+      }
     },
     {
       id: 'market',
       label: t('navMarket'),
       icon: <Store size={18} />,
       onClick: () => {
+        setView('canvas');
         setShowMarket(true);
         setInspectorTab('market');
       }
@@ -149,35 +194,50 @@ const StudioShell: React.FC = () => {
     ? t('loginBannerShort')
     : status || (currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected'));
 
+  const viewTitle =
+    view === 'canvas'
+      ? t('studioTitle')
+      : view === 'knowledge'
+      ? (lang === 'zh' ? '知识库' : 'Knowledge')
+      : view === 'agents'
+      ? (lang === 'zh' ? '数字员工' : 'Digital team')
+      : view === 'tasks'
+      ? (lang === 'zh' ? '任务单' : 'Task board')
+      : (lang === 'zh' ? '交付物' : 'Deliverables');
+
   return (
     <AppShell
       theme={isDark ? 'dark' : 'light'}
       className="studio-root"
       nav={nav}
-      activeNav={showMarket ? 'market' : 'canvas'}
+      activeNav={view === 'canvas' ? (showMarket ? 'market' : 'canvas') : view}
       railFooter={railFooter}
-      title={t('studioTitle')}
+      title={viewTitle}
       subtitle={
-        <span
-          style={{
-            border: '1px solid var(--kb-line)',
-            borderRadius: 999,
-            padding: '1px 8px',
-            fontSize: 10,
-            letterSpacing: 0.4
-          }}
-        >
-          BYOK
-        </span>
+        view === 'canvas' ? (
+          <span
+            style={{
+              border: '1px solid var(--kb-line)',
+              borderRadius: 999,
+              padding: '1px 8px',
+              fontSize: 10,
+              letterSpacing: 0.4
+            }}
+          >
+            BYOK
+          </span>
+        ) : undefined
       }
       actions={
         <>
           <a href="./" className="kb-btn kb-btn--ghost kb-btn--sm" style={{ textDecoration: 'none' }}>
             {t('back')}
           </a>
-          <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
-            {t('saveCanvas')}
-          </button>
+          {view === 'canvas' && (
+            <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
+              {t('saveCanvas')}
+            </button>
+          )}
         </>
       }
       inspector={
@@ -208,7 +268,7 @@ const StudioShell: React.FC = () => {
           )}
         </div>
       }
-      inspectorOpen={showMarket}
+      inspectorOpen={showMarket && view === 'canvas'}
       inspectorTitle={lang === 'zh' ? '检查器' : 'Inspector'}
       onCloseInspector={() => setShowMarket(false)}
       dock={
@@ -227,41 +287,51 @@ const StudioShell: React.FC = () => {
         </>
       }
     >
-      <div className="flex h-full flex-col gap-2 p-3" style={{ fontFamily: STUDIO_FONT }}>
-        {needLogin && (
-          <div
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '8px 12px', borderRadius: 10,
-              border: '1px solid color-mix(in srgb, var(--kb-warn) 35%, transparent)',
-              background: 'color-mix(in srgb, var(--kb-warn) 8%, transparent)',
-              color: 'var(--kb-warn)', fontSize: 12
-            }}
-          >
-            <span>{t('loginBanner')}</span>
-            <a href="./" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
-              {t('goLogin')}
-            </a>
-          </div>
-        )}
-        <div className="min-h-0 flex-1">
-          {canvasReady ? (
-            <StudioCanvas
-              providerKey={providerKey}
-              model={currentModel}
-              initialDoc={initialDoc}
-              onNeedLogin={() => setNeedLogin(true)}
-              onStatus={setStatus}
-              onSaveReady={(save) => {
-                saveRef.current = save;
+      {view === 'canvas' ? (
+        <div className="flex h-full flex-col gap-2 p-3" style={{ fontFamily: STUDIO_FONT }}>
+          {needLogin && (
+            <div
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '8px 12px', borderRadius: 10,
+                border: '1px solid color-mix(in srgb, var(--kb-warn) 35%, transparent)',
+                background: 'color-mix(in srgb, var(--kb-warn) 8%, transparent)',
+                color: 'var(--kb-warn)', fontSize: 12
               }}
-              onSelectionChange={handleSelectionChange}
-            />
-          ) : (
-            <div className={`px-1 text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+            >
+              <span>{t('loginBanner')}</span>
+              <a href="./" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
+                {t('goLogin')}
+              </a>
+            </div>
           )}
+          <div className="min-h-0 flex-1">
+            {canvasReady ? (
+              <StudioCanvas
+                providerKey={providerKey}
+                model={currentModel}
+                initialDoc={initialDoc}
+                onNeedLogin={() => setNeedLogin(true)}
+                onStatus={setStatus}
+                onSaveReady={(save) => {
+                  saveRef.current = save;
+                }}
+                onSelectionChange={handleSelectionChange}
+              />
+            ) : (
+              <div className={`px-1 text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : view === 'knowledge' ? (
+        <KnowledgeScreen onNotify={setStatus} />
+      ) : view === 'agents' ? (
+        <AgentsScreen onNotify={setStatus} />
+      ) : view === 'tasks' ? (
+        <TasksScreen onNotify={setStatus} />
+      ) : (
+        <DeliverablesScreen onNotify={setStatus} />
+      )}
     </AppShell>
   );
 };
