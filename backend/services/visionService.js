@@ -87,7 +87,8 @@ async function analyzeSite(userId, projectId) {
   }
 
   const prompt = [
-    '这是建筑项目的现状地形图。只根据图上可见信息输出，看不清写“不可见”，不要编造。',
+  '这是建筑项目的现状测绘图纸（可能是平面图或总图）。只根据图上可见信息输出，看不清写「不可见」，不要编造。',
+  '红色小字是 FL/CRL 高程标注，请只列出不重复的数值（每个数值只写一次）；若图中没有红色边界线，请明确写「无红色边界线」。',
     '1. 用地边界与退界',
     '2. 等高线走向与坡度（陡缓、制高点）',
     '3. 道路、出入口与停车',
@@ -113,7 +114,9 @@ async function analyzeSite(userId, projectId) {
     maxTokens: 4000
   });
 
-  const text = String(result?.text || '').trim();
+  let text = String(result?.text || '').trim();
+  // 去掉模型输出的重复数值（例如连续重复 90.77）
+  text = text.replace(/(\b\d{2,3}\.\d+\b)(?:[\s,，]+\1)+/g, '$1');
   if (!text) throw fail('EMPTY_ANALYSIS', '模型没有返回解读内容');
 
   await db.query(
