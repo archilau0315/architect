@@ -104,7 +104,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     setUploading(true);
     try {
       await uploadProjectMasterPlan(detail.id, files[0]);
-      onNotify?.('总图已上传');
+      onNotify?.('现状地形图已上传');
       const project = await fetchProject(detail.id);
       setDetail(project);
     } catch (err: any) {
@@ -119,7 +119,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
     <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ScreenHeader
         title="项目"
-        desc="一个项目一套总图与设计条件，任务单、知识与交付物都在项目里"
+        desc="一个项目一套现状地形图与设计条件，任务单、知识与交付物都在项目里"
         actions={
           <Button size="sm" icon={<FolderKanban size={14} />} onClick={() => setOpen(true)}>
             新建项目
@@ -140,7 +140,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             {!loading && items.length === 0 && (
               <div style={{ padding: 16 }}>
                 <p className="kb-body" style={{ margin: 0, fontSize: 13 }}>还没有项目</p>
-                <p className="kb-caption" style={{ marginTop: 4 }}>新建一个，把总图和设计条件放进来。</p>
+                <p className="kb-caption" style={{ marginTop: 4 }}>新建一个，把现状地形图和设计条件放进来。</p>
               </div>
             )}
             {items.map((project) => (
@@ -195,7 +195,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 <Button size="sm" variant="ghost" onClick={() => onNavigate?.('tasks')}>打开任务单</Button>
                 <Button size="sm" variant="ghost" onClick={() => onNavigate?.('knowledge')}>打开知识库</Button>
                 <Button size="sm" variant="ghost" icon={<Upload size={13} />} loading={uploading} onClick={() => fileRef.current?.click()}>
-                  上传总图
+                  上传现状地形图
                 </Button>
                 <input
                   ref={fileRef}
@@ -209,23 +209,23 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
 
             <Card>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <span className="kb-label">总图</span>
+                <span className="kb-label">现状地形图</span>
                 {detail.masterPlanName && <span className="kb-caption">{detail.masterPlanName}</span>}
               </div>
               {detail.masterPlanUrl ? (
                 detail.masterPlanMime?.includes('pdf') ? (
                   <a href={detail.masterPlanUrl} target="_blank" rel="noreferrer" className="kb-body" style={{ fontSize: 13 }}>
-                    打开总图 PDF ↗
+                    打开现状地形图 PDF ↗
                   </a>
                 ) : (
                   <img
                     src={detail.masterPlanUrl}
-                    alt={detail.masterPlanName || '总图'}
+                    alt={detail.masterPlanName || '现状地形图'}
                     style={{ width: '100%', maxHeight: 460, objectFit: 'contain', background: 'var(--kb-surface-2)', borderRadius: 8 }}
                   />
                 )
               ) : (
-                <p className="kb-caption" style={{ margin: 0 }}>还没有总图，支持 jpg / png / webp / pdf，单文件 ≤10MB。</p>
+                <p className="kb-caption" style={{ margin: 0 }}>还没有现状地形图，支持 jpg / png / webp / pdf，单文件 ≤10MB；DWG 请先导出 PDF。</p>
               )}
             </Card>
 

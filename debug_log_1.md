@@ -1407,6 +1407,13 @@
 - 验证：`vite build` 通过；未做真实切换测试。
 - 备注：自动保存与立即重挂画布之间是串行等待，切项目会多几百毫秒。
 
+## 2026-12-09｜术语更正：总图 → 现状地形图
+
+- 模块：`src/studio/screens/ProjectsScreen.tsx`、`backend/routes/projects.js`、`backend/services/projectsService.js`、`src/studio/api/studioClient.ts`
+- 变更：项目里的“总图”统一改为“现状地形图”（上传按钮、板块标题、空态、PDF 链接、错误提示）；空态补充“DWG 请先导出 PDF”。
+- 备注：数据库列名仍是 `master_plan_*`（内部字段，前端已不出现“总图”字样），避免无谓迁移。
+
+
 
 
 

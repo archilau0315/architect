@@ -60,12 +60,12 @@ router.patch('/:id', requireStudioUser, async (req, res) => {
   }
 });
 
-// 上传总图（图片或 PDF）
+// 上传现状地形图（图片或 PDF）
 router.post('/:id/master-plan', requireStudioUser, upload.single('file'), async (req, res) => {
-  if (!req.file) return fail(res, 400, 'FILE_REQUIRED', '请选择总图文件');
+  if (!req.file) return fail(res, 400, 'FILE_REQUIRED', '请选择现状地形图文件');
   const allowed = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
   const ext = path.extname(req.file.originalname).toLowerCase();
-  if (!allowed.includes(ext)) return fail(res, 400, 'FILE_TYPE_INVALID', '总图仅支持 jpg/png/webp/pdf');
+  if (!allowed.includes(ext)) return fail(res, 400, 'FILE_TYPE_INVALID', '现状现状地形图仅支持 jpg/png/webp/pdf');
 
   try {
     const filename = `project-${Number(req.params.id)}-${Date.now()}${ext}`;
@@ -77,7 +77,7 @@ router.post('/:id/master-plan', requireStudioUser, upload.single('file'), async 
     });
     res.json({ url, name: req.file.originalname, viewUrl: url || publicUrl(filename) });
   } catch (err) {
-    handle(res, err, 'MASTER_PLAN_FAILED', '总图上传失败');
+    handle(res, err, 'MASTER_PLAN_FAILED', '现状地形图上传失败');
   }
 });
 

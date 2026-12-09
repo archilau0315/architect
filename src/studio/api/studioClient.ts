@@ -560,6 +560,6 @@ export async function uploadProjectMasterPlan(id: number, file: File) {
     body: form
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || '总图上传失败');
+  if (!response.ok) throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || '现状地形图上传失败');
   return data as { url: string; name: string };
 }
