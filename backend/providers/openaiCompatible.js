@@ -2,7 +2,7 @@
  * OpenAI 兼容协议适配器
  * 覆盖：OpenAI、OpenRouter、DeepSeek、Moonshot、智谱、硅基流动、自定义 Base URL
  */
-const { joinUrl, requestJson, normalizeUsage, ProviderError } = require('./http');
+const { joinUrl, requestJson, requestForm, normalizeUsage, ProviderError } = require('./http');
 
 /** 统一消息结构；图片以 data URL 或公网 URL 传入（vision 模型） */
 function normalizeMessages(messages) {
@@ -50,14 +50,57 @@ async function chat({ baseUrl, apiKey, model, messages, temperature = 0.7, maxTo
   };
 }
 
-async function image({ baseUrl, apiKey, model, prompt, size = '1024x1024', n = 1 }) {
+/** 读取参考图（data URL 或公网地址），供图生图上传 */
+async function loadReferenceImage(url) {
+  const value = String(url || '');
+  const match = value.match(/^data:([^;]+);base64,(.*)$/);
+  if (match) {
+    return { buffer: Buffer.from(match[2], 'base64'), contentType: match[1], filename: 'reference.png' };
+  }
+  if (/^https?:\/\//i.test(value)) {
+    const response = await fetch(value);
+    if (!response.ok) throw new ProviderError('NETWORK_ERROR', '参考图下载失败', response.status);
+    const contentType = response.headers.get('content-type') || 'image/png';
+    const ext = contentType.includes('jpeg') ? 'jpg' : contentType.includes('webp') ? 'webp' : 'png';
+    return {
+      buffer: Buffer.from(await response.arrayBuffer()),
+      contentType,
+      filename: `reference.${ext}`
+    };
+  }
+  return null;
+}
+
+/**
+ * 生图 / 图生图
+ * 传了 imageUrl 走 /images/edits（multipart），否则走 /images/generations
+ */
+async function image({ baseUrl, apiKey, model, prompt, size = '1024x1024', n = 1, imageUrl }) {
   if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
 
-  const data = await requestJson(joinUrl(baseUrl, '/images/generations'), {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: { model, prompt, n, size }
-  });
+  const reference = imageUrl ? await loadReferenceImage(imageUrl) : null;
+  let data;
+  if (reference) {
+    try {
+      data = await requestForm(joinUrl(baseUrl, '/images/edits'), {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        fields: { model, prompt, n, size },
+        files: [{ name: 'image', ...reference }],
+        timeout: 180000
+      });
+    } catch (err) {
+      if (err.status === 404) {
+        throw new ProviderError('UNSUPPORTED_PROTOCOL', '该网关未提供图生图（/images/edits）接口');
+      }
+      throw err;
+    }
+  } else {
+    data = await requestJson(joinUrl(baseUrl, '/images/generations'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: { model, prompt, n, size }
+    });
+  }
 
   const images = (data.data || []).map((item) => ({
     url: item.url || null,
@@ -71,6 +114,99 @@ async function image({ baseUrl, apiKey, model, prompt, size = '1024x1024', n = 1
   return { images, usage: normalizeUsage(data.usage), raw: data };
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function pickVideoUrl(data) {
+  return (
+    data?.url ||
+    data?.video_url ||
+    data?.output?.url ||
+    data?.output?.video_url ||
+    data?.data?.url ||
+    data?.data?.video_url ||
+    data?.result?.url ||
+    ''
+  );
+}
+
+/**
+ * 视频生成（OpenAI 兼容网关）
+ * 兼容两套常见路径：/videos（OpenAI Sora 风格）与 /video/generations（国内聚合网关）
+ * 状态：queued / processing / completed / failed
+ */
+async function video({
+  baseUrl,
+  apiKey,
+  model,
+  prompt,
+  imageUrl,
+  durationSeconds = 4,
+  onProgress
+}) {
+  if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
+  if (!model) throw new ProviderError('BAD_REQUEST', '缺少模型 ID');
+
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const body = { model, prompt, seconds: String(durationSeconds) };
+  if (imageUrl) body.input_reference = imageUrl;
+
+  let created;
+  let fallback = false;
+  try {
+    created = await requestJson(joinUrl(baseUrl, '/videos'), {
+      method: 'POST',
+      headers,
+      body,
+      timeout: 60000
+    });
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    created = await requestJson(joinUrl(baseUrl, '/video/generations'), {
+      method: 'POST',
+      headers,
+      body: { ...body, duration: durationSeconds },
+      timeout: 60000
+    });
+    fallback = true;
+  }
+
+  const taskId = created?.id || created?.task_id || created?.data?.id || created?.request_id;
+  if (!taskId) throw new ProviderError('BAD_RESPONSE', '上游未返回任务编号');
+
+  const statusPath = fallback ? `/video/generations/${taskId}` : `/videos/${taskId}`;
+  onProgress?.(10);
+
+  const deadline = Date.now() + 10 * 60 * 1000;
+  while (Date.now() < deadline) {
+    await sleep(6000);
+    const detail = await requestJson(joinUrl(baseUrl, statusPath), { headers, timeout: 60000 });
+
+    const status = String(detail?.status || detail?.data?.status || '').toLowerCase();
+    if (status === 'failed' || status === 'error') {
+      const reason = detail?.error?.message || detail?.data?.error || '上游生成失败';
+      throw new ProviderError('UPSTREAM_ERROR', String(reason).slice(0, 200));
+    }
+
+    const url = pickVideoUrl(detail);
+    if (status === 'completed' || status === 'succeeded' || status === 'success' || (url && status !== 'processing')) {
+      if (url) return { videos: [{ url, headers: {} }], usage: null, raw: detail };
+      return {
+        videos: [{ url: joinUrl(baseUrl, `/videos/${taskId}/content`), headers }],
+        usage: null,
+        raw: detail
+      };
+    }
+
+    const rawProgress = detail?.progress ?? detail?.data?.progress;
+    const percent = Number(rawProgress);
+    if (Number.isFinite(percent)) {
+      const value = percent <= 1 ? percent * 100 : percent;
+      onProgress?.(Math.min(60 + value * 0.35, 95));
+    }
+  }
+  throw new ProviderError('TIMEOUT', '视频生成超时（超过 10 分钟）');
+}
+
 /** 连通性自测：读取模型清单，不消耗生成额度 */
 async function testKey({ baseUrl, apiKey }) {
   const data = await requestJson(joinUrl(baseUrl, '/models'), {
@@ -82,4 +218,4 @@ async function testKey({ baseUrl, apiKey }) {
   return { ok: true, modelCount: models.length, sample: models.slice(0, 10) };
 }
 
-module.exports = { chat, image, testKey };
+module.exports = { chat, image, video, testKey };

@@ -117,7 +117,11 @@ export async function deleteKey(providerKey: string) {
   return request<{ success: boolean }>(`/api/keys/${providerKey}`, { method: 'DELETE' });
 }
 
-export async function createCustomProvider(payload: { name: string; baseUrl: string; models: string[] }) {
+export async function createCustomProvider(payload: {
+  name: string;
+  baseUrl: string;
+  models: Array<string | { id: string; label?: string; capabilities?: Capability[] }>;
+}) {
   return request<{ provider: StudioProvider }>('/api/providers/custom', {
     method: 'POST',
     body: JSON.stringify(payload)

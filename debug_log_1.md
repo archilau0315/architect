@@ -979,3 +979,16 @@
   - 本地 Vite 代理新增 studio 相关接口指向 `http://localhost:3001`。
 - 验证：新增/修改后端文件 `node --check` 通过；`npm run build` 成功，代码分割生效。
 - 备注：仍未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。P1 已知限制：图生图需各家 edit 接口，当前仅视频支持首帧参考；PPT 样式为通用深色封面 + 白底内容页，模板化留到 P4。
+
+## 2026-12-09｜P1.5 自定义视频网关 + 图生图 + 双语主题
+
+- 模块：`backend/providers/{openaiCompatible.js,http.js,google.js,catalog.js}`、`backend/services/jobRunner.js`、`src/studio/ui/{i18n.ts,theme.tsx}`、`src/studio/{StudioApp.tsx,panels/ModelMarketPanel.tsx,canvas/StudioCanvas.tsx,canvas/cardJobs.ts,cards/CardBody.tsx,cards/types.ts,api/studioClient.ts}`
+- 变更：
+  - 视频：OpenAI 兼容适配器新增 `video`，兼容 `/videos`（Sora 风格）与 `/video/generations`（国内聚合网关）两套路径；自定义厂商可勾选「视频」能力标签，内置目录补充 Sora 2 / Sora 2 Pro、Veo 3 / Veo 2。
+  - 图生图：OpenAI 兼容适配器在收到参考图时走 `/images/edits`（multipart）；Gemini/Imagen 明确提示暂不支持；画布上选中或连线图片卡即自动作为参考图。
+  - 双语：新增 `ui/i18n.ts`（中/英文案表），界面全部文案走统一字典，语言选择持久化。
+  - 主题：新增 `ui/theme.tsx`（light / dark / system），顶栏可切换并持久化；tldraw 通过 `user.updateUserPreferences({ colorScheme })` 同步配色。
+  - 模型市场新增「自定义厂商」表单（名称 / Base URL / 模型 ID / 能力勾选），提交后自动刷新。
+  - `http.js` 新增 `requestForm`（multipart 请求），`studioClient.createCustomProvider` 支持模型能力声明。
+- 验证：相关后端文件 `node --check` 通过；`npm run build` 成功（主包 1.05MB，Studio 分包 1.90MB）。
+- 备注：未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。图生图当前仅 OpenAI 兼容协议；Google 图生图待其 edit 接口稳定后再接。

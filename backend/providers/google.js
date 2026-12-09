@@ -77,8 +77,11 @@ async function chat({ baseUrl, apiKey, model, messages, temperature = 0.7, maxTo
   };
 }
 
-async function image({ baseUrl, apiKey, model, prompt, n = 1, aspectRatio = '1:1' }) {
+async function image({ baseUrl, apiKey, model, prompt, n = 1, aspectRatio = '1:1', imageUrl }) {
   if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
+  if (imageUrl) {
+    throw new ProviderError('UNSUPPORTED_PROTOCOL', 'Gemini / Imagen 暂不支持图生图，请改用 OpenAI 兼容厂商');
+  }
 
   const url = `${joinUrl(baseUrl, `/models/${encodeURIComponent(model)}:predict`)}?key=${encodeURIComponent(apiKey)}`;
   const data = await requestJson(url, {

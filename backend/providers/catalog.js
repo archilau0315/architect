@@ -19,7 +19,9 @@ const BUILTIN_PROVIDERS = [
       { id: 'gpt-4o-mini', label: 'GPT-4o mini', capabilities: ['chat', 'vision'] },
       { id: 'o3-mini', label: 'o3-mini', capabilities: ['chat'] },
       { id: 'gpt-image-1', label: 'GPT Image 1', capabilities: ['image'] },
-      { id: 'dall-e-3', label: 'DALL·E 3', capabilities: ['image'] }
+      { id: 'dall-e-3', label: 'DALL·E 3', capabilities: ['image'] },
+      { id: 'sora-2', label: 'Sora 2', capabilities: ['video'] },
+      { id: 'sora-2-pro', label: 'Sora 2 Pro', capabilities: ['video'] }
     ]
   },
   {
@@ -45,7 +47,9 @@ const BUILTIN_PROVIDERS = [
       { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', capabilities: ['chat', 'vision'] },
       { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro', capabilities: ['chat', 'vision'] },
       { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash', capabilities: ['chat', 'vision'] },
-      { id: 'imagen-3.0-generate-002', label: 'Imagen 3', capabilities: ['image'] }
+      { id: 'imagen-3.0-generate-002', label: 'Imagen 3', capabilities: ['image'] },
+      { id: 'veo-3.0-generate-preview', label: 'Veo 3', capabilities: ['video'] },
+      { id: 'veo-2.0-generate-001', label: 'Veo 2', capabilities: ['video'] }
     ]
   },
   {

@@ -83,6 +83,40 @@ async function requestJson(url, options = {}) {
   }
 }
 
+/** multipart/form-data 请求（图片编辑等需要上传文件的上游接口） */
+async function requestForm(url, options = {}) {
+  const { method = 'POST', headers = {}, fields = {}, files = [], timeout = 120000 } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') form.append(key, String(value));
+    });
+    files.forEach((file) => {
+      const blob = new Blob([file.buffer], { type: file.contentType || 'application/octet-stream' });
+      form.append(file.name, blob, file.filename || 'file');
+    });
+
+    const response = await fetch(url, { method, headers, body: form, signal: controller.signal });
+    const text = await response.text();
+    if (!response.ok) throw mapHttpError(response.status, text);
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new ProviderError('BAD_RESPONSE', '上游返回了非 JSON 内容', response.status);
+    }
+  } catch (err) {
+    if (err instanceof ProviderError) throw err;
+    if (err?.name === 'AbortError') throw new ProviderError('TIMEOUT', '上游响应超时', 0);
+    throw new ProviderError('NETWORK_ERROR', err?.message || '网络请求失败', 0);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 下载二进制内容（视频等），返回 Buffer */
 async function fetchBinary(url, options = {}) {
   const { headers = {}, timeout = 180000 } = options;
@@ -117,4 +151,4 @@ function normalizeUsage(usage) {
   };
 }
 
-module.exports = { ProviderError, joinUrl, requestJson, fetchBinary, normalizeUsage };
+module.exports = { ProviderError, joinUrl, requestJson, requestForm, fetchBinary, normalizeUsage };

@@ -12,6 +12,7 @@ import {
 } from '../api/studioClient';
 import { STUDIO_CARD_TYPE, StudioCardShape } from '../cards/StudioCardShape';
 import { StudioCardKind, StudioCardProps } from '../cards/types';
+import { Lang, translate } from '../ui/i18n';
 
 export interface LinkedInput {
   text: string;
@@ -135,19 +136,20 @@ export interface RunCardParams {
   providerKey: string;
   model: StudioModel | null;
   linked: LinkedInput;
+  lang: Lang;
 }
 
 export async function runCardJob(params: RunCardParams): Promise<void> {
-  const { editor, shapeId, kind, prompt, providerKey, model, linked } = params;
+  const { editor, shapeId, kind, prompt, providerKey, model, linked, lang } = params;
 
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
   const succeed = (patch: Partial<StudioCardProps>) =>
     updateCard(editor, shapeId, { status: 'succeeded', ...patch });
 
-  if (!model) return fail('请先在左侧选择模型');
+  if (!model) return fail(translate(lang, 'needModel'));
   const required = kind === 'chat' || kind === 'ppt' || kind === 'html' ? 'chat' : kind;
   if (!model.capabilities.includes(required as never)) {
-    return fail(`当前模型不支持${required === 'chat' ? '对话' : required === 'image' ? '生图' : '生视频'}，请切换模型`);
+    return fail(translate(lang, 'noCapability'));
   }
 
   const contextText = linked.text ? `\n\n参考内容：\n${linked.text.slice(0, 6000)}` : '';
@@ -177,7 +179,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         type: 'image',
         providerKey,
         model: model.id,
-        input: { prompt: prompt + contextText, size: '1024x1024', n: 1 }
+        input: { prompt: prompt + contextText, size: '1024x1024', n: 1, imageUrl: linked.imageUrl || undefined }
       });
       const job = await waitJob(jobId);
       succeed({ imagesJson: JSON.stringify(job.output?.images || []) });
@@ -223,7 +225,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       });
       const outline = await waitJob(jobId);
       const slides = parseSlides(outline.output?.text || '');
-      updateCard(editor, shapeId, { text: `已生成 ${slides.length} 页大纲，正在导出 PPTX…` });
+      updateCard(editor, shapeId, { text: translate(lang, 'outlineReady', { n: slides.length }) });
 
       const ppt = await createJob({
         type: 'ppt',
@@ -258,7 +260,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     const page = await waitJob(jobId);
     const content = stripCodeFence(page.output?.text || '');
     if (!content) throw new Error('模型没有返回 HTML 内容');
-    updateCard(editor, shapeId, { text: '页面内容已生成，正在打包…' });
+    updateCard(editor, shapeId, { text: translate(lang, 'pageReady') });
 
     const html = await createJob({
       type: 'html',

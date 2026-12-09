@@ -53,13 +53,13 @@ export const CARD_LABELS: Record<StudioCardKind, string> = {
 };
 
 /** 新建卡片时的完整 props（避免依赖 tldraw 的默认值合并） */
-export function createCardProps(kind: StudioCardKind, prompt: string): StudioCardProps {
+export function createCardProps(kind: StudioCardKind, prompt: string, title?: string): StudioCardProps {
   const size = CARD_SIZES[kind];
   return {
     w: size.w,
     h: size.h,
     kind,
-    title: CARD_LABELS[kind],
+    title: title || CARD_LABELS[kind],
     prompt,
     status: 'running',
     text: '',

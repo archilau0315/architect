@@ -70,7 +70,8 @@ async function runImage(job, input, provider, apiKey) {
     prompt: input.prompt,
     size: input.size,
     n: input.n,
-    aspectRatio: input.aspectRatio
+    aspectRatio: input.aspectRatio,
+    imageUrl: input.imageUrl
   });
   // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
   const images = result.images.map((item, index) => {
