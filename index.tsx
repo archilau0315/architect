@@ -12,6 +12,8 @@ import './src/styles/skin.css';
 
 // Studio（含 tldraw 画布）体积较大，按需加载，避免拖慢旧界面首屏
 const StudioApp = React.lazy(() => import('./src/studio/StudioApp.tsx'));
+// 设计系统预览页（#/kit），同样按需加载
+const KitPage = React.lazy(() => import('./src/kit/KitPage.tsx'));
 
 const checkAdminResetPassword = () => {
   const pathname = window.location.pathname;
@@ -43,10 +45,16 @@ if (checkAdminResetPassword()) {
   const isStudioRoute =
     window.location.hash.startsWith('#/studio') ||
     new URLSearchParams(window.location.search).get('studio') === '1';
+  // 设计系统预览：#/kit
+  const isKitRoute = window.location.hash.startsWith('#/kit');
 
   root.render(
     <Provider store={store}>
-      {isStudioRoute ? (
+      {isKitRoute ? (
+        <React.Suspense fallback={<div style={{ padding: 24, fontFamily: 'sans-serif' }}>加载设计系统…</div>}>
+          <KitPage />
+        </React.Suspense>
+      ) : isStudioRoute ? (
         <React.Suspense
           fallback={
             <div style={{ padding: 24, fontFamily: 'sans-serif', color: '#e4e4e7', background: '#09090b', height: '100vh' }}>

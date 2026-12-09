@@ -1110,6 +1110,18 @@
 - 验证：仅文档，无代码改动。
 - 备注：本计划取代此前逐屏换皮路线，现有 `tokens.css` / `skin.css` 可迁移复用；确认决策后从 UI-0 开始（先出 `#/kit` 预览页锁视觉）。
 
+## 2026-12-09｜UI-0：设计系统令牌、组件原语与 #/kit 预览页
+
+- 模块：`src/ui/tokens.css`（新增）、`src/ui/{Button,IconButton,Card,Chip,TextField,Tabs,Segmented,ListRow,Sheet,Dialog}.tsx`（新增）、`src/kit/KitPage.tsx`（新增）、`index.tsx`、`design/kit-{light,dark,sheet}.png`
+- 变更：
+  - 新增 v4 令牌：亮色优先、暗色同等规格；6 档字号（11/12/14/16/20/28）、4 档间距、3 档圆角、2 级阴影、单一强调色；全部 `kb-` 前缀，不覆盖旧皮肤。
+  - 10 个组件原语：Button（primary/tonal/ghost/danger + loading/disabled）、IconButton、Card、Chip（5 种语气）、TextField、Tabs、Segmented、ListRow、Sheet、Dialog（Esc 关闭 + 遮罩 + portal）。
+  - 新增 `#/kit` 预览页：颜色、字号、按钮、图标、Chip、表单、导航、列表与卡片、浮层、间距与圆角；顶部可切换亮/暗。
+  - `index.tsx` 增加 `#/kit` 懒加载路由，旧入口不受影响。
+- 验证：`vite build` 通过；本地 1600×1000 截图核对亮色、暗色与右侧 Sheet；内容区 1080 居中。
+- 备注：本轮只建系统与预览，不改业务页面；下一步 UI-1 做应用壳（Rail / Topbar / Inspector / Dock），再把 Studio 与经典版接进去。
+
+
 
 
 
