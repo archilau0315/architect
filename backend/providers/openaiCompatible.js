@@ -27,6 +27,11 @@ async function chat({ baseUrl, apiKey, model, messages, temperature = 0.7, maxTo
   if (maxTokens) body.max_tokens = maxTokens;
   if (jsonMode) body.response_format = { type: 'json_object' };
 
+  // OpenRouter：隐藏推理过程，避免把思维链当正文返回
+  if (/openrouter\.ai/i.test(String(baseUrl))) {
+    body.reasoning = { enabled: false };
+  }
+
   const data = await requestJson(joinUrl(baseUrl, '/chat/completions'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}` },

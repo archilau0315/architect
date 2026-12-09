@@ -163,8 +163,17 @@ async function createFromItem(userId, itemId, type) {
 
   const item = rows[0];
   const output = parseJson(item.output_json, {});
-  const text = String(output?.text || '').trim();
-  if (!text) throw Object.assign(new Error('该任务项还没有文本产物，先执行生成'), { code: 'NO_OUTPUT' });
+  let text = String(output?.text || '').trim();
+  if (!text && item.job_id) {
+    const job = await jobRunner.getJob(item.job_id);
+    if (job && job.status === 'succeeded') {
+      const jobOutput = parseJson(job.output_json, {});
+      text = String(jobOutput.text || '').trim();
+      if (text) {
+        await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
+      }
+    }
+  }
 
   const title = `${rows[0].brief_title} · ${item.title}`.slice(0, 120);
 

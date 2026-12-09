@@ -67,7 +67,7 @@ async function startItem(userId, itemId) {
     }
   }
 
-  systemParts.push('规则：只使用任务单、设计条件、地形图解读和资料片段中出现的信息；缺失的信息写「资料未提供，需补充」，禁止编造具体数值、规范条款或甲方要求。');
+  systemParts.push('规则：场地、规范、甲方要求等事实信息只使用已提供的内容，缺失写「资料未提供，需补充」，禁止编造；设计建议（房间面积分配、布局方案等）可以提出，但必须标注为「建议值」，并满足已知硬指标（如总建筑面积 350 平米）。');
 
   const jobId = await jobRunner.createJob({
     userId,
@@ -81,7 +81,7 @@ async function startItem(userId, itemId) {
         { role: 'user', content: item.instruction || item.title }
       ],
       temperature: 0.6,
-      maxTokens: 2048
+      maxTokens: 4096
     }
   });
 
