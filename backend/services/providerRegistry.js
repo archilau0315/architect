@@ -64,6 +64,7 @@ function toProvider(row) {
     protocol: row.protocol,
     baseUrl: row.base_url,
     isBuiltin: Boolean(Number(row.is_builtin)),
+    platform: Boolean(builtin?.platform),
     docsUrl: builtin?.docsUrl || null,
     models: liveModels.length > 0 ? liveModels : builtin ? builtin.models : [],
     modelsSource: useLive ? 'live' : 'catalog'
@@ -137,7 +138,10 @@ async function listProviders(userId) {
       modelsSource: useLive ? 'live' : 'catalog',
       modelsRefreshedAt: meta.modelsRefreshedAt || null,
       isBuiltin: true,
-      keyStatus: keyStatuses[provider.key] || { configured: false }
+      platform: Boolean(provider.platform),
+      keyStatus: provider.platform
+        ? { configured: true, hint: '平台试用', status: 'active' }
+        : keyStatuses[provider.key] || { configured: false }
     };
   });
 

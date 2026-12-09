@@ -25,6 +25,8 @@ export interface StudioProvider {
   protocol: string;
   baseUrl: string;
   isBuiltin: boolean;
+  platform?: boolean;
+  modelsSource?: 'live' | 'catalog';
   docsUrl?: string | null;
   models: StudioModel[];
   keyStatus: KeyStatus;

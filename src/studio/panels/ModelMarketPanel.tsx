@@ -225,7 +225,11 @@ const ModelMarketPanel: React.FC<Props> = ({
         </div>
       )}
 
-      {current && (
+      {current && (current.platform ? (
+        <div className="notice" style={{ alignItems: 'flex-start' }}>
+          <span>平台试用模型：无需配置 Key，由服务器统一限流，仅用于开发阶段。</span>
+        </div>
+      ) : (
         <div className={`shrink-0 rounded-[12px] border p-3 ${p.outline}`}>
           <div className="mb-2 flex items-center gap-2">
             <KeyRound size={13} className={p.textTertiary} />
@@ -283,7 +287,7 @@ const ModelMarketPanel: React.FC<Props> = ({
             </div>
           )}
         </div>
-      )}
+      ))}
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="s-label mb-1.5">{t('chooseModel')}</div>

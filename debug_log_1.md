@@ -1226,6 +1226,19 @@
 - 验证：后端三个文件 `node --check` 通过；`vite build` 通过；未连真实上游 Key 实测（需你配置 Key 后点一次刷新）。
 - 备注：内置目录仍是兜底；能力推断基于模型 ID 规则，个别模型可能标错，后续可在界面上手工改。P0 到此完成。
 
+## 2026-12-09｜开发阶段：Agnes 免费模型接入 Studio（生图 / 视频）
+
+- 模块：`backend/providers/catalog.js`、`backend/providers/agnes.js`（新增）、`backend/providers/index.js`、`backend/services/providerRegistry.js`、`backend/services/jobRunner.js`、`backend/routes/jobs.js`、`src/studio/api/studioClient.ts`、`src/studio/panels/ModelMarketPanel.tsx`
+- 变更：
+  - 厂商目录新增「Agnes 试用」：`agnes-image-2.5-flash` / `agnes-image-2.1-flash`（生图）、`agnes-video-2.5-flash`（视频，720P、4–5 秒），标记 `platform: true`。
+  - 新增 Agnes 适配器：复用现有 `agnesService` 与多 Key 池，图片直接落盘为 b64 文件，视频提交后轮询到完成再下载。
+  - 平台厂商不需要用户 Key：任务创建跳过密钥校验，执行时 `apiKey` 为空；厂商列表里显示「平台试用」且已配置。
+  - 模型市场对平台厂商改为一句说明，不显示密钥输入框；其余厂商行为不变。
+- 配置：服务器 / 本地后端 `.env` 需要 `AGNES_API_KEY` 或 `AGNES_API_KEYS`，重启后端后即可在模型市场选择「Agnes 试用」。
+- 验证：相关后端文件 `node --check` 通过；`vite build` 通过；未在本机真实调用 Agnes（需配 Key 后建一张图片卡/视频卡实测）。
+- 备注：Agnes 免费额度与队列有限，开发阶段用作默认通道；正式上线前需确认免费政策与限流。
+
+
 
 
 

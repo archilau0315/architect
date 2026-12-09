@@ -4,12 +4,14 @@
 const openaiCompatible = require('./openaiCompatible');
 const google = require('./google');
 const anthropic = require('./anthropic');
+const agnes = require('./agnes');
 const { ProviderError } = require('./http');
 
 const ADAPTERS = {
   openai: openaiCompatible,
   google,
-  anthropic
+  anthropic,
+  agnes
 };
 
 function getAdapter(protocol) {
@@ -35,7 +37,7 @@ async function video(provider, apiKey, params) {
   if (typeof adapter.video !== 'function') {
     throw new ProviderError(
       'UNSUPPORTED_PROTOCOL',
-      '该厂商协议暂不支持视频生成（当前仅 Google Veo）'
+      '该厂商协议暂不支持视频生成'
     );
   }
   return adapter.video({ baseUrl: provider.baseUrl, apiKey, ...params });

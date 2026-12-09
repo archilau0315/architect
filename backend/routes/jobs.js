@@ -7,6 +7,7 @@ const router = express.Router();
 const db = require('../db');
 const { requireStudioUser } = require('../services/studioAuth');
 const jobRunner = require('../services/jobRunner');
+const providerRegistry = require('../services/providerRegistry');
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
@@ -84,14 +85,18 @@ router.post('/', requireStudioUser, async (req, res) => {
   try {
     let keyId = null;
     if (!isLocal) {
-      const [keyRows] = await db.query(
-        'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
-        [req.studioUser.userId, providerKey]
-      );
-      if (keyRows.length === 0) {
-        return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+      const provider = await providerRegistry.getProvider(providerKey, req.studioUser.userId);
+      if (!provider) return fail(res, 404, 'PROVIDER_NOT_FOUND', '厂商不存在');
+      if (!provider.platform) {
+        const [keyRows] = await db.query(
+          'SELECT id FROM kbit_user_api_keys WHERE user_id = ? AND provider_key = ? LIMIT 1',
+          [req.studioUser.userId, providerKey]
+        );
+        if (keyRows.length === 0) {
+          return fail(res, 400, 'KEY_NOT_CONFIGURED', '请先在模型市场为该厂商配置密钥');
+        }
+        keyId = keyRows[0].id;
       }
-      keyId = keyRows[0].id;
     }
 
     const jobId = await jobRunner.createJob({

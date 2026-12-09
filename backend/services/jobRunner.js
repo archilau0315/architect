@@ -185,27 +185,30 @@ async function execute(jobId) {
       return;
     }
 
-    const [keyRows] = await db.query(
-      'SELECT * FROM kbit_user_api_keys WHERE id = ? AND user_id = ? LIMIT 1',
-      [input.keyId, job.user_id]
-    );
-    if (keyRows.length === 0) {
-      throw Object.assign(new Error('未找到可用的密钥'), { code: 'KEY_NOT_CONFIGURED' });
-    }
-
     const provider = await providerRegistry.getProvider(job.provider_key, job.user_id);
     if (!provider) {
       throw Object.assign(new Error('厂商不存在'), { code: 'PROVIDER_NOT_FOUND' });
     }
 
+    // 平台试用厂商（如 Agnes）用服务器 Key，不需要用户配置
+    let apiKey = null;
+    if (!provider.platform) {
+      const [keyRows] = await db.query(
+        'SELECT * FROM kbit_user_api_keys WHERE id = ? AND user_id = ? LIMIT 1',
+        [input.keyId, job.user_id]
+      );
+      if (keyRows.length === 0) {
+        throw Object.assign(new Error('未找到可用的密钥'), { code: 'KEY_NOT_CONFIGURED' });
+      }
+      apiKey = decrypt({
+        cipher: keyRows[0].key_cipher,
+        iv: keyRows[0].key_iv,
+        tag: keyRows[0].key_tag
+      });
+    }
+
     emit(jobId, 'progress', { jobId, status: 'running', progress: 30 });
     await updateJob(jobId, { progress: 30 });
-
-    const apiKey = decrypt({
-      cipher: keyRows[0].key_cipher,
-      iv: keyRows[0].key_iv,
-      tag: keyRows[0].key_tag
-    });
 
     let output;
     let usage = null;
