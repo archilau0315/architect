@@ -2,6 +2,7 @@
  * 项目空间：现状地形图、设计条件，以及项目下的任务单 / 知识来源 / 交付物计数
  */
 const db = require('../db');
+const { getTemplate } = require('./templateService');
 
 const COUNT_FIELDS = `
   (SELECT COUNT(*) FROM kbit_briefs b WHERE b.user_id = p.user_id AND b.project_id = p.id) AS brief_count,
@@ -16,6 +17,8 @@ function mapProject(row, withDetail = false) {
     id: Number(row.id),
     name: row.name,
     description: row.description || '',
+    templateKey: row.template_key || null,
+    templateName: getTemplate(row.template_key)?.name || null,
     designConditions: row.design_conditions || '',
     rootPath: row.root_path || null,
     siteAnalysis: row.site_analysis || null,
@@ -75,14 +78,15 @@ async function create(userId, payload = {}) {
   if (!name) throw Object.assign(new Error('请填写项目名称'), { code: 'NAME_REQUIRED' });
 
   const [result] = await db.query(
-    `INSERT INTO kbit_studio_projects (user_id, name, description, design_conditions, root_path)
-     VALUES (?, ?, ?, ?, ?)`,
+    `INSERT INTO kbit_studio_projects (user_id, name, description, design_conditions, root_path, template_key)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     [
       userId,
       name,
       String(payload.description || '').slice(0, 5000),
       String(payload.designConditions || '').slice(0, 50000),
-      payload.rootPath ? String(payload.rootPath).slice(0, 1024) : null
+      payload.rootPath ? String(payload.rootPath).slice(0, 1024) : null,
+      getTemplate(payload.templateKey) ? String(payload.templateKey) : null
     ]
   );
   return { id: Number(result.insertId) };

@@ -14,6 +14,7 @@ const jobRunner = require('../services/jobRunner');
 const { assertAllowed, allowedRoots } = require('../services/knowledgeImportService');
 const { saveBuffer, publicUrl } = require('../services/studioAssets');
 const nativeFolder = require('../services/nativeFolder');
+const { listTemplates } = require('../services/templateService');
 
 const isLocalRequest = (req) => {
   const ip = String(req.ip || '');
@@ -78,6 +79,10 @@ router.post('/', requireStudioUser, async (req, res) => {
 });
 
 // 目录浏览（仅白名单范围，只列子目录）
+router.get('/templates', requireStudioUser, (req, res) => {
+  res.json({ templates: listTemplates() });
+});
+
 router.get('/browse', requireStudioUser, async (req, res) => {
   try {
     const roots = allowedRoots();

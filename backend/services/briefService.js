@@ -5,6 +5,8 @@
 const db = require('../db');
 const jobRunner = require('./jobRunner');
 const { chooseProvider } = require('./modelPicker');
+const { getTemplate } = require('./templateService');
+const { listAgents } = require('./agentService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -288,21 +290,32 @@ async function planBrief(userId, briefId) {
   const current = await getBrief(userId, briefId);
   if (current.items.length > 0) return { ...current, planSource: 'existing' };
 
-  const [agents] = await db.query(
-    'SELECT id, agent_key FROM kbit_agents WHERE user_id = ? AND enabled = 1',
-    [userId]
-  );
-  const byKey = new Map(agents.map((agent) => [agent.agent_key, Number(agent.id)]));
+  const agents = await listAgents(userId);
+  const byKey = new Map(agents.filter((agent) => agent.enabled).map((agent) => [agent.key, Number(agent.id)]));
+
+
+
+  const [briefRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  const projectId = briefRows[0]?.project_id || null;
+  let appliedTemplate = null;
+  if (projectId) {
+    const [projectRows] = await db.query('SELECT template_key FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
+    appliedTemplate = getTemplate(projectRows[0]?.template_key);
+  }
 
   let items = null;
   let source = 'template';
-  try {
-    items = await aiPlan(userId, current.brief);
-    if (items && items.length > 0) source = 'ai';
-  } catch (err) {
-    console.warn('[Brief] AI 拆解失败，回落模板:', err.message);
+  if (appliedTemplate) {
+    items = appliedTemplate.tasks.map((task) => ({ ...task, key: task.agentKey }));
+    source = `template:${appliedTemplate.key}`;
+  } else {
+    try {
+      items = await aiPlan(userId, current.brief);
+      if (items && items.length > 0) source = 'ai';
+    } catch (err) {
+      console.warn('[Brief] AI 拆解失败，回落模板:', err.message);
+    }
   }
-
   const list = items && items.length > 0 ? items : TEMPLATE;
   const values = list.map((item, index) => [
     briefId,

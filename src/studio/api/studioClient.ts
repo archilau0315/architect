@@ -582,7 +582,20 @@ export async function mkdirProjectDir(parent: string, name: string) {
   });
 }
 
-export async function createProject(payload: { name: string; description?: string; designConditions?: string; rootPath?: string }) {
+export interface ProjectTemplate {
+  key: string;
+  name: string;
+  desc: string;
+  deliverables: string[];
+  taskCount: number;
+}
+
+export async function fetchProjectTemplates() {
+  const data = await request<{ templates: ProjectTemplate[] }>('/api/projects/templates');
+  return data.templates || [];
+}
+
+export async function createProject(payload: { name: string; description?: string; designConditions?: string; rootPath?: string; templateKey?: string }) {
   return request<{ id: number }>('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
 }
 

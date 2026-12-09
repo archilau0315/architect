@@ -14,6 +14,8 @@ import {
   fetchProject,
   fetchProjects,
   importProjectDocs,
+  fetchProjectTemplates,
+  ProjectTemplate,
   pickProjectFolder,
   openProjectFolder,
   updateProject,
@@ -43,7 +45,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [error, setError] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', description: '', rootPath: '' });
+  const [form, setForm] = useState({ name: '', description: '', rootPath: '', templateKey: '' });
+  const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>('create');
@@ -81,6 +84,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
 
   useEffect(() => {
     load();
+    fetchProjectTemplates().then(setTemplates).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -130,7 +134,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
       return;
     }
     if (pickerTarget === 'open') {
-      setForm({ name: baseName(dirPath), description: '', rootPath: dirPath });
+      setForm({ name: baseName(dirPath), description: '', rootPath: dirPath, templateKey: '' });
       setCreateOpen(true);
       return;
     }
@@ -154,10 +158,11 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
       const { id } = await createProject({
         name: form.name.trim(),
         description: form.description,
+        templateKey: form.templateKey || undefined,
         rootPath: form.rootPath || undefined
       });
       setCreateOpen(false);
-      setForm({ name: '', description: '', rootPath: '' });
+      setForm({ name: '', description: '', rootPath: '', templateKey: '' });
       const project = await fetchProject(id);
       onSetActiveProject?.(project);
       onNotify?.(form.rootPath ? '项目已创建并关联本地文件夹' : '项目已创建');
@@ -299,6 +304,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                   <h2 className="kb-title" style={{ margin: 0, fontSize: 20 }}>{detail.name}</h2>
                   <p className="kb-caption" style={{ marginTop: 4 }}>{detail.description || '还没有项目描述'}</p>
                 </div>
+                  {detail.templateName && <Chip tone="accent" style={{ marginTop: 6 }}>{detail.templateName}</Chip>}
                 <Button
                   size="sm"
                   variant={detail.id === activeProjectId ? 'tonal' : 'ghost'}
@@ -452,6 +458,16 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
+          <div className="kb-field">
+            <span className="kb-field__label">行业模板（可选）</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button className={'kb-chip' + (form.templateKey === '' ? ' kb-chip--accent' : '')} style={{ border: 0, height: 26, cursor: 'pointer' }} onClick={() => setForm({ ...form, templateKey: '' })}>自由</button>
+              {templates.map((tpl) => (
+                <button key={tpl.key} title={tpl.desc} className={'kb-chip' + (form.templateKey === tpl.key ? ' kb-chip--accent' : '')} style={{ border: 0, height: 26, cursor: 'pointer' }} onClick={() => setForm({ ...form, templateKey: tpl.key })}>{tpl.name}</button>
+              ))}
+            </div>
+            <span className="kb-field__hint">选模板后，任务单会按行业预置任务项；不选则走 AI 拆解。</span>
+          </div>
           <TextField
             label="说明（可选）"
             placeholder="一句话说明"

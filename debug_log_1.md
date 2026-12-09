@@ -1581,6 +1581,20 @@
 - 验证：重启服务后 `/api/projects` 200，页面正常加载；`vite build` 通过。
 - 备注：用户看到 Failed to fetch 是因为我测试后停掉了服务，现已重新启动。
 
+## 2026-12-09｜P4 行业模板（5 套）
+
+- 模块：`backend/services/templateService.js`（新增）、`backend/services/projectsService.js`、`backend/services/briefService.js`、`backend/routes/projects.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - 新增 5 套模板：建筑/空间、品牌/营销、电商、教育、游戏；每套含任务项、角色与交付物，游戏只做文档/提案级。
+  - 项目创建可带 `templateKey`，写入 `template_key`；项目详情显示模板名。
+  - `GET /api/projects/templates` 返回模板摘要。
+  - 任务单拆解：项目有模板时直接用模板任务（`planSource=template:<key>`），不再调 AI；无模板仍走 AI/兜底。
+  - 拆解前先确保默认员工存在，模板任务能正确分派角色。
+  - 新建项目弹窗增加模板选择（自由 + 5 套）。
+- 验证：接口返回 5 套模板；建「模板冒烟」+ brief → 拆解得到 8 项、`template:architecture`、首项分派「策略顾问」；测试数据已清理；`vite build` 通过。
+- 备注：模板任务为预置文本，后续可按项目内容让 AI 微调；README 仍待补 Studio 模块清单。
+
+
 
 
 
