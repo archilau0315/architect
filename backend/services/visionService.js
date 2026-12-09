@@ -14,12 +14,15 @@ function fail(code, message) {
 }
 
 function visionScore(target) {
+  const id = target.model.id;
   let score = 0;
-  if (target.provider.key === 'openrouter') score += 5;
-  if (/gemini/i.test(target.model.id)) score += 4;
-  if (/flash/i.test(target.model.id)) score += 1;
+  if (id === 'nvidia/nemotron-3.5-super-vl:free') score += 10;
+  else if (id === 'openrouter/free') score += 9;
+  else if (/:free$/.test(id)) score += 7;
+  if (target.provider.key === 'openrouter') score += 3;
+  if (/gemini/i.test(id)) score += 2;
+  if (/flash/i.test(id)) score += 1;
   if (target.provider.protocol === 'google') score += 2;
-  if (/gpt-4o|claude/i.test(target.model.id)) score += 1;
   return score;
 }
 
@@ -47,8 +50,11 @@ async function pickVision(userId) {
   const envKey = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY;
   if (envKey) {
     const provider = await providerRegistry.getProvider('openrouter', userId);
-    const model = (provider?.models || []).find((item) => /gemini/i.test(item.id) && item.capabilities?.includes('vision'))
-      || (provider?.models || []).find((item) => item.capabilities?.includes('vision'));
+    const models = provider?.models || [];
+    const model = models.find((item) => item.id === 'nvidia/nemotron-3.5-super-vl:free')
+      || models.find((item) => item.id === 'openrouter/free')
+      || models.find((item) => /gemini/i.test(item.id) && item.capabilities?.includes('vision'))
+      || models.find((item) => item.capabilities?.includes('vision'));
     if (provider && model) return { provider, model, apiKey: envKey };
   }
 
@@ -104,7 +110,7 @@ async function analyzeSite(userId, projectId) {
     model: target.model.id,
     messages,
     temperature: 0.2,
-    maxTokens: 1200
+    maxTokens: 4000
   });
 
   const text = String(result?.text || '').trim();

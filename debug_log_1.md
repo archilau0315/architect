@@ -1445,6 +1445,22 @@
 - 验证：`node --check` 通过；未用有效 Key 实测。
 - 备注：用户提供的 `sk-...` Key 经 OpenRouter `/api/v1/key` 验证为 401（非 OpenRouter Key，形如 `sk-or-v1-...` 才有效）。
 
+## 2026-12-09｜OpenRouter 免费识图接入并端到端验证
+
+- 模块：`backend/providers/catalog.js`、`backend/providers/openaiCompatible.js`、`backend/services/visionService.js`、`src/studio/screens/ProjectsScreen.tsx`
+- 变更：
+  - OpenRouter 目录改为 `nvidia/nemotron-3.5-super-vl:free`（免费识图）、`openrouter/free`、Gemini 3.5 Flash（标注部分地区受限）、GPT-4o。
+  - 识图打分：免费模型优先（Nemotron +10、free router +9、其他 free +7、OpenRouter +3）。
+  - 推理型模型兼容：上游只返回 `reasoning` 时兜底作为文本，避免空输出；识图 maxTokens 提到 4000。
+  - 已把有效 OpenRouter Key 写入本地 `backend/.env`（不入库），识图走 env 兜底。
+- 验证：
+  - `/api/v1/key` 200；
+  - 付费 Gemini / GPT-4o 在本地区 403（模型地区限制），Gemini 2.5/2.0 已下架；
+  - 免费 `nvidia/nemotron-3.5-super-vl:free` 识图成功；
+  - `visionService.analyzeSite` 端到端通过：正确读出 120m×80m 红线、同心弧等高线、6m 道路、HOUSE 位置，并给出三条约束。
+- 备注：Key 已在对话中暴露，建议轮换；轮换后只需改 `backend/.env` 的 `OPENROUTER_API_KEY`。
+
+
 
 
 

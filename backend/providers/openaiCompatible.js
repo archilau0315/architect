@@ -38,6 +38,8 @@ async function chat({ baseUrl, apiKey, model, messages, temperature = 0.7, maxTo
   if (Array.isArray(text)) {
     text = text.map((part) => part?.text || '').join('');
   }
+  // 推理型模型（如 Nemotron VL）有时只返回 reasoning，兜底使用
+  if (typeof text !== 'string' || !text) text = choice?.message?.reasoning;
   if (typeof text !== 'string' || !text) {
     throw new ProviderError('EMPTY_OUTPUT', '上游没有返回文本内容');
   }
