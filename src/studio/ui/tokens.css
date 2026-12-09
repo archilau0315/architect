@@ -1,0 +1,188 @@
+/*
+ * Studio 设计令牌（v3 · 深色专业工具风）
+ *
+ * 原则：
+ * 1. 颜色只做“中性表面 + 一支强调蓝”，不用极光、玻璃、渐变按钮、渐变标题；
+ * 2. 字号五档（11 / 12 / 13 / 14 / 16），圆角三档（10 / 14 / 20）；
+ * 3. 阴影三级，暗色靠表面层级而不是发光；
+ * 4. 组件只引用语义变量，不写死色值。
+ */
+
+.studio-root {
+  /* 表面层级 */
+  --s-bg: #0e0f11;
+  --s-surface: #15171a;
+  --s-surface-2: #1c1f23;
+  --s-surface-3: #262a2f;
+  --s-sunken: #101214;
+
+  /* 描边 */
+  --s-line: #272b31;
+  --s-line-strong: #3a4048;
+
+  /* 文字 */
+  --s-text: #e9ecef;
+  --s-text-2: #b4bac1;
+  --s-text-3: #8a9199;
+  --s-text-4: #6b727a;
+
+  /* 强调与状态 */
+  --s-accent: #8ab4f8;
+  --s-accent-hover: #a9c8fb;
+  --s-accent-soft: rgba(138, 180, 248, 0.14);
+  --s-on-accent: #0a1220;
+  --s-ok: #63c384;
+  --s-warn: #e8b45f;
+  --s-err: #e98b82;
+
+  /* 阴影 */
+  --s-e1: 0 1px 2px rgba(0, 0, 0, 0.55);
+  --s-e2: 0 2px 10px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --s-e3: 0 14px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+
+  /* 网格与动效 */
+  --s-grid: rgba(255, 255, 255, 0.055);
+  --s-motion: 180ms cubic-bezier(0.2, 0, 0, 1);
+
+  background: var(--s-bg);
+  color: var(--s-text);
+  font-family: "Inter", "Roboto", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.studio-root[data-theme="light"] {
+  --s-bg: #f6f8fb;
+  --s-surface: #ffffff;
+  --s-surface-2: #f1f4f8;
+  --s-surface-3: #e7ecf3;
+  --s-sunken: #eff3f8;
+
+  --s-line: #e2e7ee;
+  --s-line-strong: #c8d1dc;
+
+  --s-text: #16181b;
+  --s-text-2: #454b53;
+  --s-text-3: #5f6670;
+  --s-text-4: #7c838c;
+
+  --s-accent: #0b57d0;
+  --s-accent-hover: #0842a0;
+  --s-accent-soft: rgba(11, 87, 208, 0.10);
+  --s-on-accent: #ffffff;
+  --s-ok: #177a3a;
+  --s-warn: #9a5b00;
+  --s-err: #b3261e;
+
+  --s-e1: 0 1px 2px rgba(16, 24, 40, 0.07);
+  --s-e2: 0 2px 10px rgba(16, 24, 40, 0.10), 0 1px 2px rgba(16, 24, 40, 0.06);
+  --s-e3: 0 14px 40px rgba(16, 24, 40, 0.14), 0 2px 8px rgba(16, 24, 40, 0.07);
+
+  --s-grid: rgba(16, 24, 40, 0.10);
+}
+
+/* ---------- 语义工具类：组件只引用这里 ---------- */
+.s-app        { background: var(--s-bg); color: var(--s-text); }
+.s-surface    { background: var(--s-surface); }
+.s-container  { background: var(--s-surface-2); }
+.s-container-high { background: var(--s-surface-3); }
+.s-sunken     { background: var(--s-sunken); }
+
+.s-line       { border-color: var(--s-line); }
+.s-line-strong{ border-color: var(--s-line-strong); }
+
+.s-text       { color: var(--s-text); }
+.s-text-2     { color: var(--s-text-2); }
+.s-text-3     { color: var(--s-text-3); }
+.s-text-4     { color: var(--s-text-4); }
+
+.s-accent-text{ color: var(--s-accent); }
+.s-accent     { background: var(--s-accent); }
+
+.s-primary {
+  background: var(--s-accent);
+  color: var(--s-on-accent);
+  transition: background var(--s-motion), box-shadow var(--s-motion);
+}
+.s-primary:hover { background: var(--s-accent-hover); }
+.s-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.s-tonal {
+  background: var(--s-accent-soft);
+  color: var(--s-accent);
+  transition: background var(--s-motion);
+}
+.s-tonal:hover { background: color-mix(in srgb, var(--s-accent) 22%, transparent); }
+
+.s-pill {
+  background: var(--s-surface-2);
+  color: var(--s-text-2);
+  transition: background var(--s-motion), color var(--s-motion);
+}
+.s-pill:hover { background: var(--s-surface-3); color: var(--s-text); }
+
+.s-pill-active { background: var(--s-accent); color: var(--s-on-accent); }
+
+.s-card { background: var(--s-surface); color: var(--s-text); }
+.s-card-line { border-color: var(--s-line); }
+.s-card-shadow { box-shadow: var(--s-e1); }
+.s-e2 { box-shadow: var(--s-e2); }
+.s-e3 { box-shadow: var(--s-e3); }
+
+.s-input {
+  background: var(--s-surface-2);
+  border-color: var(--s-line);
+  color: var(--s-text);
+  transition: border-color var(--s-motion), box-shadow var(--s-motion);
+}
+.s-input::placeholder { color: var(--s-text-4); }
+.s-input:focus {
+  outline: none;
+  border-color: var(--s-accent);
+  box-shadow: 0 0 0 2px var(--s-accent-soft);
+}
+
+.s-hover:hover { background: var(--s-surface-2); }
+.s-composer-focus:focus-within { box-shadow: 0 0 0 2px var(--s-accent-soft), var(--s-e2); }
+
+.s-danger { color: var(--s-err); }
+.s-status-ok-text { color: var(--s-ok); }
+.s-active-border { border-color: var(--s-accent); }
+.s-chip-active { background: var(--s-accent-soft); color: var(--s-accent); }
+.s-check { accent-color: var(--s-accent); }
+.s-error-box {
+  border: 1px solid color-mix(in srgb, var(--s-err) 35%, transparent);
+  background: color-mix(in srgb, var(--s-err) 8%, transparent);
+  color: var(--s-err);
+}
+.s-status-ok { background: var(--s-ok); }
+.s-status-run { background: var(--s-warn); }
+.s-status-err { background: var(--s-err); }
+
+.s-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--s-text-4);
+}
+
+.s-focus:focus-visible {
+  outline: 2px solid var(--s-accent);
+  outline-offset: 2px;
+}
+
+/* 滚动条：暗色下不要亮色滚动条 */
+.studio-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.studio-root ::-webkit-scrollbar-thumb {
+  background: var(--s-surface-3);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+.studio-root ::-webkit-scrollbar-thumb:hover { background-color: var(--s-line-strong); background-clip: padding-box; }
+.studio-root ::-webkit-scrollbar-track { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-root * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}

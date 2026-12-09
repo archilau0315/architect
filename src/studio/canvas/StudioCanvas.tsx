@@ -1,5 +1,5 @@
 /**
- * 无限画布容器（P1.5 · Gemini 风格输入条）
+ * 无限画布容器（v3 · 深色专业工具风）
  * 职责：tldraw 画布 + 卡片创建 + 快照保存入口。
  * 连线/选中其他卡片即作为本次生成的参考输入；语言与主题跟随 Studio 设置。
  */
@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
 import { StudioModel, saveDocument } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, createCardProps } from '../cards/types';
@@ -17,6 +17,14 @@ import { collectLinkedInput, runCardJob } from './cardJobs';
 
 const KINDS: StudioCardKind[] = ['chat', 'image', 'video', 'ppt', 'html'];
 const DOC_KEY = 'studio-last-document-id';
+
+const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
+  chat: <MessageSquare size={13} />,
+  image: <ImageIcon size={13} />,
+  video: <Video size={13} />,
+  ppt: <Presentation size={13} />,
+  html: <Code2 size={13} />
+};
 
 interface Props {
   providerKey: string;
@@ -38,7 +46,7 @@ const StudioCanvas: React.FC<Props> = ({
   onStatus,
   onSaveReady
 }) => {
-  const { lang, t, p, themeMode, isDark } = useStudioUi();
+  const { lang, t, p, themeMode } = useStudioUi();
   const editorRef = useRef<Editor | null>(null);
   const [ready, setReady] = useState(false);
   const [docId, setDocId] = useState<number | null>(initialDoc?.id ?? null);
@@ -116,12 +124,13 @@ const StudioCanvas: React.FC<Props> = ({
     const size = CARD_SIZES[kind];
     const center = editor.getViewportPageBounds().center;
     const id = createShapeId();
+    const title = text.length > 26 ? `${text.slice(0, 26)}…` : text;
     editor.createShape({
       id,
       type: 'studio-card',
       x: center.x - size.w / 2,
       y: center.y - size.h / 2,
-      props: createCardProps(kind, text, label)
+      props: createCardProps(kind, text, title)
     });
 
     const linked = collectLinkedInput(editor, id);
@@ -136,38 +145,37 @@ const StudioCanvas: React.FC<Props> = ({
 
   return (
     <div
-      className={`studio-canvas relative h-full w-full overflow-hidden rounded-[24px] border ${
-        isDark ? 'studio-canvas--dark bg-white/[0.03]' : 'studio-canvas--light bg-white/55'
-      } ${p.outline} ${p.cardShadow}`}
+      className={`studio-canvas relative h-full w-full overflow-hidden rounded-[16px] border s-sunken ${p.outline}`}
       style={
         {
           '--tl-color-background': 'transparent',
-          backgroundImage: isDark
-            ? 'radial-gradient(120% 90% at 50% -10%, rgba(124,111,240,0.16), transparent 60%)'
-            : 'radial-gradient(120% 90% at 50% -10%, rgba(66,133,244,0.10), transparent 60%)'
+          backgroundImage: 'radial-gradient(var(--s-grid) 1px, transparent 1px)',
+          backgroundSize: '24px 24px',
+          backgroundPosition: '12px 12px'
         } as React.CSSProperties
       }
     >
       <Tldraw shapeUtils={[StudioCardShapeUtil]} onMount={handleMount} />
 
-      {/* 底部 Gemini 式输入条 */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[84px] flex justify-center px-4">
+      {/* 底部输入条：一处输入，五类产出 */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex justify-center px-4">
         <div
-          className={`pointer-events-auto w-[780px] max-w-full rounded-[26px] border p-2.5 transition-shadow duration-200 ${p.surface} ${p.outline} ${p.shadow} ${p.composerFocus}`}
+          className={`pointer-events-auto w-[720px] max-w-full rounded-[18px] border p-2 ${p.surface} ${p.outline} ${p.shadow} ${p.composerFocus}`}
         >
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1 pt-0.5">
+          <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
             {KINDS.map((item) => (
               <button
                 key={item}
                 onClick={() => setKind(item)}
-                className={`rounded-full px-3 py-1 text-[11px] font-medium transition-all duration-200 ${
-                  kind === item ? p.pillActive : p.pill
+                className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] transition-colors ${
+                  kind === item ? p.tonal : `${p.textTertiary} ${p.hover}`
                 }`}
               >
+                {KIND_ICON[item]}
                 {cardLabel(lang, item)}
               </button>
             ))}
-            <span className={`ml-auto truncate text-[10px] tracking-wide ${p.textTertiary}`}>
+            <span className={`ml-auto truncate pl-2 text-[10.5px] tracking-wide ${p.textTertiary}`}>
               {model?.label || '—'}
             </span>
           </div>
@@ -184,19 +192,19 @@ const StudioCanvas: React.FC<Props> = ({
               }}
               rows={2}
               placeholder={t('composerPlaceholder')}
-              className={`max-h-32 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none ${p.text}`}
+              className={`max-h-32 min-h-[46px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[13.5px] leading-relaxed outline-none ${p.text}`}
             />
             <button
               onClick={createCard}
               title={t('send')}
               aria-label={t('send')}
-              className={`mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 hover:brightness-110 active:scale-95 ${p.primaryButton}`}
+              className={`s-focus mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${p.primaryButton}`}
             >
-              <ArrowUp size={18} />
+              <ArrowUp size={17} />
             </button>
           </div>
 
-          <div className={`mt-1 px-2.5 text-[10px] ${p.textTertiary}`}>
+          <div className={`px-2 pb-0.5 pt-1 text-[10.5px] ${p.textTertiary}`}>
             {t('referenceHint')} · {t('byokNote')}
           </div>
         </div>

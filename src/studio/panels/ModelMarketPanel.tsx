@@ -1,8 +1,9 @@
 /**
- * 模型市场面板（P1.5 · Material 3）
+ * 模型市场面板（v3 · 深色专业工具风）
  * 职责：厂商与模型选择、密钥配置/自测、自定义 OpenAI 兼容厂商（含视频网关）。
  */
 import React, { useMemo, useState } from 'react';
+import { Check, KeyRound, Plus } from 'lucide-react';
 import {
   Capability,
   StudioProvider,
@@ -132,74 +133,74 @@ const ModelMarketPanel: React.FC<Props> = ({
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden">
-      {/* 厂商列表 */}
-      <div className="grid grid-cols-2 gap-2">
-        {providers.map((provider) => {
-          const active = current?.key === provider.key;
-          return (
-            <button
-              key={provider.key}
-              onClick={() => onSelect(provider.key, provider.models[0]?.id || '')}
-              className={`rounded-2xl border px-3 py-2 text-left transition ${
-                active
-                  ? p.tonal
-                  : `border ${p.outline} ${p.container} ${p.textSecondary} ${p.hover}`
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-medium">{provider.name}</span>
-                <span
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    provider.keyStatus?.configured ? 'bg-[#188038]' : 'bg-[#9aa0a6]'
-                  }`}
-                />
-              </div>
-              <div className={`mt-0.5 text-[10px] ${p.textTertiary}`}>
-                {t('modelsCount', { n: provider.models.length })}
-              </div>
-            </button>
-          );
-        })}
-        {providers.length === 0 && <div className={`text-xs ${p.textSecondary}`}>{t('noProviders')}</div>}
+      <div className="shrink-0">
+        <div className="s-label mb-2">{lang === 'zh' ? '厂商' : 'Providers'}</div>
+        <div className="grid grid-cols-2 gap-1.5">
+          {providers.map((provider) => {
+            const active = current?.key === provider.key;
+            return (
+              <button
+                key={provider.key}
+                onClick={() => onSelect(provider.key, provider.models[0]?.id || '')}
+                className={`s-focus flex flex-col rounded-[10px] border px-2.5 py-2 text-left transition-colors ${
+                  active ? 's-active-border s-tonal' : `${p.outline} ${p.textSecondary} ${p.hover}`
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      provider.keyStatus?.configured ? 's-status-ok' : 's-status-run opacity-50'
+                    }`}
+                  />
+                  <span className="truncate text-[11.5px] font-medium">{provider.name}</span>
+                </span>
+                <span className={`mt-0.5 pl-3 text-[10px] ${p.textTertiary}`}>
+                  {t('modelsCount', { n: provider.models.length })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {providers.length === 0 && <div className={`mt-2 text-[11.5px] ${p.textTertiary}`}>{t('noProviders')}</div>}
       </div>
 
-      {/* 自定义厂商 */}
       <button
         onClick={() => setShowCustom((prev) => !prev)}
-        className={`w-full rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${p.outline} ${p.textSecondary} ${p.hover}`}
+        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-dashed text-[11.5px] transition-colors ${p.outline} ${p.textTertiary} ${p.hover}`}
       >
+        <Plus size={13} />
         {showCustom ? t('cancel') : t('customProvider')}
       </button>
 
       {showCustom && (
-        <div className={`space-y-2 rounded-2xl border p-3 ${p.outline}`}>
+        <div className={`shrink-0 space-y-2 rounded-[12px] border p-3 ${p.outline}`}>
           <input
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
             placeholder={t('providerName')}
-            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#1a73e8] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
           />
           <input
             value={customBaseUrl}
             onChange={(e) => setCustomBaseUrl(e.target.value)}
             placeholder={t('baseUrl')}
-            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#1a73e8] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
           />
           <input
             value={customModels}
             onChange={(e) => setCustomModels(e.target.value)}
             placeholder={t('modelIds')}
-            className={`w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#1a73e8] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`text-[11px] ${p.textTertiary}`}>{t('capabilities')}</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className={`text-[10.5px] ${p.textTertiary}`}>{t('capabilities')}</span>
             {CAPABILITIES.map((cap) => (
               <label key={cap} className={`flex items-center gap-1 text-[11px] ${p.textSecondary}`}>
                 <input
                   type="checkbox"
                   checked={customCaps.includes(cap)}
                   onChange={() => toggleCap(cap)}
-                  className="h-3 w-3 accent-[#1a73e8]"
+                  className="h-3 w-3 s-check"
                 />
                 {capLabel[cap]?.[lang] || cap}
               </label>
@@ -208,35 +209,35 @@ const ModelMarketPanel: React.FC<Props> = ({
           <button
             onClick={handleCreateCustom}
             disabled={busy !== null}
-            className={`w-full rounded-full px-3 py-2 text-xs font-medium disabled:opacity-50 ${p.primaryButton}`}
+            className={`h-9 w-full rounded-full text-[12px] font-medium ${p.primaryButton}`}
           >
             {busy === 'custom' ? t('creating') : t('createProvider')}
           </button>
         </div>
       )}
 
-      {/* 密钥配置 */}
       {current && (
-        <div className={`rounded-2xl border p-3 ${p.outline}`}>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium">{current.name}</span>
-            <span className={`text-[11px] ${current.keyStatus?.configured ? 'text-[#188038]' : p.textTertiary}`}>
+        <div className={`shrink-0 rounded-[12px] border p-3 ${p.outline}`}>
+          <div className="mb-2 flex items-center gap-2">
+            <KeyRound size={13} className={p.textTertiary} />
+            <span className={`truncate text-[12px] font-medium ${p.text}`}>{current.name}</span>
+            <span className={`ml-auto shrink-0 text-[10.5px] ${current.keyStatus?.configured ? 's-text-3' : p.textTertiary}`}>
               {current.keyStatus?.configured ? current.keyStatus.hint || t('keyConfigured') : t('keyMissing')}
             </span>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <input
               type="password"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
               placeholder={t('keyPlaceholder')}
-              className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none focus:border-[#1a73e8] ${p.input}`}
+              className={`h-9 min-w-0 flex-1 rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
             />
             <button
               onClick={handleSave}
               disabled={busy !== null}
-              className={`rounded-full px-4 py-1.5 text-xs font-medium disabled:opacity-50 ${p.primaryButton}`}
+              className={`h-9 shrink-0 rounded-[9px] px-3 text-[11.5px] font-medium ${p.primaryButton}`}
             >
               {busy === 'save' ? '…' : t('saveKey')}
             </button>
@@ -246,59 +247,66 @@ const ModelMarketPanel: React.FC<Props> = ({
             <button
               onClick={handleTest}
               disabled={busy !== null || !current.keyStatus?.configured}
-              className={`${p.primary} hover:opacity-80 disabled:opacity-40`}
+              className={`s-accent-text disabled:opacity-40`}
             >
               {busy === 'test' ? t('testing') : t('testKey')}
             </button>
             {current.keyStatus?.configured && (
-              <button onClick={handleDelete} disabled={busy !== null} className={`${p.danger} hover:opacity-80`}>
+              <button onClick={handleDelete} disabled={busy !== null} className={`${p.danger} disabled:opacity-40`}>
                 {t('deleteKey')}
               </button>
             )}
             {current.docsUrl && (
-              <a href={current.docsUrl} target="_blank" rel="noreferrer" className={`ml-auto ${p.textTertiary} hover:opacity-80`}>
+              <a href={current.docsUrl} target="_blank" rel="noreferrer" className={`ml-auto ${p.textTertiary} hover:underline`}>
                 Key ↗
               </a>
             )}
           </div>
 
           {message && (
-            <div className={`mt-2 text-[11px] ${message.type === 'ok' ? 'text-[#188038]' : p.danger}`}>
+            <div className={`mt-2 text-[11px] ${message.type === 'ok' ? 's-status-ok-text' : p.danger}`}>
               {message.text}
             </div>
           )}
         </div>
       )}
 
-      {/* 模型列表 */}
-      <div className="min-h-0 flex-1 overflow-auto pr-1">
-        <div className={`mb-1.5 text-[11px] ${p.textTertiary}`}>{t('chooseModel')}</div>
-        <div className="space-y-1">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="s-label mb-1.5">{t('chooseModel')}</div>
+        <div className="-mr-1 min-h-0 flex-1 space-y-1 overflow-auto pr-1">
           {(current?.models || []).map((model) => {
             const active = model.id === selectedModelId;
             return (
               <button
                 key={model.id}
                 onClick={() => current && onSelect(current.key, model.id)}
-                className={`w-full rounded-xl border px-3 py-2 text-left transition ${
-                  active ? p.tonal : `border-transparent ${p.hover}`
+                className={`flex w-full flex-col rounded-[10px] border px-2.5 py-2 text-left transition-colors ${
+                  active ? 's-active-border s-tonal' : `border-transparent ${p.hover}`
                 }`}
               >
-                <div className="truncate text-xs">{model.label}</div>
-                <div className="mt-1 flex flex-wrap gap-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[12px]">{model.label}</span>
+                  {active && <Check size={12} className="ml-auto shrink-0" />}
+                </span>
+                <span className="mt-1 flex flex-wrap gap-1">
                   {model.capabilities.map((cap) => (
-                    <span key={cap} className={`rounded-full px-2 py-0.5 text-[10px] ${p.containerHigh} ${p.textSecondary}`}>
+                    <span
+                      key={cap}
+                      className={`rounded-full px-1.5 py-[1px] text-[9.5px] ${
+                        active ? 's-chip-active' : `${p.container} ${p.textTertiary}`
+                      }`}
+                    >
                       {capLabel[cap]?.[lang] || cap}
                     </span>
                   ))}
-                </div>
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className={`text-[10px] leading-relaxed ${p.textTertiary}`}>{t('byokHint')}</div>
+      <div className={`shrink-0 text-[10px] leading-relaxed ${p.textTertiary}`}>{t('byokHint')}</div>
     </div>
   );
 };

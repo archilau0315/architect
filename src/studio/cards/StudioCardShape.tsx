@@ -53,7 +53,7 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
           height: shape.props.h,
           pointerEvents: 'all',
           overflow: 'hidden',
-          borderRadius: 16
+          borderRadius: 14
         }}
       >
         <CardBody data={toCardData(shape.props)} />
@@ -61,17 +61,10 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
     );
   }
 
-  indicator(shape: StudioCardShape) {
-    return (
-      <rect
-        width={shape.props.w}
-        height={shape.props.h}
-        rx={16}
-        ry={16}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-      />
-    );
+  /** tldraw v5 的选中描边走 Path2D，必须显式实现，否则渲染时报 getIndicatorPath 缺失 */
+  override getIndicatorPath(shape: StudioCardShape): Path2D {
+    const path = new Path2D();
+    path.roundRect(0, 0, shape.props.w, shape.props.h, 14);
+    return path;
   }
 }

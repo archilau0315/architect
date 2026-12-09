@@ -1028,3 +1028,17 @@
 - 验证：本地 `file://` 在 1600×1000 下截图核对亮暗两套，版式、对比度与卡片状态正常。
 - 备注：仅视觉稿，未改 `src/studio` 现有代码与线上入口；确认方向后再把 CSS 变量与组件原语落到 React。
 
+## 2026-12-09｜Studio UI v3：深色专业工具风落地（B 方案）
+
+- 模块：`src/studio/ui/tokens.css`（新增）、`src/studio/ui/theme.tsx`、`src/studio/ui/studio.css`、`src/studio/ui/i18n.ts`、`src/studio/StudioApp.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/cards/CardBody.tsx`、`src/studio/cards/StudioCardShape.tsx`、`src/studio/panels/ModelMarketPanel.tsx`、`design/studio-v3-*.png`
+- 变更：
+  - 新增令牌层 `tokens.css`：中性表面四级 + 单一强调蓝（暗 `#8ab4f8` / 亮 `#0b57d0`）、三级阴影、10/14/20 三档圆角、五档字号；删除极光径向渐变、玻璃拟态、渐变按钮与渐变标题；默认主题改为 dark，亮色仍可选。
+  - `theme.tsx` 的 Palette 改为语义类名（`s-surface` / `s-text-2` / `s-primary` …），组件不再写死色值；亮暗由 `.studio-root[data-theme]` 切换。
+  - `StudioApp` 重做外壳：64px 图标栏 + 56px 应用栏（标题 / BYOK / 连接状态 / 返回旧版 / 保存）+ 满高画布 + 340px 检查器 + 30px 状态条；状态文案 6 秒后自动回到「厂商 · 模型」。
+  - 画布：透出 Studio 点阵底；隐藏 tldraw 自带工具条与页面菜单，避免与底部输入条抢位；选中色改为 Studio 强调色；输入条重做为「类型切换 + 文本 + 发送」。
+  - 卡片：改为「标题行（类型图标 + 标题 + 状态）/ 内容区」结构，标题取提示词前 26 字；修复 tldraw v5 `getIndicatorPath` 缺失导致的渲染崩溃（原 `indicator()` 在 v5 不再被调用）。
+  - 模型市场：厂商瓦片、密钥区、模型列表统一到新令牌；自定义厂商与密钥操作逻辑不变。
+- 验证：`tsc --noEmit` 仅剩 `architect/` 旧副本的既有报错（本次文件零错误）；`vite build` 成功（Studio 分包 1.91MB）；本地 dev 在 1600×1000 下截图核对暗色 / 亮色、卡片生成与状态回填。
+- 备注：tldraw 免费版固定显示 “Get a license for production” 水印，商用需购买 licenseKey；本轮未部署，旧界面 `App.tsx` 尚未套用这套令牌。
+
+

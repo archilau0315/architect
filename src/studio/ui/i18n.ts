@@ -74,6 +74,8 @@ const dict: Record<string, Entry> = {
   themeLight: { zh: '亮色', en: 'Light' },
   themeDark: { zh: '暗色', en: 'Dark' },
   themeSystem: { zh: '跟随系统', en: 'System' },
+  notSelected: { zh: '未选择模型', en: 'No model selected' },
+  loginBannerShort: { zh: '未登录', en: 'Not signed in' },
 
   // 卡片
   kindChat: { zh: '对话', en: 'Chat' },
