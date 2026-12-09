@@ -1,0 +1,117 @@
+import React from 'react';
+import { X } from 'lucide-react';
+import './shell.css';
+import '../ui/tokens.css';
+
+export interface ShellNavItem {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: React.ReactNode;
+  onClick?: () => void;
+}
+
+export interface AppShellProps {
+  theme: 'light' | 'dark';
+  nav: ShellNavItem[];
+  activeNav: string;
+  railFooter?: React.ReactNode;
+  brandLabel?: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  center?: React.ReactNode;
+  actions?: React.ReactNode;
+  inspector?: React.ReactNode;
+  inspectorOpen?: boolean;
+  inspectorTitle?: string;
+  onCloseInspector?: () => void;
+  dock?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * 统一应用壳：Rail / Topbar / 主内容 / Inspector / Dock。
+ * 只负责布局与层级，业务内容全部通过插槽传入。
+ */
+export const AppShell: React.FC<AppShellProps> = ({
+  theme,
+  nav,
+  activeNav,
+  railFooter,
+  brandLabel = 'K',
+  title,
+  subtitle,
+  center,
+  actions,
+  inspector,
+  inspectorOpen,
+  inspectorTitle,
+  onCloseInspector,
+  dock,
+  className = '',
+  children
+}) => (
+  <div
+    className={`app-shell kb-root ${className}`}
+    data-theme={theme}
+    style={{ background: 'var(--kb-bg)' }}
+  >
+    <aside className="app-rail" aria-label="主导航">
+      <div className="app-rail__brand">{brandLabel}</div>
+      {nav.map((item) => (
+        <button
+          key={item.id}
+          onClick={item.onClick}
+          title={item.label}
+          aria-label={item.label}
+          aria-pressed={activeNav === item.id}
+          className={`app-rail__item${activeNav === item.id ? ' app-rail__item--active' : ''}`}
+        >
+          {item.icon}
+          {item.badge}
+        </button>
+      ))}
+      <div className="app-rail__spacer" />
+      {railFooter}
+    </aside>
+
+    <div className="app-main">
+      <header className="app-topbar">
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
+          <span className="app-topbar__title">{title}</span>
+          {subtitle && <span className="app-topbar__sub">{subtitle}</span>}
+        </div>
+        {center && <div className="app-topbar__center">{center}</div>}
+        <div className="app-topbar__actions">{actions}</div>
+      </header>
+
+      <div className="app-body" style={{ position: 'relative' }}>
+        <div className="app-content">{children}</div>
+
+        {inspector && inspectorOpen && (
+          <aside className="app-inspector" aria-label={inspectorTitle || '检查器'}>
+            <div className="app-inspector__head">
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{inspectorTitle}</span>
+              {onCloseInspector && (
+                <button
+                  className="kb-icon-btn"
+                  style={{ marginLeft: 'auto' }}
+                  onClick={onCloseInspector}
+                  aria-label="关闭检查器"
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+            <div className="app-inspector__body">{inspector}</div>
+          </aside>
+        )}
+      </div>
+
+      {dock && <footer className="app-dock">{dock}</footer>}
+    </div>
+  </div>
+);
+
+export default AppShell;

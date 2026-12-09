@@ -6,7 +6,7 @@
  * 前缀统一 kb-，不覆盖旧界面已有样式。
  */
 
-:root {
+:root, .kb-root {
   /* 表面 */
   --kb-bg: #f7f8fa;
   --kb-surface: #ffffff;
@@ -42,7 +42,7 @@
   --kb-mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"], .kb-root[data-theme="dark"] {
   --kb-bg: #0e0f11;
   --kb-surface: #15171a;
   --kb-surface-2: #1c1f23;

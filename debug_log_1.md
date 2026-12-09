@@ -1121,6 +1121,18 @@
 - 验证：`vite build` 通过；本地 1600×1000 截图核对亮色、暗色与右侧 Sheet；内容区 1080 居中。
 - 备注：本轮只建系统与预览，不改业务页面；下一步 UI-1 做应用壳（Rail / Topbar / Inspector / Dock），再把 Studio 与经典版接进去。
 
+## 2026-12-09｜UI-1 应用壳：Rail / Topbar / Inspector / Dock，Studio 接入
+
+- 模块：`src/shell/AppShell.tsx`（新增）、`src/shell/shell.css`（新增）、`src/ui/tokens.css`、`src/studio/StudioApp.tsx`、`design/shell-studio-{light,dark}.png`
+- 变更：
+  - 新增统一应用壳：64px Rail（图标 + 选中条 + 底部工具）+ 56px Topbar（标题/副标题/中部/操作插槽）+ 主内容 + 360px Inspector（可关）+ 40px Dock；<1280 时 Inspector 变覆盖层，<768 隐藏 Rail 与 Dock。
+  - 令牌作用域扩展为 `:root, .kb-root` 与 `:root[data-theme=dark], .kb-root[data-theme=dark]`，壳内可独立切主题。
+  - Studio 从自带 rail/topbar 迁到 AppShell：导航改为“画布 / 模型”，模型市场进 Inspector，保存与返回进 Topbar，厂商与模型进 Dock；业务逻辑（任务、画布、密钥）未改。
+  - 登录提示条改为内联样式，避免依赖旧 `skin.css`。
+- 验证：`vite build` 通过；本地 1600×1000 截图核对 Studio 亮/暗两套，Rail/Topbar/Inspector/Dock 均正常。
+- 备注：经典版尚未接入同一壳（计划 UI-4）；tldraw 免费版水印仍在。
+
+
 
 
 

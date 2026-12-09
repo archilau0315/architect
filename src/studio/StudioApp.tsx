@@ -1,11 +1,10 @@
 /**
- * Studio 入口（v3 · 深色专业工具风）
- * 布局：左侧 64px 图标栏 + 56px 应用栏 + 满高画布 + 340px 右检查器 + 30px 状态条。
- * 访问方式：#/studio（旧界面不受影响）；中英双语，暗色默认，可切亮色 / 跟随系统。
- * 视觉全部来自 ui/tokens.css 的语义变量，本文件不写死色值。
+ * Studio 入口（v4 应用壳）
+ * 布局：统一 AppShell（Rail 64 / Topbar 56 / 内容 / Inspector 360 / Dock 40）。
+ * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Frame, Sun, Moon, Monitor, Store, Check, X } from 'lucide-react';
+import { Frame, Monitor, Moon, Store, Sun } from 'lucide-react';
 import {
   StudioProvider,
   fetchProviders,
@@ -14,28 +13,11 @@ import {
 } from './api/studioClient';
 import ModelMarketPanel from './panels/ModelMarketPanel';
 import StudioCanvas from './canvas/StudioCanvas';
+import AppShell from '../shell/AppShell';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
 const THEME_CYCLE: ThemeMode[] = ['dark', 'light', 'system'];
-
-const RailButton: React.FC<{
-  active?: boolean;
-  title: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}> = ({ active, title, onClick, children }) => (
-  <button
-    onClick={onClick}
-    title={title}
-    aria-label={title}
-    className={`s-focus flex h-10 w-10 items-center justify-center rounded-[11px] transition-colors ${
-      active ? 's-container s-accent-text' : 's-text-3 hover:s-container'
-    }`}
-  >
-    {children}
-  </button>
-);
 
 const StudioShell: React.FC = () => {
   const { t, p, lang, setLang, themeMode, setThemeMode, isDark } = useStudioUi();
@@ -104,7 +86,6 @@ const StudioShell: React.FC = () => {
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
   }, [isDark]);
 
-  // 状态文案只做短暂反馈，6 秒后回到“厂商 · 模型”
   useEffect(() => {
     if (!status) return;
     const timer = setTimeout(() => setStatus(''), 6000);
@@ -116,88 +97,126 @@ const StudioShell: React.FC = () => {
   const themeTitle = t(themeMode === 'light' ? 'themeLight' : themeMode === 'dark' ? 'themeDark' : 'themeSystem');
   const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(themeMode) + 1) % THEME_CYCLE.length];
 
+  const nav = [
+    {
+      id: 'canvas',
+      label: t('navCanvas'),
+      icon: <Frame size={18} />,
+      onClick: () => setShowMarket(false)
+    },
+    {
+      id: 'market',
+      label: t('navMarket'),
+      icon: <Store size={18} />,
+      onClick: () => setShowMarket(true)
+    }
+  ];
+
+  const railFooter = (
+    <>
+      <button className="app-rail__item" title={themeTitle} aria-label={themeTitle} onClick={() => setThemeMode(nextTheme)}>
+        {themeIcon}
+      </button>
+      <button
+        className="app-rail__item"
+        title={t('theme')}
+        aria-label={t('theme')}
+        onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
+      >
+        <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.4 }}>{lang === 'zh' ? 'EN' : '中'}</span>
+      </button>
+      <div className="app-rail__avatar" title="Kbitai">M</div>
+    </>
+  );
+
+  const statusText = needLogin
+    ? t('loginBannerShort')
+    : status || (currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected'));
+
   return (
-    <div
-      className="studio-root s-app flex h-screen w-full overflow-hidden"
-      data-theme={isDark ? 'dark' : 'light'}
-      style={{ fontFamily: STUDIO_FONT }}
-    >
-      {/* 左侧图标栏 */}
-      <aside className={`flex w-16 shrink-0 flex-col items-center gap-1 border-r py-3 ${p.surface} ${p.outline}`}>
-        <div className={`mb-4 grid h-8 w-8 place-items-center rounded-[9px] text-[13px] font-semibold ${p.primaryButton}`}>
-          K
-        </div>
-
-        <RailButton active={!showMarket} title={t('navCanvas')} onClick={() => setShowMarket(false)}>
-          <Frame size={18} />
-        </RailButton>
-        <RailButton active={showMarket} title={t('navMarket')} onClick={() => setShowMarket((prev) => !prev)}>
-          <Store size={18} />
-        </RailButton>
-
-        <div className="mt-auto flex flex-col items-center gap-1">
-          <RailButton title={themeTitle} onClick={() => setThemeMode(nextTheme)}>
-            {themeIcon}
-          </RailButton>
-          <RailButton title={t('theme')} onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
-            <span className="text-[11px] font-medium tracking-wide">{lang === 'zh' ? 'EN' : '中'}</span>
-          </RailButton>
-          <div
-            className={`mt-1 grid h-7 w-7 place-items-center rounded-full border text-[11px] font-medium ${p.containerHigh} ${p.textSecondary} ${p.outline}`}
-            title="Kbitai"
-          >
-            M
-          </div>
-        </div>
-      </aside>
-
-      {/* 主区域 */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className={`flex h-14 shrink-0 items-center gap-3 border-b px-4 ${p.surface} ${p.outline}`}>
-          <div className="flex min-w-0 items-baseline gap-2.5">
-            <span className={`truncate text-[14px] font-medium tracking-[-0.01em] ${p.text}`}>{t('studioTitle')}</span>
+    <AppShell
+      theme={isDark ? 'dark' : 'light'}
+      className="studio-root"
+      nav={nav}
+      activeNav={showMarket ? 'market' : 'canvas'}
+      railFooter={railFooter}
+      title={t('studioTitle')}
+      subtitle={
+        <span
+          style={{
+            border: '1px solid var(--kb-line)',
+            borderRadius: 999,
+            padding: '1px 8px',
+            fontSize: 10,
+            letterSpacing: 0.4
+          }}
+        >
+          BYOK
+        </span>
+      }
+      actions={
+        <>
+          <a href="./" className="kb-btn kb-btn--ghost kb-btn--sm" style={{ textDecoration: 'none' }}>
+            {t('back')}
+          </a>
+          <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
+            {t('saveCanvas')}
+          </button>
+        </>
+      }
+      inspector={
+        loading ? (
+          <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+        ) : (
+          <ModelMarketPanel
+            providers={providers}
+            selectedProviderKey={providerKey}
+            selectedModelId={modelId}
+            onSelect={(nextProviderKey, nextModelId) => {
+              setProviderKey(nextProviderKey);
+              setModelId(nextModelId);
+            }}
+            onRefresh={loadProviders}
+          />
+        )
+      }
+      inspectorOpen={showMarket}
+      inspectorTitle={t('modelMarket')}
+      onCloseInspector={() => setShowMarket(false)}
+      dock={
+        <>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <span
-              className={`shrink-0 rounded-full border px-2 py-[2px] text-[10px] tracking-wide ${p.outline} ${p.textTertiary}`}
-            >
-              BYOK
-            </span>
-          </div>
-
-          <div className="ml-2 hidden min-w-0 items-center gap-1.5 text-[11px] sm:flex">
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${needLogin ? 's-status-err' : 's-status-ok'}`} />
-            <span className={`truncate ${p.textTertiary}`}>
-              {status || (currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected'))}
-            </span>
-          </div>
-
-          <div className="ml-auto flex items-center gap-1.5">
-            <a
-              href="./"
-              className={`hidden rounded-full px-3 py-1.5 text-[11.5px] transition-colors sm:block ${p.textTertiary} ${p.hover}`}
-            >
-              {t('back')}
-            </a>
-            <button
-              onClick={() => saveRef.current?.()}
-              className={`s-focus flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-medium ${p.primaryButton}`}
-            >
-              <Check size={15} />
-              {t('saveCanvas')}
-            </button>
-          </div>
-        </header>
-
+              className={`h-1.5 w-1.5 rounded-full ${needLogin ? 's-status-err' : 's-status-ok'}`}
+              style={{ display: 'inline-block' }}
+            />
+            {statusText}
+          </span>
+          <span style={{ opacity: 0.8 }}>{t('byokNote')}</span>
+          <span className="app-dock__right">
+            {providers.length} {lang === 'zh' ? '个厂商' : 'providers'}
+          </span>
+        </>
+      }
+    >
+      <div className="flex h-full flex-col gap-2 p-3" style={{ fontFamily: STUDIO_FONT }}>
         {needLogin && (
-          <div className={`flex items-center gap-2 border-b px-4 py-2 text-[11.5px] ${p.container} ${p.outline} ${p.textSecondary}`}>
-            <span className="h-1.5 w-1.5 rounded-full s-status-run" />
-            {t('loginBanner')}
-            <a href="./" className={`ml-1 underline ${p.primary}`}>
+          <div
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              padding: '8px 12px', borderRadius: 10,
+              border: '1px solid color-mix(in srgb, var(--kb-warn) 35%, transparent)',
+              background: 'color-mix(in srgb, var(--kb-warn) 8%, transparent)',
+              color: 'var(--kb-warn)', fontSize: 12
+            }}
+          >
+            <span>{t('loginBanner')}</span>
+            <a href="./" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
               {t('goLogin')}
             </a>
           </div>
         )}
-
-        <main className="min-h-0 flex-1 p-3">
+        <div className="min-h-0 flex-1">
           {canvasReady ? (
             <StudioCanvas
               providerKey={providerKey}
@@ -212,57 +231,9 @@ const StudioShell: React.FC = () => {
           ) : (
             <div className={`px-1 text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
           )}
-        </main>
-
-        {/* 状态条 */}
-        <footer className={`flex h-[30px] shrink-0 items-center gap-4 border-t px-4 text-[11px] ${p.surface} ${p.outline} ${p.textTertiary}`}>
-          <span className="flex items-center gap-1.5">
-            <span className={`h-1.5 w-1.5 rounded-full ${needLogin ? 's-status-err' : 's-status-ok'}`} />
-            {needLogin ? t('loginBannerShort') : currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected')}
-          </span>
-          <span className="hidden sm:inline">{t('byokNote')}</span>
-          <span className={`ml-auto ${p.textTertiary}`}>{loading ? '…' : `${providers.length} ${lang === 'zh' ? '个厂商' : 'providers'}`}</span>
-        </footer>
+        </div>
       </div>
-
-      {/* 右侧检查器 */}
-      {showMarket && (
-        <aside className={`flex w-[340px] shrink-0 flex-col border-l ${p.surface} ${p.outline}`}>
-          <div className={`flex h-14 shrink-0 items-center gap-2 border-b px-4 ${p.outline}`}>
-            <span className={`text-[13px] font-medium tracking-[-0.01em] ${p.text}`}>{t('modelMarket')}</span>
-            {providers.length > 0 && (
-              <span className={`rounded-full px-2 py-[1px] text-[10px] ${p.container} ${p.textTertiary}`}>
-                {providers.length}
-              </span>
-            )}
-            <button
-              onClick={() => setShowMarket(false)}
-              title={t('close')}
-              aria-label={t('close')}
-              className={`ml-auto grid h-8 w-8 place-items-center rounded-full ${p.textTertiary} ${p.hover}`}
-            >
-              <X size={16} />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden px-4 py-4">
-            {loading ? (
-              <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
-            ) : (
-              <ModelMarketPanel
-                providers={providers}
-                selectedProviderKey={providerKey}
-                selectedModelId={modelId}
-                onSelect={(nextProviderKey, nextModelId) => {
-                  setProviderKey(nextProviderKey);
-                  setModelId(nextModelId);
-                }}
-                onRefresh={loadProviders}
-              />
-            )}
-          </div>
-        </aside>
-      )}
-    </div>
+    </AppShell>
   );
 };
 
