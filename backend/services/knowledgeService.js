@@ -5,7 +5,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK_SIZE = 900;
 const CHUNK_OVERLAP = 120;
 const MAX_CHUNKS = 500;
@@ -56,11 +56,60 @@ function chunkText(content) {
   return chunks.slice(0, MAX_CHUNKS).filter((c) => c.length >= 20);
 }
 
+async function extractText(buffer, filename) {
+  const ext = String(filename || '').toLowerCase().split('.').pop();
+
+  if (ext === 'pdf') {
+    const pdfParse = require('pdf-parse');
+    const data = await pdfParse(buffer);
+    return String(data.text || '');
+  }
+
+  if (ext === 'docx') {
+    const mammoth = require('mammoth');
+    const result = await mammoth.extractRawText({ buffer });
+    return String(result.value || '');
+  }
+
+  const raw = buffer.toString('utf8');
+  if (ext === 'html' || ext === 'htm') {
+    return raw
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&');
+  }
+  return raw;
+}
+
+async function ingestFile({ userId, projectId = null, buffer, filename, mime = null }) {
+  const ext = String(filename || '').toLowerCase().split('.').pop();
+  const supported = ['pdf', 'docx', 'txt', 'md', 'markdown', 'html', 'htm', 'json', 'csv'];
+  if (!supported.includes(ext)) {
+    throw bad('UNSUPPORTED_FILE', '暂不支持该格式（支持 pdf / docx / txt / md / html / json / csv）');
+  }
+  if (!buffer || buffer.length === 0) throw bad('CONTENT_REQUIRED', '文件为空');
+
+  let text = '';
+  try {
+    text = await extractText(buffer, filename);
+  } catch (err) {
+    throw bad('PARSE_FAILED', `解析失败：${String(err.message || '').slice(0, 120)}`);
+  }
+
+  if (!String(text).trim()) {
+    throw bad('EMPTY_DOCUMENT', '没有解析出文本，可能是扫描件或加密文件');
+  }
+
+  return ingestText({ userId, projectId, name: filename, kind: 'file', mime, content: text });
+}
+
 async function ingestText({ userId, projectId = null, name, kind = 'file', mime = null, content }) {
   const text = normalizeText(content);
   if (!text) throw bad('CONTENT_REQUIRED', '内容为空');
   const bytes = Buffer.byteLength(text, 'utf8');
-  if (bytes > MAX_BYTES) throw bad('CONTENT_TOO_LARGE', '单个文件不能超过 2MB');
+  if (bytes > MAX_BYTES) throw bad('CONTENT_TOO_LARGE', '单个文件不能超过 10MB');
 
   const hash = crypto.createHash('sha256').update(text).digest('hex');
   const [dup] = await db.query(
@@ -302,6 +351,7 @@ async function buildContext(userId, query, { limit = 4 } = {}) {
 
 module.exports = {
   ingestText,
+  ingestFile,
   listSources,
   getSource,
   deleteSource,

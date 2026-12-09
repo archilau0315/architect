@@ -311,6 +311,23 @@ export interface KnowledgeSkill {
   updatedAt: string;
 }
 
+export async function uploadKnowledgeFile(file: File) {
+  const token = getSessionToken();
+  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+  const form = new FormData();
+  form.append('file', file);
+  const response = await fetch(`${apiBase()}/api/knowledge/upload`, {
+    method: 'POST',
+    headers: { 'X-Session-Token': token },
+    body: form
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || `上传失败（${response.status}）`);
+  }
+  return data as { id: number; duplicate: boolean; chunkCount: number | null };
+}
+
 export async function fetchKnowledgeSources() {
   const data = await request<{ sources: KnowledgeSource[] }>('/api/knowledge/sources');
   return data.sources || [];

@@ -3,15 +3,21 @@
  * 挂载：/api/knowledge（全部要求登录）
  */
 const express = require('express');
+const multer = require('multer');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const knowledge = require('../services/knowledgeService');
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
 function handle(res, err, fallbackCode, fallbackMessage) {
   const map = {
     CONTENT_REQUIRED: [400, '内容为空'],
+    UNSUPPORTED_FILE: [400, '暂不支持该格式'],
+    PARSE_FAILED: [422, '文件解析失败'],
+    EMPTY_DOCUMENT: [422, '没有解析出文本，可能是扫描件或加密文件'],
     CONTENT_TOO_LARGE: [413, '单个文件不能超过 2MB'],
     SOURCE_NOT_FOUND: [404, '来源不存在或无权访问'],
     QUERY_REQUIRED: [400, '请输入检索词'],
@@ -37,6 +43,23 @@ router.post('/sources', requireStudioUser, async (req, res) => {
       kind: req.body?.kind || 'file',
       mime: req.body?.mime || null,
       content: req.body?.content
+    });
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'INGEST_FAILED', '导入失败');
+  }
+});
+
+// 文件上传：pdf / docx / html / 文本，服务端解析后入库
+router.post('/upload', requireStudioUser, upload.single('file'), async (req, res) => {
+  if (!req.file) return fail(res, 400, 'FILE_REQUIRED', '请选择要上传的文件');
+  try {
+    const result = await knowledge.ingestFile({
+      userId: req.studioUser.userId,
+      projectId: req.body?.projectId || null,
+      buffer: req.file.buffer,
+      filename: req.file.originalname,
+      mime: req.file.mimetype
     });
     res.json(result);
   } catch (err) {
@@ -114,6 +137,18 @@ router.delete('/skills/:id', requireStudioUser, async (req, res) => {
   } catch (err) {
     handle(res, err, 'SKILL_DELETE_FAILED', '技能删除失败');
   }
+});
+
+// multer 错误（如超过 10MB）
+router.use((err, req, res, next) => {
+  if (err && err.code === 'LIMIT_FILE_SIZE') {
+    return fail(res, 413, 'FILE_TOO_LARGE', '文件不能超过 10MB');
+  }
+  if (err) {
+    console.error('[Knowledge] 上传失败:', err.message);
+    return fail(res, 500, 'UPLOAD_FAILED', '上传失败');
+  }
+  next();
 });
 
 module.exports = router;

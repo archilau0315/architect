@@ -18,6 +18,7 @@ import {
   fetchSkills,
   getKnowledgeSource,
   ingestKnowledge,
+  uploadKnowledgeFile,
   searchKnowledge,
   updateSkill
 } from '../api/studioClient';
@@ -77,14 +78,18 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
 
     for (const file of Array.from(files)) {
       const name = file.name.toLowerCase();
-      const supported = /\.(txt|md|markdown|html|htm|json|csv)$/.test(name);
+      const supported = /\.(pdf|docx|txt|md|markdown|html|htm|json|csv)$/.test(name);
       if (!supported) {
-        failed.push(`${file.name}（暂支持 txt/md/html/json/csv）`);
+        failed.push(`${file.name}（暂支持 pdf/docx/txt/md/html/json/csv）`);
         continue;
       }
       try {
-        const content = await file.text();
-        await ingestKnowledge({ name: file.name, content, mime: file.type || undefined });
+        if (/\.(pdf|docx)$/.test(name)) {
+          await uploadKnowledgeFile(file);
+        } else {
+          const content = await file.text();
+          await ingestKnowledge({ name: file.name, content, mime: file.type || undefined });
+        }
         ok += 1;
       } catch (err: any) {
         failed.push(`${file.name}（${err?.message || '导入失败'}）`);
@@ -164,7 +169,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNot
               ref={fileRef}
               type="file"
               multiple
-              accept=".txt,.md,.markdown,.html,.htm,.json,.csv"
+              accept=".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv"
               style={{ display: 'none' }}
               onChange={(e) => handleFiles(e.target.files)}
             />

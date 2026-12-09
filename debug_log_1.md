@@ -1261,6 +1261,19 @@
 - 验证：`node --check` 通过；`vite build` 通过；需要真实知识表与启用技能后做一次对话实测。
 - 备注：注入内容是纯文本提示，不做向量检索；PDF/DOCX 仍未支持；下一步可做“引用出处”标记与前端开关。
 
+## 2026-12-09｜P1 知识层：PDF / DOCX 解析
+
+- 模块：`backend/package.json`（新增依赖）、`backend/services/knowledgeService.js`、`backend/routes/knowledge.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`
+- 变更：
+  - 新增依赖 `pdf-parse@1.1.1`、`mammoth@1.8.0`（仅后端，本地已安装）。
+  - 新增 `POST /api/knowledge/upload`（multipart，multer 内存存储，单文件 ≤10MB）：按扩展名解析 PDF / DOCX / HTML，再走原有切分入库流程。
+  - 解析失败、空文本（扫描件/加密件）、格式不支持、超限都有明确错误码。
+  - 知识页文件选择器加入 `.pdf` / `.docx`；PDF/DOCX 走上传接口，文本类保持前端直传。
+  - 单文件上限从 2MB 放到 10MB。
+- 验证：`node --check` 通过；`vite build` 通过；未用真实 PDF/DOCX 做端到端解析（需要你上传一份确认）。
+- 备注：扫描版 PDF 没有文本层，会返回“没有解析出文本”；OCR 暂不做。部署时后端需要重新 `npm install`。
+
+
 
 
 
