@@ -4,8 +4,9 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ClipboardList, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users } from 'lucide-react';
+import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users, X } from 'lucide-react';
 import {
+  Project,
   StudioProvider,
   fetchProviders,
   getDocument,
@@ -19,6 +20,7 @@ import Tabs from '../ui/Tabs';
 import { StudioCardData } from './cards/types';
 import KnowledgeScreen from './screens/KnowledgeScreen';
 import AgentsScreen from './screens/AgentsScreen';
+import ProjectsScreen from './screens/ProjectsScreen';
 import TasksScreen from './screens/TasksScreen';
 import DeliverablesScreen from './screens/DeliverablesScreen';
 import UsageScreen from './screens/UsageScreen';
@@ -40,7 +42,8 @@ const StudioShell: React.FC = () => {
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
-  const [view, setView] = useState<'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
+  const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
+  const [activeProject, setActiveProject] = useState<Project | null>(null);
   const saveRef = useRef<(() => void) | null>(null);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
@@ -117,6 +120,15 @@ const StudioShell: React.FC = () => {
   const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(themeMode) + 1) % THEME_CYCLE.length];
 
   const nav = [
+    {
+      id: 'projects',
+      label: lang === 'zh' ? '项目' : 'Projects',
+      icon: <FolderKanban size={18} />,
+      onClick: () => {
+        setView('projects');
+        setShowMarket(false);
+      }
+    },
     {
       id: 'canvas',
       label: t('navCanvas'),
@@ -205,7 +217,9 @@ const StudioShell: React.FC = () => {
     : status || (currentModel ? `${currentProvider?.name} · ${currentModel.label}` : t('notSelected'));
 
   const viewTitle =
-    view === 'canvas'
+    view === 'projects'
+      ? (lang === 'zh' ? '项目' : 'Projects')
+      : view === 'canvas'
       ? t('studioTitle')
       : view === 'knowledge'
       ? (lang === 'zh' ? '知识库' : 'Knowledge')
@@ -237,6 +251,23 @@ const StudioShell: React.FC = () => {
             }}
           >
             BYOK
+          </span>
+        ) : activeProject ? (
+          <span
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              border: '1px solid var(--kb-line)', borderRadius: 999,
+              padding: '2px 8px', fontSize: 10.5, color: 'var(--kb-text-2)'
+            }}
+          >
+            <FolderKanban size={11} /> {activeProject.name}
+            <button
+              aria-label="退出项目"
+              onClick={() => setActiveProject(null)}
+              style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}
+            >
+              <X size={11} />
+            </button>
           </span>
         ) : undefined
       }
@@ -335,12 +366,19 @@ const StudioShell: React.FC = () => {
             )}
           </div>
         </div>
+      ) : view === 'projects' ? (
+        <ProjectsScreen
+          activeProjectId={activeProject?.id || null}
+          onSetActiveProject={(project) => setActiveProject((prev) => (project && prev?.id === project.id ? null : project))}
+          onNavigate={(target) => setView(target)}
+          onNotify={setStatus}
+        />
       ) : view === 'knowledge' ? (
         <KnowledgeScreen onNotify={setStatus} />
       ) : view === 'agents' ? (
         <AgentsScreen onNotify={setStatus} />
       ) : view === 'tasks' ? (
-        <TasksScreen onNotify={setStatus} />
+        <TasksScreen projectId={activeProject?.id || null} onNotify={setStatus} />
       ) : view === 'deliverables' ? (
         <DeliverablesScreen onNotify={setStatus} />
       ) : (

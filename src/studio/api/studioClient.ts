@@ -508,3 +508,54 @@ export async function updateDeliverableReview(id: number, reviewStatus: 'passed'
     body: JSON.stringify({ reviewStatus })
   });
 }
+
+// ---------- 项目 ----------
+
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  designConditions: string;
+  masterPlanUrl?: string | null;
+  masterPlanName?: string | null;
+  masterPlanMime?: string | null;
+  briefCount: number;
+  sourceCount: number;
+  deliverableCount: number;
+  createdAt: string;
+  updatedAt: string;
+  recentBriefs?: Array<{ id: number; title: string; status: string; updatedAt: string }>;
+}
+
+export async function fetchProjects() {
+  const data = await request<{ projects: Project[] }>('/api/projects');
+  return data.projects || [];
+}
+
+export async function createProject(payload: { name: string; description?: string; designConditions?: string }) {
+  return request<{ id: number }>('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function fetchProject(id: number) {
+  const data = await request<{ project: Project }>(`/api/projects/${id}`);
+  return data.project;
+}
+
+export async function updateProject(id: number, patch: { name?: string; description?: string; designConditions?: string }) {
+  return request<{ success: boolean }>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function uploadProjectMasterPlan(id: number, file: File) {
+  const token = getSessionToken();
+  if (!token) throw new StudioError('UNAUTHORIZED', '请先登录后再使用数字工作室');
+  const form = new FormData();
+  form.append('file', file);
+  const response = await fetch(`${apiBase()}/api/projects/${id}/master-plan`, {
+    method: 'POST',
+    headers: { 'X-Session-Token': token },
+    body: form
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || '总图上传失败');
+  return data as { url: string; name: string };
+}

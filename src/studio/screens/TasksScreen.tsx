@@ -35,7 +35,7 @@ const COLUMNS: Array<{ id: BriefItem['status']; title: string }> = [
   { id: 'done', title: '已完成' }
 ];
 
-const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
+const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
   const [briefs, setBriefs] = useState<BriefSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<BriefDetail | null>(null);
@@ -96,7 +96,8 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
       const { id } = await createBrief({
         title: form.title,
         industry: form.industry,
-        rawInput: form.rawInput
+        rawInput: form.rawInput,
+        projectId: projectId || undefined
       });
       setOpen(false);
       setForm({ title: '', industry: '', rawInput: '' });

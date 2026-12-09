@@ -1368,6 +1368,19 @@
   - 目录导入冒烟：临时目录 2 个文本 + 1 张图，导入 2 个来源、1 条图片资产（说明取笔记名）、检索命中 1 条，随后清理。
 - 备注：启动日志显示 `kbit_video_export_jobs` 表缺失（既有视频导出功能，不在本次范围）；Redis 已连接。
 
+## 2026-12-09｜P4 项目入口：总图 / 设计条件 / 项目内工作
+
+- 模块：`database/p4_projects.sql`（新增）、`backend/services/projectsService.js`（新增）、`backend/routes/projects.js`（新增）、`backend/server.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/ProjectsScreen.tsx`（新增）、`src/studio/StudioApp.tsx`、`src/studio/screens/TasksScreen.tsx`、`design/p4-projects.png`
+- 变更：
+  - 项目表补四列（可重复执行）：`design_conditions`、`master_plan_url`、`master_plan_name`、`master_plan_mime`。
+  - 接口：`GET/POST /api/projects`、`GET/PATCH /api/projects/:id`、`POST /api/projects/:id/master-plan`（jpg/png/webp/pdf，≤10MB，存 studio 上传目录）。
+  - 项目列表带任务单 / 资料 / 交付物计数；详情含最近任务单、总图预览与设计条件编辑。
+  - 侧栏新增「项目」入口；项目详情可「在项目中工作」，顶栏显示当前项目并可一键退出。
+  - 项目激活时新建任务单自动带 `project_id`，看板即属于该项目。
+- 验证：`node --check` 通过；`vite build` 通过；`p4_projects.sql` 已在本地库执行成功；项目页用 mock 数据截图核对。
+- 备注：知识库导入目录暂未带 `project_id`（项目资料计数会偏小）；总图上传已可用，PDF 以链接形式打开。
+
+
 
 
 

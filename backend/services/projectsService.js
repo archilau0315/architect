@@ -1,0 +1,115 @@
+/**
+ * 项目空间：总图、设计条件，以及项目下的任务单 / 知识来源 / 交付物计数
+ */
+const db = require('../db');
+
+const COUNT_FIELDS = `
+  (SELECT COUNT(*) FROM kbit_briefs b WHERE b.user_id = p.user_id AND b.project_id = p.id) AS brief_count,
+  (SELECT COUNT(*) FROM kbit_knowledge_sources s WHERE s.user_id = p.user_id AND s.project_id = p.id) AS source_count,
+  (SELECT COUNT(*) FROM kbit_deliverables d
+     WHERE d.user_id = p.user_id
+       AND d.brief_id IN (SELECT id FROM kbit_briefs b2 WHERE b2.project_id = p.id)) AS deliverable_count
+`;
+
+function mapProject(row, withDetail = false) {
+  const project = {
+    id: Number(row.id),
+    name: row.name,
+    description: row.description || '',
+    designConditions: row.design_conditions || '',
+    masterPlanUrl: row.master_plan_url || null,
+    masterPlanName: row.master_plan_name || null,
+    masterPlanMime: row.master_plan_mime || null,
+    status: row.status,
+    briefCount: Number(row.brief_count) || 0,
+    sourceCount: Number(row.source_count) || 0,
+    deliverableCount: Number(row.deliverable_count) || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+  if (withDetail) project.recentBriefs = row.recent_briefs || [];
+  return project;
+}
+
+async function list(userId) {
+  const [rows] = await db.query(
+    `SELECT p.*, ${COUNT_FIELDS}
+       FROM kbit_studio_projects p
+      WHERE p.user_id = ? AND p.status = 'active'
+      ORDER BY p.updated_at DESC
+      LIMIT 100`,
+    [userId]
+  );
+  return rows.map((row) => mapProject(row));
+}
+
+async function get(userId, projectId) {
+  const [rows] = await db.query(
+    `SELECT p.*, ${COUNT_FIELDS}
+       FROM kbit_studio_projects p
+      WHERE p.id = ? AND p.user_id = ? LIMIT 1`,
+    [projectId, userId]
+  );
+  if (rows.length === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
+
+  const [briefs] = await db.query(
+    'SELECT id, title, status, updated_at FROM kbit_briefs WHERE project_id = ? AND user_id = ? ORDER BY updated_at DESC LIMIT 6',
+    [projectId, userId]
+  );
+
+  const project = mapProject(rows[0], true);
+  project.recentBriefs = briefs.map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    status: row.status,
+    updatedAt: row.updated_at
+  }));
+  return project;
+}
+
+async function create(userId, payload = {}) {
+  const name = String(payload.name || '').trim().slice(0, 200);
+  if (!name) throw Object.assign(new Error('请填写项目名称'), { code: 'NAME_REQUIRED' });
+
+  const [result] = await db.query(
+    `INSERT INTO kbit_studio_projects (user_id, name, description, design_conditions)
+     VALUES (?, ?, ?, ?)`,
+    [userId, name, String(payload.description || '').slice(0, 5000), String(payload.designConditions || '').slice(0, 50000)]
+  );
+  return { id: Number(result.insertId) };
+}
+
+async function update(userId, projectId, patch = {}) {
+  const fields = [];
+  const params = [];
+  if (typeof patch.name === 'string' && patch.name.trim()) {
+    fields.push('name = ?');
+    params.push(patch.name.trim().slice(0, 200));
+  }
+  if (typeof patch.description === 'string') {
+    fields.push('description = ?');
+    params.push(patch.description.slice(0, 5000));
+  }
+  if (typeof patch.designConditions === 'string') {
+    fields.push('design_conditions = ?');
+    params.push(patch.designConditions.slice(0, 50000));
+  }
+  if (fields.length === 0) throw Object.assign(new Error('没有可更新的字段'), { code: 'NOTHING_TO_UPDATE' });
+
+  params.push(projectId, userId);
+  const [result] = await db.query(
+    `UPDATE kbit_studio_projects SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
+    params
+  );
+  if (result.affectedRows === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
+}
+
+async function setMasterPlan(userId, projectId, { url, name, mime }) {
+  const [result] = await db.query(
+    'UPDATE kbit_studio_projects SET master_plan_url = ?, master_plan_name = ?, master_plan_mime = ? WHERE id = ? AND user_id = ?',
+    [url, String(name || '').slice(0, 255), String(mime || '').slice(0, 120), projectId, userId]
+  );
+  if (result.affectedRows === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
+}
+
+module.exports = { list, get, create, update, setMasterPlan };

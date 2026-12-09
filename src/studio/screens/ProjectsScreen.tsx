@@ -1,0 +1,287 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, FolderKanban, FolderOpen, Upload } from 'lucide-react';
+import Button from '../../ui/Button';
+import Card from '../../ui/Card';
+import Chip from '../../ui/Chip';
+import Dialog from '../../ui/Dialog';
+import TextField from '../../ui/TextField';
+import { ScreenHeader } from './ScreenHeader';
+import {
+  Project,
+  createProject,
+  fetchProject,
+  fetchProjects,
+  updateProject,
+  uploadProjectMasterPlan
+} from '../api/studioClient';
+
+interface Props {
+  activeProjectId?: number | null;
+  onSetActiveProject?: (project: Project | null) => void;
+  onNavigate?: (view: 'canvas' | 'knowledge' | 'tasks') => void;
+  onNotify?: (msg: string) => void;
+}
+
+const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, onNavigate, onNotify }) => {
+  const [items, setItems] = useState<Project[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detail, setDetail] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', description: '', designConditions: '' });
+  const [conditions, setConditions] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = async (preferId?: number) => {
+    setLoading(true);
+    setError('');
+    try {
+      const list = await fetchProjects();
+      setItems(list);
+      const nextId = preferId || selectedId || list[0]?.id || null;
+      setSelectedId(nextId);
+      if (nextId) {
+        const project = await fetchProject(nextId);
+        setDetail(project);
+        setConditions(project.designConditions || '');
+      } else {
+        setDetail(null);
+      }
+    } catch (err: any) {
+      setError(err?.message || '项目加载失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const select = async (id: number) => {
+    setSelectedId(id);
+    try {
+      const project = await fetchProject(id);
+      setDetail(project);
+      setConditions(project.designConditions || '');
+    } catch (err: any) {
+      onNotify?.(err?.message || '读取失败');
+    }
+  };
+
+  const submit = async () => {
+    try {
+      const { id } = await createProject(form);
+      setOpen(false);
+      setForm({ name: '', description: '', designConditions: '' });
+      onNotify?.('项目已创建');
+      await load(id);
+    } catch (err: any) {
+      onNotify?.(err?.message || '创建失败');
+    }
+  };
+
+  const saveConditions = async () => {
+    if (!detail) return;
+    setSaving(true);
+    try {
+      await updateProject(detail.id, { designConditions: conditions });
+      onNotify?.('设计条件已保存');
+      setDetail({ ...detail, designConditions: conditions });
+    } catch (err: any) {
+      onNotify?.(err?.message || '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadPlan = async (files: FileList | null) => {
+    if (!detail || !files || files.length === 0) return;
+    setUploading(true);
+    try {
+      await uploadProjectMasterPlan(detail.id, files[0]);
+      onNotify?.('总图已上传');
+      const project = await fetchProject(detail.id);
+      setDetail(project);
+    } catch (err: any) {
+      onNotify?.(err?.message || '上传失败');
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <ScreenHeader
+        title="项目"
+        desc="一个项目一套总图与设计条件，任务单、知识与交付物都在项目里"
+        actions={
+          <Button size="sm" icon={<FolderKanban size={14} />} onClick={() => setOpen(true)}>
+            新建项目
+          </Button>
+        }
+      />
+
+      {error && <div className="notice notice--warn" style={{ marginBottom: 12 }}>{error}</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 16, minHeight: 0, flex: 1 }}>
+        <Card flush style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--kb-line)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="kb-label">项目列表</span>
+            <Chip>{items.length}</Chip>
+          </div>
+          <div style={{ overflow: 'auto', padding: 6 }}>
+            {loading && <div className="kb-caption" style={{ padding: 12 }}>加载中…</div>}
+            {!loading && items.length === 0 && (
+              <div style={{ padding: 16 }}>
+                <p className="kb-body" style={{ margin: 0, fontSize: 13 }}>还没有项目</p>
+                <p className="kb-caption" style={{ marginTop: 4 }}>新建一个，把总图和设计条件放进来。</p>
+              </div>
+            )}
+            {items.map((project) => (
+              <button
+                key={project.id}
+                onClick={() => select(project.id)}
+                className={`kb-row${project.id === selectedId ? ' kb-row--active' : ''}`}
+                style={{ height: 'auto', padding: 10, alignItems: 'flex-start' }}
+              >
+                <FolderOpen size={15} style={{ marginTop: 2, color: 'var(--kb-text-3)' }} />
+                <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
+                  <span className="kb-body" style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>
+                    {project.id === activeProjectId && <Chip tone="accent">当前</Chip>}
+                  </span>
+                  <span className="kb-caption">任务单 {project.briefCount} · 资料 {project.sourceCount} · 交付 {project.deliverableCount}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        {detail ? (
+          <div style={{ overflow: 'auto', display: 'grid', gap: 12, alignContent: 'start' }}>
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <h2 className="kb-title" style={{ margin: 0, fontSize: 20 }}>{detail.name}</h2>
+                  <p className="kb-caption" style={{ marginTop: 4 }}>{detail.description || '还没有项目描述'}</p>
+                </div>
+                <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                  <Button
+                    size="sm"
+                    variant={detail.id === activeProjectId ? 'tonal' : 'ghost'}
+                    onClick={() => {
+                      onSetActiveProject?.(detail);
+                      onNotify?.(detail.id === activeProjectId ? '已取消当前项目' : `当前项目：${detail.name}`);
+                    }}
+                  >
+                    {detail.id === activeProjectId ? '取消当前项目' : '在项目中工作'}
+                  </Button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 16, marginTop: 12 }}>
+                <span className="kb-caption">任务单 {detail.briefCount}</span>
+                <span className="kb-caption">资料 {detail.sourceCount}</span>
+                <span className="kb-caption">交付物 {detail.deliverableCount}</span>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <Button size="sm" variant="ghost" onClick={() => onNavigate?.('tasks')}>打开任务单</Button>
+                <Button size="sm" variant="ghost" onClick={() => onNavigate?.('knowledge')}>打开知识库</Button>
+                <Button size="sm" variant="ghost" icon={<Upload size={13} />} loading={uploading} onClick={() => fileRef.current?.click()}>
+                  上传总图
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf"
+                  style={{ display: 'none' }}
+                  onChange={(e) => uploadPlan(e.target.files)}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <span className="kb-label">总图</span>
+                {detail.masterPlanName && <span className="kb-caption">{detail.masterPlanName}</span>}
+              </div>
+              {detail.masterPlanUrl ? (
+                detail.masterPlanMime?.includes('pdf') ? (
+                  <a href={detail.masterPlanUrl} target="_blank" rel="noreferrer" className="kb-body" style={{ fontSize: 13 }}>
+                    打开总图 PDF ↗
+                  </a>
+                ) : (
+                  <img
+                    src={detail.masterPlanUrl}
+                    alt={detail.masterPlanName || '总图'}
+                    style={{ width: '100%', maxHeight: 460, objectFit: 'contain', background: 'var(--kb-surface-2)', borderRadius: 8 }}
+                  />
+                )
+              ) : (
+                <p className="kb-caption" style={{ margin: 0 }}>还没有总图，支持 jpg / png / webp / pdf，单文件 ≤10MB。</p>
+              )}
+            </Card>
+
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span className="kb-label">设计条件</span>
+                <Button size="sm" variant="ghost" loading={saving} style={{ marginLeft: 'auto', height: 26 }} onClick={saveConditions}>
+                  保存
+                </Button>
+              </div>
+              <textarea
+                className="kb-input"
+                style={{ width: '100%', height: 180, padding: 10, resize: 'vertical', lineHeight: 1.7 }}
+                placeholder="红线、退界、层高、面积、材料、预算、甲方偏好……"
+                value={conditions}
+                onChange={(e) => setConditions(e.target.value)}
+              />
+            </Card>
+
+            {detail.recentBriefs && detail.recentBriefs.length > 0 && (
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <span className="kb-label">最近任务单</span>
+                </div>
+                {detail.recentBriefs.map((brief) => (
+                  <div key={brief.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
+                    <span className="kb-body" style={{ fontSize: 13 }}>{brief.title}</span>
+                    <Chip style={{ marginLeft: 'auto' }}>{brief.status}</Chip>
+                  </div>
+                ))}
+              </Card>
+            )}
+          </div>
+        ) : (
+          !loading && <Card><p className="kb-caption" style={{ margin: 0 }}>左侧选择一个项目，或新建项目。</p></Card>
+        )}
+      </div>
+
+      <Dialog open={open} title="新建项目" onClose={() => setOpen(false)} footer={<Button onClick={submit}>创建项目</Button>}>
+        <div style={{ display: 'grid', gap: 12 }}>
+          <TextField label="项目名称" placeholder="例如：湖畔民宿 · 招商提案" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <TextField label="一句话描述" placeholder="可选" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <label className="kb-field">
+            <span className="kb-field__label">设计条件（可稍后补充）</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 100, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+              placeholder="红线、层高、面积、预算、材料偏好……"
+              value={form.designConditions}
+              onChange={(e) => setForm({ ...form, designConditions: e.target.value })}
+            />
+          </label>
+        </div>
+      </Dialog>
+    </div>
+  );
+};
+
+export default ProjectsScreen;
