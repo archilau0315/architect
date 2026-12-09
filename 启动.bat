@@ -13,6 +13,11 @@ echo   后端 3001 / 前端 3000
 echo ============================================
 echo.
 
+echo [0/3] 清理旧进程 ...
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":3000" ^| findstr "LISTENING"') do taskkill /f /pid %%p >nul 2>&1
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":3001" ^| findstr "LISTENING"') do taskkill /f /pid %%p >nul 2>&1
+ping -n 2 127.0.0.1 >nul
+
 echo [1/3] 启动后端 ...
 start "Kbitai Backend" /D "%ROOT%backend" cmd /k ""%NODE%" server.js"
 

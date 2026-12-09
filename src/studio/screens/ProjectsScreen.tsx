@@ -44,6 +44,9 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [picker, setPicker] = useState<ProjectBrowse | null>(null);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerInput, setPickerInput] = useState('');
+  const [pickerError, setPickerError] = useState('');
+  const [folderMode, setFolderMode] = useState(false);
+  const [newFolder, setNewFolder] = useState('');
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -167,6 +170,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   };
 
   const openPicker = async (target: 'create' | 'detail', startPath?: string | null) => {
+    setPickerError('');
+    setFolderMode(false);
     setPickerTarget(target);
     if (target === 'create') setOpen(false);
     setPickerOpen(true);
@@ -176,7 +181,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
       setPicker(data);
       setPickerInput(data.path || '');
     } catch (err: any) {
-      onNotify?.(err?.message || '目录读取失败');
+      setPickerError(err?.message || '目录读取失败');
     } finally {
       setPickerLoading(false);
     }
@@ -190,7 +195,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
       setPicker(data);
       setPickerInput(data.path || '');
     } catch (err: any) {
-      onNotify?.(err?.message || '目录读取失败');
+      setPickerError(err?.message || '目录读取失败');
     } finally {
       setPickerLoading(false);
     }
@@ -202,15 +207,16 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   };
 
   const makeFolder = async () => {
-    if (!picker?.path) return;
-    const name = window.prompt('新文件夹名称');
-    if (!name) return;
+    if (!picker?.path || !newFolder.trim()) return;
     try {
-      const result = await mkdirProjectDir(picker.path, name.trim());
+      const result = await mkdirProjectDir(picker.path, newFolder.trim());
+      setFolderMode(false);
+      setNewFolder('');
+      setPickerError('');
       onNotify?.('文件夹已创建');
       await navigatePicker(result.path);
     } catch (err: any) {
-      onNotify?.(err?.message || '新建文件夹失败');
+      setPickerError(err?.message || '新建文件夹失败');
     }
   };
 
@@ -451,13 +457,54 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               placeholder="输入任意本地路径，例如 D:\项目\湖畔民宿"
             />
             <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={goToPath}>前往</Button>
-            <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={makeFolder}>新建文件夹</Button>
+            <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => { setFolderMode(true); setNewFolder(''); }}>新建文件夹</Button>
             {picker?.parent && (
               <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => navigatePicker(picker.parent)}>
                 上一级
               </Button>
             )}
           </div>
+
+          {folderMode && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                className="kb-input"
+                style={{ flex: 1 }}
+                autoFocus
+                value={newFolder}
+                onChange={(e) => setNewFolder(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') makeFolder(); }}
+                placeholder="新文件夹名称"
+              />
+              <Button size="sm" style={{ height: 30 }} onClick={makeFolder} disabled={!newFolder.trim()}>创建</Button>
+              <Button size="sm" variant="ghost" style={{ height: 30 }} onClick={() => setFolderMode(false)}>取消</Button>
+            </div>
+          )}
+
+          {picker?.roots && picker.roots.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {picker.roots.map((root) => (
+                <button
+                  key={root}
+                  className={`kb-chip${picker.path === root ? ' kb-chip--accent' : ''}`}
+                  style={{ cursor: 'pointer', border: 0, height: 26 }}
+                  onClick={() => navigatePicker(root)}
+                >
+                  {root}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {pickerError && (
+            <div className="notice notice--warn" style={{ fontSize: 12, display: 'grid', gap: 4 }}>
+              <span>{pickerError}</span>
+              {/404|未找到|失败/.test(pickerError) && (
+                <span className="kb-caption">如果刚更新过代码，请关闭所有黑窗口，用「启动.bat」重新启动后端。</span>
+              )}
+            </div>
+          )}
+
           <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid var(--kb-line)', borderRadius: 8 }}>
             {pickerLoading && <div className="kb-caption" style={{ padding: 12 }}>读取中…</div>}
             {!pickerLoading && picker?.dirs.length === 0 && (
