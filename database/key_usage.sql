@@ -13,19 +13,20 @@ CREATE TABLE IF NOT EXISTS `kbit_key_usage_daily` (
   `errors` INT UNSIGNED NOT NULL DEFAULT 0,
   `input_tokens` BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `output_tokens` BIGINT UNSIGNED NOT NULL DEFAULT 0,
-  `latency_ms` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `latency_ms` INT UNSIGNED NOT NULL DEFAULT 0,
   `last_used_at` DATETIME DEFAULT NULL,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_usage_key_day` (`key_id`, `day`),
-  KEY `idx_usage_user_day` (`user_id`, `day`)
+  KEY `idx_usage_user` (`user_id`, `day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Key 每日用量';
 
 CREATE TABLE IF NOT EXISTS `kbit_key_limits` (
   `key_id` BIGINT UNSIGNED NOT NULL,
   `user_id` VARCHAR(191) NOT NULL,
-  `daily_tokens` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = 不限制',
-  `daily_requests` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0 = 不限制',
-  `error_rate_pct` TINYINT UNSIGNED NOT NULL DEFAULT 20 COMMENT '错误率阈值 %',
+  `daily_tokens` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `daily_requests` INT UNSIGNED NOT NULL DEFAULT 0,
+  `error_rate_pct` TINYINT UNSIGNED NOT NULL DEFAULT 20,
   `alerts_enabled` TINYINT(1) NOT NULL DEFAULT 1,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`key_id`),

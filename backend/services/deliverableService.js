@@ -4,6 +4,7 @@
 const db = require('../db');
 const jobRunner = require('./jobRunner');
 const { chooseProvider } = require('./modelPicker');
+const { buildPptx, buildHtmlFile } = require('./studioExport');
 
 function parseJson(value, fallback) {
   if (!value) return fallback;
@@ -183,21 +184,17 @@ async function createFromItem(userId, itemId, type) {
     ? { title, slides }
     : { title, content: textToHtml(text, item.title) };
 
-  const jobId = await jobRunner.createJob({
-    userId,
-    type,
-    providerKey: 'local',
-    model: 'local',
-    input
-  });
+  const filename = `deliverable-${itemId}-${Date.now()}.${type === 'pptx' ? 'pptx' : 'html'}`;
+  let fileUrl = null;
 
-  const job = await waitJob(jobId, 30000);
-  if (!job || job.status !== 'succeeded') {
-    throw Object.assign(new Error(job?.error_message || '文件生成失败'), { code: 'GENERATE_FAILED' });
+  if (type === 'pptx') {
+    const built = await buildPptx({ title, slides, filename });
+    fileUrl = built.url;
+  } else {
+    const built = buildHtmlFile({ title, html: input.content, filename });
+    fileUrl = built.url;
   }
 
-  const result = parseJson(job.output_json, {});
-  const fileUrl = Array.isArray(result.files) && result.files[0]?.url ? result.files[0].url : null;
   if (!fileUrl) throw Object.assign(new Error('生成结果缺少文件地址'), { code: 'NO_FILE' });
 
   const [countRows] = await db.query(

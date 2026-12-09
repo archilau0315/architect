@@ -1355,6 +1355,20 @@
 - 验证：`node --check` 通过；`vite build` 通过；未接真实模型实测分页效果。
 - 备注：模型分页会多消耗一次对话调用，且请求同步等待；后续可把“生成 PPTX”整体挪到后台任务。
 
+## 2026-12-09｜迁移与后端冒烟验证（修复两处 SQL）
+
+- 模块：`database/key_usage.sql`、`database/p2_agents_briefs.sql`、`backend/services/deliverableService.js`
+- 修复：
+  - `p2_agents_briefs.sql` 的 `project_id` 少了一个反引号，导致 `kbit_briefs` 建表语法错误，已补。
+  - `key_usage.sql` 里混入了一段来源不明的 `kbit_key_alert_deliveries`（含控制字符、字段残缺），与现有服务不匹配；整段删除，并按服务实际使用的字段重写三张表（`latency_ms`、`last_used_at`、`daily_tokens`、`daily_requests`、`error_rate_pct`、`alerts_enabled`）。
+  - 交付物生成改为直接调用 `buildPptx` / `buildHtmlFile`，不再嵌套建任务，减少队列等待与死锁风险。
+- 验证（本地 MySQL 8.0.46）：
+  - 7 份迁移全部执行成功，`kbit_agents`、`kbit_briefs`、`kbit_brief_items`、`kbit_deliverables`、`kbit_knowledge_*` 均建表成功。
+  - 后端启动成功，`/api/health` 返回 200；`/api/knowledge/sources`、`/api/agents` 未登录返回 401。
+  - 目录导入冒烟：临时目录 2 个文本 + 1 张图，导入 2 个来源、1 条图片资产（说明取笔记名）、检索命中 1 条，随后清理。
+- 备注：启动日志显示 `kbit_video_export_jobs` 表缺失（既有视频导出功能，不在本次范围）；Redis 已连接。
+
+
 
 
 
