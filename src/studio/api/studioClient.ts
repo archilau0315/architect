@@ -81,14 +81,19 @@ export const requestToken = (): string => getSessionToken() || DEV_TOKEN;
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = requestToken();
 
-  const response = await fetch(`${apiBase()}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Session-Token': token,
-      ...(options.headers || {})
-    }
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase()}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Session-Token': token,
+        ...(options.headers || {})
+      }
+    });
+  } catch {
+    throw new StudioError('NETWORK_ERROR', '无法连接后端，请先运行 启动.bat（后端 3001）');
+  }
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
