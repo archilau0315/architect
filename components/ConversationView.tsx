@@ -1064,43 +1064,18 @@ const ConversationView: React.FC<ConversationViewProps> = ({
       {/* ── messages ── */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-6">
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full gap-8 text-center select-none px-4 relative">
-            {/* 背景光晕 - 暗/亮模式优雅退晕渐变 */}
-            <div 
-              className="absolute inset-0 pointer-events-none" 
-              style={{
-                background: theme === 'dark'
-                  ? `
-                    radial-gradient(ellipse 100% 80% at 50% 40%, rgba(99, 102, 241, 0.15) 0%, transparent 60%),
-                    radial-gradient(ellipse 80% 60% at 50% 60%, rgba(59, 130, 246, 0.1) 0%, transparent 50%)
-                  `
-                  : `
-                    radial-gradient(ellipse 120% 100% at 50% 30%, rgba(59, 130, 246, 0.12) 0%, transparent 70%),
-                    radial-gradient(ellipse 100% 80% at 50% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 60%)
-                  `
-              }} 
-            />
-            {/* logo */}
-            <div className="relative">
-              <div 
-                className="absolute inset-0 scale-[2]"
-                style={{
-                  background: theme === 'dark'
-                    ? 'radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, rgba(99, 102, 241, 0.08) 30%, transparent 70%)'
-                    : 'radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.06) 30%, transparent 70%)'
-                }}
-              />
-              <div className="relative w-20 h-20 rounded-full overflow-hidden shadow-2xl shadow-indigo-500/30 ring-1 ring-white/10">
-                <img src="/public/archi01.png" className="w-full h-full object-cover" alt="Kbit" />
-              </div>
+          <div className="flex flex-col items-center justify-center h-full gap-6 text-center select-none px-4">
+            {/* logo：去掉光晕，改为一块安静的标识 */}
+            <div className="w-14 h-14 rounded-[14px] overflow-hidden border" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
+              <img src="/public/archi01.png" className="w-full h-full object-cover" alt="Kbit" />
             </div>
             {/* 文字 */}
-            <div className="space-y-2 relative">
-              <p className="text-[20px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t.main.welcome}</p>
+            <div className="space-y-1.5">
+              <p className="text-[20px] font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t.main.welcome}</p>
               <p className="text-[13px] max-w-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{t.main.welcomeMessage}</p>
             </div>
             {/* 模式按钮 */}
-            <div className="flex gap-2 flex-wrap justify-center relative">
+            <div className="flex gap-2 flex-wrap justify-center">
               {[
                 { icon: 'chat',      text: t.tabs.chat,      mode: 'chat'      as ConversationMode },
                 { icon: 'architect', text: t.tabs.imageGen,  mode: 'architect' as ConversationMode },
@@ -1109,8 +1084,8 @@ const ConversationView: React.FC<ConversationViewProps> = ({
                 const Icon = MODE_ICONS[s.icon as ConversationMode];
                 return (
                   <button key={s.mode} onClick={() => handleModeChange(s.mode)}
-                    className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl border text-[13px] font-medium transition-all duration-200 hover:border-indigo-500/40 hover:bg-indigo-500/10 hover:text-indigo-300 active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                    style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+                    className="flex items-center gap-2 h-9 px-3.5 rounded-[10px] border text-[12.5px] font-medium transition-colors hover:border-white/20 hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--theme-primary)]"
+                    style={{ backgroundColor: 'transparent', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
                     <Icon className="w-4 h-4" />
                     <span>{s.text}</span>
                   </button>

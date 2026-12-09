@@ -1041,4 +1041,17 @@
 - 验证：`tsc --noEmit` 仅剩 `architect/` 旧副本的既有报错（本次文件零错误）；`vite build` 成功（Studio 分包 1.91MB）；本地 dev 在 1600×1000 下截图核对暗色 / 亮色、卡片生成与状态回填。
 - 备注：tldraw 免费版固定显示 “Get a license for production” 水印，商用需购买 licenseKey；本轮未部署，旧界面 `App.tsx` 尚未套用这套令牌。
 
+## 2026-12-09｜全应用换皮（第一批：全局皮肤 + 外壳 + 首页）
+
+- 模块：`src/styles/skin.css`（新增）、`index.tsx`、`components/Layout.tsx`、`components/ConversationView.tsx`、`components/UnifiedInput.tsx`、`design/legacy-skin-*.png`
+- 变更：
+  - 新增全局皮肤层：覆盖 Tailwind v4 调色板变量（white / slate / gray / indigo / emerald / amber / rose）与旧主题变量（`--theme-primary`、`--bg-*`、`--text-*`、`--border-*`），旧界面 35 个组件不改代码即统一到深色专业工具风；亮色同步一套映射。
+  - 去掉渐变标题字（`.text-gradient-theme` 改纯色）、渐变按钮压成实心强调色、旧发光阴影收敛为一级阴影、滚动条统一。
+  - `Layout`：侧栏 240px，去模糊与投影；品牌区改小头像 + 13px 标题；新建对话改为中性实心按钮；魔法学校去紫色改强调蓝；公司信息区收紧。
+  - `ConversationView`：删除欢迎页两层径向光晕与 logo 光晕，logo 改 56px 圆角方块，标题 20px / 600，模式按钮改 36px 中性描边。
+  - `UnifiedInput`：输入面板圆角 16、去大阴影、聚焦描边改强调色。
+- 验证：`vite build` 通过；本地 dev 截图核对聊天首页、图像生成、视频工作台三屏；暗色为主，亮色变量已备好。
+- 备注：按用户要求只在本地开发，未部署、未推远端。第二批待做：聊天气泡、生成结果卡、设置面板、视频工作台字号与间距细化。
+
+
 

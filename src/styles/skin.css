@@ -1,0 +1,205 @@
+/*
+ * 旧界面皮肤层（v4）
+ *
+ * 目的：不逐行改 35 个组件，把 Tailwind v4 的调色板变量与旧主题变量统一到
+ * Studio 的深色专业工具风：中性表面 + 单一强调蓝。
+ *
+ * 原理：Tailwind v4 的 text-white/60、bg-slate-900 等都编译成
+ * var(--color-*) + color-mix，覆盖变量即可整体换色；
+ * 旧组件里 var(--theme-primary)、var(--bg-secondary) 等也在这里重映射。
+ *
+ * 放在 index.css 之后加载，保证覆盖生效。
+ */
+
+:root,
+html.dark {
+  /* ---- Tailwind 调色板重映射 ---- */
+  --color-white: #e9ecef;
+  --color-black: #0b0c0e;
+
+  --color-slate-50: #f6f8fb;
+  --color-slate-100: #e9edf2;
+  --color-slate-200: #d3d8de;
+  --color-slate-300: #b4bac1;
+  --color-slate-400: #8a9199;
+  --color-slate-500: #5f6670;
+  --color-slate-600: #474e57;
+  --color-slate-700: #333941;
+  --color-slate-800: #22262b;
+  --color-slate-900: #16181b;
+  --color-slate-950: #0e0f11;
+
+  --color-gray-50: #f6f8fb;
+  --color-gray-100: #e9edf2;
+  --color-gray-200: #d3d8de;
+  --color-gray-300: #b4bac1;
+  --color-gray-400: #8a9199;
+  --color-gray-500: #5f6670;
+  --color-gray-600: #474e57;
+  --color-gray-700: #333941;
+  --color-gray-800: #22262b;
+  --color-gray-900: #16181b;
+  --color-gray-950: #0e0f11;
+
+  /* 强调色：暗色下用浅蓝，亮色下由下面的 light 段覆盖 */
+  --color-indigo-300: #b7cdfb;
+  --color-indigo-400: #9dbdf9;
+  --color-indigo-500: #8ab4f8;
+  --color-indigo-600: #6a95da;
+  --color-indigo-700: #4d76b8;
+  --color-blue-400: #9dbdf9;
+  --color-blue-500: #8ab4f8;
+  --color-blue-600: #6a95da;
+  --color-purple-400: #b3a8e8;
+  --color-purple-500: #9a8bd8;
+  --color-purple-600: #7f6fbd;
+
+  --color-emerald-400: #7fd39a;
+  --color-emerald-500: #63c384;
+  --color-emerald-600: #3f9a5f;
+  --color-amber-400: #f0c877;
+  --color-amber-500: #e8b45f;
+  --color-yellow-400: #f0c877;
+  --color-rose-400: #efa49c;
+  --color-rose-500: #e98b82;
+  --color-red-400: #efa49c;
+  --color-red-500: #e98b82;
+
+  /* ---- 旧主题变量（CSS 变量写法） ---- */
+  --theme-primary: #8ab4f8;
+  --theme-primary-light: #a9c8fb;
+  --theme-primary-dark: #6a95da;
+  --theme-primary-rgb: 138, 180, 248;
+  --theme-accent: #63c384;
+  --theme-accent-light: #7fd39a;
+  --theme-gradient-from: #8ab4f8;
+  --theme-gradient-to: #8ab4f8;
+  --theme-shadow: rgba(0, 0, 0, 0.45);
+  --theme-ring: rgba(138, 180, 248, 0.35);
+  --glow-color: rgba(138, 180, 248, 0.25);
+
+  --bg-primary: #0e0f11;
+  --bg-secondary: #15171a;
+  --bg-tertiary: #1c1f23;
+  --bg-card: #15171a;
+  --text-primary: #e9ecef;
+  --text-secondary: #b4bac1;
+  --text-tertiary: #8a9199;
+  --border-color: #272b31;
+  --border-hover: #3a4048;
+  --s-on-accent: #0a1220;
+
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+}
+
+/* 亮色：同一套语义，换成浅底深字 */
+html[data-theme="light"] {
+  --color-white: #ffffff;
+  --color-black: #14161a;
+
+  --color-slate-50: #ffffff;
+  --color-slate-100: #f4f6fa;
+  --color-slate-200: #e6ebf2;
+  --color-slate-300: #d3dae3;
+  --color-slate-400: #9aa3ae;
+  --color-slate-500: #6b737d;
+  --color-slate-600: #4d545d;
+  --color-slate-700: #363c44;
+  --color-slate-800: #23272c;
+  --color-slate-900: #16191c;
+  --color-slate-950: #0e1013;
+
+  --color-indigo-300: #7ea6f5;
+  --color-indigo-400: #4f86e8;
+  --color-indigo-500: #0b57d0;
+  --color-indigo-600: #0842a0;
+  --color-indigo-700: #06337c;
+  --color-blue-400: #4f86e8;
+  --color-blue-500: #0b57d0;
+  --color-blue-600: #0842a0;
+  --color-purple-400: #7a6cc4;
+  --color-purple-500: #5f52ad;
+  --color-purple-600: #4a3f8c;
+
+  --color-emerald-400: #2f9e5b;
+  --color-emerald-500: #177a3a;
+  --color-emerald-600: #0f612c;
+  --color-amber-400: #b8720a;
+  --color-amber-500: #9a5b00;
+  --color-yellow-400: #b8720a;
+  --color-rose-400: #c0392f;
+  --color-rose-500: #b3261e;
+
+  --theme-primary: #0b57d0;
+  --theme-primary-light: #4f86e8;
+  --theme-primary-dark: #0842a0;
+  --theme-primary-rgb: 11, 87, 208;
+  --theme-gradient-from: #0b57d0;
+  --theme-gradient-to: #0b57d0;
+  --theme-ring: rgba(11, 87, 208, 0.3);
+  --glow-color: rgba(11, 87, 208, 0.18);
+
+  --bg-primary: #f6f8fb;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f4f8;
+  --bg-card: #ffffff;
+  --text-primary: #16181b;
+  --text-secondary: #454b53;
+  --text-tertiary: #7c838c;
+  --border-color: #e2e7ee;
+  --border-hover: #c8d1dc;
+  --s-on-accent: #ffffff;
+}
+
+/* ---- 基底：字体、底色、滚动条 ---- */
+html,
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: "Inter", "Roboto", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  letter-spacing: 0;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--border-hover); background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 旧版渐变标题字压成纯色 */
+.text-gradient-theme {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--text-primary) !important;
+}
+
+/* 主按钮上的渐变一律压成实心强调色，避免“AI 味” */
+button[class*="bg-gradient"],
+a[class*="bg-gradient"],
+.btn-gradient {
+  background-image: none !important;
+  background-color: var(--theme-primary) !important;
+  color: var(--s-on-accent, #0a1220) !important;
+  box-shadow: none !important;
+}
+
+/* 旧版发光阴影统一收敛为一级阴影 */
+[class*="shadow-indigo-"],
+[class*="shadow-purple-"],
+[class*="shadow-[0_0"] {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}

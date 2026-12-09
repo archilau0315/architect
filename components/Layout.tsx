@@ -338,14 +338,12 @@ const Layout: React.FC<LayoutProps> = ({
     <div className="flex min-h-screen w-full font-sans" style={{ backgroundColor: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
 
       {/* ════════════════════════════════ SIDEBAR ════════════════════════════ */}
-      <aside className={`${collapsed ? 'w-14' : 'w-64'} shrink-0 h-screen sticky top-0 flex flex-col
+      <aside className={`${collapsed ? 'w-14' : 'w-60'} shrink-0 h-screen sticky top-0 flex flex-col
           border-r
           transition-all duration-300 ease-in-out z-50 overflow-hidden`}
           style={{ 
             borderColor: 'var(--border-color)',
-            backgroundColor: 'var(--bg-secondary)',
-            boxShadow: '0 0 20px rgba(0, 0, 0, 0.08)',
-            backdropFilter: 'blur(8px)'
+            backgroundColor: 'var(--bg-secondary)'
           }}>
 
         {/* ── Brand header ── */}
@@ -354,12 +352,11 @@ const Layout: React.FC<LayoutProps> = ({
             <>
               <div className="relative shrink-0">
                 <div onClick={() => avatarInputRef.current?.click()}
-                  className={`w-10 h-10 rounded-2xl border flex items-center justify-center cursor-pointer overflow-hidden transition-all duration-200 hover:scale-105
-                    ${isDeveloperMode ? 'ring-2 ring-rose-500/70 shadow-[0_0_12px_rgba(225,29,72,0.3)]' : userTier === 'plus' ? 'ring-2 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.3)]' : userTier === 'pro' ? 'ring-2 ring-blue-500/70 shadow-[0_0_12px_rgba(59,130,246,0.3)]' : 'ring-1 ring-white/10'}`}
-                  style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'transparent' }}>
+                  className="w-8 h-8 rounded-[10px] border flex items-center justify-center cursor-pointer overflow-hidden transition-colors hover:border-white/20"
+                  style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)' }}>
                   {avatarUrl
                     ? <img src={avatarUrl} className="w-full h-full object-cover" />
-                    : <span className="text-[12px] font-black tracking-tight text-gradient-theme">KB</span>}
+                    : <span className="text-[11px] font-semibold tracking-tight" style={{ color: 'var(--theme-primary)' }}>KB</span>}
                 </div>
                 {(isDeveloperMode || userTier === 'plus' || userTier === 'pro') && (
                   <div style={{
@@ -383,9 +380,9 @@ const Layout: React.FC<LayoutProps> = ({
               <input ref={avatarInputRef} type="file" accept="image/*" className="hidden"
                 onChange={e => handleFileChange(e, setAvatarUrl, AVATAR_KEY)} />
               <div className="flex-1 min-w-0">
-                <p className="text-[14px] font-black tracking-wide truncate leading-tight text-gradient-theme">首席图像架构师</p>
+                <p className="text-[13px] font-semibold tracking-tight truncate leading-tight" style={{ color: 'var(--text-primary)' }}>首席图像架构师</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[9px] font-mono tracking-widest uppercase opacity-40" style={{ color: 'var(--text-secondary)' }}>Chief Image Architect</span>
+                  <span className="text-[9px] font-mono tracking-widest uppercase opacity-50" style={{ color: 'var(--text-secondary)' }}>Chief Image Architect</span>
                   <span onClick={handleVersionClick} className={`text-[9px] font-mono cursor-pointer px-1 py-0.5 rounded border leading-none ${isDeveloperMode ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' : 'border-white/10 bg-white/5'}`}
                     style={{ color: isDeveloperMode ? undefined : 'var(--text-tertiary)' }}>
                     v2.0
@@ -407,13 +404,12 @@ const Layout: React.FC<LayoutProps> = ({
         {!collapsed && (
           <div className="px-3 pt-3 pb-1 shrink-0">
             <button onClick={() => handleAddSession()}
-              className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl
-                text-[12px] font-semibold tracking-widest uppercase
-                transition-all duration-200 active:scale-[0.97] group"
+              className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-[10px]
+                text-[12px] font-medium transition-colors group"
               style={{ 
                 border: '1px solid var(--border-color)',
-                background: 'linear-gradient(135deg, color-mix(in srgb, var(--bg-tertiary) 50%, transparent), color-mix(in srgb, var(--bg-tertiary) 30%, transparent))',
-                color: 'var(--text-secondary)'
+                background: 'var(--bg-tertiary)',
+                color: 'var(--text-primary)'
               }}>
               <Plus className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-90" strokeWidth={2} />
               {t.main.newConversation}
@@ -428,25 +424,25 @@ const Layout: React.FC<LayoutProps> = ({
               className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-all duration-200"
               style={{
                 border: magicSchoolEnabled
-                  ? '1px solid color-mix(in srgb, #a855f7 55%, transparent)'
+                  ? '1px solid color-mix(in srgb, var(--theme-primary) 55%, transparent)'
                   : '1px solid var(--border-color)',
                 background: magicSchoolEnabled
-                  ? 'linear-gradient(135deg, rgba(168,85,247,0.18), rgba(99,102,241,0.10))'
+                  ? 'color-mix(in srgb, var(--theme-primary) 12%, transparent)'
                   : 'transparent'
               }}
             >
               <span
-                className="flex items-center gap-2 text-[12px] font-semibold tracking-wider"
-                style={{ color: magicSchoolEnabled ? '#c4b5fd' : 'var(--text-secondary)' }}
+                className="flex items-center gap-2 text-[12px] font-medium tracking-wide"
+                style={{ color: magicSchoolEnabled ? 'var(--theme-primary)' : 'var(--text-secondary)' }}
               >
                 <Sparkles className="w-3.5 h-3.5" strokeWidth={2} />
                 {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
                 {magicSchoolEnabled && (
                   <span
-                    className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wide"
-                    style={{ background: 'rgba(168,85,247,0.28)', color: '#e9d5ff' }}
+                    className="px-1.5 py-0.5 rounded text-[9px] font-semibold tracking-wide"
+                    style={{ background: 'color-mix(in srgb, var(--theme-primary) 18%, transparent)', color: 'var(--theme-primary)' }}
                   >
-                    Magic
+                    Beta
                   </span>
                 )}
               </span>
@@ -457,7 +453,7 @@ const Layout: React.FC<LayoutProps> = ({
                 aria-label={preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
                 onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
                 className="relative w-9 h-5 rounded-full shrink-0 transition-colors duration-200"
-                style={{ background: magicSchoolEnabled ? '#a855f7' : 'rgba(255,255,255,0.16)' }}
+                style={{ background: magicSchoolEnabled ? 'var(--theme-primary)' : 'var(--border-hover)' }}
               >
                 <span
                   className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform duration-200"

@@ -275,8 +275,8 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
   return (
     <div className="w-full max-w-5xl mx-auto px-4">
       <div
-        className="relative rounded-2xl border shadow-xl transition-all duration-200 focus-within:border-white/20"
-        style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)' }}
+        className="relative rounded-[16px] border transition-colors duration-200 focus-within:border-[color:var(--theme-primary)]"
+        style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', boxShadow: '0 1px 2px rgba(0,0,0,0.35)' }}
         onDrop={handleDrop}
         onDragOver={e => e.preventDefault()}
       >
