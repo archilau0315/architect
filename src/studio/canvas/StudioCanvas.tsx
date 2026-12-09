@@ -29,6 +29,7 @@ const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
 interface Props {
   providerKey: string;
   model: StudioModel | null;
+  projectId?: number | null;
   initialDoc: { id: number | null; snapshot: any } | null;
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
@@ -43,6 +44,7 @@ const capabilityOf = (kind: StudioCardKind) =>
 const StudioCanvas: React.FC<Props> = ({
   providerKey,
   model,
+  projectId,
   initialDoc,
   onNeedLogin,
   onStatus,
@@ -115,11 +117,12 @@ const StudioCanvas: React.FC<Props> = ({
     try {
       const result = await saveDocument({
         id: docId || undefined,
+        projectId: projectId || undefined,
         title: `画布 ${new Date().toLocaleString()}`,
         snapshot: { version: 2, editor: editor.getSnapshot() }
       });
       setDocId(result.id);
-      localStorage.setItem(DOC_KEY, String(result.id));
+      localStorage.setItem(projectId ? `studio-last-document-${projectId}` : DOC_KEY, String(result.id));
       report(t('saved'));
     } catch (err: any) {
       if (err?.code === 'UNAUTHORIZED') onNeedLogin();

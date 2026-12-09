@@ -1390,6 +1390,17 @@
 - 验证：相关后端 `node --check` 通过；`vite build` 通过；未做真实导入（逻辑与已冒烟路径一致）。
 - 备注：画布文档尚未绑定项目（下一步：保存/读取带 projectId，按项目切换画布）。
 
+## 2026-12-09｜画布按项目隔离
+
+- 模块：`src/studio/api/studioClient.ts`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/StudioApp.tsx`
+- 变更：
+  - `listDocuments` 支持 `projectId` 过滤；`saveDocument` 可带 `projectId`。
+  - 画布保存时写入当前项目；最近文档记录按项目分开存（`studio-last-document-<id>`）。
+  - 切换项目时重新加载该项目最近一次画布，并通过 `key` 重挂画布，避免串文档。
+- 验证：`vite build` 通过；未做真实切换测试。
+- 备注：切换项目会丢弃未保存的画布改动；后续可加“切换前自动保存”。
+
+
 
 
 

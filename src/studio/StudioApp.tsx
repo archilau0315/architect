@@ -85,24 +85,35 @@ const StudioShell: React.FC = () => {
 
   useEffect(() => {
     loadProviders();
+  }, []);
+
+  // 画布文档按项目隔离：切换项目时重新加载该项目最近一次画布
+  useEffect(() => {
+    let cancelled = false;
+    setCanvasReady(false);
     (async () => {
       try {
-        const savedId = Number(localStorage.getItem(LAST_DOC_KEY) || 0);
-        const docs = await listDocuments();
-        const targetId = savedId || docs[0]?.id;
+        const storageKey = activeProject ? `studio-last-document-${activeProject.id}` : LAST_DOC_KEY;
+        const savedId = Number(localStorage.getItem(storageKey) || 0);
+        const docs = await listDocuments(activeProject?.id || undefined);
+        const targetId = docs.some((doc) => doc.id === savedId) ? savedId : docs[0]?.id;
         if (!targetId) {
-          setInitialDoc({ id: null, snapshot: null });
+          if (!cancelled) setInitialDoc({ id: null, snapshot: null });
           return;
         }
         const doc = await getDocument(targetId);
-        setInitialDoc({ id: doc.id, snapshot: doc.snapshot });
+        if (!cancelled) setInitialDoc({ id: doc.id, snapshot: doc.snapshot });
       } catch {
-        setInitialDoc({ id: null, snapshot: null });
+        if (!cancelled) setInitialDoc({ id: null, snapshot: null });
       } finally {
-        setCanvasReady(true);
+        if (!cancelled) setCanvasReady(true);
       }
     })();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProject?.id]);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -351,8 +362,10 @@ const StudioShell: React.FC = () => {
           <div className="min-h-0 flex-1">
             {canvasReady ? (
               <StudioCanvas
+                key={`canvas-${activeProject?.id || 0}-${initialDoc?.id ?? 'new'}`}
                 providerKey={providerKey}
                 model={currentModel}
+                projectId={activeProject?.id || null}
                 initialDoc={initialDoc}
                 onNeedLogin={() => setNeedLogin(true)}
                 onStatus={setStatus}

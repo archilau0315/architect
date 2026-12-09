@@ -200,7 +200,7 @@ export function openJobStream(jobId: string, handlers: {
 
 // ---------- 画布快照 ----------
 
-export async function saveDocument(payload: { id?: number; title: string; snapshot: unknown }) {
+export async function saveDocument(payload: { id?: number; title: string; snapshot: unknown; projectId?: number }) {
   return request<{ success: boolean; id: number }>('/api/studio/documents', {
     method: 'POST',
     body: JSON.stringify(payload)
@@ -214,9 +214,10 @@ export async function getDocument(id: number) {
   return data.document;
 }
 
-export async function listDocuments() {
+export async function listDocuments(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
   const data = await request<{ documents: Array<{ id: number; title: string; updated_at: string }> }>(
-    '/api/studio/documents'
+    `/api/studio/documents${suffix}`
   );
   return data.documents || [];
 }
