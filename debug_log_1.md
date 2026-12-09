@@ -1616,6 +1616,17 @@
   - 验证用项目已清理。
 - 备注：P4 完成；下一步 P5（部署与验收准备），包括生产配置、迁移清单、安全检查。
 
+## 2026-12-09｜P5 开始：验收与部署清单 + 冒烟脚本
+
+- 模块：`DOCS/Studio-P5-验收与部署清单.md`（新增）、`tools/studio-smoke.mjs`（新增）、`readme.md`
+- 变更：
+  - 清单覆盖：上线必改配置、迁移顺序与备份、安全检查、8 步验收、回滚。
+  - 冒烟脚本只读检查 7 个接口（health/providers/projects/templates/knowledge/agents/deliverables），失败即非 0 退出。
+  - README 补充冒烟命令与清单链接。
+- 验证：本机跑冒烟全部 PASS（7/7），响应均在 50ms 内。
+- 备注：当前 `DEV_NO_AUTH=true`、`IMPORT_ROOTS` 为空，正式使用前必须按清单收紧。
+
+
 
 
 
