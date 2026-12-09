@@ -230,7 +230,7 @@ const StudioShell: React.FC = () => {
       }
       actions={
         <>
-          <a href="./" className="kb-btn kb-btn--ghost kb-btn--sm" style={{ textDecoration: 'none' }}>
+          <a href="#/classic" className="kb-btn kb-btn--ghost kb-btn--sm" style={{ textDecoration: 'none' }}>
             {t('back')}
           </a>
           {view === 'canvas' && (
@@ -300,7 +300,7 @@ const StudioShell: React.FC = () => {
               }}
             >
               <span>{t('loginBanner')}</span>
-              <a href="./" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
+              <a href="#/classic" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
                 {t('goLogin')}
               </a>
             </div>
