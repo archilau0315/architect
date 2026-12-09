@@ -476,3 +476,28 @@ export async function updateBriefItem(id: number, patch: { status?: string; revi
 export async function runBriefItem(id: number) {
   return request<{ jobId: string }>(`/api/briefs/items/${id}/run`, { method: 'POST' });
 }
+
+// ---------- 交付物 ----------
+
+export interface Deliverable {
+  id: number;
+  title: string;
+  briefTitle?: string | null;
+  type: 'pptx' | 'html' | 'zip';
+  fileUrl: string;
+  version: number;
+  reviewStatus: 'none' | 'passed' | 'rejected';
+  createdAt: string;
+}
+
+export async function fetchDeliverables() {
+  const data = await request<{ deliverables: Deliverable[] }>('/api/deliverables');
+  return data.deliverables || [];
+}
+
+export async function createItemDeliverable(itemId: number, type: 'pptx' | 'html') {
+  return request<{ id: number; title: string; type: string; fileUrl: string; version: number }>(
+    `/api/deliverables/items/${itemId}`,
+    { method: 'POST', body: JSON.stringify({ type }) }
+  );
+}

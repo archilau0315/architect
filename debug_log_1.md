@@ -1332,6 +1332,19 @@
 - 验证：`node --check` 通过；`vite build` 通过；未接真实模型实测（需要对话 Key）。
 - 备注：拆解请求同步等待最多 60 秒，本地可用；后续可改为后台任务 + 进度提示。
 
+## 2026-12-09｜P3 任务项产物：PPTX / HTML 与交付物列表
+
+- 模块：`database/p3_deliverables.sql`（新增）、`backend/services/deliverableService.js`（新增）、`backend/routes/deliverables.js`（新增）、`backend/server.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/{TasksScreen,DeliverablesScreen}.tsx`
+- 变更：
+  - 新增交付物表：标题、类型、文件地址、版本、审核状态、关联任务单/任务项。
+  - 任务项文本 → 幻灯片：封面 + 按行分组（每页最多 4 条要点，最多 12 页）；文本 → HTML：标题 + 段落，深色单页模板。
+  - 复用本地导出任务（ppt / html）生成文件；同步等待最多 30 秒，成功后写入交付物并自动递增版本。
+  - 接口：`GET /api/deliverables`、`POST /api/deliverables/items/:id`（type=pptx|html）。
+  - 任务卡片在待审核/已完成且已有文本产物时出现「PPTX」「HTML」按钮；交付物页改为真实数据，支持下载与审核状态展示。
+- 验证：后端 `node --check` 通过；`vite build` 通过；未做端到端文件生成实测（需要先执行任务项）。
+- 备注：文本转幻灯片是规则式切分，版式仍由现有本地模板决定；文件地址取决于 `STUDIO_PUBLIC_BASE` 配置。
+
+
 
 
 

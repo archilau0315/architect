@@ -15,6 +15,7 @@ import {
   fetchBriefs,
   planBrief,
   runBriefItem,
+  createItemDeliverable,
   updateBriefItem
 } from '../api/studioClient';
 
@@ -44,6 +45,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
   const [form, setForm] = useState({ title: '', industry: '', rawInput: '' });
   const [planning, setPlanning] = useState(false);
   const [outputItem, setOutputItem] = useState<BriefItem | null>(null);
+  const [genItem, setGenItem] = useState<number | null>(null);
 
   // 有执行中的任务项时每 4 秒同步一次（后端会顺带把任务结果回填）
   useEffect(() => {
@@ -136,6 +138,18 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
     }
   };
 
+  const makeDeliverable = async (item: BriefItem, type: 'pptx' | 'html') => {
+    setGenItem(item.id);
+    try {
+      const result = await createItemDeliverable(item.id, type);
+      onNotify?.(`已生成 ${type.toUpperCase()} · v${result.version}`);
+    } catch (err: any) {
+      onNotify?.(err?.message || '生成失败');
+    } finally {
+      setGenItem(null);
+    }
+  };
+
   const start = async (item: BriefItem) => {
     try {
       await runBriefItem(item.id);
@@ -175,6 +189,12 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
         {item.status === 'failed' && <Chip tone="err" dot>执行失败</Chip>}
         {item.output && (
           <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 8px' }} onClick={() => setOutputItem(item)}>查看产物</Button>
+        )}
+        {item.output && (item.status === 'review' || item.status === 'done') && (
+          <>
+            <Button size="sm" variant="tonal" loading={genItem === item.id} style={{ height: 28, padding: '0 8px' }} onClick={() => makeDeliverable(item, 'pptx')}>PPTX</Button>
+            <Button size="sm" variant="ghost" loading={genItem === item.id} style={{ height: 28, padding: '0 8px' }} onClick={() => makeDeliverable(item, 'html')}>HTML</Button>
+          </>
         )}
       </div>
     </div>
