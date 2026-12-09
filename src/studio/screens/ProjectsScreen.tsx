@@ -90,11 +90,14 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
 
   const submit = async () => {
     try {
-      const { id } = await createProject(form);
+      const { id } = await createProject({ name: form.name, description: form.description });
       setOpen(false);
       setForm({ name: '', description: '', designConditions: '', rootPath: '' });
-      onNotify?.('项目已创建');
+      const project = await fetchProject(id);
+      onSetActiveProject?.(project);
+      onNotify?.('项目已创建，已进入该项目');
       await load(id);
+      onNavigate?.('canvas');
     } catch (err: any) {
       onNotify?.(err?.message || '创建失败');
     }
@@ -314,17 +317,26 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 <span className="kb-caption">交付物 {detail.deliverableCount}</span>
               </div>
 
-              {detail.rootPath && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                  <span className="kb-caption">项目目录：{detail.rootPath}</span>
-                  <Button size="sm" variant="ghost" loading={importing} style={{ height: 26 }} onClick={importDocs}>
-                    从目录导入资料
-                  </Button>
-                  <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => openPicker('detail', detail.rootPath)}>
-                    更换目录
-                  </Button>
-                </div>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                {detail.rootPath ? (
+                  <>
+                    <span className="kb-caption">项目目录：{detail.rootPath}</span>
+                    <Button size="sm" variant="ghost" loading={importing} style={{ height: 26 }} onClick={importDocs}>
+                      从目录导入资料
+                    </Button>
+                    <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => openPicker('detail', detail.rootPath)}>
+                      更换目录
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="kb-caption">未设置项目目录</span>
+                    <Button size="sm" variant="ghost" style={{ height: 26 }} onClick={() => openPicker('detail', null)}>
+                      设置目录
+                    </Button>
+                  </>
+                )}
+              </div>
 
               <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                 <Button size="sm" variant="ghost" onClick={() => onNavigate?.('tasks')}>打开任务单</Button>
@@ -507,10 +519,10 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
 
           <div style={{ maxHeight: 320, overflow: 'auto', border: '1px solid var(--kb-line)', borderRadius: 8 }}>
             {pickerLoading && <div className="kb-caption" style={{ padding: 12 }}>读取中…</div>}
-            {!pickerLoading && picker?.dirs.length === 0 && (
+            {!pickerLoading && (picker?.dirs?.length || 0) === 0 && (
               <div className="kb-caption" style={{ padding: 12 }}>没有子目录</div>
             )}
-            {!pickerLoading && picker?.dirs.map((dir) => (
+            {!pickerLoading && (picker?.dirs || []).map((dir) => (
               <button
                 key={dir.path}
                 onClick={() => navigatePicker(dir.path)}
@@ -530,30 +542,6 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField label="项目名称" placeholder="例如：湖畔民宿 · 招商提案" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="一句话描述" placeholder="可选" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-            <div style={{ flex: 1 }}>
-              <TextField
-                label="项目目录"
-                placeholder="例如：D:\项目\湖畔民宿"
-                value={form.rootPath}
-                onChange={(e) => setForm({ ...form, rootPath: e.target.value })}
-                hint="任意本地盘路径；可点「浏览」逐级选择或新建文件夹"
-              />
-            </div>
-            <Button size="sm" variant="ghost" style={{ height: 34 }} onClick={() => openPicker('create', form.rootPath)}>
-              浏览
-            </Button>
-          </div>
-          <label className="kb-field">
-            <span className="kb-field__label">设计条件（可稍后补充）</span>
-            <textarea
-              className="kb-input"
-              style={{ height: 100, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
-              placeholder="红线、层高、面积、预算、材料偏好……"
-              value={form.designConditions}
-              onChange={(e) => setForm({ ...form, designConditions: e.target.value })}
-            />
-          </label>
         </div>
       </Dialog>
     </div>

@@ -9,6 +9,7 @@ import { store } from './src/store';
 import './index.css';
 // v4 皮肤层：统一调色板，必须排在 index.css 之后，保证覆盖生效
 import './src/styles/skin.css';
+import ErrorBoundary from './src/ui/ErrorBoundary';
 
 // Studio（含 tldraw 画布）体积较大，按需加载，避免拖慢旧界面首屏
 const StudioApp = React.lazy(() => import('./src/studio/StudioApp.tsx'));
@@ -51,6 +52,7 @@ if (checkAdminResetPassword()) {
 
   root.render(
     <Provider store={store}>
+      <ErrorBoundary>
       {isKitRoute ? (
         <React.Suspense fallback={<div style={{ padding: 24, fontFamily: 'sans-serif' }}>加载设计系统…</div>}>
           <KitPage />
@@ -68,6 +70,7 @@ if (checkAdminResetPassword()) {
       ) : (
         <App />
       )}
+      </ErrorBoundary>
     </Provider>
   );
 }

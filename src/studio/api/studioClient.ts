@@ -550,7 +550,13 @@ export interface ProjectBrowse {
 
 export async function browseProjectDirs(dirPath?: string | null) {
   const suffix = dirPath ? `?path=${encodeURIComponent(dirPath)}` : '';
-  return request<ProjectBrowse>(`/api/projects/browse${suffix}`);
+  const data = await request<ProjectBrowse>(`/api/projects/browse${suffix}`);
+  return {
+    path: data?.path ?? null,
+    parent: data?.parent ?? null,
+    roots: Array.isArray(data?.roots) ? data.roots : [],
+    dirs: Array.isArray(data?.dirs) ? data.dirs : []
+  };
 }
 
 export async function mkdirProjectDir(parent: string, name: string) {

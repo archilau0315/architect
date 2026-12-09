@@ -1514,6 +1514,21 @@
 - 验证：`/api/projects` 无令牌 200、`dev-local` 200；`/api/projects/browse` 200 并返回各盘符；`vite build` 通过。
 - 备注：关闭登录只影响 Studio 系列接口；经典版与账号相关接口未改。上线前删除 `DEV_NO_AUTH` 或设为 false。
 
+## 2026-12-09｜修复项目目录黑屏 + 简化新建项目
+
+- 根因：`vite.config.ts` 的 dev 代理只登记了 providers/keys/jobs/studio 等路径，**没有 projects / knowledge / agents / briefs / deliverables**；这些请求被 Vite 回退成 `index.html`，前端拿到 HTML 当 JSON，目录列表为空、页面异常。
+- 修复：
+  - 补全 5 条本地代理（`/aitools/architect/api/{projects,knowledge,agents,briefs,deliverables}` → 3001，长超时）。
+  - 新增全局 `ErrorBoundary`，渲染异常不再黑屏，显示错误堆栈与「重新加载」。
+  - 目录浏览响应做空值归一化，避免字段缺失导致崩溃。
+- 简化交互：
+  - 「新建项目」只填名称与描述，创建后自动进入项目并切到画布。
+  - 目录不再在创建时选择；项目详情里「项目目录」一行可「设置目录 / 更换目录」，浏览弹窗保留。
+  - 项目详情始终显示目录状态（未设置时提示），不再隐藏入口。
+- 验证：重启 Vite 后 `browse` 返回 JSON（C/D/E/H/Z 盘）；浏览器实测创建「冒烟项目」→ 自动进入画布，测试数据已清理。
+- 备注：代理配置改动必须重启 Vite（启动.bat 会自动清端口重启）。
+
+
 
 
 
