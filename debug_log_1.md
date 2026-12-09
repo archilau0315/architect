@@ -1016,3 +1016,15 @@
   - `http.js` 新增 `requestForm`（multipart 请求），`studioClient.createCustomProvider` 支持模型能力声明。
 - 验证：相关后端文件 `node --check` 通过；`npm run build` 成功（主包 1.05MB，Studio 分包 1.90MB）。
 - 备注：未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。图生图当前仅 OpenAI 兼容协议；Google 图生图待其 edit 接口稳定后再接。
+
+## 2026-12-09｜Studio 视觉稿 v3（Google / Material 3 风格）
+
+- 模块：`design/studio-google.html`（新增）、`design/shot-light.png`、`design/shot-dark.png`
+- 变更：
+  - 按 Material 3 语义色板做一版纯静态视觉稿：中性表面四级（surface / surface-2 / surface-3 / surface-sunk）、单一强调蓝（亮 #0b57d0、暗 #a8c7fa）、三级阴影、12/16/24/28 圆角、8pt 间距、5 档字号（11/12/13/14/16）。
+  - 去掉现有实现里的极光径向渐变、玻璃拟态、渐变按钮与渐变标题字；状态只靠色阶与细描边表达。
+  - 骨架改为「左侧图标栏 72px + 顶栏 56px + 满高画布 + 右侧检查器 340px + 状态条 30px」；画布内含简报 / 图片 / 视频 / 交付物四类卡片、底部输入条与缩放控件。
+  - 亮暗两套共用同一套 CSS 变量，主题用 `data-theme` 切换；卡片选中、视图分段、检查器页签、比例选择均有交互。
+- 验证：本地 `file://` 在 1600×1000 下截图核对亮暗两套，版式、对比度与卡片状态正常。
+- 备注：仅视觉稿，未改 `src/studio` 现有代码与线上入口；确认方向后再把 CSS 变量与组件原语落到 React。
+
