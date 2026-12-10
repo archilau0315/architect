@@ -1,6 +1,6 @@
 /**
  * 面积分配表：程序计算，保证合计等于总建筑面积
- * 只用于 item.kind === 'program'，不调用模型
+ * 供 item.kind === 'program' 与 'plan' 共用，不调用模型
  */
 
 function parseTotal(text) {
@@ -10,48 +10,66 @@ function parseTotal(text) {
   return value >= 80 && value <= 5000 ? value : 350;
 }
 
+function getProgram(total = 350) {
+  const ground = Math.round(total * 0.5);
+  const upper = total - ground;
+
+  const floor1 = [
+    { name: '门厅', area: 10 },
+    { name: '客厅', area: 40 },
+    { name: '大厨房', area: 30 },
+    { name: '餐厅', area: 20 },
+    { name: '客用卫生间', area: 6 },
+    { name: '车库（双车位）', area: 40 },
+    { name: '楼梯间', area: 10 },
+    { name: '储藏/设备间', area: 8 },
+    { name: '洗衣房', area: 6 }
+  ];
+  const floor2 = [
+    { name: '主卧 1（卧室）', area: 20 },
+    { name: '主卫 1', area: 7 },
+    { name: '衣帽间 1', area: 6 },
+    { name: '主卧 2（卧室）', area: 20 },
+    { name: '主卫 2', area: 7 },
+    { name: '衣帽间 2', area: 6 },
+    { name: '次卧 3', area: 12 },
+    { name: '次卧 4', area: 12 },
+    { name: '次卧 5', area: 12 },
+    { name: '公卫 3', area: 5 },
+    { name: '公卫 4', area: 5 },
+    { name: '家庭厅', area: 30 },
+    { name: '阳台', area: 8 },
+    { name: '储藏间', area: 6 }
+  ];
+
+  const sum1 = floor1.reduce((sum, item) => sum + item.area, 0);
+  const rest1 = ground - sum1;
+  if (rest1 < 0) {
+    floor1.find((item) => item.name === '客厅').area += rest1;
+  } else {
+    floor1.push({ name: '一层走廊', area: rest1 });
+  }
+
+  const sum2 = floor2.reduce((sum, item) => sum + item.area, 0);
+  const rest2 = upper - sum2;
+  if (rest2 < 0) {
+    floor2.find((item) => item.name === '家庭厅').area += rest2;
+  } else {
+    floor2.push({ name: '二层走廊', area: rest2 });
+  }
+
+  return { total, ground, upper, floor1, floor2 };
+}
+
 function row(name, area) {
   return `| ${name} | ${Number(area).toFixed(1)} |`;
 }
 
 function buildAreaProgram({ total = 350 } = {}) {
-  const ground = Math.round(total * 0.5);
-  const upper = total - ground;
+  const program = getProgram(total);
+  const { ground, upper } = program;
 
-  const floor1 = [
-    ['门厅', 10],
-    ['客厅', 40],
-    ['大厨房', 30],
-    ['餐厅', 20],
-    ['客用卫生间', 6],
-    ['车库（双车位）', 40],
-    ['楼梯间', 10],
-    ['储藏/设备间', 8],
-    ['洗衣房', 6]
-  ];
-  const used1 = floor1.reduce((sum, item) => sum + item[1], 0);
-  floor1.push(['一层走廊', ground - used1]);
-
-  const floor2 = [
-    ['主卧 1（卧室）', 20],
-    ['主卫 1', 7],
-    ['衣帽间 1', 6],
-    ['主卧 2（卧室）', 20],
-    ['主卫 2', 7],
-    ['衣帽间 2', 6],
-    ['次卧 3', 12],
-    ['次卧 4', 12],
-    ['次卧 5', 12],
-    ['公卫 3', 5],
-    ['公卫 4', 5],
-    ['家庭厅', 30],
-    ['阳台', 8],
-    ['储藏间', 6]
-  ];
-  const used2 = floor2.reduce((sum, item) => sum + item[1], 0);
-  floor2.push(['二层走廊', upper - used2]);
-
-  const lines = [
+  return [
     '## 面积分配表（建议值）',
     '',
     `总建筑面积：${total} 平方米（两层）`,
@@ -59,13 +77,13 @@ function buildAreaProgram({ total = 350 } = {}) {
     '### 一层',
     '| 功能区 | 面积（㎡） |',
     '| --- | --- |',
-    ...floor1.map(([name, area]) => row(name, area)),
+    ...program.floor1.map((item) => row(item.name, item.area)),
     `| **一层小计** | **${ground.toFixed(1)}** |`,
     '',
     '### 二层',
     '| 功能区 | 面积（㎡） |',
     '| --- | --- |',
-    ...floor2.map(([name, area]) => row(name, area)),
+    ...program.floor2.map((item) => row(item.name, item.area)),
     `| **二层小计** | **${upper.toFixed(1)}** |`,
     '',
     '### 合计',
@@ -78,10 +96,8 @@ function buildAreaProgram({ total = 350 } = {}) {
     '- 卫生间 5 个：主卫 1、主卫 2、客用卫生间、公卫 3、公卫 4。',
     '- 两个主卧套间均含独立卫生间与衣帽间。',
     '- 大厨房与餐厅相邻；车库双车位。',
-    '- 以上为建议值，合计已按程序校验，等于总建筑面积；可在地形与结构深化后微调。'
-  ];
-
-  return lines.join('\n');
+    '- 以上为建议值，合计已按程序校验，等于总建筑面积。'
+  ].join('\n');
 }
 
-module.exports = { buildAreaProgram, parseTotal };
+module.exports = { buildAreaProgram, getProgram, parseTotal };

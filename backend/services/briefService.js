@@ -8,6 +8,7 @@ const { chooseProvider } = require('./modelPicker');
 const { getTemplate } = require('./templateService');
 const { listAgents } = require('./agentService');
 const { buildAreaProgram, parseTotal } = require('./areaProgramService');
+const { buildPlanRelation } = require('./planRelationService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -84,9 +85,9 @@ async function startItem(userId, itemId) {
     systemParts.push(`本项目已完成的内容（保持一致）：\n${context}`);
   }
 
-  if (item.kind === 'program') {
+  if (item.kind === 'program' || item.kind === 'plan') {
     const total = parseTotal(`${item.raw_input || ''} ${project?.design_conditions || ''}`);
-    const text = buildAreaProgram({ total });
+    const text = item.kind === 'plan' ? buildPlanRelation({ total }) : buildAreaProgram({ total });
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };
   }
