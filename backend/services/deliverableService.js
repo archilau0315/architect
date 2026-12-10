@@ -4,7 +4,10 @@
 const db = require('../db');
 const jobRunner = require('./jobRunner');
 const { chooseProvider } = require('./modelPicker');
+const path = require('path');
+const fs = require('fs');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
+const { STUDIO_DIR } = require('./studioAssets');
 
 function parseJson(value, fallback) {
   if (!value) return fallback;
@@ -197,7 +200,16 @@ async function createFromItem(userId, itemId, type) {
   let fileUrl = null;
 
   if (type === 'pptx') {
-    const built = await buildPptx({ title, slides, filename });
+    let imagePath = null;
+    if (item.brief_id) {
+      const [briefRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ?', [item.brief_id]);
+      const projectId = briefRows[0]?.project_id;
+      if (projectId) {
+        const candidate = path.join(STUDIO_DIR, `site-${projectId}.png`);
+        if (fs.existsSync(candidate)) imagePath = candidate;
+      }
+    }
+    const built = await buildPptx({ title, slides, filename, imagePath });
     fileUrl = built.url;
   } else {
     const built = buildHtmlFile({ title, html: input.content, filename });

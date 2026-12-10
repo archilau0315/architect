@@ -1740,3 +1740,10 @@
 - projectsService.update 支持 siteAnalysis 字段；场地摘要改为人工核对版（含淡等高线、散点标高）。
 - 重跑 brief 26：材料与构造、版式细化、提案大纲均即时生成并出 PPTX；大纲 P3 已引用新场地摘要。
 - 备注：SVG 为关系示意，不作施工图；退界与规范仍需补充。
+
+## 2026-12-10｜PPTX 封面嵌入总图
+
+- uildPptx 支持 imagePath，封面右上角按 contain 放置总图。
+- deliverableService 生成 PPTX 时自动查找 uploads/studio/site-<projectId>.png，存在则嵌入。
+- 生成 site-18.png（Pillow 绘制：红线、住宅、车库、车道、道路、退界、指北针），对应 SVG 版本。
+- 验证：交付物 deliverable-216-1796864675891.pptx 内含 ppt/media/image-1-1.png，文件 178KB。

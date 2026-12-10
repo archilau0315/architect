@@ -3,6 +3,7 @@
  * - PPTX：pptxgenjs 纯 JS 生成，无需 Office
  * - HTML：单文件内联输出，便于直接交付
  */
+const fs = require('fs');
 const { saveBuffer, saveText } = require('./studioAssets');
 
 const MAX_SLIDES = 30;
@@ -25,7 +26,7 @@ function normalizeSlides(input) {
  * 生成 PPTX
  * @returns {Promise<{url: string, slideCount: number}>}
  */
-async function buildPptx({ title, slides, filename }) {
+async function buildPptx({ title, slides, filename, imagePath }) {
   let PptxGenJS;
   try {
     PptxGenJS = require('pptxgenjs');
@@ -48,6 +49,10 @@ async function buildPptx({ title, slides, filename }) {
 
   const cover = pptx.addSlide();
   cover.background = { color: '0F172A' };
+  if (imagePath && fs.existsSync(imagePath)) {
+    cover.addImage({ path: imagePath, x: 5.1, y: 0.6, w: 4.2, h: 2.7, sizing: { type: 'contain', w: 4.2, h: 2.7 } });
+  }
+
   cover.addText(deckTitle, {
     x: 0.6,
     y: 2.2,
