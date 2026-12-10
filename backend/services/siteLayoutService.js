@@ -12,12 +12,12 @@ function buildSiteLayout({ total = 350 } = {}) {
   const mainW = 17.5;
   const mainH = 10;
   const garageW = 6;
-  const garageH = 7;
+  const garageH = 6.7;
 
   const schemeA = {
     name: '方案 A · 北侧集中式',
     body: `主楼 ${mainW}m×${mainH}m（${(mainW * mainH).toFixed(1)}㎡/层，两层 ${total}㎡）`,
-    garage: `车库 ${garageW}m×${garageH}m（${garageW * garageH}㎡，双车位）置于东南角`,
+    garage: `车库 ${garageW}m×${garageH}m（40㎡，双车位）置于东南角`,
     setbacks: '北退 3m、东退 5m、西退 6m、南退 6m（建议值）',
     check: `${mainW}+5+6=${(mainW + 11).toFixed(1)}m ≤ ${lotW}m；${mainH}+3+6=${(mainH + 9).toFixed(1)}m ≤ ${lotH}m`
   };
@@ -25,7 +25,7 @@ function buildSiteLayout({ total = 350 } = {}) {
   const schemeB = {
     name: '方案 B · L 型错动',
     body: '主翼 13m×10m（130㎡）+ 次翼 6m×7.5m（45㎡），合计 175㎡/层',
-    garage: '车库 6m×7m 独立置于西南角，与主楼脱开形成通廊',
+    garage: '车库 6m×6.7m 独立置于西南角，与主楼脱开形成通廊',
     setbacks: '北退 4m、东退 4m、西退 5m、南退 5m（建议值）',
     check: 'L 型外轮廓 19m×17.5m ≤ 用地 40m×27.6m'
   };
