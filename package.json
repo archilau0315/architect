@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:studio": "node tools/studio-tests.mjs",
+    "test:smoke": "node tools/studio-smoke.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "^0.12.10",
