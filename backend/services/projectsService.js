@@ -107,6 +107,12 @@ async function update(userId, projectId, patch = {}) {
     fields.push('design_conditions = ?');
     params.push(patch.designConditions.slice(0, 50000));
   }
+  if (typeof patch.siteAnalysis === 'string') {
+    fields.push('site_analysis = ?');
+    params.push(patch.siteAnalysis.slice(0, 20000));
+    fields.push('site_analysis_at = NOW()');
+  }
+
   if (typeof patch.rootPath === 'string') {
     fields.push('root_path = ?');
     params.push(patch.rootPath.trim() ? patch.rootPath.trim().slice(0, 1024) : null);
