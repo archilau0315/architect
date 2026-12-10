@@ -15,6 +15,7 @@ const { buildPptx, buildHtmlFile } = require('./studioExport');
 const keyUsage = require('./keyUsageService');
 const knowledgeService = require('./knowledgeService');
 const knowledgeImport = require('./knowledgeImportService');
+const { guardMoney } = require('./factGuardService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -277,7 +278,11 @@ async function execute(jobId) {
     let usage = null;
     if (job.type === 'chat') {
       const result = await runChat(job, input, provider, apiKey);
-      output = { text: result.text, finishReason: result.finishReason };
+      let chatText = result.text;
+      if (input.useKnowledge) {
+        chatText = guardMoney(chatText, JSON.stringify(input.messages || [])).text;
+      }
+      output = { text: chatText, finishReason: result.finishReason };
       usage = result.usage || null;
     } else if (job.type === 'image') {
       const result = await runImage(job, input, provider, apiKey);
