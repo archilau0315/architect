@@ -150,7 +150,7 @@ async function waitJob(jobId, timeoutMs = 30000) {
   return null;
 }
 
-async function createFromItem(userId, itemId, type) {
+async function createFromItem(userId, itemId, type, payload = {}) {
   if (!['pptx', 'html'].includes(type)) {
     throw Object.assign(new Error('仅支持 pptx 或 html'), { code: 'INVALID_TYPE' });
   }
@@ -212,7 +212,8 @@ async function createFromItem(userId, itemId, type) {
     const built = await buildPptx({ title, slides, filename, imagePath });
     fileUrl = built.url;
   } else {
-    const built = buildHtmlFile({ title, html: input.content, filename });
+    const html = payload.content || (/<html[\s>]/i.test(text) ? text : '');
+    const built = buildHtmlFile({ title, html, filename });
     fileUrl = built.url;
   }
 

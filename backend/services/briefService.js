@@ -12,7 +12,7 @@ const { buildPlanRelation } = require('./planRelationService');
 const { buildOutline } = require('./outlineService');
 const { buildMaterials } = require('./materialService');
 const { buildSlides } = require('./slidesService');
-const { buildSiteLayout } = require('./siteLayoutService');
+const { buildGeneratedText, KINDS } = require('./generatedContentService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -89,9 +89,9 @@ async function startItem(userId, itemId) {
     systemParts.push(`本项目已完成的内容（保持一致）：\n${context}`);
   }
 
-  if (['program', 'plan', 'outline', 'materials', 'slides', 'site'].includes(item.kind)) {
+  if (KINDS.has(item.kind)) {
     const total = parseTotal(`${item.raw_input || ''} ${project?.design_conditions || ''}`);
-    const text = item.kind === 'plan' ? buildPlanRelation({ total }) : item.kind === 'outline' ? buildOutline({ total, site: project?.site_analysis }) : item.kind === 'materials' ? buildMaterials() : item.kind === 'slides' ? buildSlides() : item.kind === 'site' ? buildSiteLayout({ total }) : buildAreaProgram({ total });
+    const text = buildGeneratedText(item.kind, { total, project, item });
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };
   }

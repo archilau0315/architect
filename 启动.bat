@@ -18,6 +18,11 @@ for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":3000" ^| findstr "LISTENING
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":3001" ^| findstr "LISTENING"') do taskkill /f /pid %%p >nul 2>&1
 ping -n 2 127.0.0.1 >nul
 
+echo [0/4] 启动数据库（WSL MySQL）...
+start "WSL DB" /min wsl.exe -d Ubuntu-22.04 -u root -e sleep infinity
+wsl.exe -d Ubuntu-22.04 -u root -e /usr/sbin/service mysql start >nul 2>&1
+ping -n 3 127.0.0.1 >nul
+
 echo [1/3] 启动后端 ...
 start "Kbitai Backend" /D "%ROOT%backend" cmd /k ""%NODE%" server.js"
 

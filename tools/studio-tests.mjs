@@ -14,6 +14,7 @@ const { buildOutline } = require('../backend/services/outlineService');
 const { buildMaterials } = require('../backend/services/materialService');
 const { buildSlides } = require('../backend/services/slidesService');
 const { guardMoney } = require('../backend/services/factGuardService');
+const { buildGeneratedText } = require('../backend/services/generatedContentService');
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -61,6 +62,18 @@ const guarded = guardMoney('建议单方造价约 $3500/㎡。', '甲方要求�
 check('金额校验：无来源金额标记', guarded.flags.length === 1 && guarded.text.includes('〔待核实〕'));
 const kept = guardMoney('总建筑面积 350 平米。', '350平米');
 check('金额校验：有来源不误伤', kept.flags.length === 0);
+
+const siteText = '1. 红线：红色边界。\n2. 退界：无标注。\n3. 标高：53.1–54.9m。\n4. 道路：东侧。\n5. 邻建：北侧住宅。';
+const constraints = buildGeneratedText('research', { total, project: { site_analysis: siteText } });
+check('场地约束：5 条', (constraints.match(/^\d\. \*\*/gm) || []).length === 5);
+const narrative = buildGeneratedText('strategy', { total, project: { design_conditions: '350平米，5间卧室，5个卫生间，钢、木和石材' } });
+check('概念叙事：面积与材料', narrative.includes('350㎡') && narrative.includes('钢') && narrative.includes('木'));
+const visuals = buildGeneratedText('visual', { total });
+check('主视觉：3 张', (visuals.match(/\*\*0\d/g) || []).length === 3);
+const page = buildGeneratedText('page', { total, project: { site_analysis: siteText } });
+check('提案页：含 SVG 与面积表', page.includes('<svg') && page.includes('面积分配') && page.includes('175.0'));
+const review = buildGeneratedText('review', { total });
+check('验收清单：5 卧 5 卫', review.includes('5 间 ✔') && review.includes('5 个 ✔'));
 
 const base = process.env.STUDIO_BASE || 'http://127.0.0.1:3001';
 try {

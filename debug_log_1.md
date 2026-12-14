@@ -1761,3 +1761,13 @@
 - 新增 	ools/studio-tests.mjs：21 项回归（面积合计/房卫数量/车库 40㎡/平面一致性/总图校核/大纲引用/材料/版式/金额校验/健康检查），失败非 0 退出。
 - package.json 增加 	est:studio 与 	est:smoke 脚本；README 补充命令。
 - 清理 dev-local 交付物历史：按 item_id 只保留最新版本，删除 14 条旧记录与对应文件，剩余 6 份。
+
+## 2026-12-14｜P6：剩余内容任务模板化 + HTML 提案页 + WSL 数据库启动修复
+
+- 新增 contentService：场地约束（5 条，去重取行）、概念叙事、主视觉 3 张、审核清单，均程序生成。
+- 新增 proposalPageService：单文件 HTML 提案页（内嵌总图 SVG、面积表、平面/材料/待确认）。
+- 新增 generatedContentService 统一按 kind 分发；riefService 改为 KINDS.has(kind)，research/strategy/visual/page/review 全部即时生成。
+- 交付物 HTML：createFromItem 支持直接使用任务项 HTML 文本；实测 200、6.3KB、含 SVG。
+- 启动器：启动.bat 增加 WSL 保活与 MySQL 启动（WSL 空闲会停，需常驻进程）。
+- 测试：新增 5 项（场地 5 条、叙事、主视觉 3 张、提案页 SVG、验收 5 卧 5 卫），共 27 项全部通过。
+- 备注：MySQL 在 WSL 内，Windows 端口转发依赖 WSL 运行；保活进程已加入启动器。
