@@ -16,6 +16,7 @@ const { allowedRoots, assertAllowed } = require('./pathPolicy');
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.json', '.csv', '.html', '.htm']);
 const DOC_EXT = new Set(['.pdf', '.docx']);
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+const IMAGE_IMPORT_LIMIT = 60;
 const IGNORE_DIRS = new Set(['.obsidian', '.git', 'node_modules', '_system', '.trash', '$RECYCLE.BIN', 'System Volume Information']);
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_DEPTH = 12;
@@ -86,6 +87,19 @@ async function upsertAsset(userId, sourceId, assetPath, caption) {
  * 执行一次导入。
  * onProgress({processed,total,imported,skipped,failed,imagesLinked,remaining,current})
  */
+async function ensureImageSource(userId, projectId, base) {
+  const name = `图片 · ${path.basename(base) || '目录'}`.slice(0, 200);
+  const [rows] = await db.query(
+    "SELECT id FROM kbit_knowledge_sources WHERE user_id = ? AND (project_id <=> ?) AND name = ? AND kind = 'images' LIMIT 1",
+    [userId, projectId, name]
+  );
+  if (rows[0]) return rows[0].id;
+  const [result] = await db.query(
+    "INSERT INTO kbit_knowledge_sources (user_id, project_id, name, kind, mime, size_bytes, status, chunk_count) VALUES (?, ?, ?, 'images', 'image/jpeg', 0, 'ready', 0)",
+    [userId, projectId, name]
+  );
+  return result.insertId;
+}
 async function runImport({ userId, projectId = null, root, limit = 300, onProgress }) {
   const base = assertAllowed(root);
   const files = walk(base);
@@ -96,6 +110,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
   let failed = 0;
   let imagesLinked = 0;
   let assetsFound = 0;
+  let imagesImported = 0;
 
   for (const file of files) {
     const ext = path.extname(file).toLowerCase();
@@ -115,9 +130,28 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
       continue;
     }
 
-    // 独立图片不占导入配额；只有被笔记引用时才登记为资产
+    // 独立图片：登记为资产（每个目录最多 60 张，不切块）
     if (isImage) {
       assetsFound += 1;
+      if (imagesImported >= IMAGE_IMPORT_LIMIT) {
+        skipped += 1;
+        continue;
+      }
+      const imageManifest = await readManifest(userId, file);
+      const imageUnchanged = imageManifest && imageManifest.size_bytes === stat.size && imageManifest.mtime_ms === Math.round(stat.mtimeMs) && imageManifest.status === 'imported' && imageManifest.kind === 'image';
+      if (imageUnchanged) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        const sourceId = await ensureImageSource(userId, projectId, base);
+        await upsertAsset(userId, sourceId, file, path.basename(file, ext));
+        await upsertManifest(userId, file, 'image', stat.size, Math.round(stat.mtimeMs), sourceId, 'imported');
+        imagesImported += 1;
+        imported += 1;
+      } catch (err) {
+        failed += 1;
+      }
       continue;
     }
 
@@ -213,6 +247,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
     failed,
     imagesLinked,
     assetsFound,
+    imagesImported,
     remaining: Math.max(0, total - processed - skipped - failed)
   };
 }

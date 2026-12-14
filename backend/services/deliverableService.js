@@ -236,7 +236,7 @@ async function createFromItem(userId, itemId, type, payload = {}) {
 
 async function list(userId) {
   const [rows] = await db.query(
-    `SELECT d.id, d.title, d.type, d.file_url, d.version, d.review_status, d.created_at,
+    `SELECT d.id, d.item_id, d.title, d.type, d.file_url, d.version, d.review_status, d.created_at,
             b.title AS brief_title
        FROM kbit_deliverables d
        LEFT JOIN kbit_briefs b ON b.id = d.brief_id
@@ -250,6 +250,7 @@ async function list(userId) {
     id: Number(row.id),
     title: row.title,
     briefTitle: row.brief_title || null,
+    itemId: Number(row.item_id) || null,
     type: row.type,
     fileUrl: row.file_url,
     version: Number(row.version) || 1,

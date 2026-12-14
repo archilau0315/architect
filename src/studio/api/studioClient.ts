@@ -492,6 +492,7 @@ export async function runBriefItem(id: number) {
 
 export interface Deliverable {
   id: number;
+  itemId?: number | null;
   title: string;
   briefTitle?: string | null;
   type: 'pptx' | 'html' | 'zip';
