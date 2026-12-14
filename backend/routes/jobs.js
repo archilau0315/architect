@@ -44,7 +44,7 @@ router.get('/', requireStudioUser, async (req, res) => {
       'SELECT * FROM kbit_jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
       [req.studioUser.userId, limit]
     );
-    res.json({ jobs: rows.map(toClientJob) });
+    res.json({ jobs: rows.map((row) => ({ ...toClientJob(row), output: null })) });
   } catch (err) {
     console.error('[Jobs] 列表查询失败:', err.message);
     res.status(500).json({ error: { code: 'JOB_LIST_FAILED', message: '任务列表加载失败' } });

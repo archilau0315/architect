@@ -224,7 +224,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
           skipped,
           failed,
           imagesLinked,
-          remaining: Math.max(0, total - skipped - imported - failed - assetsFound),
+          remaining: Math.max(0, total - skipped - imported - failed),
           current: path.relative(base, file)
         });
       }

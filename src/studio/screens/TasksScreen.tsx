@@ -16,7 +16,13 @@ import {
   planBrief,
   runBriefItem,
   createItemDeliverable,
-  updateBriefItem
+  updateBriefItem,
+  listJobs,
+  cancelJob,
+  retryJob,
+  StudioJob,
+  describeJobError,
+  describeError
 } from '../api/studioClient';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -46,6 +52,46 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   const [planning, setPlanning] = useState(false);
   const [outputItem, setOutputItem] = useState<BriefItem | null>(null);
   const [genItem, setGenItem] = useState<number | null>(null);
+  const [jobs, setJobs] = useState<StudioJob[]>([]);
+
+  const loadJobs = async () => {
+    try {
+      setJobs(await listJobs(10));
+    } catch {
+      /* 队列加载失败不打断页面 */
+    }
+  };
+
+  useEffect(() => {
+    loadJobs();
+  }, []);
+
+  useEffect(() => {
+    const active = jobs.some((job) => job.status === 'queued' || job.status === 'running');
+    if (!active) return;
+    const timer = setInterval(loadJobs, 4000);
+    return () => clearInterval(timer);
+  }, [jobs]);
+
+  const stopJob = async (job: StudioJob) => {
+    try {
+      await cancelJob(job.jobId);
+      onNotify?.('已请求取消任务');
+      loadJobs();
+    } catch (err: any) {
+      onNotify?.(describeError(err));
+    }
+  };
+
+  const againJob = async (job: StudioJob) => {
+    try {
+      await retryJob(job.jobId);
+      onNotify?.('已重新提交');
+      loadJobs();
+    } catch (err: any) {
+      onNotify?.(describeError(err));
+    }
+  };
 
   // 有执行中的任务项时每 4 秒同步一次（后端会顺带把任务结果回填）
   useEffect(() => {
@@ -157,7 +203,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       if (selectedId) setDetail(await fetchBrief(selectedId));
       onNotify?.('已提交执行，完成后自动进入待审核');
     } catch (err: any) {
-      onNotify?.(err?.message || '执行失败');
+      onNotify?.(describeError(err));
     }
   };
 
@@ -212,6 +258,42 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       />
 
       {error && <div className="notice notice--warn" style={{ marginBottom: 12 }}>{error}</div>}
+
+      <Card style={{ marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span className="kb-subtitle" style={{ fontSize: 13.5 }}>运行队列</span>
+          <span className="kb-caption">{jobs.length} 个最近任务</span>
+          <Button size="sm" variant="ghost" style={{ height: 26, padding: '0 8px', marginLeft: 'auto' }} onClick={loadJobs}>刷新</Button>
+        </div>
+        {jobs.length === 0 && <span className="kb-caption">队列为空，执行任务后会出现在这里。</span>}
+        {jobs.slice(0, 5).map((job) => {
+          const statusText = job.status === 'queued' ? '排队' : job.status === 'running' ? '执行中' : job.status === 'succeeded' ? '完成' : job.status === 'failed' ? '失败' : '已取消';
+          const tone = job.status === 'failed' ? 'err' : job.status === 'succeeded' ? 'ok' : job.status === 'cancelled' ? 'warn' : 'accent';
+          return (
+            <div key={job.jobId} style={{ padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Chip tone={tone as any} dot>{statusText}</Chip>
+                <span className="kb-caption">{job.type}</span>
+                <span className="kb-caption" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>
+                  {describeJobError(job) || job.model || job.providerKey || ''}
+                </span>
+                <span className="kb-caption" style={{ marginLeft: 'auto' }}>{job.progress || 0}%</span>
+                {(job.status === 'running' || job.status === 'queued') && (
+                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => stopJob(job)}>取消</Button>
+                )}
+                {job.status === 'failed' && (
+                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => againJob(job)}>重试</Button>
+                )}
+              </div>
+              {(job.status === 'running' || job.status === 'queued') && (
+                <div style={{ height: 4, background: 'var(--kb-surface-2)', borderRadius: 2, marginTop: 6, overflow: 'hidden' }}>
+                  <div style={{ width: `${Math.max(2, job.progress || 0)}%`, height: '100%', background: 'var(--kb-accent)' }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </Card>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {briefs.map((brief) => (

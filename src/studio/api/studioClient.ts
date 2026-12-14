@@ -47,6 +47,7 @@ export interface StudioJob {
   } | null;
   usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number } | null;
   error?: { code: string; message: string } | null;
+  createdAt?: string;
 }
 
 export class StudioError extends Error {
@@ -163,6 +164,34 @@ export async function createJob(payload: {
 export async function getJob(jobId: string): Promise<StudioJob> {
   const data = await request<{ job: StudioJob }>(`/api/jobs/${jobId}`);
   return data.job;
+}
+
+export async function listJobs(limit = 10): Promise<StudioJob[]> {
+  const data = await request<{ jobs: StudioJob[] }>(`/api/jobs?limit=${limit}`);
+  return data.jobs || [];
+}
+
+const JOB_ERROR_HINTS: Record<string, string> = {
+  EMPTY_OUTPUT: '模型没有返回内容，可重试或换一个模型',
+  KEY_NOT_CONFIGURED: '请先在「模型」页为该厂商配置 Key',
+  NO_MODEL: '没有可用的对话模型，请先配置 Key',
+  PROVIDER_NOT_FOUND: '模型厂商不存在，请检查配置',
+  RATE_LIMIT: '模型限流，稍后重试',
+  QUOTA_EXCEEDED: '模型额度不足，请检查 Key 余额',
+  NETWORK_ERROR: '无法连接后端，请运行「启动.bat」',
+  PATH_NOT_FOUND: '目录不存在，请重新选择',
+  PATH_NOT_ALLOWED: '目录不在允许范围内',
+  LOCAL_FS_DISABLED: '本地目录功能仅限本机使用'
+};
+
+export function describeJobError(job: StudioJob): string {
+  const code = job.error?.code || '';
+  return JOB_ERROR_HINTS[code] || job.error?.message || '';
+}
+
+export function describeError(err: any): string {
+  const code = err?.code || '';
+  return JOB_ERROR_HINTS[code] || err?.message || '操作失败';
 }
 
 /** 取消任务：排队中立即取消，执行中在下一个检查点停止 */

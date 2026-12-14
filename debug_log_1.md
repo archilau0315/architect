@@ -1777,3 +1777,11 @@
 - 知识导入：独立图片（无 md 引用）按目录登记为「图片 · 目录名」来源，资产逐张入库，单目录上限 60 张；清单状态用 imported + kind=image 去重。实测案例目录 22 张全部入库，failed 0。
 - 交付物：list 返回 itemId；前端按 itemId 分组，同一条目多版本显示 v 按钮，可切换查看/下载；审核针对当前选中版本。
 - 前端已重新构建；回归 27 项全部通过。
+
+## 2026-12-14｜P7：运行队列、取消/重试、错误提示
+
+- 任务单页新增「运行队列」卡片：最近 10 个任务，状态/进度/错误，执行中每 4 秒刷新；支持取消与失败重试。
+- listJobs 客户端接口；列表接口去掉 output 文本，3 条记录响应从数十 KB 降到 ~950 字节。
+- 新增 describeJobError/describeError：常见错误码（EMPTY_OUTPUT/KEY_NOT_CONFIGURED/RATE_LIMIT/PATH_* 等）映射为可操作中文提示。
+- 知识导入进度 emaining 修正为 total-imported-skipped-failed。
+- 说明：用量页已有阈值与告警，本轮不重复实现。
