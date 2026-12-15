@@ -354,6 +354,13 @@ export interface KnowledgeSkill {
   kind: string;
   content: string;
   enabled: boolean;
+  triggerKind?: string | null;
+  roleKey?: string | null;
+  rules?: Array<{ type: string; value: string | number; message?: string }>;
+  status?: string;
+  version?: number;
+  usageCount?: number;
+  passCount?: number;
   updatedAt: string;
 }
 
@@ -413,11 +420,35 @@ export async function fetchSkills() {
   return data.skills || [];
 }
 
-export async function createSkill(payload: { name: string; content: string; kind?: string }) {
+export async function createSkill(payload: {
+  name: string;
+  content: string;
+  kind?: string;
+  triggerKind?: string | null;
+  roleKey?: string | null;
+  rules?: Array<{ type: string; value: string | number; message?: string }>;
+  status?: string;
+}) {
   return request<{ id: number }>('/api/knowledge/skills', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function updateSkill(id: number, patch: { enabled?: boolean; name?: string; content?: string }) {
+export async function extractSkill(sourceId: number) {
+  return request<{ skillId: number; draft: Record<string, unknown> }>('/api/knowledge/skills/extract', {
+    method: 'POST',
+    body: JSON.stringify({ sourceId })
+  });
+}
+
+export async function updateSkill(id: number, patch: {
+  enabled?: boolean;
+  name?: string;
+  content?: string;
+  kind?: string;
+  triggerKind?: string | null;
+  roleKey?: string | null;
+  rules?: Array<{ type: string; value: string | number; message?: string }>;
+  status?: string;
+}) {
   return request<{ success: boolean }>(`/api/knowledge/skills/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(patch)

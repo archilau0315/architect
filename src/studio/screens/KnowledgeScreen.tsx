@@ -15,6 +15,7 @@ import {
   getJob,
   StudioJob,
   createSkill,
+  extractSkill,
   deleteKnowledgeSource,
   deleteSkill,
   fetchKnowledgeSources,
@@ -28,6 +29,27 @@ import {
 } from '../api/studioClient';
 
 const fmtSize = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+const parseRulesInput = (text: string): Array<{ type: string; value: string | number; message?: string }> => {
+  const raw = String(text || '').trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    try {
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+  return raw.split(/\n+/).map((line) => {
+    const m = line.match(/^(contains|notContains|regex|min)\s*[:：]\s*(.*?)(?:\s*\|\s*(.*))?$/);
+    if (!m) return null;
+    return { type: m[1], value: m[1] === 'min' ? Number(m[2]) : m[2].trim(), message: (m[3] || '').trim() };
+  }).filter((item): item is { type: string; value: string | number; message: string } => Boolean(item));
+};
+
+const TRIGGER_OPTIONS = ['', 'program', 'plan', 'outline', 'site', 'materials', 'slides', 'research', 'strategy', 'visual', 'page', 'review', 'drawings'];
+const ROLE_OPTIONS = ['', 'strategist', 'visual', 'storyboard', 'layout', 'frontend'];
 
 const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
@@ -45,7 +67,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [dirPath, setDirPath] = useState('E:\\\\media\\\\redbook');
   const [dirJob, setDirJob] = useState<StudioJob | null>(null);
   const [dirBusy, setDirBusy] = useState(false);
-  const [skillForm, setSkillForm] = useState({ name: '', content: '' });
+  const [skillForm, setSkillForm] = useState({ name: '', content: '', kind: 'style', triggerKind: '', roleKey: '', rulesText: '' });
+  const [skillBusy, setSkillBusy] = useState(false);
+  const [extractSourceId, setExtractSourceId] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async (reset = false) => {
@@ -181,14 +205,45 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   };
 
   const submitSkill = async () => {
+    setSkillBusy(true);
     try {
-      await createSkill({ name: skillForm.name, content: skillForm.content, kind: 'style' });
+      await createSkill({
+        name: skillForm.name,
+        content: skillForm.content,
+        kind: skillForm.kind,
+        triggerKind: skillForm.triggerKind || null,
+        roleKey: skillForm.roleKey || null,
+        rules: parseRulesInput(skillForm.rulesText),
+        status: 'published'
+      });
       setSkillOpen(false);
-      setSkillForm({ name: '', content: '' });
+      setSkillForm({ name: '', content: '', kind: 'style', triggerKind: '', roleKey: '', rulesText: '' });
       onNotify?.('技能已创建');
       load();
     } catch (err: any) {
       onNotify?.(err?.message || '创建失败');
+    } finally {
+      setSkillBusy(false);
+    }
+  };
+
+  const extractFromSource = async () => {
+    if (!extractSourceId) {
+      onNotify?.('先选择一份资料');
+      return;
+    }
+    setSkillBusy(true);
+    try {
+      const result = await extractSkill(extractSourceId);
+      onNotify?.('已生成候选技能（草稿），请在列表里发布');
+      setSkillOpen(false);
+      load();
+      return result;
+    } catch (err: any) {
+      onNotify?.(err?.message || '抽取失败');
+      return null;
+    } finally {
+      setSkillBusy(false);
     }
   };
 
@@ -391,6 +446,23 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                 <div style={{ minWidth: 0 }}>
                   <div className="kb-body" style={{ fontSize: 13 }}>{skill.name}</div>
                   <div className="kb-caption">{skill.content.slice(0, 50)}{skill.content.length > 50 ? '…' : ''}</div>
+                  <div className="kb-caption">
+                    {skill.triggerKind || '通用'}
+                    {skill.roleKey ? ` · ${skill.roleKey}` : ''}
+                    {skill.status === 'draft' ? ' · 草稿' : ''}
+                    {` · 使用 ${skill.usageCount || 0} / 通过 ${skill.passCount || 0}`}
+                  </div>
+                  {skill.status === 'draft' && (
+                    <button
+                      className="kb-chip"
+                      style={{ cursor: 'pointer', marginTop: 4, border: 0 }}
+                      onClick={async () => {
+                        try { await updateSkill(skill.id, { status: 'published' }); load(); } catch (err: any) { onNotify?.(err?.message || '发布失败'); }
+                      }}
+                    >
+                      发布草稿
+                    </button>
+                  )}
                 </div>
                 <button
                   role="switch"
@@ -426,7 +498,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
         open={skillOpen}
         title="新建技能"
         onClose={() => setSkillOpen(false)}
-        footer={<Button onClick={submitSkill}>保存技能</Button>}
+        footer={<Button onClick={submitSkill} loading={skillBusy}>保存技能</Button>}
       >
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField
@@ -445,6 +517,55 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
               onChange={(e) => setSkillForm({ ...skillForm, content: e.target.value })}
             />
           </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+            <label className="kb-field">
+              <span className="kb-field__label">类型</span>
+              <select className="kb-input" value={skillForm.kind} onChange={(e) => setSkillForm({ ...skillForm, kind: e.target.value })}>
+                <option value="style">风格</option>
+                <option value="checklist">清单/规则</option>
+                <option value="template">模板</option>
+                <option value="fact">事实</option>
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">绑定任务</span>
+              <select className="kb-input" value={skillForm.triggerKind} onChange={(e) => setSkillForm({ ...skillForm, triggerKind: e.target.value })}>
+                {TRIGGER_OPTIONS.map((o) => <option key={o} value={o}>{o || '通用'}</option>)}
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">绑定角色</span>
+              <select className="kb-input" value={skillForm.roleKey} onChange={(e) => setSkillForm({ ...skillForm, roleKey: e.target.value })}>
+                {ROLE_OPTIONS.map((o) => <option key={o} value={o}>{o || '不限'}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="kb-field">
+            <span className="kb-field__label">校验规则（每行一条：类型: 内容 | 失败提示）</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 80, padding: 10, resize: 'vertical', lineHeight: 1.5 }}
+              placeholder={'contains: ### 核对 | 缺少核对说明\nregex: 建议值 | 缺少建议值标注'}
+              value={skillForm.rulesText}
+              onChange={(e) => setSkillForm({ ...skillForm, rulesText: e.target.value })}
+            />
+          </label>
+          <div style={{ borderTop: '1px solid var(--kb-line)', paddingTop: 10 }}>
+            <div className="kb-label" style={{ marginBottom: 6 }}>从资料抽取候选技能</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <select
+                className="kb-input"
+                style={{ flex: 1 }}
+                value={extractSourceId || ''}
+                onChange={(e) => setExtractSourceId(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">选择资料…</option>
+                {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <Button size="sm" loading={skillBusy} onClick={extractFromSource}>抽取</Button>
+            </div>
+            <p className="kb-caption" style={{ margin: '6px 0 0' }}>抽取结果保存为草稿，需在列表点「发布草稿」。</p>
+          </div>
         </div>
       </Dialog>
 

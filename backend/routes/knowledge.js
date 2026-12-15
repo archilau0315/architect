@@ -3,6 +3,7 @@
  * 挂载：/api/knowledge（全部要求登录）
  */
 const express = require('express');
+const { extractSkillFromSource } = require('../services/skillExtractionService');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -123,6 +124,17 @@ router.get('/search', requireStudioUser, async (req, res) => {
     res.json(data);
   } catch (err) {
     handle(res, err, 'SEARCH_FAILED', '检索失败');
+  }
+});
+
+router.post('/skills/extract', requireStudioUser, async (req, res) => {
+  try {
+    const sourceId = Number(req.body?.sourceId);
+    if (!sourceId) throw Object.assign(new Error('缺少资料 ID'), { code: 'SOURCE_REQUIRED' });
+    const result = await extractSkillFromSource(req.studioUser.userId, sourceId);
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'SKILL_EXTRACT_FAILED', '技能抽取失败');
   }
 });
 
