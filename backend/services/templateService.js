@@ -16,6 +16,7 @@ const TEMPLATES = [
       { title: '参考图搜集', kind: 'references', agentKey: 'researcher', instruction: '从知识库图片资产收集参考图，存入项目素材库并列出链接。' },
       { title: '面积分配与房间表', kind: 'program', agentKey: 'layout', instruction: '按总建筑面积 350 平米、两层做面积分配表：逐项列出房间/功能区与面积（平米），一层与二层分别小计，总计必须等于 350；必须逐个列出 5 间卧室（含 2 个主卧套间：卧室+卫生间+衣帽间）、5 个卫生间（主卫 2 个 + 其余 3 个，逐个列面积，不允许合并）、大厨房连餐厅、双车位车库；卫生间数量必须正好 5 个。只做表格与说明，不编造缺失的地块数据。' },
       { title: '主视觉方向', kind: 'visual', agentKey: 'visual', instruction: '描述 3 张主视觉：构图、材质、光线、色彩，避免形容词堆砌。' },
+      { title: '分镜脚本', kind: 'storyboard', agentKey: 'storyboard', instruction: '给出 6 个镜头：场景、镜头、机位、运镜、时长与提示词。' },
       { title: '材料与构造', kind: 'materials', agentKey: 'visual', instruction: '列出主材 5 种（含替代方案）与对应构造做法，说明为什么。' },
       { title: '总图落位', kind: 'site', agentKey: 'strategist', instruction: '依据红线（Lot 4 DP 6678，1103.7㎡）、东侧 Chelmsford Avenue、南侧 Driveway、北高南低约 1.8m，给出 2 个建筑落位方案：建筑占地与位置、与红线退距（建议值）、庭院与入口、车库与车道衔接、竖向处理。标注建议值，缺失规范写「资料未提供，需补充」。' },
       { title: '平面功能关系', kind: 'plan', agentKey: 'layout', instruction: '按 350㎡ 两层、5 卧 5 卫、双主卧套间、大厨房连餐厅、双车位车库，给出一层与二层的房间邻接关系与流线（入户—客厅—餐厨—车库；二层主卧/次卧/家庭厅），说明动静分区与采光朝向；不需要精确尺寸，给出面积建议值与关系即可。' },

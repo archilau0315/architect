@@ -772,3 +772,18 @@ export async function fetchProjectMedia(projectId: number) {
 export async function exportProjectPackage(projectId: number) {
   return request<{ url: string; files: number }>(`/api/projects/${projectId}/export`, { method: 'POST' });
 }
+
+export async function generateVideoMedia(payload: {
+  operation?: string;
+  prompt: string;
+  referenceUrl?: string;
+  seconds?: number;
+  aspectRatio?: string;
+  camera?: string;
+  projectId?: number | null;
+}) {
+  return request<{ url: string; provider: string; model: string; seconds: number; prompt: string }>('/api/media/video', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}

@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const media = require('../services/mediaService');
+const { generateVideo } = require('../services/videoService');
 const db = require('../db');
 
 function handle(res, err, code, fallback) {
@@ -12,7 +13,9 @@ function handle(res, err, code, fallback) {
     INVALID_OPERATION: [400, '不支持的图像操作'],
     REVERSE_PROMPT_FAILED: [400, '反推提示词失败，请检查视觉模型配置'],
     IMAGE_FAILED: [502, '图像生成失败，请稍后重试或检查模型配置'],
-    MEDIA_QUOTA_EXCEEDED: [429, '今日出图额度已用完']
+    MEDIA_QUOTA_EXCEEDED: [429, '今日出图额度已用完'],
+    VIDEO_FAILED: [502, '视频生成失败，请稍后重试'],
+    VIDEO_UNAVAILABLE: [400, '视频通道未启用']
   };
   if (map[err.code]) return res.status(map[err.code][0]).json({ error: { code: err.code, message: map[err.code][1] } });
   return res.status(500).json({ error: { code, message: err.message || fallback } });
@@ -68,6 +71,15 @@ router.get('/project/:id/graph', requireStudioUser, async (req, res) => {
     res.json({ nodes, edges });
   } catch (err) {
     res.status(500).json({ error: { code: 'CANVAS_GRAPH_FAILED', message: err.message || '画布图谱加载失败' } });
+  }
+});
+
+
+router.post('/video', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await generateVideo(req.studioUser.userId, req.body || {}));
+  } catch (err) {
+    handle(res, err, 'MEDIA_VIDEO_FAILED', '视频生成失败');
   }
 });
 

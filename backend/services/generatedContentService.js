@@ -11,10 +11,11 @@ const { buildSiteConstraints, buildNarrative, buildVisuals, buildReview } = requ
 const { buildProposalPage } = require('./proposalPageService');
 const { buildDrawingsText } = require('./drawingService');
 const { buildBudget } = require('./budgetService');
+const { buildStoryboard } = require('./storyboardService');
 
 const KINDS = new Set([
   'program', 'plan', 'outline', 'materials', 'slides', 'site', 'drawings',
-  'research', 'strategy', 'visual', 'page', 'review', 'budget'
+  'research', 'strategy', 'visual', 'page', 'review', 'budget', 'storyboard'
 ]);
 
 function buildGeneratedText(kind, { total = 350, project = null, item = null, params = {} } = {}) {
@@ -60,6 +61,8 @@ function buildGeneratedText(kind, { total = 350, project = null, item = null, pa
       return buildReview({ total, params });
     case 'budget':
       return buildBudget({ total, params, projectId: project?.id || null });
+    case 'storyboard':
+      return buildStoryboard({ params, total });
     default:
       return buildAreaProgram({ total, ...opts });
   }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
-import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, generateMedia, MediaOperation } from '../api/studioClient';
+import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, generateMedia, generateVideoMedia, MediaOperation } from '../api/studioClient';
 
 /**
  * AI 出图面板：文生图 / 草图转效果图 / 线稿上色 / 总平上色 / 总平转鸟瞰 / 照片改造 / 高清
@@ -15,6 +15,12 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<string[]>([]);
   const [media, setMedia] = useState<ProjectMedia[]>([]);
+  const [videoPrompt, setVideoPrompt] = useState('');
+  const [videoRef, setVideoRef] = useState('');
+  const [videoSeconds, setVideoSeconds] = useState('4');
+  const [videoCamera, setVideoCamera] = useState('street');
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoUrl, setVideoUrl] = useState('');
 
   useEffect(() => {
     fetchMediaOperations().then(setOperations).catch(() => setOperations([]));
@@ -41,6 +47,30 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       onNotify?.(err?.message || '生成失败');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const runVideo = async () => {
+    if (!videoPrompt.trim()) {
+      onNotify?.('先写一句视频要求');
+      return;
+    }
+    setVideoBusy(true);
+    try {
+      const result = await generateVideoMedia({
+        prompt: videoPrompt,
+        referenceUrl: videoRef || undefined,
+        seconds: Number(videoSeconds),
+        camera: videoCamera,
+        projectId: project.id
+      });
+      setVideoUrl(result.url);
+      fetchProjectMedia(project.id).then(setMedia).catch(() => {});
+      onNotify?.(`视频已生成（${result.provider}）`);
+    } catch (err: any) {
+      onNotify?.(err?.message || '视频生成失败');
+    } finally {
+      setVideoBusy(false);
     }
   };
 
@@ -115,6 +145,54 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
             ))}
           </div>
         )}
+        <div style={{ borderTop: '1px solid var(--kb-line)', paddingTop: 10 }}>
+          <div className="kb-label" style={{ marginBottom: 6 }}>AI 视频（Agnes 试用通道，较慢；免费图像通道不生成视频）</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+            <label className="kb-field">
+              <span className="kb-field__label">机位</span>
+              <select className="kb-input" value={videoCamera} onChange={(e) => setVideoCamera(e.target.value)}>
+                <option value="aerial">鸟瞰 24mm</option>
+                <option value="street">街景人视 35mm</option>
+                <option value="interior">室内 24mm</option>
+                <option value="detail">细节 85mm</option>
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">时长</span>
+              <select className="kb-input" value={videoSeconds} onChange={(e) => setVideoSeconds(e.target.value)}>
+                <option value="4">4 秒</option>
+                <option value="5">5 秒</option>
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">首帧参考</span>
+              <select className="kb-input" value={videoRef} onChange={(e) => setVideoRef(e.target.value)}>
+                <option value="">不使用</option>
+                {refs.map((ref) => <option key={ref.url} value={ref.url}>{ref.label}</option>)}
+                {media.filter((item) => item.operation !== 'video').slice(0, 6).map((item) => (
+                  <option key={item.id} value={item.url}>{item.operation} #{item.id}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="kb-field" style={{ marginTop: 8 }}>
+            <span className="kb-field__label">视频要求</span>
+            <textarea
+              className="kb-input"
+              style={{ height: 64, padding: 10, resize: 'vertical', lineHeight: 1.5 }}
+              placeholder="例如：黄昏街道缓慢横移，展现坡屋顶与木格栅"
+              value={videoPrompt}
+              onChange={(e) => setVideoPrompt(e.target.value)}
+            />
+          </label>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+            <span className="kb-caption">单段 4–5 秒；首帧参考可选用效果图</span>
+            <Button size="sm" loading={videoBusy} style={{ marginLeft: 'auto' }} onClick={runVideo}>生成视频</Button>
+          </div>
+          {videoUrl && (
+            <video controls src={videoUrl} style={{ width: '100%', marginTop: 10, borderRadius: 8, border: '1px solid var(--kb-line)' }} />
+          )}
+        </div>
       </div>
     </Card>
   );

@@ -36,7 +36,13 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
     .join('\n');
   const sectionSvgHtml = `<h3>剖面（示意）</h3><div class="diagram">${drawings.svgs.section}</div>`;
   const elevationSvgHtml = `<h3>立面（示意）</h3><div class="diagram">${drawings.svgs.elevation}</div>`;
-  const mediaHtml = (params.media || []).map((item) => `<figure style="margin:0 0 16px"><img src="${esc(item.url)}" alt="效果图" style="max-width:100%;border:1px solid var(--line);border-radius:10px" /><figcaption class="muted">${esc(item.operation || '')}：${esc(String(item.prompt || '').slice(0, 120))}</figcaption></figure>`).join('\n');
+  const mediaHtml = (params.media || []).map((item) => {
+    const isVideo = item.operation === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(String(item.url));
+    const body = isVideo
+      ? `<video controls src="${esc(item.url)}" style="max-width:100%;border:1px solid var(--line);border-radius:10px"></video>`
+      : `<img src="${esc(item.url)}" alt="效果图" style="max-width:100%;border:1px solid var(--line);border-radius:10px" />`;
+    return `<figure style="margin:0 0 16px">${body}<figcaption class="muted">${esc(item.operation || '')}：${esc(String(item.prompt || '').slice(0, 120))}</figcaption></figure>`;
+  }).join('\n');
   const sketchHtml = (params.sketches || []).map((sketch) => `<figure style="margin:0 0 16px"><img src="${esc(sketch.url)}" alt="${esc(sketch.name)}" style="max-width:100%;border:1px solid var(--line);border-radius:10px" /><figcaption class="muted">${esc(sketch.name)}：${esc(sketch.visionText || sketch.note || '')}</figcaption></figure>`).join('\n');
   const rows = [
     ...program.floor1.map((item) => [item.name, item.area]),
