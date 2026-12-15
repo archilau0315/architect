@@ -45,7 +45,7 @@ const StudioShell: React.FC = () => {
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
-  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number> } | null>(null);
+  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number>; rerunFailedImages: () => Promise<number> } | null>(null);
   const [batchRerun, setBatchRerun] = useState(false);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
@@ -56,12 +56,15 @@ const StudioShell: React.FC = () => {
     }
   }, []);
 
-  const rerunAllImages = async () => {
-    if (batchRerun || !canvasActionsRef.current?.rerunAllImages) return;
+  const rerunAllImages = async (onlyFailed = false) => {
+    const actions = canvasActionsRef.current;
+    if (batchRerun || !actions) return;
+    const runner = onlyFailed ? actions.rerunFailedImages : actions.rerunAllImages;
+    if (!runner) return;
     setBatchRerun(true);
     try {
-      const count = await canvasActionsRef.current.rerunAllImages();
-      setStatus(`批量重跑完成：${count} 张图片`);
+      const count = await runner();
+      setStatus(`${onlyFailed ? '失败图片重跑完成' : '批量重跑完成'}：${count} 张图片`);
     } catch (err: any) {
       setStatus(err?.message || '批量重跑失败');
     } finally {
@@ -323,6 +326,9 @@ const StudioShell: React.FC = () => {
             <>
               <button className="kb-btn kb-btn--ghost kb-btn--sm" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>
                 {batchRerun ? '重跑中…' : '重跑全部图片'}
+              </button>
+              <button className="kb-btn kb-btn--ghost kb-btn--sm" disabled={batchRerun} onClick={() => { void rerunAllImages(true); }}>
+                重跑失败图片
               </button>
               <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
                 {t('saveCanvas')}

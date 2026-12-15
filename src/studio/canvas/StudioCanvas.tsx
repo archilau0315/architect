@@ -49,7 +49,7 @@ interface Props {
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
   onSaveReady?: (save: () => void) => void;
-  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number> }) => void;
+  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number>; rerunFailedImages: () => Promise<number> }) => void;
   /** 选中卡片变化时上报，供右侧检查器显示属性 */
   onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
 }
@@ -214,23 +214,32 @@ const StudioCanvas: React.FC<Props> = ({
       setTimeout(() => saveRef.current?.(), 600);
       return true;
     };
-    const rerunAllImages = async () => {
+    const runImageBatch = async (onlyFailed: boolean) => {
       const editor = editorRef.current;
       if (!editor) return 0;
       const ids = editor.getCurrentPageShapes()
-        .filter((shape) => shape.type === 'studio-card' && (shape.props as unknown as StudioCardProps).kind === 'image')
+        .filter((shape) => {
+          if (shape.type !== 'studio-card') return false;
+          const props = shape.props as unknown as StudioCardProps;
+          return props.kind === 'image' && (!onlyFailed || props.status === 'failed');
+        })
         .map((shape) => shape.id);
       let okCount = 0;
       for (let index = 0; index < ids.length; index += 1) {
         if (!editor.getShape(ids[index])) continue;
-        onStatus?.(`重跑图片 ${index + 1}/${ids.length}`);
+        onStatus?.(`${onlyFailed ? '重跑失败图片' : '重跑图片'} ${index + 1}/${ids.length}`);
         if (await rerunImageShape(editor, ids[index], projectId)) okCount += 1;
       }
       if (ids.length > 0) setTimeout(() => saveRef.current?.(), 600);
       return okCount;
     };
 
-    onActionsReady?.({ rerunSelected, deleteSelected, rerunAllImages });
+    onActionsReady?.({
+      rerunSelected,
+      deleteSelected,
+      rerunAllImages: () => runImageBatch(false),
+      rerunFailedImages: () => runImageBatch(true)
+    });
   }, [ready, providerKey, model, projectId, lang, onActionsReady, onSelectionChange]);
 
   // 项目素材库出的图，自动同步为画布节点（按 URL 去重）
