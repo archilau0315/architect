@@ -35,11 +35,12 @@ function buildSiteConstraints({ site = '' } = {}) {
   ].join('\n');
 }
 
-function buildNarrative({ conditions = '', total = 350 } = {}) {
+function buildNarrative({ conditions = '', total = 350, params = {} } = {}) {
   const area = parseTotal(`${conditions} ${total}`);
   const beds = (String(conditions).match(/(\d+)\s*间卧室/) || [])[1] || '5';
   const baths = (String(conditions).match(/(\d+)\s*个卫生间/) || [])[1] || '5';
   const materials = ['钢', '木', '石材'].filter((item) => String(conditions).includes(item));
+  const levelDrop = params.levelDrop != null ? params.levelDrop : 1.8;
 
   return [
     '## 概念叙事',
@@ -49,7 +50,7 @@ function buildNarrative({ conditions = '', total = 350 } = {}) {
     `**主张**：把 ${area}㎡ 的生活收在坡屋顶下，让${materials.join('、') || '钢、木、石材'}与地形一起工作。`,
     '',
     '**三条策略**',
-    '1. 北侧落位、南向庭院，用 1.8m 高差做错层而非大开挖。',
+    `1. 北侧落位、南向庭院，用 ${levelDrop}m 高差做错层而非大开挖。`,
     '2. 厨房—餐厅—庭院连成一条日常动线，车库独立成服务入口。',
     '3. 钢框架保证跨度，木格栅与石材基座控制尺度与温度。',
     '',
@@ -80,8 +81,8 @@ function buildVisuals() {
   ].join('\n');
 }
 
-function buildReview({ total = 350 } = {}) {
-  const program = getProgram(total);
+function buildReview({ total = 350, params = {} } = {}) {
+  const program = getProgram(total, params);
   const beds = program.floor2.filter((i) => /主卧|次卧/.test(i.name)).length;
   const baths = [...program.floor1, ...program.floor2].filter((i) => /卫/.test(i.name)).length;
   return [
@@ -90,8 +91,8 @@ function buildReview({ total = 350 } = {}) {
     '| 项 | 标准 | 结果 |',
     '| --- | --- | --- |',
     `| 总建筑面积 | ${total}㎡ | ${program.ground + program.upper}㎡ ✔ |`,
-    `| 卧室 | 5 间 | ${beds} 间 ${beds === 5 ? '✔' : '✘'} |`,
-    `| 卫生间 | 5 个 | ${baths} 个 ${baths === 5 ? '✔' : '✘'} |`,
+    `| 卧室 | ${program.bedrooms} 间 | ${beds} 间 ${beds === program.bedrooms ? '✔' : '✘'} |`,
+    `| 卫生间 | ${program.bathrooms} 个 | ${baths} 个 ${baths === program.bathrooms ? '✔' : '✘'} |`,
     '| 交付物 | 面积/平面/总图/材料/版式/大纲 | 6 份 ✔ |',
     '| 封面 | 带总图 | ✔ |',
     '| 退界与规范 | 有明确来源 | 待补（不臆造） |',

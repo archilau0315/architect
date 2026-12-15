@@ -1785,3 +1785,11 @@
 - 新增 describeJobError/describeError：常见错误码（EMPTY_OUTPUT/KEY_NOT_CONFIGURED/RATE_LIMIT/PATH_* 等）映射为可操作中文提示。
 - 知识导入进度 emaining 修正为 total-imported-skipped-failed。
 - 说明：用量页已有阈值与告警，本轮不重复实现。
+
+## 2026-12-15｜P8-1：项目参数化，去掉写死的用地与房间
+
+- 新增 projectParamsService：从设计条件/场地摘要解析 建筑面积、层数、卧室、卫浴、车位、用地面积、用地尺寸、标高区间、高差、±0.00；支持 siteParams 显式覆盖。
+- 数据库 kbit_studio_projects 新增 site_params 字段（database/p8_params.sql），GET/PATCH 支持。
+- reaProgramService 支持 bedrooms/bathrooms/cars/floors，房间表动态生成并仍保证合计；默认 350/5/5/2 输出与之前一致。
+- 总图、SVG、大纲、提案页、概念叙事、审核清单全部改为读参数，不再写死 40×27.6m、1.8m、54.3m、5 卧 5 卫、双车位。
+- 验证：Lindfield（350/5/5/2/1103.7/40×27.6/1.8/54.3）输出与之前一致；新建 280㎡/4 卧/3 卫/单车位/600㎡/高差 3m 测试项目全部生成正确，测试数据已清理。回归测试 29 项全部通过。

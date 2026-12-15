@@ -13,6 +13,7 @@ const { buildOutline } = require('./outlineService');
 const { buildMaterials } = require('./materialService');
 const { buildSlides } = require('./slidesService');
 const { buildGeneratedText, KINDS } = require('./generatedContentService');
+const { parseParams } = require('./projectParamsService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -63,7 +64,7 @@ async function startItem(userId, itemId) {
   let project = null;
   if (item.project_id) {
     const [projectRows] = await db.query(
-      'SELECT name, design_conditions, site_analysis FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      'SELECT name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
       [item.project_id, userId]
     );
     project = projectRows[0];
@@ -90,12 +91,17 @@ async function startItem(userId, itemId) {
   }
 
   if (KINDS.has(item.kind)) {
-    const total = parseTotal(`${item.raw_input || ''} ${project?.design_conditions || ''}`);
-    const text = buildGeneratedText(item.kind, { total, project, item });
+    const params = parseParams({
+      designConditions: project?.design_conditions || '',
+      siteAnalysis: project?.site_analysis || '',
+      siteParams: project?.site_params ? parseJson(project.site_params, null) : null,
+      name: project?.name || ''
+    });
+    const total = params.totalArea;
+    const text = buildGeneratedText(item.kind, { total, project, item, params });
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };
   }
-
 
   const jobId = await jobRunner.createJob({
     userId,

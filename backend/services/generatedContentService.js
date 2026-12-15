@@ -15,32 +15,47 @@ const KINDS = new Set([
   'research', 'strategy', 'visual', 'page', 'review'
 ]);
 
-function buildGeneratedText(kind, { total = 350, project = null, item = null } = {}) {
+function buildGeneratedText(kind, { total = 350, project = null, item = null, params = {} } = {}) {
   const site = project?.site_analysis || '';
   const conditions = project?.design_conditions || item?.raw_input || '';
+  const opts = {
+    bedrooms: params.bedrooms,
+    bathrooms: params.bathrooms,
+    cars: params.cars,
+    floors: params.floors
+  };
   switch (kind) {
     case 'plan':
-      return buildPlanRelation({ total });
+      return buildPlanRelation({ total, ...opts });
     case 'outline':
-      return buildOutline({ total, site });
+      return buildOutline({ total, site, params });
     case 'materials':
       return buildMaterials();
     case 'slides':
       return buildSlides();
     case 'site':
-      return buildSiteLayout({ total });
+      return buildSiteLayout({
+        total,
+        ...opts,
+        lotW: params.lotW,
+        lotH: params.lotH,
+        siteArea: params.siteArea,
+        levelDrop: params.levelDrop,
+        datum: params.datum,
+        setbacks: params.setbacks
+      });
     case 'research':
       return buildSiteConstraints({ site });
     case 'strategy':
-      return buildNarrative({ conditions, total });
+      return buildNarrative({ conditions, total, params });
     case 'visual':
       return buildVisuals();
     case 'page':
-      return buildProposalPage({ total, site });
+      return buildProposalPage({ total, site, params });
     case 'review':
-      return buildReview({ total });
+      return buildReview({ total, params });
     default:
-      return buildAreaProgram({ total });
+      return buildAreaProgram({ total, ...opts });
   }
 }
 

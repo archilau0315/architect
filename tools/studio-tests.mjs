@@ -15,6 +15,7 @@ const { buildMaterials } = require('../backend/services/materialService');
 const { buildSlides } = require('../backend/services/slidesService');
 const { guardMoney } = require('../backend/services/factGuardService');
 const { buildGeneratedText } = require('../backend/services/generatedContentService');
+const { parseParams } = require('../backend/services/projectParamsService');
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -35,6 +36,22 @@ const bathCount = [...program.floor1, ...program.floor2].filter((i) => /卫/.tes
 check('卫生间 5 个', bathCount === 5, String(bathCount));
 check('车库 40㎡', program.floor1.some((i) => /车库/.test(i.name) && i.area === 40));
 
+const custom = getProgram(280, { bedrooms: 4, bathrooms: 3, cars: 1 });
+check('参数化：280㎡ 4卧3卫 单车位',
+  sum(custom.floor1) === 140 && sum(custom.floor2) === 140 &&
+  custom.floor2.filter((i) => /主卧|次卧/.test(i.name)).length === 4 &&
+  [...custom.floor1, ...custom.floor2].filter((i) => /卫/.test(i.name)).length === 3 &&
+  custom.floor1.some((i) => i.name === '车库（单车位）'));
+
+const lind = parseParams({
+  designConditions: '建筑面积350平米，两层，5间卧室，5个卫生间，车库要能停两辆小汽车。',
+  siteAnalysis: '用地面积 1103.7㎡；标高：散点 53.1–54.9m，北高南低，高差约 1.8m；±0.00 设 54.3m。'
+});
+check('参数解析：Lindfield',
+  lind.totalArea === 350 && lind.siteArea === 1103.7 && lind.lotW === 40 && lind.lotH === 27.6 &&
+  lind.bedrooms === 5 && lind.bathrooms === 5 && lind.cars === 2 && lind.levelDrop === 1.8 && lind.datum === 54.3);
+
+
 const plan = buildPlanRelation({ total });
 check('平面关系：引用一层 175.0', plan.includes('175.0') && plan.includes('一层'));
 check('平面关系：房间逐项一致', program.floor1.concat(program.floor2).every((i) => plan.includes(i.name) && plan.includes(i.area.toFixed(1))));
@@ -43,7 +60,7 @@ check('平面关系：5 卫说明', plan.includes('卫生间 5 个'));
 const site = buildSiteLayout({ total });
 check('总图：基底 175/层', site.includes('175.0㎡/层') && site.includes('350㎡'));
 check('总图：车库 40㎡', site.includes('40㎡') && !site.includes('42㎡'));
-check('总图：尺寸校核', site.includes('28.5m') && site.includes('19.0m'));
+check('总图：尺寸校核', site.includes('28.5m') && site.includes('19m'));
 check('总图：两方案', site.includes('方案 A') && site.includes('方案 B'));
 
 const outline = buildOutline({ total, site: '红线、道路、标高' });

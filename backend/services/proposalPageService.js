@@ -9,14 +9,32 @@ function esc(text) {
   return String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 
-function buildProposalPage({ total = 350, site = '' } = {}) {
-  const program = getProgram(total);
-  const svg = buildSiteSvg({ name: 'Lot 4 DP 6678' });
+function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
+  const program = getProgram(total, params);
+  const all = [...program.floor1, ...program.floor2];
+  const bedrooms = all.filter((i) => /主卧|次卧/.test(i.name)).length;
+  const bathrooms = all.filter((i) => /卫/.test(i.name)).length;
+  const datum = params.datum != null ? params.datum : '—';
+  const levelDrop = params.levelDrop != null ? params.levelDrop : '—';
+  const lotW = params.lotW || 40;
+  const lotH = params.lotH || 27.6;
+  const svg = buildSiteSvg({
+    name: '项目总图',
+    lotW,
+    lotH,
+    total,
+    floors: program.floors,
+    cars: program.cars,
+    datum,
+    levelDrop
+  });
   const rows = [
     ...program.floor1.map((item) => [item.name, item.area]),
     ['一层小计', program.ground],
-    ...program.floor2.map((item) => [item.name, item.area]),
-    ['二层小计', program.upper]
+    ...(program.floor2.length ? [
+      ...program.floor2.map((item) => [item.name, item.area]),
+      ['二层小计', program.upper]
+    ] : [])
   ];
   const siteText = String(site || '').replace(/\s+/g, ' ').slice(0, 260);
 
@@ -25,7 +43,7 @@ function buildProposalPage({ total = 350, site = '' } = {}) {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>独立住宅方案提案 · Lot 4 DP 6678</title>
+<title>独立住宅方案提案 · ${esc(params.name || '项目')}</title>
 <style>
   :root { --ink:#1c1c1c; --muted:#6b6b6b; --line:#e3ded4; --paper:#f7f5f0; --accent:#8a6a45; }
   * { box-sizing: border-box; }
@@ -51,19 +69,19 @@ function buildProposalPage({ total = 350, site = '' } = {}) {
 <body>
 <main>
   <p class="muted">方案提案 · 建议值</p>
-  <h1>独立住宅 · Lot 4 DP 6678</h1>
+  <h1>独立住宅 · ${esc(params.lotName || '项目场地')}</h1>
   <p>${esc(siteText || '场地摘要待补充。')}</p>
 
   <div class="stats">
     <div class="stat"><strong>${total}㎡</strong><span class="muted">总建筑面积</span></div>
     <div class="stat"><strong>${program.ground}/${program.upper}㎡</strong><span class="muted">一/二层</span></div>
-    <div class="stat"><strong>5 卧 5 卫</strong><span class="muted">双主卧套间</span></div>
-    <div class="stat"><strong>2 层</strong><span class="muted">钢 · 木 · 石材</span></div>
+    <div class="stat"><strong>${bedrooms} 卧 ${bathrooms} 卫</strong><span class="muted">按任务书配置</span></div>
+    <div class="stat"><strong>${program.floors} 层</strong><span class="muted">钢 · 木 · 石材</span></div>
   </div>
 
   <h2>总图落位</h2>
   <div class="diagram">${svg}</div>
-  <p class="muted">建筑靠北布置，南向庭院；车库接南侧 Driveway；±0.00 设 54.3m，北挖南填。</p>
+  <p class="muted">用地 ${lotW.toFixed(1)}m × ${lotH.toFixed(1)}m；建筑靠北布置，南向庭院；车道由南侧进入；±0.00 设 ${datum}m，场地高差约 ${levelDrop}m。</p>
 
   <h2>面积分配</h2>
   <table>
@@ -76,7 +94,7 @@ function buildProposalPage({ total = 350, site = '' } = {}) {
   <h2>平面关系</h2>
   <ul>
     <li>一层：门厅 → 客厅 → 餐厅 → 大厨房；南侧车道进车库，服务区靠北。</li>
-    <li>二层：楼梯 → 家庭厅 → 双主卧套间与 3 间次卧；主卧南向。</li>
+    <li>二层：楼梯 → 家庭厅 → 主卧套间与次卧；主卧南向。</li>
     <li>动静分区：一层公共与服务，二层私密居住。</li>
   </ul>
 
@@ -92,7 +110,7 @@ function buildProposalPage({ total = 350, site = '' } = {}) {
   <ul>
     <li>退界规范与邻建间距。</li>
     <li>精确等高线与雨水排放。</li>
-    <li>Chelmsford Avenue 开口许可。</li>
+    <li>东侧道路开口许可。</li>
   </ul>
 
   <footer>本页为方案建议，不作为施工图；面积与尺寸由程序校验，缺失资料已标注。</footer>

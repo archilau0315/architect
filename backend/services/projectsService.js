@@ -23,6 +23,7 @@ function mapProject(row, withDetail = false) {
     rootPath: row.root_path || null,
     siteAnalysis: row.site_analysis || null,
     siteAnalysisAt: row.site_analysis_at || null,
+    siteParams: row.site_params ? JSON.parse(row.site_params) : null,
     masterPlanUrl: row.master_plan_url || null,
     masterPlanName: row.master_plan_name || null,
     masterPlanMime: row.master_plan_mime || null,
@@ -111,6 +112,10 @@ async function update(userId, projectId, patch = {}) {
     fields.push('site_analysis = ?');
     params.push(patch.siteAnalysis.slice(0, 20000));
     fields.push('site_analysis_at = NOW()');
+  if (patch.siteParams && typeof patch.siteParams === 'object') {
+    fields.push('site_params = ?');
+    params.push(JSON.stringify(patch.siteParams).slice(0, 40000));
+  }
   }
 
   if (typeof patch.rootPath === 'string') {
