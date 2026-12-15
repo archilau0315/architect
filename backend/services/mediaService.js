@@ -3,6 +3,7 @@
  * 通道：Agnes（平台）→ Pollinations（开发兜底）→ 用户自有 Key（OpenAI/Google）
  */
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const axios = require('axios');
 const db = require('../db');
@@ -198,12 +199,39 @@ async function generateViaUserKey(userId, { prompt, n, size, reference }) {
   return { urls, model: target.model, provider: target.provider.key };
 }
 
+
+async function startMediaJob(userId, operation, payload) {
+  const jobId = crypto.randomUUID();
+  try {
+    await db.query(
+      "INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, created_at, started_at) VALUES (?, ?, 'media', 'media', ?, 'running', 15, ?, NOW(), NOW())",
+      [jobId, userId, operation, JSON.stringify(payload || {}).slice(0, 4000)]
+    );
+  } catch {
+    /* 日志失败不影响生成 */
+  }
+  return jobId;
+}
+
+async function finishMediaJob(jobId, ok, output, error) {
+  try {
+    if (ok) {
+      await db.query("UPDATE kbit_jobs SET status = 'succeeded', progress = 100, output_json = ?, finished_at = NOW() WHERE job_id = ?", [JSON.stringify(output || {}).slice(0, 4000), jobId]);
+    } else {
+      await db.query("UPDATE kbit_jobs SET status = 'failed', progress = 100, error_message = ?, finished_at = NOW() WHERE job_id = ?", [String(error || '媒体生成失败').slice(0, 500), jobId]);
+    }
+  } catch {
+    /* 忽略日志更新失败 */
+  }
+}
+
 async function generate(userId, { operation = 'text-to-image', prompt = '', referenceUrl = '', size = '1024x1024', n = 1, seed, describe = true, projectId = null } = {}) {
   const op = OPERATIONS[operation];
   if (!op) throw Object.assign(new Error('不支持的图像操作'), { code: 'INVALID_OPERATION' });
   const count = Math.max(1, Math.min(3, Number(n) || 1));
   const { width, height, raw } = clampSize(size);
 
+  const jobLogId = await startMediaJob(userId, operation, { operation, prompt, referenceUrl, size, n, projectId });
   const dailyLimit = Number(process.env.MEDIA_DAILY_IMAGES || 60);
   try {
     const [usedRows] = await db.query('SELECT images FROM kbit_media_usage WHERE user_id = ? AND day = CURDATE()', [userId]);
@@ -248,6 +276,7 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
       } catch {
         /* 统计/入库失败不影响出图 */
       }
+      await finishMediaJob(jobLogId, true, { images: result.urls, provider: result.provider });
       return { operation, prompt: finalPrompt, size: raw, ...result };
     } catch (err) {
       errors.push(`${err.code || 'ERR'}: ${err.message}`);

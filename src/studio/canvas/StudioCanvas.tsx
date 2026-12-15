@@ -8,7 +8,7 @@ import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
 import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
-import { StudioModel, saveDocument, fetchProjectMedia, fetchProject } from '../api/studioClient';
+import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
@@ -16,6 +16,20 @@ import { useStudioUi } from '../ui/theme';
 import { collectLinkedInput, runCardJob } from './cardJobs';
 
 const KINDS: StudioCardKind[] = ['chat', 'image', 'video', 'ppt', 'html'];
+const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
+  { prefix: '/鸟瞰', operation: 'masterplan-birdseye', title: '总平转鸟瞰' },
+  { prefix: '/上色', operation: 'masterplan-color', title: '总平上色' },
+  { prefix: '/高清', operation: 'upscale', title: '高清增强' },
+  { prefix: '/草图', operation: 'sketch-to-render', title: '草图转效果图' },
+  { prefix: '/线稿', operation: 'line-art-color', title: '线稿上色' },
+  { prefix: '/改造', operation: 'photo-renovation', title: '照片改造' },
+  { prefix: '/生成', operation: 'text-to-image', title: '文生图' }
+];
+
+const parseMediaSlash = (text: string) => {
+  const hit = SLASH_MEDIA.find((item) => text.startsWith(item.prefix));
+  return hit ? { ...hit, prompt: text.slice(hit.prefix.length).trim() } : null;
+};
 const DOC_KEY = 'studio-last-document-id';
 
 const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
@@ -201,6 +215,51 @@ const StudioCanvas: React.FC<Props> = ({
     const text = prompt.trim();
     const label = cardLabel(lang, kind);
     if (!text) return report(t('needPrompt'));
+
+    const slash = parseMediaSlash(text);
+    if (slash) {
+      const imageSize = CARD_SIZES.image;
+      const center = editor.getViewportPageBounds().center;
+      const id = createShapeId();
+      editor.createShape({
+        id,
+        type: 'studio-card',
+        x: center.x - imageSize.w / 2,
+        y: center.y - imageSize.h / 2,
+        props: createCardProps('image', slash.prompt || slash.title, slash.title)
+      });
+      const linked = collectLinkedInput(editor, id);
+      editor.select(id);
+      setPrompt('');
+      report(`媒体生成：${slash.title}`);
+      (async () => {
+        try {
+          const result = await generateMedia({
+            operation: slash.operation,
+            prompt: slash.prompt || slash.title,
+            referenceUrl: linked.imageUrl || undefined,
+            size: '512x384',
+            n: 1,
+            projectId: projectId || undefined
+          });
+          editor.updateShape({
+            id,
+            type: 'studio-card',
+            props: {
+              status: 'succeeded',
+              imagesJson: JSON.stringify((result.urls || []).map((url) => ({ url }))),
+              text: result.prompt || ''
+            }
+          });
+          report(`已生成：${slash.title}`);
+          setTimeout(() => saveRef.current?.(), 800);
+        } catch (err: any) {
+          editor.updateShape({ id, type: 'studio-card', props: { status: 'failed', error: err?.message || '生成失败' } });
+          report(err?.message || '生成失败');
+        }
+      })();
+      return;
+    }
     if (!model) return report(t('needModel'));
     if (!model.capabilities.includes(capabilityOf(kind) as never)) {
       return report(t('noCapability'));
