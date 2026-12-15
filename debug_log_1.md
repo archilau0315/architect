@@ -1950,3 +1950,10 @@
 - 实测：删除节点后形状减少、Ctrl+Z 可撤销；选中卡片后检查器出现重跑/删除按钮。
 - 截图：design/ui-shots/12-canvas-clean.png、13-node-actions.png。
 - 备注：画布删除节点后，若项目素材仍在，下次同步会重新加入（当前同步策略）；重跑图片的参考图取选中或箭头关联的节点。
+## 2026-12-15｜画布忽略清单：删除不再被同步拉回
+
+- 新表 `kbit_canvas_ignored`（database/p12_canvas_ignored.sql），记录项目内被画布删除素材的 URL。
+- 媒体服务新增 listIgnoredMedia / ignoreMedia / clearIgnoredMedia；接口 GET/POST/DELETE `/api/media/project/:id/ignored`。
+- 画布：同步节点时过滤忽略列表；「删除节点」同时忽略该卡片图片 URL；视频节点不再作为图片卡片同步。
+- 图片库面板：显示「已忽略 N 个画布删除的素材」+ 恢复全部。
+- 实测：忽略接口 POST/GET/DELETE 正常（1 → 1 → 0）；前端构建通过；回归测试通过。

@@ -83,4 +83,32 @@ router.post('/video', requireStudioUser, async (req, res) => {
   }
 });
 
+
+router.get('/project/:id/ignored', requireStudioUser, async (req, res) => {
+  try {
+    const urls = await media.listIgnoredMedia(req.studioUser.userId, Number(req.params.id));
+    res.json({ urls });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'IGNORED_LIST_FAILED', message: err.message || '忽略列表加载失败' } });
+  }
+});
+
+router.post('/project/:id/ignored', requireStudioUser, async (req, res) => {
+  try {
+    const urls = await media.ignoreMedia(req.studioUser.userId, Number(req.params.id), req.body?.urls);
+    res.json({ urls });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'IGNORE_FAILED', message: err.message || '忽略失败' } });
+  }
+});
+
+router.delete('/project/:id/ignored', requireStudioUser, async (req, res) => {
+  try {
+    const urls = await media.clearIgnoredMedia(req.studioUser.userId, Number(req.params.id));
+    res.json({ urls });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'IGNORE_CLEAR_FAILED', message: err.message || '恢复失败' } });
+  }
+});
+
 module.exports = router;

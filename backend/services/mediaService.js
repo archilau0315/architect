@@ -330,4 +330,23 @@ async function reversePrompt(userId, imageUrl) {
   return { prompt: description };
 }
 
-module.exports = { generate, reversePrompt, listProjectMedia, OPERATIONS };
+
+async function listIgnoredMedia(userId, projectId) {
+  const [rows] = await db.query('SELECT url FROM kbit_canvas_ignored WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 300', [userId, projectId]);
+  return rows.map((row) => row.url);
+}
+
+async function ignoreMedia(userId, projectId, urls) {
+  const list = (Array.isArray(urls) ? urls : []).map((url) => String(url || '').trim()).filter(Boolean).slice(0, 50);
+  for (const url of list) {
+    await db.query('INSERT IGNORE INTO kbit_canvas_ignored (user_id, project_id, url) VALUES (?, ?, ?)', [userId, projectId, url]);
+  }
+  return await listIgnoredMedia(userId, projectId);
+}
+
+async function clearIgnoredMedia(userId, projectId) {
+  await db.query('DELETE FROM kbit_canvas_ignored WHERE user_id = ? AND project_id = ?', [userId, projectId]);
+  return [];
+}
+
+module.exports = { generate, reversePrompt, listProjectMedia, listIgnoredMedia, ignoreMedia, clearIgnoredMedia, OPERATIONS };

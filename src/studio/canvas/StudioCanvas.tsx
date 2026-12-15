@@ -8,7 +8,7 @@ import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
 import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
-import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia } from '../api/studioClient';
+import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
@@ -216,6 +216,22 @@ const StudioCanvas: React.FC<Props> = ({
       if (!editor) return false;
       const ids = editor.getSelectedShapeIds();
       if (ids.length === 0) return false;
+      const urls: string[] = [];
+      ids.forEach((id) => {
+        const shape = editor.getShape(id);
+        if (!shape || shape.type !== 'studio-card') return;
+        const props = shape.props as unknown as StudioCardProps;
+        try {
+          (JSON.parse(props.imagesJson || '[]') as Array<{ url?: string }>).forEach((img) => {
+            if (img?.url) urls.push(img.url);
+          });
+        } catch {
+          /* 忽略坏数据 */
+        }
+      });
+      if (projectId && urls.length > 0) {
+        void ignoreProjectMedia(projectId, urls).catch(() => {});
+      }
       editor.deleteShapes(ids);
       onSelectionChange?.(null);
       setTimeout(() => saveRef.current?.(), 600);
@@ -246,11 +262,12 @@ const StudioCanvas: React.FC<Props> = ({
         report(`画布保存失败：${err?.message || '未知错误'}`);
       }
     };
-    Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null)]).then(([list, project]) => {
+    Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null), fetchProjectIgnored(projectId).catch(() => [])]).then(([list, project, ignored]) => {
       if (cancelled) return;
+      const ignoredSet = new Set(Array.isArray(ignored) ? ignored : []);
       const nodes = [
-        ...(list || []).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
-        ...((project?.sketches || []).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
+        ...(list || []).filter((item) => item.operation !== 'video' && !ignoredSet.has(item.url)).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
+        ...((project?.sketches || []).filter((sketch) => !ignoredSet.has(sketch.url)).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
       ];
       if (nodes.length === 0) return;
       const existing = new Set<string>();

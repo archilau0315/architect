@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
-import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, generateMedia, generateVideoMedia, MediaOperation } from '../api/studioClient';
+import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, fetchProjectIgnored, clearProjectIgnored, generateMedia, generateVideoMedia, MediaOperation } from '../api/studioClient';
 
 /**
  * AI 出图面板：文生图 / 草图转效果图 / 线稿上色 / 总平上色 / 总平转鸟瞰 / 照片改造 / 高清
@@ -16,6 +16,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<string[]>([]);
   const [media, setMedia] = useState<ProjectMedia[]>([]);
+  const [ignored, setIgnored] = useState<string[]>([]);
   const [videoPrompt, setVideoPrompt] = useState('');
   const [videoRef, setVideoRef] = useState('');
   const [videoSeconds, setVideoSeconds] = useState('4');
@@ -26,6 +27,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   useEffect(() => {
     fetchMediaOperations().then(setOperations).catch(() => setOperations([]));
     fetchProjectMedia(project.id).then(setMedia).catch(() => setMedia([]));
+    fetchProjectIgnored(project.id).then(setIgnored).catch(() => setIgnored([]));
   }, [project.id]);
 
   const refs: Array<{ url: string; label: string }> = [
@@ -72,6 +74,16 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       onNotify?.(err?.message || '视频生成失败');
     } finally {
       setVideoBusy(false);
+    }
+  };
+
+  const restoreIgnored = async () => {
+    try {
+      const urls = await clearProjectIgnored(project.id);
+      setIgnored(urls);
+      onNotify?.('已恢复全部被忽略素材，重新打开画布会同步显示');
+    } catch (err: any) {
+      onNotify?.(err?.message || '恢复失败');
     }
   };
 
@@ -131,6 +143,13 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
           <span className="kb-caption">实际通道：Agnes / Pollinations / 自有 Key，自动回退</span>
           <Button size="sm" loading={busy} style={{ marginLeft: 'auto' }} onClick={run}>生成图片</Button>
         </div>
+
+        {ignored.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="kb-caption">已忽略 {ignored.length} 个画布删除的素材</span>
+            <Button size="sm" variant="ghost" onClick={restoreIgnored}>恢复全部</Button>
+          </div>
+        )}
 
         {media.length > 0 && (
           <div>

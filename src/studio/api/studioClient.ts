@@ -812,3 +812,21 @@ export async function createStudioApiToken(name: string) {
 export async function revokeStudioApiToken(id: number) {
   return request<{ success: boolean }>(`/api/studio-api/tokens/${id}`, { method: 'DELETE' });
 }
+
+export async function fetchProjectIgnored(projectId: number) {
+  const data = await request<{ urls: string[] }>(`/api/media/project/${projectId}/ignored`);
+  return data.urls || [];
+}
+
+export async function ignoreProjectMedia(projectId: number, urls: string[]) {
+  const data = await request<{ urls: string[] }>(`/api/media/project/${projectId}/ignored`, {
+    method: 'POST',
+    body: JSON.stringify({ urls })
+  });
+  return data.urls || [];
+}
+
+export async function clearProjectIgnored(projectId: number) {
+  const data = await request<{ urls: string[] }>(`/api/media/project/${projectId}/ignored`, { method: 'DELETE' });
+  return data.urls || [];
+}
