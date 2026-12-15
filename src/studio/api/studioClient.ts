@@ -729,3 +729,26 @@ export async function analyzeProjectSketch(id: number, index: number) {
 export async function deleteProjectSketch(id: number, index: number) {
   return request<{ sketches: unknown[] }>(`/api/projects/${id}/sketches/${index}`, { method: 'DELETE' });
 }
+
+export interface MediaOperation {
+  key: string;
+  label: string;
+}
+
+export async function fetchMediaOperations() {
+  const data = await request<{ operations: MediaOperation[] }>('/api/media/operations');
+  return data.operations || [];
+}
+
+export async function generateMedia(payload: {
+  operation: string;
+  prompt: string;
+  referenceUrl?: string;
+  size?: string;
+  n?: number;
+}) {
+  return request<{ operation: string; provider: string; model: string; urls: string[]; prompt: string }>('/api/media/generate', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}

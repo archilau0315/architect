@@ -1,0 +1,237 @@
+/**
+ * 媒体原子能力：文生图 / 草图生图 / 线稿上色 / 总平上色 / 总平转鸟瞰 / 照片改造 / 高清 / 反推提示词
+ * 通道：Agnes（平台）→ Pollinations（开发兜底）→ 用户自有 Key（OpenAI/Google）
+ */
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+const db = require('../db');
+const agnesService = require('./agnesService');
+const providerRegistry = require('./providerRegistry');
+const adapters = require('../providers');
+const { decrypt } = require('./keyVault');
+const { saveBuffer, saveBase64, STUDIO_DIR } = require('./studioAssets');
+
+const OPERATIONS = {
+  'text-to-image': {
+    label: '文生图',
+    describe: false,
+    instruction: '生成一张建筑方案效果图，构图完整，真实材质与自然光。'
+  },
+  'sketch-to-render': {
+    label: '草图转效果图',
+    describe: true,
+    instruction: '根据草图的空间布局与体量，生成写实建筑效果图，保持房间关系和主要体量。'
+  },
+  'line-art-color': {
+    label: '线稿上色',
+    describe: true,
+    instruction: '把线稿转成彩色建筑表现图：保留布局、标注与流线关系，补充材质、色彩、阴影。'
+  },
+  'masterplan-color': {
+    label: '总平上色',
+    describe: true,
+    instruction: '按建筑总平面线稿上色：道路、绿地、铺装、水面、建筑屋顶分区明确，保持原有轮廓与比例。'
+  },
+  'masterplan-birdseye': {
+    label: '总平转鸟瞰',
+    describe: true,
+    instruction: '把总平面图转为鸟瞰效果图：保持建筑位置、道路与红线范围，增加体量高度、光影与周边环境。'
+  },
+  'photo-renovation': {
+    label: '照片改造',
+    describe: true,
+    instruction: '把现状照片改造为完成后的设计效果图：保留建筑轮廓与视点，替换立面材质、门窗与景观。'
+  },
+  upscale: {
+    label: '高清增强',
+    describe: true,
+    instruction: '对这张建筑效果图做高清增强：保持构图与材质不变，提升细节、锐度与干净度。'
+  }
+};
+
+function clampSize(size) {
+  const match = String(size || '1024x1024').match(/^(\d{3,4})x(\d{3,4})$/);
+  if (!match) return { width: 1024, height: 1024, raw: '1024x1024' };
+  const width = Math.max(512, Math.min(1536, Number(match[1])));
+  const height = Math.max(512, Math.min(1536, Number(match[2])));
+  return { width, height, raw: `${width}x${height}` };
+}
+
+function fileToDataUri(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+  return `data:${mime};base64,${fs.readFileSync(filePath).toString('base64')}`;
+}
+
+function resolveLocalFile(url) {
+  if (!url) return null;
+  const name = path.basename(String(url).split('?')[0]);
+  const file = path.join(STUDIO_DIR, name);
+  return fs.existsSync(file) ? file : null;
+}
+
+async function imageToDataUri(url) {
+  if (!url) return null;
+  const local = resolveLocalFile(url);
+  if (local) return fileToDataUri(local);
+  if (String(url).startsWith('data:')) return url;
+  try {
+    const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
+    const mime = res.headers['content-type'] || 'image/jpeg';
+    return `data:${mime};base64,${Buffer.from(res.data).toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+async function describeImage(userId, url) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return '';
+  const dataUri = await imageToDataUri(url);
+  if (!dataUri) return '';
+  const model = process.env.MEDIA_VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free';
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: '用中文描述这张建筑图：空间布局、体量、材质、光线。120 字以内，不要客套。' },
+            { type: 'image_url', image_url: { url: dataUri } }
+          ]
+        }],
+        max_tokens: 400,
+        reasoning: { enabled: false }
+      })
+    });
+    const data = await res.json();
+    return String(data.choices?.[0]?.message?.content || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+async function generateViaAgnes({ prompt, n, size, reference }) {
+  if (process.env.AGNES_ENABLED !== 'true') throw Object.assign(new Error('Agnes 未启用'), { code: 'AGNES_DISABLED' });
+  const dataUri = reference ? await imageToDataUri(reference) : null;
+  const result = await agnesService.generateImage({
+    model: process.env.AGNES_IMAGE_MODEL || undefined,
+    prompt,
+    n,
+    size,
+    images: dataUri ? [dataUri] : []
+  });
+  const urls = [];
+  for (const image of result.images || []) {
+    if (image.url) urls.push(image.url);
+    else if (image.b64_json) urls.push(saveBase64(image.b64_json, `media-agnes-${Date.now()}.png`));
+  }
+  if (urls.length === 0) throw Object.assign(new Error('Agnes 未返回图片'), { code: 'EMPTY_IMAGE' });
+  return { urls, model: result.model || process.env.AGNES_IMAGE_MODEL, provider: 'agnes' };
+}
+
+async function generateViaPollinations({ prompt, n, width, height, seed }) {
+  width = Math.min(512, width);
+  height = Math.min(384, height);
+  if (process.env.MEDIA_POLLINATIONS === 'false') throw Object.assign(new Error('Pollinations 已禁用'), { code: 'POLLINATIONS_DISABLED' });
+  const urls = [];
+  for (let i = 0; i < n; i += 1) {
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Number(seed || 42) + i}`;
+    let buffer = null;
+    for (let attempt = 0; attempt < 3 && !buffer; attempt += 1) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
+      const data = Buffer.from(await res.arrayBuffer());
+      if (res.ok && data.length > 1000) {
+        buffer = data;
+        break;
+      }
+      const text = data.toString('utf8');
+      const retry = Number((text.match(/Retry after (\d+)s/) || [])[1] || 0);
+      if (res.status === 402 && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(60, retry || 20) * 1000 + 500));
+        continue;
+      }
+      throw Object.assign(new Error(`Pollinations 限流或返回空图（HTTP ${res.status}）`), { code: 'EMPTY_IMAGE' });
+    }
+    if (!buffer) throw Object.assign(new Error('Pollinations 暂时不可用'), { code: 'EMPTY_IMAGE' });
+    urls.push(saveBuffer(buffer, `media-poll-${Date.now()}-${i + 1}.jpg`));
+  }
+  return { urls, model: 'pollinations/flux', provider: 'pollinations' };
+}
+
+async function userImageProvider(userId) {
+  const [rows] = await db.query(
+    'SELECT provider_key, key_cipher, key_iv, key_tag FROM kbit_user_api_keys WHERE user_id = ? ORDER BY updated_at DESC',
+    [userId]
+  );
+  for (const row of rows) {
+    const provider = await providerRegistry.getProvider(row.provider_key, userId);
+    if (!provider) continue;
+    const model = (provider.models || []).find((item) => (item.capabilities || []).includes('image'));
+    if (!model) continue;
+    const apiKey = decrypt({ cipher: row.key_cipher, iv: row.key_iv, tag: row.key_tag });
+    return { provider, model: model.id, apiKey };
+  }
+  return null;
+}
+
+async function generateViaUserKey(userId, { prompt, n, size, reference }) {
+  const target = await userImageProvider(userId);
+  if (!target) throw Object.assign(new Error('没有可用的图像 Key'), { code: 'NO_IMAGE_KEY' });
+  const result = await adapters.image(target.provider, target.apiKey, {
+    model: target.model,
+    prompt,
+    n,
+    size,
+    imageUrl: reference || undefined
+  });
+  const urls = [];
+  for (const image of result.images || []) {
+    if (image.b64) urls.push(saveBase64(image.b64, `media-${Date.now()}.png`));
+    else if (image.url) urls.push(image.url);
+  }
+  if (urls.length === 0) throw Object.assign(new Error('模型未返回图片'), { code: 'EMPTY_IMAGE' });
+  return { urls, model: target.model, provider: target.provider.key };
+}
+
+async function generate(userId, { operation = 'text-to-image', prompt = '', referenceUrl = '', size = '1024x1024', n = 1, seed, describe = true } = {}) {
+  const op = OPERATIONS[operation];
+  if (!op) throw Object.assign(new Error('不支持的图像操作'), { code: 'INVALID_OPERATION' });
+  const count = Math.max(1, Math.min(3, Number(n) || 1));
+  const { width, height, raw } = clampSize(size);
+
+  let finalPrompt = [prompt, op.instruction].filter(Boolean).join('。');
+  if (referenceUrl && (op.describe || describe)) {
+    const description = await describeImage(userId, referenceUrl);
+    if (description) finalPrompt = `${finalPrompt}。参考图内容：${description}`;
+  }
+
+  const errors = [];
+  const pollinations = () => generateViaPollinations({ prompt: finalPrompt, n: count, width, height, seed });
+  const agnes = () => generateViaAgnes({ prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
+  const userKey = () => generateViaUserKey(userId, { prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
+  const attempts = process.env.MEDIA_PREFER_POLLINATIONS === 'true'
+    ? [pollinations, agnes, userKey]
+    : [agnes, pollinations, userKey];
+  for (const attempt of attempts) {
+    try {
+      const result = await attempt();
+      return { operation, prompt: finalPrompt, size: raw, ...result };
+    } catch (err) {
+      errors.push(`${err.code || 'ERR'}: ${err.message}`);
+    }
+  }
+  throw Object.assign(new Error(`图像生成失败：${errors.join('；')}`), { code: 'IMAGE_FAILED' });
+}
+
+async function reversePrompt(userId, imageUrl) {
+  const description = await describeImage(userId, imageUrl);
+  if (!description) throw Object.assign(new Error('反推提示词失败（需要可用的视觉模型）'), { code: 'REVERSE_PROMPT_FAILED' });
+  return { prompt: description };
+}
+
+module.exports = { generate, reversePrompt, OPERATIONS };

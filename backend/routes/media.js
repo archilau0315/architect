@@ -1,0 +1,41 @@
+/**
+ * 媒体能力接口：文生图 / 草图转效果图 / 线稿上色 / 总平上色 / 鸟瞰 / 照片改造 / 高清 / 反推提示词
+ */
+const express = require('express');
+const router = express.Router();
+const { requireStudioUser } = require('../services/studioAuth');
+const media = require('../services/mediaService');
+
+function handle(res, err, code, fallback) {
+  const map = {
+    INVALID_OPERATION: [400, '不支持的图像操作'],
+    REVERSE_PROMPT_FAILED: [400, '反推提示词失败，请检查视觉模型配置'],
+    IMAGE_FAILED: [502, '图像生成失败，请稍后重试或检查模型配置']
+  };
+  if (map[err.code]) return res.status(map[err.code][0]).json({ error: { code: err.code, message: map[err.code][1] } });
+  return res.status(500).json({ error: { code, message: err.message || fallback } });
+}
+
+router.get('/operations', requireStudioUser, (req, res) => {
+  res.json({
+    operations: Object.entries(media.OPERATIONS).map(([key, value]) => ({ key, label: value.label }))
+  });
+});
+
+router.post('/generate', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await media.generate(req.studioUser.userId, req.body || {}));
+  } catch (err) {
+    handle(res, err, 'MEDIA_GENERATE_FAILED', '图像生成失败');
+  }
+});
+
+router.post('/reverse-prompt', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await media.reversePrompt(req.studioUser.userId, req.body?.imageUrl));
+  } catch (err) {
+    handle(res, err, 'MEDIA_REVERSE_FAILED', '反推提示词失败');
+  }
+});
+
+module.exports = router;

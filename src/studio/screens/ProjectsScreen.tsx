@@ -6,6 +6,7 @@ import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import ProjectFolderDialog from '../panels/ProjectFolderDialog';
+import MediaPanel from '../panels/MediaPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -479,6 +480,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 </div>
               ))}
             </Card>
+
+            <MediaPanel project={detail} onNotify={onNotify} />
 
             {detail.siteAnalysis && (
               <Card>

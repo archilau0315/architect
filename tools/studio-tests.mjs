@@ -22,6 +22,7 @@ const { buildGeneratedText } = require('../backend/services/generatedContentServ
 const { parseParams } = require('../backend/services/projectParamsService');
 const { buildAllDrawings } = require('../backend/services/drawingService');
 const { validateRules } = require('../backend/services/skillService');
+const { OPERATIONS } = require('../backend/services/mediaService');
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -108,6 +109,8 @@ const rulePass = validateRules([{ type: 'contains', value: '答案' }, { type: '
 check('技能规则：全部通过', rulePass.every((r) => r.ok));
 const ruleFail = validateRules([{ type: 'contains', value: '不存在' }, { type: 'min', value: 100 }], '短');
 check('技能规则：失败检出', ruleFail.every((r) => !r.ok));
+
+check('媒体能力：7 个操作', Object.keys(OPERATIONS).length === 7 && Boolean(OPERATIONS['sketch-to-render'] && OPERATIONS['masterplan-birdseye']));
 
 const base = process.env.STUDIO_BASE || 'http://127.0.0.1:3001';
 try {
