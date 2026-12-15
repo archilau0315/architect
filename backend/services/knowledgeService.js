@@ -4,6 +4,7 @@
  */
 const crypto = require('crypto');
 const db = require('../db');
+const skillService = require('./skillService');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK_SIZE = 900;
@@ -333,10 +334,10 @@ async function deleteSkill(userId, skillId) {
  * 生成上下文：启用的技能 + 与提示词相关的资料片段。
  * 任何一步失败都返回空上下文，不影响生成。
  */
-async function buildContext(userId, query, { limit = 4 } = {}) {
+async function buildContext(userId, query, { limit = 4, kind = null, roleKey = null } = {}) {
   let skills = [];
   try {
-    skills = (await listSkills(userId)).filter((s) => s.enabled);
+    skills = await skillService.listSkillsForTask(userId, { kind, roleKey });
   } catch {
     skills = [];
   }
@@ -355,7 +356,8 @@ async function buildContext(userId, query, { limit = 4 } = {}) {
   if (skills.length > 0) {
     parts.push('【技能与约束】');
     skills.slice(0, 6).forEach((skill) => {
-      parts.push(`- ${skill.name}：${String(skill.content).slice(0, 300)}`);
+      const rules = (skill.rules || []).map((rule) => rule.message || '').filter(Boolean).join('；');
+      parts.push(`- ${skill.name}：${String(skill.content).slice(0, 300)}${rules ? `（校验：${rules}）` : ''}`);
     });
   }
 
@@ -385,3 +387,10 @@ module.exports = {
   buildContext,
   chunkText
 };
+
+// 技能 CRUD 统一委托 skillService
+module.exports.listSkills = skillService.listSkills;
+module.exports.createSkill = skillService.createSkill;
+module.exports.updateSkill = skillService.updateSkill;
+module.exports.deleteSkill = skillService.deleteSkill;
+module.exports.ensureDefaults = skillService.ensureDefaults;

@@ -5,8 +5,12 @@
  * 需要先启动后端（可选，健康检查会跳过）
  */
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
+const testsDir = path.dirname(fileURLToPath(import.meta.url));
+require('../backend/node_modules/dotenv').config({ path: path.join(testsDir, '..', 'backend', '.env') });
 const { getProgram } = require('../backend/services/areaProgramService');
 const { buildPlanRelation } = require('../backend/services/planRelationService');
 const { buildSiteLayout } = require('../backend/services/siteLayoutService');
@@ -17,6 +21,7 @@ const { guardMoney } = require('../backend/services/factGuardService');
 const { buildGeneratedText } = require('../backend/services/generatedContentService');
 const { parseParams } = require('../backend/services/projectParamsService');
 const { buildAllDrawings } = require('../backend/services/drawingService');
+const { validateRules } = require('../backend/services/skillService');
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -98,6 +103,11 @@ check('图纸：平面/剖面/立面',
   Boolean(drawings.svgs.floor1 && drawings.svgs.floor2 && drawings.svgs.section && drawings.svgs.elevation) &&
   drawings.svgs.floor1.includes('客厅') && drawings.svgs.section.includes('54.3m') && drawings.svgs.elevation.includes('坡屋顶'));
 check('提案页：嵌入图纸', page.includes('平面 / 剖面 / 立面') && page.includes('一层平面'));
+
+const rulePass = validateRules([{ type: 'contains', value: '答案' }, { type: 'regex', value: 'P1' }], '答案 P1');
+check('技能规则：全部通过', rulePass.every((r) => r.ok));
+const ruleFail = validateRules([{ type: 'contains', value: '不存在' }, { type: 'min', value: 100 }], '短');
+check('技能规则：失败检出', ruleFail.every((r) => !r.ok));
 
 const base = process.env.STUDIO_BASE || 'http://127.0.0.1:3001';
 try {

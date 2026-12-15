@@ -1802,3 +1802,12 @@
 - 修复：briefService 项目查询补 id，图纸文件链接可正确按项目命名。
 - 验证：Lindfield 生成 17.5×10m 两层示意，4 个 SVG 文件 200；HTML 提案页含 5 个 SVG；回归 31 项全部通过。
 - 备注：矩形拼合为面积示意，不是真实开间与门窗深化。
+
+## 2026-12-15｜P9：结构化技能、绑定执行与使用统计
+
+- 数据库：kbit_knowledge_skills 新增 trigger_kind/role_key/rules_json/procedure_json/tools_json/examples_json/source_refs/status/version/usage_count/pass_count；新增 kbit_skill_runs 表（database/p9_skills.sql）。
+- 新增 skillService：技能 CRUD、默认 3 条技能（面积分配校核/总图退界校核/汇报版式规范）、按任务类型与角色匹配、规则校验（contains/notContains/regex/min）、使用统计与通过率。
+- knowledgeService 技能读写委托 skillService；uildContext 只注入命中任务的已发布技能并附校验提示。
+- 程序生成任务（KINDS）完成后自动应用匹配技能的规则，在产物末尾追加「技能校验」；模型任务通过 skillKind/skillRole 只注入相关技能。
+- 验证：面积表产物出现「面积分配校核：通过」；失败规则检出并计数；回归 33 项全部通过。
+- 备注：技能高级字段（规则/绑定）目前走 API，知识页 UI 仍只有名称/类型/内容，下一步补编辑器。

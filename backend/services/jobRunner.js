@@ -144,7 +144,7 @@ async function applyKnowledge(job, input) {
   if (!query) return input;
 
   try {
-    const context = await knowledgeService.buildContext(job.user_id, query);
+    const context = await knowledgeService.buildContext(job.user_id, query, { kind: input.skillKind || null, roleKey: input.skillRole || null });
     if (!context.text) return input;
     return {
       ...input,

@@ -14,6 +14,7 @@ const { buildMaterials } = require('./materialService');
 const { buildSlides } = require('./slidesService');
 const { buildGeneratedText, KINDS } = require('./generatedContentService');
 const { parseParams } = require('./projectParamsService');
+const skillService = require('./skillService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -98,7 +99,17 @@ async function startItem(userId, itemId) {
       name: project?.name || ''
     });
     const total = params.totalArea;
-    const text = buildGeneratedText(item.kind, { total, project, item, params });
+    let text = buildGeneratedText(item.kind, { total, project, item, params });
+    try {
+      const applied = await skillService.applySkills(userId, {
+        kind: item.kind,
+        roleKey: agent?.key || null,
+        text
+      });
+      text = applied.text;
+    } catch {
+      /* 技能校验失败不影响任务产物 */
+    }
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };
   }
@@ -110,6 +121,8 @@ async function startItem(userId, itemId) {
     model: target.model,
     input: {
       useKnowledge: true,
+      skillKind: item.kind,
+      skillRole: agent?.key || null,
       messages: [
         { role: 'system', content: systemParts.join('\n\n') },
         { role: 'user', content: item.instruction || item.title }
