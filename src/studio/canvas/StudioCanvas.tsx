@@ -14,6 +14,7 @@ import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardDat
 import { cardLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { collectLinkedInput, runCardJob } from './cardJobs';
+import { rerunImageShape } from './mediaRerun';
 
 const KINDS: StudioCardKind[] = ['chat', 'image', 'video', 'ppt', 'html'];
 const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
@@ -48,7 +49,7 @@ interface Props {
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
   onSaveReady?: (save: () => void) => void;
-  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean }) => void;
+  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number> }) => void;
   /** 选中卡片变化时上报，供右侧检查器显示属性 */
   onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
 }
@@ -161,7 +162,6 @@ const StudioCanvas: React.FC<Props> = ({
   // 检查器操作：重跑 / 删除当前选中卡片
   useEffect(() => {
     if (!ready) return;
-    const MEDIA_OPS = ['text-to-image', 'sketch-to-render', 'line-art-color', 'masterplan-color', 'masterplan-birdseye', 'photo-renovation', 'upscale'];
     const rerunSelected = async () => {
       const editor = editorRef.current;
       if (!editor) return false;
@@ -171,34 +171,11 @@ const StudioCanvas: React.FC<Props> = ({
       const kind = (props.kind || 'chat') as StudioCardKind;
       const linked = collectLinkedInput(editor, shape.id);
       editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'running', error: '', jobId: '' } } as any);
-      if (kind === 'image') {
-        try {
-          const opCandidate = String(props.title || '').split(' · ')[0];
-          const operation = MEDIA_OPS.includes(opCandidate) ? opCandidate : 'text-to-image';
-          const result = await generateMedia({
-            operation,
-            prompt: props.prompt || props.title,
-            referenceUrl: linked.imageUrl || undefined,
-            size: '512x384',
-            n: 1,
-            projectId: projectId || undefined
-          });
-          editor.updateShape({
-            id: shape.id,
-            type: 'studio-card',
-            props: {
-              status: 'succeeded',
-              imagesJson: JSON.stringify((result.urls || []).map((url) => ({ url }))),
-              text: result.prompt || '',
-              error: ''
-            }
-          } as any);
-        } catch (err: any) {
-          editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || '生成失败' } } as any);
+        if (kind === 'image') {
+          await rerunImageShape(editor, shape.id, projectId);
+          setTimeout(() => saveRef.current?.(), 600);
+          return true;
         }
-        setTimeout(() => saveRef.current?.(), 600);
-        return true;
-      }
       if (!model) {
         editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: '未选择模型' } } as any);
         return true;
@@ -237,7 +214,23 @@ const StudioCanvas: React.FC<Props> = ({
       setTimeout(() => saveRef.current?.(), 600);
       return true;
     };
-    onActionsReady?.({ rerunSelected, deleteSelected });
+    const rerunAllImages = async () => {
+      const editor = editorRef.current;
+      if (!editor) return 0;
+      const ids = editor.getCurrentPageShapes()
+        .filter((shape) => shape.type === 'studio-card' && (shape.props as unknown as StudioCardProps).kind === 'image')
+        .map((shape) => shape.id);
+      let okCount = 0;
+      for (let index = 0; index < ids.length; index += 1) {
+        if (!editor.getShape(ids[index])) continue;
+        onStatus?.(`重跑图片 ${index + 1}/${ids.length}`);
+        if (await rerunImageShape(editor, ids[index], projectId)) okCount += 1;
+      }
+      if (ids.length > 0) setTimeout(() => saveRef.current?.(), 600);
+      return okCount;
+    };
+
+    onActionsReady?.({ rerunSelected, deleteSelected, rerunAllImages });
   }, [ready, providerKey, model, projectId, lang, onActionsReady, onSelectionChange]);
 
   // 项目素材库出的图，自动同步为画布节点（按 URL 去重）

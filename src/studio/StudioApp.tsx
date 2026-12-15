@@ -45,7 +45,8 @@ const StudioShell: React.FC = () => {
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
-  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean } | null>(null);
+  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number> } | null>(null);
+  const [batchRerun, setBatchRerun] = useState(false);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
     setSelectedCard(card);
@@ -54,6 +55,19 @@ const StudioShell: React.FC = () => {
       setInspectorTab('props');
     }
   }, []);
+
+  const rerunAllImages = async () => {
+    if (batchRerun || !canvasActionsRef.current?.rerunAllImages) return;
+    setBatchRerun(true);
+    try {
+      const count = await canvasActionsRef.current.rerunAllImages();
+      setStatus(`批量重跑完成：${count} 张图片`);
+    } catch (err: any) {
+      setStatus(err?.message || '批量重跑失败');
+    } finally {
+      setBatchRerun(false);
+    }
+  };
 
   const currentProvider = useMemo(
     () => providers.find((item) => item.key === providerKey) || null,
@@ -306,9 +320,14 @@ const StudioShell: React.FC = () => {
             {t('back')}
           </a>
           {view === 'canvas' && (
-            <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
-              {t('saveCanvas')}
-            </button>
+            <>
+              <button className="kb-btn kb-btn--ghost kb-btn--sm" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>
+                {batchRerun ? '重跑中…' : '重跑全部图片'}
+              </button>
+              <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
+                {t('saveCanvas')}
+              </button>
+            </>
           )}
         </>
       }
