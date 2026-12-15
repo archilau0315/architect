@@ -5,6 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const media = require('../services/mediaService');
+const db = require('../db');
 
 function handle(res, err, code, fallback) {
   const map = {
@@ -46,6 +47,27 @@ router.get('/project/:id', requireStudioUser, async (req, res) => {
     res.json({ media: mediaList });
   } catch (err) {
     res.status(500).json({ error: { code: 'MEDIA_LIST_FAILED', message: err.message || '媒体列表加载失败' } });
+  }
+});
+
+
+router.get('/project/:id/graph', requireStudioUser, async (req, res) => {
+  try {
+    const userId = req.studioUser.userId;
+    const mediaList = await media.listProjectMedia(userId, Number(req.params.id));
+    const [rows] = await db.query('SELECT sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [req.params.id, userId]);
+    let sketches = [];
+    try { sketches = rows[0]?.sketches_json ? JSON.parse(rows[0].sketches_json) : []; } catch { sketches = []; }
+    const nodes = [
+      ...sketches.map((sketch, index) => ({ id: `sketch-${index}`, type: 'sketch', url: sketch.url, title: sketch.name, prompt: sketch.visionText || sketch.note || '' })),
+      ...mediaList.map((item) => ({ id: `media-${item.id}`, type: 'image', url: item.url, title: `${item.operation} · #${item.id}`, prompt: item.prompt || '', operation: item.operation }))
+    ];
+    const edges = mediaList
+      .filter((item) => item.referenceUrl)
+      .map((item) => ({ from: item.referenceUrl, to: item.url, kind: 'reference' }));
+    res.json({ nodes, edges });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'CANVAS_GRAPH_FAILED', message: err.message || '画布图谱加载失败' } });
   }
 });
 

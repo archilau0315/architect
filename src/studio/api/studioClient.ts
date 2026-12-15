@@ -760,6 +760,7 @@ export interface ProjectMedia {
   operation: string;
   prompt?: string | null;
   provider?: string | null;
+  referenceUrl?: string | null;
   createdAt?: string;
 }
 

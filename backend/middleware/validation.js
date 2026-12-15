@@ -1,7 +1,7 @@
 const validator = require('validator');
 
 // 不需要清理的字段（base64 图片/视频数据、媒体类型）
-const SKIP_SANITIZE_KEYS = new Set(['image', 'video', 'data', 'base64', 'imageData', 'videoData', 'reference_images', 'mimeType', 'mime_type', 'path', 'rootPath', 'parent', 'designConditions', 'rawInput', 'instruction', 'content']);
+const SKIP_SANITIZE_KEYS = new Set(['image', 'video', 'data', 'base64', 'imageData', 'videoData', 'reference_images', 'mimeType', 'mime_type', 'path', 'rootPath', 'parent', 'designConditions', 'rawInput', 'instruction', 'content', 'referenceUrl', 'imageUrl', 'url']);
 
 // 输入清理函数
 const sanitizeInput = (input) => {

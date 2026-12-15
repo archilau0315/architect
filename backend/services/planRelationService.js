@@ -12,8 +12,8 @@ function table(items) {
   ];
 }
 
-function buildPlanRelation({ total = 350 } = {}) {
-  const program = getProgram(total);
+function buildPlanRelation({ total = 350, ...opts } = {}) {
+  const program = getProgram(total, opts);
   const { floor1, floor2, ground, upper } = program;
 
   return [
@@ -25,8 +25,8 @@ function buildPlanRelation({ total = 350 } = {}) {
     ...table(floor1),
     '',
     '**流线**',
-    '- 人行：东侧 Chelmsford Avenue → 门厅 → 客厅 → 餐厅 → 大厨房。',
-    '- 车行：南侧 Driveway → 车库（双车位）→ 洗衣房 / 储藏。',
+    '- 人行：东侧人行入口 → 门厅 → 客厅 → 餐厅 → 大厨房。',
+    '- 车行：南侧车道 → 车库 → 洗衣房 / 储藏。',
     '- 竖向：楼梯间居中，连接二层；客用卫生间靠近门厅与楼梯。',
     '',
     '### 二层',

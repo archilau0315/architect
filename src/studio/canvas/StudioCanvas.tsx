@@ -163,17 +163,21 @@ const StudioCanvas: React.FC<Props> = ({
     Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null)]).then(([list, project]) => {
       if (cancelled) return;
       const nodes = [
-        ...(list || []).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '' })),
-        ...((project?.sketches || []).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '' })))
+        ...(list || []).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
+        ...((project?.sketches || []).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
       ];
       if (nodes.length === 0) return;
       const existing = new Set<string>();
+      const urlToId = new Map<string, string>();
       editor.getCurrentPageShapes().forEach((shape) => {
         const props = shape.props as unknown as StudioCardProps;
         if (!props?.imagesJson) return;
         try {
           (JSON.parse(props.imagesJson) as Array<{ url?: string }>).forEach((img) => {
-            if (img?.url) existing.add(img.url);
+            if (img?.url) {
+              existing.add(img.url);
+              urlToId.set(img.url, shape.id);
+            }
           });
         } catch {
           /* 忽略坏数据 */
@@ -185,8 +189,9 @@ const StudioCanvas: React.FC<Props> = ({
       const size = CARD_SIZES.image;
       pending.slice(0, 12).forEach((item, index) => {
         const base = createCardProps('image', item.prompt || '', item.title);
+        const shapeId = createShapeId();
         editor.createShape({
-          id: createShapeId(),
+          id: shapeId,
           type: 'studio-card',
           x: center.x - size.w + (index % 3) * (size.w + 24),
           y: center.y - size.h / 2 + Math.floor(index / 3) * (size.h + 24),
@@ -196,7 +201,38 @@ const StudioCanvas: React.FC<Props> = ({
             imagesJson: JSON.stringify([{ url: item.url }])
           }
         });
+        urlToId.set(item.url, shapeId);
       });
+
+      // 参考关系自动连线（去重）
+      const linkPairs = new Set<string>();
+      editor.getCurrentPageShapes().forEach((shape) => {
+        if (shape.type !== 'arrow') return;
+        try {
+          const bindings = editor.getBindingsFromShape(shape.id, 'arrow');
+          const start = bindings.find((binding: any) => binding.props?.terminal === 'start');
+          const end = bindings.find((binding: any) => binding.props?.terminal === 'end');
+          if (start && end) linkPairs.add(`${start.toId}->${end.toId}`);
+        } catch {
+          /* 忽略读取失败 */
+        }
+      });
+      nodes.forEach((node) => {
+        if (!node.referenceUrl) return;
+        const sourceId = urlToId.get(node.referenceUrl);
+        const targetId = urlToId.get(node.url);
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        const key = `${sourceId}->${targetId}`;
+        if (linkPairs.has(key)) return;
+        const arrowId = createShapeId();
+        editor.createShape({ id: arrowId, type: 'arrow', x: 0, y: 0, props: { start: { x: 0, y: 0 }, end: { x: 100, y: 0 } } as any });
+        editor.createBindings([
+          { fromId: arrowId, toId: sourceId, type: 'arrow', props: { terminal: 'start', normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' } },
+          { fromId: arrowId, toId: targetId, type: 'arrow', props: { terminal: 'end', normalizedAnchor: { x: 0.5, y: 0.5 }, isExact: false, isPrecise: false, snap: 'none' } }
+        ] as any);
+        linkPairs.add(key);
+      });
+
       report(`已同步 ${Math.min(12, pending.length)} 张项目图片到画布`);
       setTimeout(() => {
         if (!cancelled) saveRef.current?.();

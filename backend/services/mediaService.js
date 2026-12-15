@@ -268,8 +268,8 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
         if (projectId) {
           for (const url of result.urls) {
             await db.query(
-              'INSERT INTO kbit_project_media (user_id, project_id, url, operation, prompt, provider) VALUES (?, ?, ?, ?, ?, ?)',
-              [userId, projectId, url, operation, finalPrompt.slice(0, 2000), result.provider]
+              'INSERT INTO kbit_project_media (user_id, project_id, url, operation, prompt, provider, reference_url) VALUES (?, ?, ?, ?, ?, ?, ?)',
+              [userId, projectId, url, operation, finalPrompt.slice(0, 2000), result.provider, referenceUrl || null]
             );
           }
         }
@@ -286,8 +286,8 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
 }
 
 async function listProjectMedia(userId, projectId) {
-  const [rows] = await db.query('SELECT id, url, operation, prompt, provider, created_at FROM kbit_project_media WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 60', [userId, projectId]);
-  return rows.map((row) => ({ id: Number(row.id), url: row.url, operation: row.operation, prompt: row.prompt, provider: row.provider, createdAt: row.created_at }));
+  const [rows] = await db.query('SELECT id, url, operation, prompt, provider, reference_url, created_at FROM kbit_project_media WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 60', [userId, projectId]);
+  return rows.map((row) => ({ id: Number(row.id), url: row.url, operation: row.operation, prompt: row.prompt, provider: row.provider, referenceUrl: row.reference_url || null, createdAt: row.created_at }));
 }
 
 async function reversePrompt(userId, imageUrl) {
