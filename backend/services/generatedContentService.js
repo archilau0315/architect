@@ -9,9 +9,10 @@ const { buildSlides } = require('./slidesService');
 const { buildSiteLayout } = require('./siteLayoutService');
 const { buildSiteConstraints, buildNarrative, buildVisuals, buildReview } = require('./contentService');
 const { buildProposalPage } = require('./proposalPageService');
+const { buildDrawingsText } = require('./drawingService');
 
 const KINDS = new Set([
-  'program', 'plan', 'outline', 'materials', 'slides', 'site',
+  'program', 'plan', 'outline', 'materials', 'slides', 'site', 'drawings',
   'research', 'strategy', 'visual', 'page', 'review'
 ]);
 
@@ -50,6 +51,8 @@ function buildGeneratedText(kind, { total = 350, project = null, item = null, pa
       return buildNarrative({ conditions, total, params });
     case 'visual':
       return buildVisuals();
+    case 'drawings':
+      return buildDrawingsText({ total, params, projectId: project?.id || null });
     case 'page':
       return buildProposalPage({ total, site, params });
     case 'review':

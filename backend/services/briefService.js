@@ -64,7 +64,7 @@ async function startItem(userId, itemId) {
   let project = null;
   if (item.project_id) {
     const [projectRows] = await db.query(
-      'SELECT name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      'SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
       [item.project_id, userId]
     );
     project = projectRows[0];

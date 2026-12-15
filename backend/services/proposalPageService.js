@@ -4,6 +4,7 @@
  */
 const { getProgram } = require('./areaProgramService');
 const { buildSiteSvg } = require('./siteDiagramService');
+const { buildAllDrawings } = require('./drawingService');
 
 function esc(text) {
   return String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -28,6 +29,13 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
     datum,
     levelDrop
   });
+  const drawings = buildAllDrawings({ total, params });
+  const planSvgs = Object.entries(drawings.svgs)
+    .filter(([key]) => key !== 'section' && key !== 'elevation')
+    .map(([key, svg]) => `<h3>${key === 'floor1' ? '一层平面' : '二层平面'}（示意）</h3><div class="diagram">${svg}</div>`)
+    .join('\n');
+  const sectionSvgHtml = `<h3>剖面（示意）</h3><div class="diagram">${drawings.svgs.section}</div>`;
+  const elevationSvgHtml = `<h3>立面（示意）</h3><div class="diagram">${drawings.svgs.elevation}</div>`;
   const rows = [
     ...program.floor1.map((item) => [item.name, item.area]),
     ['一层小计', program.ground],
@@ -90,6 +98,11 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
       ${rows.map(([name, area]) => `<tr><td>${esc(name)}</td><td>${Number(area).toFixed(1)}</td></tr>`).join('\n      ')}
     </tbody>
   </table>
+
+  <h2>平面 / 剖面 / 立面（示意）</h2>
+  ${planSvgs}
+  ${sectionSvgHtml}
+  ${elevationSvgHtml}
 
   <h2>平面关系</h2>
   <ul>

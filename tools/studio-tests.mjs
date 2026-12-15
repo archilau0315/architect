@@ -16,6 +16,7 @@ const { buildSlides } = require('../backend/services/slidesService');
 const { guardMoney } = require('../backend/services/factGuardService');
 const { buildGeneratedText } = require('../backend/services/generatedContentService');
 const { parseParams } = require('../backend/services/projectParamsService');
+const { buildAllDrawings } = require('../backend/services/drawingService');
 
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -91,6 +92,12 @@ const page = buildGeneratedText('page', { total, project: { site_analysis: siteT
 check('提案页：含 SVG 与面积表', page.includes('<svg') && page.includes('面积分配') && page.includes('175.0'));
 const review = buildGeneratedText('review', { total });
 check('验收清单：5 卧 5 卫', review.includes('5 间 ✔') && review.includes('5 个 ✔'));
+
+const drawings = buildAllDrawings({ total, params: { lotW: 40, lotH: 27.6, siteArea: 1103.7, datum: 54.3, levelDrop: 1.8, floors: 2 } });
+check('图纸：平面/剖面/立面',
+  Boolean(drawings.svgs.floor1 && drawings.svgs.floor2 && drawings.svgs.section && drawings.svgs.elevation) &&
+  drawings.svgs.floor1.includes('客厅') && drawings.svgs.section.includes('54.3m') && drawings.svgs.elevation.includes('坡屋顶'));
+check('提案页：嵌入图纸', page.includes('平面 / 剖面 / 立面') && page.includes('一层平面'));
 
 const base = process.env.STUDIO_BASE || 'http://127.0.0.1:3001';
 try {

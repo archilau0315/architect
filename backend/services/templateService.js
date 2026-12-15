@@ -17,6 +17,7 @@ const TEMPLATES = [
       { title: '材料与构造', kind: 'materials', agentKey: 'visual', instruction: '列出主材 5 种（含替代方案）与对应构造做法，说明为什么。' },
       { title: '总图落位', kind: 'site', agentKey: 'strategist', instruction: '依据红线（Lot 4 DP 6678，1103.7㎡）、东侧 Chelmsford Avenue、南侧 Driveway、北高南低约 1.8m，给出 2 个建筑落位方案：建筑占地与位置、与红线退距（建议值）、庭院与入口、车库与车道衔接、竖向处理。标注建议值，缺失规范写「资料未提供，需补充」。' },
       { title: '平面功能关系', kind: 'plan', agentKey: 'layout', instruction: '按 350㎡ 两层、5 卧 5 卫、双主卧套间、大厨房连餐厅、双车位车库，给出一层与二层的房间邻接关系与流线（入户—客厅—餐厨—车库；二层主卧/次卧/家庭厅），说明动静分区与采光朝向；不需要精确尺寸，给出面积建议值与关系即可。' },
+      { title: '图纸生成', kind: 'drawings', agentKey: 'layout', instruction: '按几何雏形生成一层/二层平面、剖面、立面 SVG，并说明图面内容与比例。' },
       { title: '提案大纲', kind: 'outline', agentKey: 'layout', instruction: '给出 12 页提案页序与每页一句话要点。' },
       { title: '版式细化', kind: 'slides', agentKey: 'layout', instruction: '每页标题不超过 28 字，列出图表与配图建议。' },
       { title: '项目落地页', kind: 'page', agentKey: 'frontend', instruction: '输出单文件 HTML 落地页结构：首屏、策略、案例、联系。' },
