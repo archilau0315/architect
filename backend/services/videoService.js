@@ -39,14 +39,32 @@ async function generateVideo(userId, { operation = 'text-to-video', prompt = '',
     if (process.env.AGNES_ENABLED !== 'true') {
       throw Object.assign(new Error('Agnes 视频通道未启用'), { code: 'VIDEO_UNAVAILABLE' });
     }
-    const created = await agnesService.createVideo({
-      model: process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash',
-      prompt: finalPrompt,
-      seconds: Number(seconds) || 4,
-      mode,
-      aspectRatio,
-      firstFrame: referenceUrl || undefined
-    });
+    const maxRetries = Number(process.env.VIDEO_QUEUE_RETRIES || 3);
+    let created = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      try {
+        created = await agnesService.createVideo({
+          model: process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash',
+          prompt: finalPrompt,
+          seconds: Number(seconds) || 4,
+          mode,
+          aspectRatio,
+          firstFrame: referenceUrl || undefined
+        });
+        break;
+      } catch (err) {
+        const retryable = err.code === 'AGNES_VIDEO_QUEUE_FULL' || err.code === 'AGNES_RATE_LIMITED' || /排队|429|rate/i.test(String(err.message || ''));
+        if (!retryable || attempt >= maxRetries) throw err;
+        const waitMs = Number(process.env.VIDEO_QUEUE_RETRY_MS || 20000) * (attempt + 1);
+        try {
+          await db.query('UPDATE kbit_jobs SET progress = ? WHERE job_id = ?', [Math.min(90, 15 + attempt * 10), jobId]);
+        } catch {
+          /* ignore */
+        }
+        await sleep(waitMs);
+      }
+    }
+    if (!created) throw Object.assign(new Error('视频任务提交失败'), { code: 'VIDEO_FAILED' });
 
     const deadline = Date.now() + Number(process.env.VIDEO_TIMEOUT_MS || 180000);
     let status = null;

@@ -1900,3 +1900,8 @@
 - 对话默认模型切到 `openrouter/free`（`OPENROUTER_DEFAULT_MODEL`），代码兜底同样为免费优先；实测免费对话返回正常。
 - 当前开发链路全免费：识图 = OpenRouter 免费 Nemotron；对话 = openrouter/free；出图 = Pollinations 免费（45 秒 1 张）；视频 = Agnes 免费队列；图生图/上色/鸟瞰走同一套免费通道。
 - 付费升级点保留：OPENROUTER_DEFAULT_MODEL、MEDIA_PREFER_USER_KEY / 用户图像 Key（OpenAI/Google）、AGNES_VIDEO_MODEL、MEDIA_VISION_MODEL，后续换 Key 即可，不改代码。
+## 2026-12-15｜免费通道稳定性：视频队列重试与批量出图
+
+- 视频提交遇到 `AGNES_VIDEO_QUEUE_FULL / 429 / 排队` 时按 `VIDEO_QUEUE_RETRIES`（默认 3）与 `VIDEO_QUEUE_RETRY_MS`（默认 20 秒递增）自动等待重试，并更新队列进度。
+- AI 出图面板新增「数量」（1–3 张），批量出图按 Pollinations 限流自动排队等待。
+- 已构建前端；视频真实重试会等待较久，未在本轮强制等待验收。

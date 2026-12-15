@@ -12,6 +12,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   const [prompt, setPrompt] = useState('');
   const [referenceUrl, setReferenceUrl] = useState('');
   const [size, setSize] = useState('1024x576');
+  const [count, setCount] = useState('1');
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<string[]>([]);
   const [media, setMedia] = useState<ProjectMedia[]>([]);
@@ -39,7 +40,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
     }
     setBusy(true);
     try {
-      const result = await generateMedia({ operation, prompt, referenceUrl: referenceUrl || undefined, size, n: 1, projectId: project.id });
+      const result = await generateMedia({ operation, prompt, referenceUrl: referenceUrl || undefined, size, n: Number(count), projectId: project.id });
       setResults(result.urls || []);
       fetchProjectMedia(project.id).then(setMedia).catch(() => {});
       onNotify?.(`已生成（${result.provider}）`);
@@ -82,7 +83,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       </div>
 
       <div style={{ display: 'grid', gap: 10 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 10 }}>
           <label className="kb-field">
             <span className="kb-field__label">类型</span>
             <select className="kb-input" value={operation} onChange={(e) => setOperation(e.target.value)}>
@@ -103,6 +104,14 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
               <option value="1024x576">1024×576（16:9）</option>
               <option value="1024x1024">1024×1024（方图）</option>
               <option value="512x384">512×384（快速）</option>
+            </select>
+          </label>
+          <label className="kb-field">
+            <span className="kb-field__label">数量</span>
+            <select className="kb-input" value={count} onChange={(e) => setCount(e.target.value)}>
+              <option value="1">1 张</option>
+              <option value="2">2 张（分批）</option>
+              <option value="3">3 张（分批）</option>
             </select>
           </label>
         </div>
