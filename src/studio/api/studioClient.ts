@@ -501,7 +501,7 @@ export interface BriefSummary {
 }
 
 export interface BriefDetail {
-  brief: BriefSummary & { rawInput?: string | null; constraints?: string[] };
+  brief: BriefSummary & { rawInput?: string | null; constraints?: string[]; directionStatus?: string; directionText?: string | null };
   items: BriefItem[];
   planSource?: 'ai' | 'template' | 'existing';
 }
@@ -689,4 +689,19 @@ export async function uploadProjectMasterPlan(id: number, file: File) {
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || '现状地形图上传失败');
   return data as { url: string; name: string };
+}
+
+export async function proposeDirection(briefId: number) {
+  return request<{ directionStatus: string; directionText: string }>(`/api/briefs/${briefId}/direction`, { method: 'POST' });
+}
+
+export async function decideDirection(briefId: number, status: 'approved' | 'rejected') {
+  return request<{ directionStatus: string }>(`/api/briefs/${briefId}/direction`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  });
+}
+
+export async function runBriefAll(briefId: number) {
+  return request<{ results: Array<{ id: number; title: string; status: string; error?: string }> }>(`/api/briefs/${briefId}/run-all`, { method: 'POST' });
 }

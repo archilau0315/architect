@@ -20,6 +20,9 @@ import {
   listJobs,
   cancelJob,
   retryJob,
+  proposeDirection,
+  decideDirection,
+  runBriefAll,
   StudioJob,
   describeJobError,
   describeError
@@ -53,6 +56,51 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   const [outputItem, setOutputItem] = useState<BriefItem | null>(null);
   const [genItem, setGenItem] = useState<number | null>(null);
   const [jobs, setJobs] = useState<StudioJob[]>([]);
+  const [directionBusy, setDirectionBusy] = useState(false);
+  const [runningAll, setRunningAll] = useState(false);
+
+  const proposeDir = async () => {
+    if (!selectedId) return;
+    setDirectionBusy(true);
+    try {
+      await proposeDirection(selectedId);
+      setDetail(await fetchBrief(selectedId));
+      onNotify?.('已生成方向建议，请确认后执行');
+    } catch (err: any) {
+      onNotify?.(describeError(err));
+    } finally {
+      setDirectionBusy(false);
+    }
+  };
+
+  const decideDir = async (approve: boolean) => {
+    if (!selectedId) return;
+    setDirectionBusy(true);
+    try {
+      await decideDirection(selectedId, approve ? 'approved' : 'rejected');
+      setDetail(await fetchBrief(selectedId));
+      onNotify?.(approve ? '方向已确认，可以执行' : '已退回方向建议');
+    } catch (err: any) {
+      onNotify?.(describeError(err));
+    } finally {
+      setDirectionBusy(false);
+    }
+  };
+
+  const runAll = async () => {
+    if (!selectedId) return;
+    setRunningAll(true);
+    try {
+      const result = await runBriefAll(selectedId);
+      const failed = result.results.filter((r) => r.status !== 'done' && r.status !== 'succeeded');
+      onNotify?.(failed.length ? `执行完成，${failed.length} 项未成功` : '全部任务项已执行');
+      setDetail(await fetchBrief(selectedId));
+    } catch (err: any) {
+      onNotify?.(describeError(err));
+    } finally {
+      setRunningAll(false);
+    }
+  };
 
   const loadJobs = async () => {
     try {
@@ -329,6 +377,39 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
               </p>
             )}
           </Card>
+
+          {(() => {
+            const ds = detail.brief.directionStatus || 'none';
+            return (
+              <Card style={{ marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="kb-subtitle" style={{ fontSize: 13.5 }}>方向确认</span>
+                  <Chip tone={ds === 'approved' ? 'ok' : ds === 'proposed' ? 'warn' : 'accent'}>
+                    {ds === 'approved' ? '已确认' : ds === 'proposed' ? '待确认' : '未开始'}
+                  </Chip>
+                  <span className="kb-caption">确认方向后才会执行；待确认时会拒绝执行</span>
+                  <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                    {ds !== 'approved' && (
+                      <Button size="sm" variant="ghost" loading={directionBusy} onClick={proposeDir}>
+                        {ds === 'proposed' ? '重新生成' : '生成方向建议'}
+                      </Button>
+                    )}
+                    {ds === 'proposed' && (
+                      <Button size="sm" loading={directionBusy} onClick={() => decideDir(true)}>确认方向</Button>
+                    )}
+                    <Button size="sm" variant="tonal" loading={runningAll} disabled={ds === 'proposed'} onClick={runAll}>
+                      一键执行
+                    </Button>
+                  </div>
+                </div>
+                {detail.brief.directionText && (
+                  <pre style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.6, maxHeight: 170, overflow: 'auto', color: 'var(--kb-text-2)' }}>
+                    {detail.brief.directionText}
+                  </pre>
+                )}
+              </Card>
+            );
+          })()}
 
           {detail.items.length > 0 ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))', gap: 12, flex: 1, minHeight: 0 }}>

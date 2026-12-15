@@ -1819,3 +1819,13 @@
 - 新增接口 POST /api/knowledge/skills/extract；知识页可从资料抽取候选技能。
 - 实测：从「案例介绍.txt」抽出草稿技能（template/site/5 条规则），验证后已删除。前端已重新构建；回归 33 项通过。
 - 备注：抽取质量取决于资料与模型；草稿需人工发布后才参与执行。
+
+## 2026-12-15｜P10：方向确认、研究员先例、一键执行
+
+- 数据库：kbit_briefs 新增 direction_status（none/proposed/approved）与 direction_text（database/p10_orchestration.sql）。
+- 方向：proposeDirection 根据项目参数生成两方向 + 材料 + 待确认问题；decideDirection 确认/退回；方向为 proposed 时执行任务项会被拒绝（DIRECTION_PENDING）。
+- 研究员：新增默认员工 esearcher，模板新增「案例与先例研究」（kind=precedent）；precedentService 用关键词分词检索知识库，给出命中片段，无命中直接说明不编造。
+- 一键执行：unAll 按序执行全部待办项（程序任务即时、模型任务等待最多 90 秒并同步状态）。
+- 前端：任务单页新增方向卡片（生成/确认/一键执行）与状态提示；错误提示增加 DIRECTION_PENDING。
+- 验证：新建 13 项任务单 → 生成方向 → 未确认执行被拒 → 确认后 13/13 done；先例检索命中知识资料。回归测试通过。
+- 备注：runAll 目前串行；画布主工作台与节点编排未做。

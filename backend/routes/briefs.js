@@ -16,7 +16,8 @@ function handle(res, err, code, fallback) {
     ITEM_NOT_FOUND: [404, '任务项不存在或无权访问'],
     INVALID_STATUS: [400, '状态不合法'],
     INVALID_REVIEW: [400, '审核状态不合法'],
-    NOTHING_TO_UPDATE: [400, '没有可更新的字段']
+    NOTHING_TO_UPDATE: [400, '没有可更新的字段'],
+    DIRECTION_PENDING: [409, '方向尚未确认，请先在任务单确认方向']
   };
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE') {
@@ -75,6 +76,33 @@ router.patch('/items/:id', requireStudioUser, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     handle(res, err, 'ITEM_UPDATE_FAILED', '任务项更新失败');
+  }
+});
+
+// 方向建议：生成 / 确认 / 拒绝
+router.post('/:id/direction', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await briefs.proposeDirection(req.studioUser.userId, Number(req.params.id)));
+  } catch (err) {
+    handle(res, err, 'DIRECTION_PROPOSE_FAILED', '方向建议生成失败');
+  }
+});
+
+router.patch('/:id/direction', requireStudioUser, async (req, res) => {
+  try {
+    const approve = req.body?.status === 'approved';
+    res.json(await briefs.decideDirection(req.studioUser.userId, Number(req.params.id), approve));
+  } catch (err) {
+    handle(res, err, 'DIRECTION_DECIDE_FAILED', '方向确认失败');
+  }
+});
+
+// 一键执行所有待办任务项
+router.post('/:id/run-all', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await briefs.runAll(req.studioUser.userId, Number(req.params.id)));
+  } catch (err) {
+    handle(res, err, 'BRIEF_RUN_ALL_FAILED', '一键执行失败');
   }
 });
 

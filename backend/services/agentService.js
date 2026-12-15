@@ -38,14 +38,23 @@ const DEFAULTS = [
     role: '落地页与交互',
     prompt: '你是前端工程师。输出可直接运行的单文件页面，结构清晰、无外部依赖。',
     capabilities: ['chat', 'html']
+  },
+  {
+    key: 'researcher',
+    name: '研究员',
+    role: '案例与先例',
+    prompt: '你是研究员。查工作室资料库里的先例，给出可借鉴的做法与出处，不编造。',
+    capabilities: ['chat', 'search']
   }
-];
+ ];
 
 async function ensureDefaults(userId) {
-  const [rows] = await db.query('SELECT COUNT(*) AS count FROM kbit_agents WHERE user_id = ?', [userId]);
-  if (Number(rows[0]?.count) > 0) return;
+  const [rows] = await db.query('SELECT agent_key FROM kbit_agents WHERE user_id = ?', [userId]);
+  const have = new Set(rows.map((row) => row.agent_key));
+  const missing = DEFAULTS.filter((agent) => !have.has(agent.key));
+  if (missing.length === 0) return;
 
-  const values = DEFAULTS.map((agent) => [
+  const values = missing.map((agent) => [
     userId,
     agent.key,
     agent.name,
@@ -63,7 +72,6 @@ async function ensureDefaults(userId) {
     [values]
   );
 }
-
 async function listAgents(userId) {
   await ensureDefaults(userId);
   const [rows] = await db.query(

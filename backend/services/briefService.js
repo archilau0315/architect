@@ -15,6 +15,7 @@ const { buildSlides } = require('./slidesService');
 const { buildGeneratedText, KINDS } = require('./generatedContentService');
 const { parseParams } = require('./projectParamsService');
 const skillService = require('./skillService');
+const { buildPrecedent } = require('./precedentService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -38,7 +39,7 @@ function parseJson(value, fallback) {
 /** 开始执行某个任务项：按员工绑定模型建对话任务 */
 async function startItem(userId, itemId) {
   const [rows] = await db.query(
-    `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id
+    `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id, b.direction_status
        FROM kbit_brief_items i
        JOIN kbit_briefs b ON b.id = i.brief_id
       WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
@@ -91,27 +92,38 @@ async function startItem(userId, itemId) {
     systemParts.push(`本项目已完成的内容（保持一致）：\n${context}`);
   }
 
-  if (KINDS.has(item.kind)) {
-    const params = parseParams({
-      designConditions: project?.design_conditions || '',
-      siteAnalysis: project?.site_analysis || '',
-      siteParams: project?.site_params ? parseJson(project.site_params, null) : null,
-      name: project?.name || ''
-    });
-    const total = params.totalArea;
-    let text = buildGeneratedText(item.kind, { total, project, item, params });
+  const params = parseParams({
+    designConditions: project?.design_conditions || '',
+    siteAnalysis: project?.site_analysis || '',
+    siteParams: project?.site_params ? parseJson(project.site_params, null) : null,
+    name: project?.name || ''
+  });
+  const total = params.totalArea;
+
+  if (item.direction_status === 'proposed') {
+    throw Object.assign(new Error('方向待确认：请先在任务单确认方向，再执行'), { code: 'DIRECTION_PENDING' });
+  }
+
+  const saveReview = async (inputText, kind, roleKey) => {
+    let text = inputText;
     try {
-      const applied = await skillService.applySkills(userId, {
-        kind: item.kind,
-        roleKey: agent?.key || null,
-        text
-      });
+      const applied = await skillService.applySkills(userId, { kind, roleKey, text });
       text = applied.text;
     } catch {
       /* 技能校验失败不影响任务产物 */
     }
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };
+  };
+
+  if (item.kind === 'precedent') {
+    const text = await buildPrecedent({ userId, project, item });
+    return saveReview(text, item.kind, agent?.key || null);
+  }
+
+  if (KINDS.has(item.kind)) {
+    const text = buildGeneratedText(item.kind, { total, project, item, params });
+    return saveReview(text, item.kind, agent?.key || null);
   }
 
   const jobId = await jobRunner.createJob({
@@ -245,6 +257,8 @@ async function getBrief(userId, briefId) {
       status: brief.status,
       deliverables: parseJson(brief.deliverables_json, []),
       constraints: parseJson(brief.constraints_json, []),
+      directionStatus: brief.direction_status || 'none',
+      directionText: brief.direction_text || null,
       createdAt: brief.created_at
     },
     items: items.map((item) => ({
@@ -434,4 +448,86 @@ async function deleteBrief(userId, briefId) {
   await db.query('DELETE FROM kbit_brief_items WHERE brief_id = ? AND user_id = ?', [briefId, userId]);
 }
 
-module.exports = { createBrief, listBriefs, getBrief, planBrief, updateItem, deleteBrief, startItem };
+
+function buildDirectionText({ brief, params, project }) {
+  const siteLine = String(project?.site_analysis || '').replace(/\s+/g, ' ').slice(0, 180);
+  return [
+    '## 方向建议（待确认）',
+    '',
+    `**任务**：${brief.title || '设计提案'}；总建面 ${params.totalArea}㎡，${params.floors} 层，${params.bedrooms} 卧 ${params.bathrooms} 卫，车位 ${params.cars}。`,
+    `**场地**：${siteLine || '场地摘要待补充'}。`,
+    `**高差**：约 ${params.levelDrop}m；建议 ±0.00 设 ${params.datum}m。`,
+    '',
+    '### 两个可选方向',
+    '1. **集约型**：靠北集中布置，南向庭院完整，施工简单。',
+    '2. **L 型错动**：围合中央庭院，景观面更好，土方与挡墙增加。',
+    '',
+    '### 材料与立面',
+    '钢框架 + 木格栅 + 石材基座 + 金属坡屋顶（按任务书）。',
+    '',
+    '### 需要你确认',
+    '- 选哪个方向（1 或 2）？',
+    '- 车库是否保留在东南角接现有车道？',
+    '- 退界与规范口径是否按建议值先行？',
+    '',
+    '> 确认后任务单才会开始执行；未确认时执行会被拒绝。'
+  ].join('\n');
+}
+
+async function proposeDirection(userId, briefId) {
+  const [rows] = await db.query('SELECT id, title, project_id FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  if (!rows[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+  const brief = rows[0];
+  let project = null;
+  let params = parseParams({});
+  if (brief.project_id) {
+    const [projects] = await db.query('SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [brief.project_id, userId]);
+    project = projects[0] || null;
+    params = parseParams({
+      designConditions: project?.design_conditions || '',
+      siteAnalysis: project?.site_analysis || '',
+      siteParams: project?.site_params ? parseJson(project.site_params, null) : null,
+      name: project?.name || ''
+    });
+  }
+  const text = buildDirectionText({ brief, params, project });
+  await db.query("UPDATE kbit_briefs SET direction_text = ?, direction_status = 'proposed' WHERE id = ? AND user_id = ?", [text, briefId, userId]);
+  return { directionStatus: 'proposed', directionText: text };
+}
+
+async function decideDirection(userId, briefId, approve) {
+  const status = approve ? 'approved' : 'none';
+  const [result] = await db.query('UPDATE kbit_briefs SET direction_status = ? WHERE id = ? AND user_id = ?', [status, briefId, userId]);
+  if (result.affectedRows === 0) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+  return { directionStatus: status };
+}
+
+async function runAll(userId, briefId) {
+  const [briefs] = await db.query('SELECT id, direction_status FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  if (!briefs[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+  if (briefs[0].direction_status === 'proposed') {
+    throw Object.assign(new Error('方向待确认：请先确认方向，再一键执行'), { code: 'DIRECTION_PENDING' });
+  }
+  const [items] = await db.query(
+    "SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status = 'todo' ORDER BY seq ASC",
+    [briefId, userId]
+  );
+  const results = [];
+  for (const item of items) {
+    try {
+      const started = await startItem(userId, item.id);
+      let status = 'done';
+      if (started.jobId) {
+        const job = await waitJob(started.jobId, 90000);
+        await syncRunningItems(userId, briefId);
+        status = job ? job.status : 'timeout';
+      }
+      results.push({ id: Number(item.id), title: item.title, status });
+    } catch (err) {
+      results.push({ id: Number(item.id), title: item.title, status: 'error', error: err.message });
+    }
+  }
+  return { results };
+}
+
+module.exports = { createBrief, listBriefs, getBrief, planBrief, updateItem, deleteBrief, startItem, proposeDirection, decideDirection, runAll };
