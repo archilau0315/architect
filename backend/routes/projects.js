@@ -12,7 +12,8 @@ const projects = require('../services/projectsService');
 const vision = require('../services/visionService');
 const jobRunner = require('../services/jobRunner');
 const { assertAllowed, allowedRoots } = require('../services/knowledgeImportService');
-const { saveBuffer, publicUrl } = require('../services/studioAssets');
+const { saveBuffer, publicUrl, STUDIO_DIR } = require('../services/studioAssets');
+const db = require('../db');
 const nativeFolder = require('../services/nativeFolder');
 const { listTemplates } = require('../services/templateService');
 
@@ -235,6 +236,74 @@ router.use((err, req, res, next) => {
     return fail(res, 500, 'UPLOAD_FAILED', '上传失败');
   }
   next();
+});
+
+
+// ---------------- 用户草图 ----------------
+const parseJsonSafe = (value, fallback) => {
+  if (!value) return fallback;
+  try { return JSON.parse(value); } catch { return fallback; }
+};
+
+router.post('/:id/sketches', requireStudioUser, upload.single('file'), async (req, res) => {
+  if (!req.file) return fail(res, 400, 'FILE_REQUIRED', '请选择草图文件');
+  const ext = path.extname(req.file.originalname || '').toLowerCase();
+  if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) return fail(res, 400, 'FILE_TYPE_INVALID', '草图仅支持 jpg/png/webp');
+  try {
+    const userId = req.studioUser.userId;
+    const [rows] = await db.query('SELECT sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [req.params.id, userId]);
+    if (rows.length === 0) return fail(res, 404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    const list = parseJsonSafe(rows[0].sketches_json, []);
+    const url = saveBuffer(req.file.buffer, `sketch-${req.params.id}-${Date.now()}${ext}`);
+    list.push({ url, name: String(req.file.originalname || '草图').slice(0, 120), note: String(req.body?.note || '').slice(0, 300), visionText: '', createdAt: new Date().toISOString() });
+    await db.query('UPDATE kbit_studio_projects SET sketches_json = ? WHERE id = ? AND user_id = ?', [JSON.stringify(list), req.params.id, userId]);
+    res.json({ sketches: list });
+  } catch (err) {
+    handle(res, err, 'SKETCH_UPLOAD_FAILED', '草图上传失败');
+  }
+});
+
+router.post('/:id/sketches/:index/analyze', requireStudioUser, async (req, res) => {
+  try {
+    const userId = req.studioUser.userId;
+    const [rows] = await db.query('SELECT sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [req.params.id, userId]);
+    if (rows.length === 0) return fail(res, 404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    const list = parseJsonSafe(rows[0].sketches_json, []);
+    const entry = list[Number(req.params.index)];
+    if (!entry) return fail(res, 404, 'SKETCH_NOT_FOUND', '草图不存在');
+    const filename = path.basename(String(entry.url).split('?')[0]);
+    const filePath = path.join(STUDIO_DIR, filename);
+    if (!fs.existsSync(filePath)) return fail(res, 404, 'FILE_MISSING', '草图文件不存在，请重新上传');
+    const ext = path.extname(filename).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const result = await vision.analyzeSketch(userId, fs.readFileSync(filePath), mime);
+    entry.visionText = result.text;
+    await db.query('UPDATE kbit_studio_projects SET sketches_json = ? WHERE id = ? AND user_id = ?', [JSON.stringify(list), req.params.id, userId]);
+    res.json({ visionText: result.text, model: result.model, sketches: list });
+  } catch (err) {
+    if (err.code === 'NO_VISION_MODEL' || err.code === 'EMPTY_ANALYSIS') return fail(res, 400, err.code, err.message);
+    handle(res, err, 'SKETCH_ANALYZE_FAILED', '草图解读失败');
+  }
+});
+
+router.delete('/:id/sketches/:index', requireStudioUser, async (req, res) => {
+  try {
+    const userId = req.studioUser.userId;
+    const [rows] = await db.query('SELECT sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [req.params.id, userId]);
+    if (rows.length === 0) return fail(res, 404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    const list = parseJsonSafe(rows[0].sketches_json, []);
+    const index = Number(req.params.index);
+    if (!list[index]) return fail(res, 404, 'SKETCH_NOT_FOUND', '草图不存在');
+    const [removed] = list.splice(index, 1);
+    await db.query('UPDATE kbit_studio_projects SET sketches_json = ? WHERE id = ? AND user_id = ?', [JSON.stringify(list), req.params.id, userId]);
+    try {
+      const file = path.join(STUDIO_DIR, path.basename(String(removed.url).split('?')[0]));
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    } catch { /* 忽略文件删除 */ }
+    res.json({ sketches: list });
+  } catch (err) {
+    handle(res, err, 'SKETCH_DELETE_FAILED', '草图删除失败');
+  }
 });
 
 module.exports = router;

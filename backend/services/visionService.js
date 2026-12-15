@@ -127,4 +127,41 @@ async function analyzeSite(userId, projectId) {
   return { text, model: target.model.id, provider: target.provider.key };
 }
 
-module.exports = { analyzeSite };
+
+async function analyzeSketch(userId, buffer, mime = 'image/png') {
+  const target = await pickVision(userId);
+  if (!target) throw fail('NO_VISION_MODEL', '没有可用的视觉模型，请在模型市场配置支持识图的 Key');
+
+  const b64 = Buffer.from(buffer).toString('base64');
+  const prompt = [
+    '这是用户手绘的设计草图（可能是平面、剖面、体量或意向图）。只根据图上能看到的内容输出，看不清写「不可见」，不要编造。',
+    '1. 图面类型与主要元素',
+    '2. 空间与体量关系',
+    '3. 流线或箭头方向',
+    '4. 图中文字标注（逐条）',
+    '5. 对方案的 3 条可执行建议',
+    '用短句分 5 段，不要客套。'
+  ].join('\n');
+
+  const messages = target.provider.protocol === 'google'
+    ? [{ role: 'user', content: [{ text: prompt }, { inlineData: { mimeType: mime, data: b64 } }] }]
+    : [{
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } }
+        ]
+      }];
+
+  const result = await adapters.chat(target.provider, target.apiKey, {
+    model: target.model.id,
+    messages,
+    temperature: 0.2,
+    maxTokens: 2000
+  });
+  const text = String(result?.text || '').trim();
+  if (!text) throw fail('EMPTY_ANALYSIS', '模型没有返回解读内容');
+  return { text, model: target.model.id, provider: target.provider.key };
+}
+
+module.exports = { analyzeSite, analyzeSketch };

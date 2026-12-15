@@ -19,7 +19,10 @@ import {
   pickProjectFolder,
   openProjectFolder,
   updateProject,
-  uploadProjectMasterPlan
+  uploadProjectMasterPlan,
+  uploadProjectSketch,
+  analyzeProjectSketch,
+  deleteProjectSketch
 } from '../api/studioClient';
 
 interface Props {
@@ -59,6 +62,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const [analyzing, setAnalyzing] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sketchRef = useRef<HTMLInputElement>(null);
+  const [sketchBusy, setSketchBusy] = useState(false);
 
   const load = async (preferId?: number) => {
     setLoading(true);
@@ -213,6 +218,49 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
       onNotify?.(err?.message || '解读失败');
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const uploadSketch = async (files: FileList | null) => {
+    if (!detail || !files || files.length === 0) return;
+    setSketchBusy(true);
+    try {
+      await uploadProjectSketch(detail.id, files[0]);
+      setDetail(await fetchProject(detail.id));
+      onNotify?.('草图已上传');
+    } catch (err: any) {
+      onNotify?.(err?.message || '草图上传失败');
+    } finally {
+      setSketchBusy(false);
+      if (sketchRef.current) sketchRef.current.value = '';
+    }
+  };
+
+  const analyzeSketchAt = async (index: number) => {
+    if (!detail) return;
+    setSketchBusy(true);
+    try {
+      const result = await analyzeProjectSketch(detail.id, index);
+      setDetail(await fetchProject(detail.id));
+      onNotify?.(`草图解读完成（${result.model}）`);
+    } catch (err: any) {
+      onNotify?.(err?.message || '草图解读失败');
+    } finally {
+      setSketchBusy(false);
+    }
+  };
+
+  const removeSketchAt = async (index: number) => {
+    if (!detail) return;
+    if (!window.confirm('删除这张草图？')) return;
+    setSketchBusy(true);
+    try {
+      await deleteProjectSketch(detail.id, index);
+      setDetail(await fetchProject(detail.id));
+    } catch (err: any) {
+      onNotify?.(err?.message || '删除失败');
+    } finally {
+      setSketchBusy(false);
     }
   };
 
@@ -387,6 +435,49 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               ) : (
                 <p className="kb-caption" style={{ margin: 0 }}>还没有现状地形图，支持 jpg / png / webp / pdf，单文件 ≤10MB。</p>
               )}
+            </Card>
+
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <span className="kb-label">用户草图</span>
+                <span className="kb-caption">手绘平面/剖面/体量/意向，可 AI 解读后参与生成</span>
+                <Button size="sm" variant="ghost" loading={sketchBusy} style={{ marginLeft: 'auto', height: 26 }} onClick={() => sketchRef.current?.click()}>
+                  上传草图
+                </Button>
+                <input
+                  ref={sketchRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp"
+                  style={{ display: 'none' }}
+                  onChange={(e) => uploadSketch(e.target.files)}
+                />
+              </div>
+              {(!detail.sketches || detail.sketches.length === 0) && (
+                <p className="kb-caption" style={{ margin: 0 }}>还没有草图，支持 jpg / png / webp，单文件 ≤10MB。</p>
+              )}
+              {(detail.sketches || []).map((sketch, index) => (
+                <div key={sketch.url} style={{ display: 'flex', gap: 12, padding: '10px 0', borderTop: '1px solid var(--kb-line)' }}>
+                  <img
+                    src={sketch.url}
+                    alt={sketch.name}
+                    style={{ width: 140, height: 100, objectFit: 'cover', borderRadius: 8, background: 'var(--kb-surface-2)', flexShrink: 0 }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="kb-body" style={{ fontSize: 13 }}>{sketch.name}</div>
+                    <div className="kb-caption" style={{ maxHeight: 64, overflow: 'auto', whiteSpace: 'pre-wrap', marginTop: 4 }}>
+                      {sketch.visionText || sketch.note || '未解读'}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                      <Button size="sm" variant="ghost" loading={sketchBusy} style={{ height: 24, padding: '0 8px' }} onClick={() => analyzeSketchAt(index)}>
+                        AI 解读
+                      </Button>
+                      <Button size="sm" variant="ghost" loading={sketchBusy} style={{ height: 24, padding: '0 8px' }} onClick={() => removeSketchAt(index)}>
+                        删除
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </Card>
 
             {detail.siteAnalysis && (

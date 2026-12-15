@@ -66,12 +66,16 @@ async function startItem(userId, itemId) {
   let project = null;
   if (item.project_id) {
     const [projectRows] = await db.query(
-      'SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      'SELECT id, name, design_conditions, site_analysis, site_params, sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
       [item.project_id, userId]
     );
     project = projectRows[0];
     if (project?.design_conditions) systemParts.push(`设计条件：${String(project.design_conditions).slice(0, 1500)}`);
     if (project?.site_analysis) systemParts.push(`现状地形图解读：${String(project.site_analysis).slice(0, 1200)}`);
+    const projectSketches = parseJson(project?.sketches_json, []);
+    if (projectSketches.length > 0) {
+systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch.name}：${String(sketch.visionText || sketch.note || '').slice(0, 300) || '待解读'}`).join('\n')}`);
+    }
     if (!project?.design_conditions && !project?.site_analysis) {
       systemParts.push('注意：本项目尚未提供现状地形图或设计条件。');
     }
@@ -99,6 +103,9 @@ async function startItem(userId, itemId) {
     name: project?.name || ''
   });
   const total = params.totalArea;
+  const sketches = parseJson(project?.sketches_json, []);
+  params.sketches = sketches.map((sketch) => ({ url: sketch.url, name: sketch.name, note: sketch.note || '', visionText: sketch.visionText || '' }));
+  params.sketchSummary = sketches.map((sketch) => `${sketch.name}：${String(sketch.visionText || sketch.note || '').slice(0, 160)}`).join('；');
 
   if (item.direction_status === 'proposed') {
     throw Object.assign(new Error('方向待确认：请先在任务单确认方向，再执行'), { code: 'DIRECTION_PENDING' });
@@ -457,6 +464,7 @@ function buildDirectionText({ brief, params, project }) {
     `**任务**：${brief.title || '设计提案'}；总建面 ${params.totalArea}㎡，${params.floors} 层，${params.bedrooms} 卧 ${params.bathrooms} 卫，车位 ${params.cars}。`,
     `**场地**：${siteLine || '场地摘要待补充'}。`,
     `**高差**：约 ${params.levelDrop}m；建议 ±0.00 设 ${params.datum}m。`,
+    `**用户草图**：${params.sketchSummary || '未提供'}。`,
     '',
     '### 两个可选方向',
     '1. **集约型**：靠北集中布置，南向庭院完整，施工简单。',
@@ -481,7 +489,7 @@ async function proposeDirection(userId, briefId) {
   let project = null;
   let params = parseParams({});
   if (brief.project_id) {
-    const [projects] = await db.query('SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [brief.project_id, userId]);
+    const [projects] = await db.query('SELECT id, name, design_conditions, site_analysis, site_params, sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [brief.project_id, userId]);
     project = projects[0] || null;
     params = parseParams({
       designConditions: project?.design_conditions || '',

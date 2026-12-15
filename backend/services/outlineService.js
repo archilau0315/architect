@@ -35,7 +35,7 @@ function buildOutline({ total = 350, site = '', params = {} } = {}) {
 
   const pages = [
     ['封面', `独立住宅方案：${total}㎡、${program.floors} 层、${bedrooms} 卧 ${bathrooms} 卫、钢木石坡屋顶。`],
-    ['设计任务', `拆除红线内现有建筑，新建一栋 ${program.floors} 层独立住宅，总建筑面积 ${total}㎡。`],
+    ['设计任务', `拆除红线内现有建筑，新建一栋 ${program.floors} 层独立住宅，总建筑面积 ${total}㎡。${params.sketchSummary ? `；用户草图：${String(params.sketchSummary).slice(0, 120)}` : ''}`],
     ['现状场地', siteLine || '场地摘要待补充（红线、道路、标高）。'],
     ['红线与退界', '建设范围限定在红色用地边界内；退界要求资料未提供，需补充。'],
     ['总图落位', `建议建筑靠北布置，南向庭院${garage ? '，车库贴东南角衔接现有车道' : ''}。`],

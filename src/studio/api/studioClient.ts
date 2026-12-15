@@ -594,6 +594,7 @@ export interface Project {
   masterPlanUrl?: string | null;
   masterPlanName?: string | null;
   masterPlanMime?: string | null;
+  sketches?: Array<{ url: string; name: string; note?: string | null; visionText?: string | null; createdAt?: string }>;
   briefCount: number;
   sourceCount: number;
   deliverableCount: number;
@@ -704,4 +705,27 @@ export async function decideDirection(briefId: number, status: 'approved' | 'rej
 
 export async function runBriefAll(briefId: number) {
   return request<{ results: Array<{ id: number; title: string; status: string; error?: string }> }>(`/api/briefs/${briefId}/run-all`, { method: 'POST' });
+}
+
+export async function uploadProjectSketch(id: number, file: File, note = '') {
+  const token = requestToken();
+  const form = new FormData();
+  form.append('file', file);
+  if (note) form.append('note', note);
+  const response = await fetch(`${apiBase()}/api/projects/${id}/sketches`, {
+    method: 'POST',
+    headers: { 'X-Session-Token': token },
+    body: form
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new StudioError(data?.error?.code || 'SKETCH_UPLOAD_FAILED', data?.error?.message || '草图上传失败');
+  return data as { sketches: Array<{ url: string; name: string; note?: string | null; visionText?: string | null }> };
+}
+
+export async function analyzeProjectSketch(id: number, index: number) {
+  return request<{ visionText: string; model: string; sketches: unknown[] }>(`/api/projects/${id}/sketches/${index}/analyze`, { method: 'POST' });
+}
+
+export async function deleteProjectSketch(id: number, index: number) {
+  return request<{ sketches: unknown[] }>(`/api/projects/${id}/sketches/${index}`, { method: 'DELETE' });
 }

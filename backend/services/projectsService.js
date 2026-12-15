@@ -24,6 +24,7 @@ function mapProject(row, withDetail = false) {
     siteAnalysis: row.site_analysis || null,
     siteAnalysisAt: row.site_analysis_at || null,
     siteParams: row.site_params ? JSON.parse(row.site_params) : null,
+    sketches: (() => { try { return row.sketches_json ? JSON.parse(row.sketches_json) : []; } catch { return []; } })(),
     masterPlanUrl: row.master_plan_url || null,
     masterPlanName: row.master_plan_name || null,
     masterPlanMime: row.master_plan_mime || null,
