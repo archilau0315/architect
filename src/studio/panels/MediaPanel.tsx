@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
-import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, fetchProjectIgnored, clearProjectIgnored, generateMedia, generateVideoMedia, MediaOperation } from '../api/studioClient';
+import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, fetchProjectIgnored, clearProjectIgnored, generateMedia, generateVideoMedia, generateAudioMedia, MediaOperation } from '../api/studioClient';
 
 /**
  * AI 出图面板：文生图 / 草图转效果图 / 线稿上色 / 总平上色 / 总平转鸟瞰 / 照片改造 / 高清
@@ -23,6 +23,11 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   const [videoCamera, setVideoCamera] = useState('street');
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoUrl, setVideoUrl] = useState('');
+  const [audioMood, setAudioMood] = useState('calm');
+  const [audioDuration, setAudioDuration] = useState('15');
+  const [audioPrompt, setAudioPrompt] = useState('');
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [audioUrl, setAudioUrl] = useState('');
 
   useEffect(() => {
     fetchMediaOperations().then(setOperations).catch(() => setOperations([]));
@@ -84,6 +89,25 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       onNotify?.('已恢复全部被忽略素材，重新打开画布会同步显示');
     } catch (err: any) {
       onNotify?.(err?.message || '恢复失败');
+    }
+  };
+
+  const runAudio = async () => {
+    setAudioBusy(true);
+    try {
+      const result = await generateAudioMedia({
+        mood: audioMood,
+        duration: Number(audioDuration),
+        prompt: audioPrompt,
+        projectId: project.id
+      });
+      setAudioUrl(result.url);
+      fetchProjectMedia(project.id).then(setMedia).catch(() => {});
+      onNotify?.(`配乐已生成（${result.provider}）`);
+    } catch (err: any) {
+      onNotify?.(err?.message || '配乐生成失败');
+    } finally {
+      setAudioBusy(false);
     }
   };
 
@@ -157,7 +181,13 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
               {media.slice(0, 6).map((item) => (
                 <a key={item.id} href={item.url} target="_blank" rel="noreferrer" title={item.prompt || ''}>
-                  <img src={item.url} alt={item.operation} style={{ width: '100%', borderRadius: 8, border: '1px solid var(--kb-line)' }} />
+                  {item.operation === 'audio' ? (
+                    <audio controls src={item.url} style={{ width: '100%' }} />
+                  ) : item.operation === 'video' ? (
+                    <video controls src={item.url} style={{ width: '100%', borderRadius: 8, border: '1px solid var(--kb-line)' }} />
+                  ) : (
+                    <img src={item.url} alt={item.operation} style={{ width: '100%', borderRadius: 8, border: '1px solid var(--kb-line)' }} />
+                  )}
                 </a>
               ))}
             </div>
@@ -220,6 +250,37 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
           {videoUrl && (
             <video controls src={videoUrl} style={{ width: '100%', marginTop: 10, borderRadius: 8, border: '1px solid var(--kb-line)' }} />
           )}
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--kb-line)', paddingTop: 10 }}>
+          <div className="kb-label" style={{ marginBottom: 6 }}>AI 配乐（本地合成，免 Key，可离线）</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 10 }}>
+            <label className="kb-field">
+              <span className="kb-field__label">氛围</span>
+              <select className="kb-input" value={audioMood} onChange={(e) => setAudioMood(e.target.value)}>
+                <option value="calm">舒缓</option>
+                <option value="warm">温暖</option>
+                <option value="modern">现代</option>
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">时长</span>
+              <select className="kb-input" value={audioDuration} onChange={(e) => setAudioDuration(e.target.value)}>
+                <option value="15">15 秒</option>
+                <option value="30">30 秒</option>
+                <option value="60">60 秒</option>
+              </select>
+            </label>
+            <label className="kb-field">
+              <span className="kb-field__label">备注</span>
+              <input className="kb-input" value={audioPrompt} onChange={(e) => setAudioPrompt(e.target.value)} placeholder="例如：开场舒缓，结尾渐强" />
+            </label>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <span className="kb-caption">输出 WAV；不是 AI 演唱，是环境和弦配乐</span>
+            <Button size="sm" loading={audioBusy} style={{ marginLeft: 'auto' }} onClick={runAudio}>生成配乐</Button>
+          </div>
+          {audioUrl && <audio controls src={audioUrl} style={{ width: '100%', marginTop: 8 }} />}
         </div>
       </div>
     </Card>

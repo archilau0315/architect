@@ -6,6 +6,7 @@ const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const media = require('../services/mediaService');
 const { generateVideo } = require('../services/videoService');
+const { generateAudio } = require('../services/audioService');
 const db = require('../db');
 
 function handle(res, err, code, fallback) {
@@ -15,7 +16,8 @@ function handle(res, err, code, fallback) {
     IMAGE_FAILED: [502, '图像生成失败，请稍后重试或检查模型配置'],
     MEDIA_QUOTA_EXCEEDED: [429, '今日出图额度已用完'],
     VIDEO_FAILED: [502, '视频生成失败，请稍后重试'],
-    VIDEO_UNAVAILABLE: [400, '视频通道未启用']
+    VIDEO_UNAVAILABLE: [400, '视频通道未启用'],
+    AUDIO_FAILED: [502, '音频生成失败']
   };
   if (map[err.code]) return res.status(map[err.code][0]).json({ error: { code: err.code, message: map[err.code][1] } });
   return res.status(500).json({ error: { code, message: err.message || fallback } });
@@ -63,7 +65,7 @@ router.get('/project/:id/graph', requireStudioUser, async (req, res) => {
     try { sketches = rows[0]?.sketches_json ? JSON.parse(rows[0].sketches_json) : []; } catch { sketches = []; }
     const nodes = [
       ...sketches.map((sketch, index) => ({ id: `sketch-${index}`, type: 'sketch', url: sketch.url, title: sketch.name, prompt: sketch.visionText || sketch.note || '' })),
-      ...mediaList.map((item) => ({ id: `media-${item.id}`, type: 'image', url: item.url, title: `${item.operation} · #${item.id}`, prompt: item.prompt || '', operation: item.operation }))
+      ...mediaList.map((item) => ({ id: `media-${item.id}`, type: item.operation === 'video' ? 'video' : item.operation === 'audio' ? 'audio' : 'image', url: item.url, title: `${item.operation} · #${item.id}`, prompt: item.prompt || '', operation: item.operation }))
     ];
     const edges = mediaList
       .filter((item) => item.referenceUrl)
@@ -108,6 +110,15 @@ router.delete('/project/:id/ignored', requireStudioUser, async (req, res) => {
     res.json({ urls });
   } catch (err) {
     res.status(500).json({ error: { code: 'IGNORE_CLEAR_FAILED', message: err.message || '恢复失败' } });
+  }
+});
+
+
+router.post('/audio', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await generateAudio(req.studioUser.userId, req.body || {}));
+  } catch (err) {
+    handle(res, err, 'MEDIA_AUDIO_FAILED', '音频生成失败');
   }
 });
 

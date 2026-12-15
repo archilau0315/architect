@@ -4,7 +4,7 @@
  * 全部使用 kb 设计令牌，亮暗共用。
  */
 import React from 'react';
-import { Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
+import { Code2, Image as ImageIcon, MessageSquare, Music, Presentation, Video } from 'lucide-react';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { StudioCardData, StudioCardKind } from './types';
@@ -14,7 +14,8 @@ const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
   image: <ImageIcon size={12} />,
   video: <Video size={12} />,
   ppt: <Presentation size={12} />,
-  html: <Code2 size={12} />
+  html: <Code2 size={12} />,
+  audio: <Music size={12} />
 };
 
 const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
@@ -86,6 +87,10 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
 
         {kind === 'video' && data.videoUrl && (
           <video src={data.videoUrl} controls style={{ marginTop: 8, maxHeight: '100%', width: '100%', borderRadius: 8, background: 'var(--kb-surface-2)' }} />
+        )}
+
+        {kind === 'audio' && data.fileUrl && (
+          <audio src={data.fileUrl} controls style={{ marginTop: 10, width: '100%' }} />
         )}
 
         {(kind === 'ppt' || kind === 'html') && (

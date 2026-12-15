@@ -40,7 +40,10 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
   const elevationSvgHtml = `<h3>立面（示意）</h3><div class="diagram">${drawings.svgs.elevation}</div>`;
   const mediaHtml = (params.media || []).map((item) => {
     const isVideo = item.operation === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(String(item.url));
-    const body = isVideo
+    const isAudio = item.operation === 'audio' || /\.(wav|mp3|m4a|ogg)(\?|$)/i.test(String(item.url));
+    const body = isAudio
+      ? `<audio controls src="${esc(item.url)}" style="width:100%"></audio>`
+      : isVideo
       ? `<video controls src="${esc(item.url)}" style="max-width:100%;border:1px solid var(--line);border-radius:10px"></video>`
       : `<img src="${esc(item.url)}" alt="效果图" style="max-width:100%;border:1px solid var(--line);border-radius:10px" />`;
     return `<figure style="margin:0 0 16px">${body}<figcaption class="muted">${esc(item.operation || '')}：${esc(String(item.prompt || '').slice(0, 120))}</figcaption></figure>`;

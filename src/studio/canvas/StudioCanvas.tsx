@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
-import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
+import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Music, Presentation, Video } from 'lucide-react';
 import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
@@ -38,7 +38,8 @@ const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
   image: <ImageIcon size={13} />,
   video: <Video size={13} />,
   ppt: <Presentation size={13} />,
-  html: <Code2 size={13} />
+  html: <Code2 size={13} />,
+  audio: <Music size={13} />
 };
 
 interface Props {
@@ -205,6 +206,7 @@ const StudioCanvas: React.FC<Props> = ({
         } catch {
           /* 忽略坏数据 */
         }
+        if (props.fileUrl) urls.push(props.fileUrl);
       });
       if (projectId && urls.length > 0) {
         void ignoreProjectMedia(projectId, urls).catch(() => {});
@@ -268,14 +270,18 @@ const StudioCanvas: React.FC<Props> = ({
       if (cancelled) return;
       const ignoredSet = new Set(Array.isArray(ignored) ? ignored : []);
       const nodes = [
-        ...(list || []).filter((item) => item.operation !== 'video' && !ignoredSet.has(item.url)).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
-        ...((project?.sketches || []).filter((sketch) => !ignoredSet.has(sketch.url)).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
+        ...(list || []).filter((item) => item.operation !== 'video' && !ignoredSet.has(item.url)).map((item) => ({ url: item.url, kind: item.operation === 'audio' ? 'audio' : 'image', title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
+        ...((project?.sketches || []).filter((sketch) => !ignoredSet.has(sketch.url)).map((sketch, index) => ({ url: sketch.url, kind: 'image', title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
       ];
       if (nodes.length === 0) return;
       const existing = new Set<string>();
       const urlToId = new Map<string, string>();
       editor.getCurrentPageShapes().forEach((shape) => {
         const props = shape.props as unknown as StudioCardProps;
+        if (props?.fileUrl) {
+          existing.add(props.fileUrl);
+          urlToId.set(props.fileUrl, shape.id);
+        }
         if (!props?.imagesJson) return;
         try {
           (JSON.parse(props.imagesJson) as Array<{ url?: string }>).forEach((img) => {
@@ -296,18 +302,17 @@ const StudioCanvas: React.FC<Props> = ({
       const center = editor.getViewportPageBounds().center;
       const size = CARD_SIZES.image;
       pending.slice(0, 12).forEach((item, index) => {
-        const base = createCardProps('image', item.prompt || '', item.title);
+        const cardKind: StudioCardKind = item.kind === 'audio' ? 'audio' : 'image';
+        const base = createCardProps(cardKind, item.prompt || '', item.title);
         const shapeId = createShapeId();
         editor.createShape({
           id: shapeId,
           type: 'studio-card',
           x: center.x - size.w + (index % 3) * (size.w + 24),
           y: center.y - size.h / 2 + Math.floor(index / 3) * (size.h + 24),
-          props: {
-            ...base,
-            status: 'succeeded',
-            imagesJson: JSON.stringify([{ url: item.url }])
-          }
+          props: cardKind === 'audio'
+            ? { ...base, status: 'succeeded', fileUrl: item.url }
+            : { ...base, status: 'succeeded', imagesJson: JSON.stringify([{ url: item.url }]) }
         });
         urlToId.set(item.url, shapeId);
       });

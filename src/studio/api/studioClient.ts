@@ -830,3 +830,10 @@ export async function clearProjectIgnored(projectId: number) {
   const data = await request<{ urls: string[] }>(`/api/media/project/${projectId}/ignored`, { method: 'DELETE' });
   return data.urls || [];
 }
+
+export async function generateAudioMedia(payload: { mood?: string; duration?: number; prompt?: string; projectId?: number | null }) {
+  return request<{ url: string; provider: string; model: string; mood: string; duration: number; prompt: string }>('/api/media/audio', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}

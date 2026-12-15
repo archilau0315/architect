@@ -13,6 +13,7 @@ const briefs = require('../services/briefService');
 const deliverables = require('../services/deliverableService');
 const media = require('../services/mediaService');
 const { generateVideo } = require('../services/videoService');
+const { generateAudio, MOODS } = require('../services/audioService');
 const { VIDEO_SHOTS } = require('../services/storyboardService');
 const { unitPrices } = require('../services/budgetService');
 const { listTemplates } = require('../services/templateService');
@@ -73,6 +74,7 @@ router.get('/manifest', (req, res) => {
       'GET /projects/:id/graph',
       'POST /projects/:id/media/generate',
       'POST /projects/:id/media/video',
+      'POST /projects/:id/media/audio',
       'GET /briefs?projectId=',
       'POST /briefs',
       'GET /briefs/:id',
@@ -94,6 +96,7 @@ router.get('/capabilities', (req, res) => {
     })),
     mediaOperations: Object.entries(media.OPERATIONS).map(([key, value]) => ({ key, label: value.label })),
     videoShots: VIDEO_SHOTS,
+    audioMoods: Object.keys(MOODS),
     budgetUnitPrices: unitPrices()
   });
 });
@@ -139,7 +142,7 @@ router.get('/projects/:id/graph', async (req, res) => {
     const sketches = Array.isArray(project.sketches) ? project.sketches : [];
     const nodes = [
       ...sketches.map((sketch, index) => ({ id: `sketch-${index}`, type: 'sketch', url: sketch.url, title: sketch.name, prompt: sketch.visionText || sketch.note || '' })),
-      ...list.map((item) => ({ id: `media-${item.id}`, type: item.operation === 'video' ? 'video' : 'image', url: item.url, title: `${item.operation} · #${item.id}`, prompt: item.prompt || '', operation: item.operation }))
+      ...list.map((item) => ({ id: `media-${item.id}`, type: item.operation === 'video' ? 'video' : item.operation === 'audio' ? 'audio' : 'image', url: item.url, title: `${item.operation} · #${item.id}`, prompt: item.prompt || '', operation: item.operation }))
     ];
     const edges = list.filter((item) => item.referenceUrl).map((item) => ({ from: item.referenceUrl, to: item.url, kind: 'reference' }));
     res.json({ nodes, edges });
@@ -161,6 +164,15 @@ router.post('/projects/:id/media/video', async (req, res) => {
     res.json(await generateVideo(req.studioUser.userId, { ...(req.body || {}), projectId: Number(req.params.id) }));
   } catch (err) {
     handle(res, err, 'MEDIA_VIDEO_FAILED');
+  }
+});
+
+
+router.post('/projects/:id/media/audio', async (req, res) => {
+  try {
+    res.json(await generateAudio(req.studioUser.userId, { ...(req.body || {}), projectId: Number(req.params.id) }));
+  } catch (err) {
+    handle(res, err, 'MEDIA_AUDIO_FAILED');
   }
 });
 

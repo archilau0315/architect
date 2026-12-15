@@ -15,7 +15,8 @@ const KIND_LABEL: Record<StudioCardKind, string> = {
   image: '图片',
   video: '视频',
   ppt: 'PPT',
-  html: 'HTML'
+  html: 'HTML',
+  audio: '音频'
 };
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (

@@ -2,7 +2,7 @@
  * 画布卡片类型定义（P1）
  * 五类卡片共用一套数据结构，props 全部使用字符串/数字，便于快照序列化。
  */
-export type StudioCardKind = 'chat' | 'image' | 'video' | 'ppt' | 'html';
+export type StudioCardKind = 'chat' | 'image' | 'video' | 'ppt' | 'html' | 'audio';
 export type StudioCardStatus = 'running' | 'succeeded' | 'failed';
 
 export interface StudioCardImage {
@@ -43,7 +43,8 @@ export const CARD_SIZES: Record<StudioCardKind, { w: number; h: number }> = {
   image: { w: 380, h: 340 },
   video: { w: 420, h: 360 },
   ppt: { w: 380, h: 300 },
-  html: { w: 380, h: 300 }
+  html: { w: 380, h: 300 },
+  audio: { w: 380, h: 230 }
 };
 
 export const CARD_LABELS: Record<StudioCardKind, string> = {
@@ -51,7 +52,8 @@ export const CARD_LABELS: Record<StudioCardKind, string> = {
   image: '图片',
   video: '视频',
   ppt: 'PPT',
-  html: 'HTML'
+  html: 'HTML',
+  audio: '音频'
 };
 
 /** 新建卡片时的完整 props（避免依赖 tldraw 的默认值合并） */

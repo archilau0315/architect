@@ -28,6 +28,7 @@
 | GET | `/api/studio-api/projects/:id/graph` | 画布语义图谱（节点 + 参考边） |
 | POST | `/api/studio-api/projects/:id/media/generate` | 出图（7 种操作） |
 | POST | `/api/studio-api/projects/:id/media/video` | 生成视频（免费队列） |
+| POST | `/api/studio-api/projects/:id/media/audio` | 生成配乐（本地合成 WAV） |
 | GET | `/api/studio-api/briefs?projectId=` | 任务单列表 |
 | POST | `/api/studio-api/briefs` | 新建任务单并拆任务 |
 | GET | `/api/studio-api/briefs/:id` | 任务单详情与产物 |
