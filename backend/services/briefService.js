@@ -106,6 +106,14 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   const sketches = parseJson(project?.sketches_json, []);
   params.sketches = sketches.map((sketch) => ({ url: sketch.url, name: sketch.name, note: sketch.note || '', visionText: sketch.visionText || '' }));
   params.sketchSummary = sketches.map((sketch) => `${sketch.name}：${String(sketch.visionText || sketch.note || '').slice(0, 160)}`).join('；');
+  try {
+    if (project?.id) {
+      const [mediaRows] = await db.query('SELECT url, operation, prompt FROM kbit_project_media WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 6', [project.id, userId]);
+      params.media = mediaRows;
+    }
+  } catch {
+    params.media = [];
+  }
 
   if (item.direction_status === 'proposed') {
     throw Object.assign(new Error('方向待确认：请先在任务单确认方向，再执行'), { code: 'DIRECTION_PENDING' });

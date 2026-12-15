@@ -26,7 +26,7 @@ function normalizeSlides(input) {
  * 生成 PPTX
  * @returns {Promise<{url: string, slideCount: number}>}
  */
-async function buildPptx({ title, slides, filename, imagePath }) {
+async function buildPptx({ title, slides, filename, imagePath, images = [] }) {
   let PptxGenJS;
   try {
     PptxGenJS = require('pptxgenjs');
@@ -69,6 +69,14 @@ async function buildPptx({ title, slides, filename, imagePath }) {
     h: 0.4,
     fontSize: 12,
     color: '94A3B8'
+  });
+
+  (Array.isArray(images) ? images : []).slice(0, 8).forEach((imgPath, index) => {
+    if (!fs.existsSync(imgPath)) return;
+    const imgPage = pptx.addSlide();
+    imgPage.background = { color: 'FFFFFF' };
+    imgPage.addImage({ path: imgPath, x: 0.7, y: 0.5, w: 8.6, h: 4.6, sizing: { type: 'contain', w: 8.6, h: 4.6 } });
+    imgPage.addText(`效果图 ${index + 1}`, { x: 0.7, y: 5.15, w: 8.6, h: 0.35, fontSize: 12, color: '64748B' });
   });
 
   list.forEach((slide, index) => {

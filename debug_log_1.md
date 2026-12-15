@@ -1847,3 +1847,11 @@
 - 项目页新增「AI 出图」面板（类型、参考图、尺寸、要求、结果预览）。
 - 实测：文生图 6–14 秒成功；草图转效果图约 47 秒成功；Pollinations 可用；Agnes 试用 Key 反复返回空结果或 ECONNREFUSED（不稳定）。
 - 备注：免费通道画质有限且带水印；正式效果图建议配置图像 Key 或本地 ComfyUI。OpenRouter 图像模型在本地区 403 被拒。
+## 2026-12-15｜P11 剩余：图片入项目素材库并进交付/额度控制
+
+- 数据库：`kbit_project_media`（项目图片素材）、`kbit_media_usage`（每日出图计数）（database/p11_media.sql）。
+- 出图时带 `projectId` 会把图片存入项目素材库；新增 `GET /api/media/project/:id`。
+- 额度：`MEDIA_DAILY_IMAGES`（默认 60）按日计数，超出返回 MEDIA_QUOTA_EXCEEDED；可 `MEDIA_PREFER_USER_KEY=true` 让自有 Key 优先。
+- 交付：HTML 提案页新增「效果图」图集；PPTX 自动追加效果图页（每张一页），封面仍带总图。
+- 前端：AI 出图面板展示「项目图片库」，出图后自动刷新。
+- 实测：出图入库 1 张 → HTML 含效果图 → PPTX 含封面图 + 效果图 2 个媒体文件；测试通过。

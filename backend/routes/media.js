@@ -10,7 +10,8 @@ function handle(res, err, code, fallback) {
   const map = {
     INVALID_OPERATION: [400, '不支持的图像操作'],
     REVERSE_PROMPT_FAILED: [400, '反推提示词失败，请检查视觉模型配置'],
-    IMAGE_FAILED: [502, '图像生成失败，请稍后重试或检查模型配置']
+    IMAGE_FAILED: [502, '图像生成失败，请稍后重试或检查模型配置'],
+    MEDIA_QUOTA_EXCEEDED: [429, '今日出图额度已用完']
   };
   if (map[err.code]) return res.status(map[err.code][0]).json({ error: { code: err.code, message: map[err.code][1] } });
   return res.status(500).json({ error: { code, message: err.message || fallback } });
@@ -35,6 +36,16 @@ router.post('/reverse-prompt', requireStudioUser, async (req, res) => {
     res.json(await media.reversePrompt(req.studioUser.userId, req.body?.imageUrl));
   } catch (err) {
     handle(res, err, 'MEDIA_REVERSE_FAILED', '反推提示词失败');
+  }
+});
+
+
+router.get('/project/:id', requireStudioUser, async (req, res) => {
+  try {
+    const mediaList = await media.listProjectMedia(req.studioUser.userId, Number(req.params.id));
+    res.json({ media: mediaList });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'MEDIA_LIST_FAILED', message: err.message || '媒体列表加载失败' } });
   }
 });
 

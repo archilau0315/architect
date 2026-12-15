@@ -198,11 +198,22 @@ async function generateViaUserKey(userId, { prompt, n, size, reference }) {
   return { urls, model: target.model, provider: target.provider.key };
 }
 
-async function generate(userId, { operation = 'text-to-image', prompt = '', referenceUrl = '', size = '1024x1024', n = 1, seed, describe = true } = {}) {
+async function generate(userId, { operation = 'text-to-image', prompt = '', referenceUrl = '', size = '1024x1024', n = 1, seed, describe = true, projectId = null } = {}) {
   const op = OPERATIONS[operation];
   if (!op) throw Object.assign(new Error('不支持的图像操作'), { code: 'INVALID_OPERATION' });
   const count = Math.max(1, Math.min(3, Number(n) || 1));
   const { width, height, raw } = clampSize(size);
+
+  const dailyLimit = Number(process.env.MEDIA_DAILY_IMAGES || 60);
+  try {
+    const [usedRows] = await db.query('SELECT images FROM kbit_media_usage WHERE user_id = ? AND day = CURDATE()', [userId]);
+    const used = Number(usedRows[0]?.images || 0);
+    if (used + count > dailyLimit) {
+      throw Object.assign(new Error(`今日出图额度已用完（${dailyLimit} 张），可在 MEDIA_DAILY_IMAGES 调整`), { code: 'MEDIA_QUOTA_EXCEEDED' });
+    }
+  } catch (err) {
+    if (err.code === 'MEDIA_QUOTA_EXCEEDED') throw err;
+  }
 
   let finalPrompt = [prompt, op.instruction].filter(Boolean).join('。');
   if (referenceUrl && (op.describe || describe)) {
@@ -214,12 +225,29 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
   const pollinations = () => generateViaPollinations({ prompt: finalPrompt, n: count, width, height, seed });
   const agnes = () => generateViaAgnes({ prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
   const userKey = () => generateViaUserKey(userId, { prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
-  const attempts = process.env.MEDIA_PREFER_POLLINATIONS === 'true'
-    ? [pollinations, agnes, userKey]
-    : [agnes, pollinations, userKey];
+  let attempts;
+  if (process.env.MEDIA_PREFER_USER_KEY === 'true') attempts = [userKey, agnes, pollinations];
+  else if (process.env.MEDIA_PREFER_POLLINATIONS === 'true') attempts = [pollinations, agnes, userKey];
+  else attempts = [agnes, pollinations, userKey];
   for (const attempt of attempts) {
     try {
       const result = await attempt();
+      try {
+        await db.query(
+          'INSERT INTO kbit_media_usage (user_id, day, images) VALUES (?, CURDATE(), ?) ON DUPLICATE KEY UPDATE images = images + VALUES(images)',
+          [userId, result.urls.length]
+        );
+        if (projectId) {
+          for (const url of result.urls) {
+            await db.query(
+              'INSERT INTO kbit_project_media (user_id, project_id, url, operation, prompt, provider) VALUES (?, ?, ?, ?, ?, ?)',
+              [userId, projectId, url, operation, finalPrompt.slice(0, 2000), result.provider]
+            );
+          }
+        }
+      } catch {
+        /* 统计/入库失败不影响出图 */
+      }
       return { operation, prompt: finalPrompt, size: raw, ...result };
     } catch (err) {
       errors.push(`${err.code || 'ERR'}: ${err.message}`);
@@ -228,10 +256,15 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
   throw Object.assign(new Error(`图像生成失败：${errors.join('；')}`), { code: 'IMAGE_FAILED' });
 }
 
+async function listProjectMedia(userId, projectId) {
+  const [rows] = await db.query('SELECT id, url, operation, prompt, provider, created_at FROM kbit_project_media WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 60', [userId, projectId]);
+  return rows.map((row) => ({ id: Number(row.id), url: row.url, operation: row.operation, prompt: row.prompt, provider: row.provider, createdAt: row.created_at }));
+}
+
 async function reversePrompt(userId, imageUrl) {
   const description = await describeImage(userId, imageUrl);
   if (!description) throw Object.assign(new Error('反推提示词失败（需要可用的视觉模型）'), { code: 'REVERSE_PROMPT_FAILED' });
   return { prompt: description };
 }
 
-module.exports = { generate, reversePrompt, OPERATIONS };
+module.exports = { generate, reversePrompt, listProjectMedia, OPERATIONS };

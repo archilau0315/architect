@@ -201,15 +201,24 @@ async function createFromItem(userId, itemId, type, payload = {}) {
 
   if (type === 'pptx') {
     let imagePath = null;
+    let images = [];
     if (item.brief_id) {
       const [briefRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ?', [item.brief_id]);
       const projectId = briefRows[0]?.project_id;
       if (projectId) {
         const candidate = path.join(STUDIO_DIR, `site-${projectId}.png`);
         if (fs.existsSync(candidate)) imagePath = candidate;
+        try {
+          const [mediaRows] = await db.query('SELECT url FROM kbit_project_media WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 6', [userId, projectId]);
+          images = mediaRows
+            .map((row) => path.join(STUDIO_DIR, path.basename(String(row.url).split('?')[0])))
+            .filter((file) => fs.existsSync(file));
+        } catch {
+          images = [];
+        }
       }
     }
-    const built = await buildPptx({ title, slides, filename, imagePath });
+    const built = await buildPptx({ title, slides, filename, imagePath, images });
     fileUrl = built.url;
   } else {
     const html = payload.content || (/<html[\s>]/i.test(text) ? text : '');

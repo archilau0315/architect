@@ -746,9 +746,24 @@ export async function generateMedia(payload: {
   referenceUrl?: string;
   size?: string;
   n?: number;
+  projectId?: number | null;
 }) {
   return request<{ operation: string; provider: string; model: string; urls: string[]; prompt: string }>('/api/media/generate', {
     method: 'POST',
     body: JSON.stringify(payload)
   });
+}
+
+export interface ProjectMedia {
+  id: number;
+  url: string;
+  operation: string;
+  prompt?: string | null;
+  provider?: string | null;
+  createdAt?: string;
+}
+
+export async function fetchProjectMedia(projectId: number) {
+  const data = await request<{ media: ProjectMedia[] }>(`/api/media/project/${projectId}`);
+  return data.media || [];
 }

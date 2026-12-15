@@ -36,6 +36,7 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
     .join('\n');
   const sectionSvgHtml = `<h3>剖面（示意）</h3><div class="diagram">${drawings.svgs.section}</div>`;
   const elevationSvgHtml = `<h3>立面（示意）</h3><div class="diagram">${drawings.svgs.elevation}</div>`;
+  const mediaHtml = (params.media || []).map((item) => `<figure style="margin:0 0 16px"><img src="${esc(item.url)}" alt="效果图" style="max-width:100%;border:1px solid var(--line);border-radius:10px" /><figcaption class="muted">${esc(item.operation || '')}：${esc(String(item.prompt || '').slice(0, 120))}</figcaption></figure>`).join('\n');
   const sketchHtml = (params.sketches || []).map((sketch) => `<figure style="margin:0 0 16px"><img src="${esc(sketch.url)}" alt="${esc(sketch.name)}" style="max-width:100%;border:1px solid var(--line);border-radius:10px" /><figcaption class="muted">${esc(sketch.name)}：${esc(sketch.visionText || sketch.note || '')}</figcaption></figure>`).join('\n');
   const rows = [
     ...program.floor1.map((item) => [item.name, item.area]),
@@ -93,6 +94,8 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
   <p class="muted">用地 ${lotW.toFixed(1)}m × ${lotH.toFixed(1)}m；建筑靠北布置，南向庭院；车道由南侧进入；±0.00 设 ${datum}m，场地高差约 ${levelDrop}m。</p>
 
   ${sketchHtml ? `<h2>用户草图</h2><div>${sketchHtml}</div>` : ''}
+
+  ${mediaHtml ? `<h2>效果图</h2><div>${mediaHtml}</div>` : ''}
 
   <h2>面积分配</h2>
   <table>
