@@ -45,6 +45,7 @@ const StudioShell: React.FC = () => {
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
+  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean } | null>(null);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
     setSelectedCard(card);
@@ -322,7 +323,11 @@ const StudioShell: React.FC = () => {
             onChange={(v) => setInspectorTab(v as 'props' | 'market')}
           />
           {inspectorTab === 'props' ? (
-            <CardInspector card={selectedCard} />
+            <CardInspector
+            card={selectedCard}
+            onRerun={() => { void canvasActionsRef.current?.rerunSelected(); }}
+            onDelete={() => { canvasActionsRef.current?.deleteSelected(); }}
+          />
           ) : loading ? (
             <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
           ) : (
@@ -388,6 +393,9 @@ const StudioShell: React.FC = () => {
                 onStatus={setStatus}
                 onSaveReady={(save) => {
                   saveRef.current = save;
+                }}
+                onActionsReady={(actions) => {
+                  canvasActionsRef.current = actions;
                 }}
                 onSelectionChange={handleSelectionChange}
               />

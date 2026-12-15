@@ -25,7 +25,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-const CardInspector: React.FC<{ card: StudioCardData | null }> = ({ card }) => {
+const CardInspector: React.FC<{ card: StudioCardData | null; onRerun?: () => void; onDelete?: () => void }> = ({ card, onRerun, onDelete }) => {
   const { lang } = useStudioUi();
   const [notice, setNotice] = useState('');
 
@@ -63,6 +63,17 @@ const CardInspector: React.FC<{ card: StudioCardData | null }> = ({ card }) => {
 
       <Row label="类型"><span className="kb-body" style={{ fontSize: 13 }}>{KIND_LABEL[card.kind] || card.kind}</span></Row>
       <Row label="状态"><span className="kb-body" style={{ fontSize: 13 }}>{statusLabel(lang, card.status)}</span></Row>
+
+      {(onRerun || onDelete) && (
+        <div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
+          {onRerun && (
+            <button className="kb-btn kb-btn--tonal kb-btn--sm" onClick={onRerun}>重跑此节点</button>
+          )}
+          {onDelete && (
+            <button className="kb-btn kb-btn--ghost kb-btn--sm" onClick={onDelete}>删除节点</button>
+          )}
+        </div>
+      )}
 
       <Row label="提示词">
         <p className="kb-body" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--kb-text-2)', wordBreak: 'break-word' }}>

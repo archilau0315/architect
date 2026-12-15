@@ -13,9 +13,8 @@ const sanitizeInput = (input) => {
 
 // 递归清理对象中的所有字符串属性
 const sanitizeObject = (obj, key = '') => {
+  if (SKIP_SANITIZE_KEYS.has(key)) return obj;
   if (typeof obj !== 'object' || obj === null) {
-    // 跳过白名单字段（base64 数据、媒体类型等）
-    if (SKIP_SANITIZE_KEYS.has(key)) return obj;
     return sanitizeInput(obj);
   }
 

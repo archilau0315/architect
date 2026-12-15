@@ -48,6 +48,7 @@ interface Props {
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
   onSaveReady?: (save: () => void) => void;
+  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean }) => void;
   /** 选中卡片变化时上报，供右侧检查器显示属性 */
   onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
 }
@@ -63,6 +64,7 @@ const StudioCanvas: React.FC<Props> = ({
   onNeedLogin,
   onStatus,
   onSaveReady,
+  onActionsReady,
   onSelectionChange
 }) => {
   const { lang, t, p, themeMode } = useStudioUi();
@@ -155,6 +157,72 @@ const StudioCanvas: React.FC<Props> = ({
       if (!saving) saveRef.current();
     });
   }, [onSaveReady, saving]);
+
+  // 检查器操作：重跑 / 删除当前选中卡片
+  useEffect(() => {
+    if (!ready) return;
+    const MEDIA_OPS = ['text-to-image', 'sketch-to-render', 'line-art-color', 'masterplan-color', 'masterplan-birdseye', 'photo-renovation', 'upscale'];
+    const rerunSelected = async () => {
+      const editor = editorRef.current;
+      if (!editor) return false;
+      const shape = editor.getSelectedShapes().find((item) => item.type === 'studio-card');
+      if (!shape) return false;
+      const props = shape.props as unknown as StudioCardProps;
+      const kind = (props.kind || 'chat') as StudioCardKind;
+      const linked = collectLinkedInput(editor, shape.id);
+      editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'running', error: '', jobId: '' } } as any);
+      if (kind === 'image') {
+        try {
+          const opCandidate = String(props.title || '').split(' · ')[0];
+          const operation = MEDIA_OPS.includes(opCandidate) ? opCandidate : 'text-to-image';
+          const result = await generateMedia({
+            operation,
+            prompt: props.prompt || props.title,
+            referenceUrl: linked.imageUrl || undefined,
+            size: '512x384',
+            n: 1,
+            projectId: projectId || undefined
+          });
+          editor.updateShape({
+            id: shape.id,
+            type: 'studio-card',
+            props: {
+              status: 'succeeded',
+              imagesJson: JSON.stringify((result.urls || []).map((url) => ({ url }))),
+              text: result.prompt || '',
+              error: ''
+            }
+          } as any);
+        } catch (err: any) {
+          editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || '生成失败' } } as any);
+        }
+        setTimeout(() => saveRef.current?.(), 600);
+        return true;
+      }
+      if (!model) {
+        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: '未选择模型' } } as any);
+        return true;
+      }
+      try {
+        await runCardJob({ editor, shapeId: shape.id, kind, prompt: props.prompt || props.title, providerKey, model, linked, lang });
+      } catch (err: any) {
+        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || '执行失败' } } as any);
+      }
+      setTimeout(() => saveRef.current?.(), 600);
+      return true;
+    };
+    const deleteSelected = () => {
+      const editor = editorRef.current;
+      if (!editor) return false;
+      const ids = editor.getSelectedShapeIds();
+      if (ids.length === 0) return false;
+      editor.deleteShapes(ids);
+      onSelectionChange?.(null);
+      setTimeout(() => saveRef.current?.(), 600);
+      return true;
+    };
+    onActionsReady?.({ rerunSelected, deleteSelected });
+  }, [ready, providerKey, model, projectId, lang, onActionsReady, onSelectionChange]);
 
   // 项目素材库出的图，自动同步为画布节点（按 URL 去重）
   useEffect(() => {
