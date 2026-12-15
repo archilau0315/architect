@@ -127,9 +127,22 @@ async function generateViaAgnes({ prompt, n, size, reference }) {
     images: dataUri ? [dataUri] : []
   });
   const urls = [];
+  let index = 0;
   for (const image of result.images || []) {
-    if (image.url) urls.push(image.url);
-    else if (image.b64_json) urls.push(saveBase64(image.b64_json, `media-agnes-${Date.now()}.png`));
+    index += 1;
+    if (image.b64_json) {
+      urls.push(saveBase64(image.b64_json, `media-agnes-${Date.now()}-${index}.png`));
+    } else if (image.url) {
+      let saved = image.url;
+      try {
+        const res = await fetch(image.url, { signal: AbortSignal.timeout(60000) });
+        const buffer = Buffer.from(await res.arrayBuffer());
+        if (res.ok && buffer.length > 1000) saved = saveBuffer(buffer, `media-agnes-${Date.now()}-${index}.png`);
+      } catch {
+        /* 下载失败保留远端地址 */
+      }
+      urls.push(saved);
+    }
   }
   if (urls.length === 0) throw Object.assign(new Error('Agnes 未返回图片'), { code: 'EMPTY_IMAGE' });
   return { urls, model: result.model || process.env.AGNES_IMAGE_MODEL, provider: 'agnes' };

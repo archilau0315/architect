@@ -537,7 +537,7 @@ async function runAll(userId, briefId) {
     throw Object.assign(new Error('方向待确认：请先确认方向，再一键执行'), { code: 'DIRECTION_PENDING' });
   }
   const [items] = await db.query(
-    "SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status = 'todo' ORDER BY seq ASC",
+    "SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status IN ('todo','failed') ORDER BY seq ASC",
     [briefId, userId]
   );
   const results = [];
