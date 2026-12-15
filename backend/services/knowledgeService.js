@@ -231,12 +231,14 @@ async function search(userId, query, projectId = null) {
   if (!q) throw bad('QUERY_REQUIRED', '请输入检索词');
   if (q.length > 100) throw bad('QUERY_TOO_LONG', '检索词过长');
 
-  const like = `%${q.replace(/[%_]/g, '')}%`;
-  const params = [userId, like];
+  const tokens = q.split(/[\s,，、;；/]+/).map((t) => t.trim()).filter((t) => t.length >= 2).slice(0, 6);
+  const terms = tokens.length > 0 ? tokens : [q];
+  const params = [userId];
   let sql = `SELECT c.id, c.source_id, c.content, c.seq, s.name AS source_name
                FROM kbit_knowledge_chunks c
                JOIN kbit_knowledge_sources s ON s.id = c.source_id
-              WHERE c.user_id = ? AND c.content LIKE ?`;
+              WHERE c.user_id = ? AND (${terms.map(() => 'c.content LIKE ?').join(' OR ')})`;
+  terms.forEach((term) => params.push(`%${term.replace(/[%_]/g, '')}%`));
   if (projectId) {
     sql += ' AND s.project_id = ?';
     params.push(projectId);
@@ -244,13 +246,15 @@ async function search(userId, query, projectId = null) {
   sql += ' LIMIT 120';
 
   const [rows] = await db.query(sql, params);
-  const lower = q.toLowerCase();
+  const lowers = terms.map((term) => term.toLowerCase());
 
   const scored = rows
     .map((row) => {
       const content = String(row.content);
-      const hits = content.toLowerCase().split(lower).length - 1;
-      const titleHit = String(row.source_name).toLowerCase().includes(lower) ? 3 : 0;
+      const haystack = content.toLowerCase();
+      const hits = lowers.reduce((sum, term) => sum + (haystack.split(term).length - 1), 0);
+      const name = String(row.source_name).toLowerCase();
+      const titleHit = lowers.reduce((sum, term) => sum + (name.includes(term) ? 3 : 0), 0);
       return {
         id: Number(row.id),
         sourceId: Number(row.source_id),

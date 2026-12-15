@@ -4,31 +4,28 @@
 const knowledgeService = require('./knowledgeService');
 
 async function buildPrecedent({ userId, project, item }) {
-  const raw = [project?.design_conditions, item?.raw_input, project?.name]
+  const raw = [project?.design_conditions, project?.site_analysis, item?.raw_input, project?.name]
     .filter(Boolean)
     .join(' ')
     .replace(/\s+/g, ' ');
-  const tokens = (raw.match(/[\u4e00-\u9fa5]{2,4}/g) || []).slice(0, 10);
-  const queries = [project?.name, ...tokens, '住宅', '案例', '设计'].filter(Boolean);
-  let query = queries[0] || '设计 先例';
+  const KEYWORDS = ['农舍', '农宅', '木瓦', '坡屋顶', '钢', '木格栅', '石材', '山地', '湖', '草原', '庭院', '现代', '乡村', '日式', '北欧', '禅', '红顶', '石屋', '两层', '住宅'];
+  const found = KEYWORDS.filter((word) => raw.includes(word));
+  const candidates = [...new Set([...found.slice(0, 6), '住宅', '农舍', '坡屋顶'])];
+  const query = candidates.slice(0, 4).join(' ');
 
-  let hits = [];
-  const seen = new Set();
-  for (const candidate of queries) {
-    if (hits.length >= 4) break;
+  const hitMap = new Map();
+  for (const candidate of candidates) {
     try {
-      const found = (await knowledgeService.search(userId, candidate)).results.slice(0, 4);
-      for (const hit of found) {
-        if (seen.has(hit.id)) continue;
-        seen.add(hit.id);
-        hits.push(hit);
-        if (query === queries[0]) query = candidate;
+      const results = (await knowledgeService.search(userId, candidate)).results.slice(0, 6);
+      for (const hit of results) {
+        const prev = hitMap.get(hit.id);
+        if (!prev || hit.score > prev.score) hitMap.set(hit.id, hit);
       }
     } catch {
       /* 下一个检索词 */
     }
   }
-  hits = hits.slice(0, 4);
+  const hits = [...hitMap.values()].sort((a, b) => b.score - a.score).slice(0, 4);
 
   const lines = ['## 案例与先例研究', '', `检索词：${query}`, ''];
   if (hits.length === 0) {

@@ -787,3 +787,28 @@ export async function generateVideoMedia(payload: {
     body: JSON.stringify(payload)
   });
 }
+
+export interface StudioApiToken {
+  id: number;
+  name: string;
+  prefix: string;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  revokedAt?: string | null;
+}
+
+export async function listStudioApiTokens() {
+  const data = await request<{ tokens: StudioApiToken[] }>('/api/studio-api/tokens');
+  return data.tokens || [];
+}
+
+export async function createStudioApiToken(name: string) {
+  return request<{ id: number; name: string; prefix: string; token: string }>('/api/studio-api/tokens', {
+    method: 'POST',
+    body: JSON.stringify({ name })
+  });
+}
+
+export async function revokeStudioApiToken(id: number) {
+  return request<{ success: boolean }>(`/api/studio-api/tokens/${id}`, { method: 'DELETE' });
+}

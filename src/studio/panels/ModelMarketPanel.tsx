@@ -14,6 +14,7 @@ import {
   refreshProviderModels
 } from '../api/studioClient';
 import { useStudioUi } from '../ui/theme';
+import ApiTokenPanel from './ApiTokenPanel';
 
 interface Props {
   providers: StudioProvider[];
@@ -323,6 +324,8 @@ const ModelMarketPanel: React.FC<Props> = ({
           })}
         </div>
       </div>
+
+      <ApiTokenPanel />
 
       <div className={`shrink-0 text-[10px] leading-relaxed ${p.textTertiary}`}>{t('byokHint')}</div>
     </div>
