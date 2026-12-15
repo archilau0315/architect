@@ -1911,3 +1911,10 @@
 - 总平上色本次由 Agnes 返回远端图并成功；已补充逻辑：Agnes 返回 url 时下载到本地素材目录（下载失败才保留远端地址）。
 - 一键执行改为同时重跑 status=todo/failed 的任务；无任务时返回空结果。
 - 测试数据任务单 34 已清理；回归测试通过。
+## 2026-12-15｜P15：Studio 外部 Skill / Agent API
+
+- 新增 `kbit_studio_api_tokens`（database/p15_studio_api.sql），token 仅存 SHA-256，支持生成/列出/撤销，`X-Studio-Api-Key` 或 Bearer 鉴权。
+- 新增 `/api/studio-api`：manifest、capabilities、projects/CRUD+graph、media/generate、media/video、briefs（创建/拆解/一键执行/单项执行/交付物）、jobs 查询，共 15 个端点。
+- 实测：建 token → manifest 15 端点 / 能力 5 模板 7 操作 4 机位 → 项目列表 4 / 图谱 7 节点 5 边 / 任务单 12 项 → 无 Key 401、错 Key 401、撤销后 401。
+- 新增文档 `DOCS/studio-api.md`（中英双语、curl 示例）。
+- 备注：token 目前单用户全权限（scopes 预留），暂未做设置页 UI；外部 Agent 推荐流程见文档。
