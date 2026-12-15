@@ -69,6 +69,8 @@ const StudioCanvas: React.FC<Props> = ({
   const editorRef = useRef<Editor | null>(null);
   const [ready, setReady] = useState(false);
   const [docId, setDocId] = useState<number | null>(initialDoc?.id ?? null);
+  const docIdRef = useRef<number | null>(docId);
+  docIdRef.current = docId;
   const [prompt, setPrompt] = useState('');
   const [kind, setKind] = useState<StudioCardKind>('chat');
   const [saving, setSaving] = useState(false);
@@ -132,7 +134,7 @@ const StudioCanvas: React.FC<Props> = ({
       const result = await saveDocument({
         id: docId || undefined,
         projectId: projectId || undefined,
-        title: `画布 ${new Date().toLocaleString()}`,
+        title: `画布 ${new Date().toLocaleString().replace(/\//g, '-')}`,
         snapshot: { version: 2, editor: editor.getSnapshot() }
       });
       setDocId(result.id);
@@ -160,6 +162,22 @@ const StudioCanvas: React.FC<Props> = ({
     const editor = editorRef.current;
     if (!editor) return;
     let cancelled = false;
+    const persist = async () => {
+      if (cancelled) return;
+      try {
+        const result = await saveDocument({
+          id: docIdRef.current || undefined,
+          projectId: projectId || undefined,
+          title: `画布 ${new Date().toLocaleString().replace(/\//g, '-')}`,
+          snapshot: { version: 2, editor: editor.getSnapshot() }
+        });
+        setDocId(result.id);
+        localStorage.setItem(`studio-last-document-${projectId}`, String(result.id));
+        report('画布已保存');
+      } catch (err: any) {
+        report(`画布保存失败：${err?.message || '未知错误'}`);
+      }
+    };
     Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null)]).then(([list, project]) => {
       if (cancelled) return;
       const nodes = [
@@ -184,7 +202,10 @@ const StudioCanvas: React.FC<Props> = ({
         }
       });
       const pending = nodes.filter((item) => !existing.has(item.url));
-      if (pending.length === 0) return;
+      if (pending.length === 0) {
+        setTimeout(() => { if (!cancelled) void persist(); }, 1200);
+        return;
+      }
       const center = editor.getViewportPageBounds().center;
       const size = CARD_SIZES.image;
       pending.slice(0, 12).forEach((item, index) => {
@@ -234,11 +255,11 @@ const StudioCanvas: React.FC<Props> = ({
       });
 
       report(`已同步 ${Math.min(12, pending.length)} 张项目图片到画布`);
-      setTimeout(() => {
-        if (!cancelled) saveRef.current?.();
-      }, 1200);
-    }).catch(() => {
-      /* 素材库不可用时不影响画布 */
+      setTimeout(() => { if (!cancelled) void persist(); }, 1200);
+    }).catch((err: any) => {
+      if (cancelled) return;
+      console.error('[canvas-sync]', err);
+      report(`画布素材同步失败：${err?.message || '未知错误'}`);
     });
     return () => {
       cancelled = true;

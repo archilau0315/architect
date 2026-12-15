@@ -126,6 +126,20 @@ export default defineConfig(({ mode }) => {
             timeout: 600000,
             proxyTimeout: 600000
           },
+          '/aitools/architect/api/media': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 600000,
+            proxyTimeout: 600000
+          },
+          '/aitools/architect/api/studio-api': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 600000,
+            proxyTimeout: 600000
+          },
           // PH8 用户信息（用户等级）走生产后端（必须排在通用 /api/ph8 之前，避免被 wellai 通配捕获）
           '/aitools/architect/api/ph8/user-info': {
             target: 'https://api.kbitai.com.cn',

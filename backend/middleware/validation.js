@@ -1,7 +1,7 @@
 const validator = require('validator');
 
 // 不需要清理的字段（base64 图片/视频数据、媒体类型）
-const SKIP_SANITIZE_KEYS = new Set(['image', 'video', 'data', 'base64', 'imageData', 'videoData', 'reference_images', 'mimeType', 'mime_type', 'path', 'rootPath', 'parent', 'designConditions', 'rawInput', 'instruction', 'content', 'referenceUrl', 'imageUrl', 'url']);
+const SKIP_SANITIZE_KEYS = new Set(['image', 'video', 'data', 'base64', 'imageData', 'videoData', 'reference_images', 'mimeType', 'mime_type', 'path', 'rootPath', 'parent', 'designConditions', 'rawInput', 'instruction', 'content', 'referenceUrl', 'imageUrl', 'url', 'snapshot']);
 
 // 输入清理函数
 const sanitizeInput = (input) => {
@@ -182,6 +182,11 @@ const detectSqlInjection = (input) => {
 const sqlInjectionProtection = (req, res, next) => {
   // 代理转发路径直接放行（不涉及数据库操作）
   if (req.path.startsWith('/api/ph8/') || req.path.startsWith('/api/gateway/')) {
+    return next();
+  }
+
+  // 画布快照是结构化数据，可能包含 SQL 关键词或特殊字符，不做注入匹配
+  if (req.body && typeof req.body === 'object' && req.body.snapshot) {
     return next();
   }
   

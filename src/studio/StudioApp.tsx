@@ -278,7 +278,7 @@ const StudioShell: React.FC = () => {
               letterSpacing: 0.4
             }}
           >
-            BYOK
+            {activeProject ? `${activeProject.name} · ` : ''}BYOK
           </span>
         ) : activeProject ? (
           <span
