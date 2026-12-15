@@ -768,3 +768,7 @@ export async function fetchProjectMedia(projectId: number) {
   const data = await request<{ media: ProjectMedia[] }>(`/api/media/project/${projectId}`);
   return data.media || [];
 }
+
+export async function exportProjectPackage(projectId: number) {
+  return request<{ url: string; files: number }>(`/api/projects/${projectId}/export`, { method: 'POST' });
+}

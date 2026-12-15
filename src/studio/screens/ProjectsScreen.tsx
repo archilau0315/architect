@@ -23,7 +23,8 @@ import {
   uploadProjectMasterPlan,
   uploadProjectSketch,
   analyzeProjectSketch,
-  deleteProjectSketch
+  deleteProjectSketch,
+  exportProjectPackage
 } from '../api/studioClient';
 
 interface Props {
@@ -65,6 +66,21 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   const fileRef = useRef<HTMLInputElement>(null);
   const sketchRef = useRef<HTMLInputElement>(null);
   const [sketchBusy, setSketchBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+
+  const exportPackage = async () => {
+    if (!detail) return;
+    setExportBusy(true);
+    try {
+      const result = await exportProjectPackage(detail.id);
+      onNotify?.(`已打包 ${result.files} 个文件`);
+      window.open(result.url, '_blank');
+    } catch (err: any) {
+      onNotify?.(err?.message || '导出失败');
+    } finally {
+      setExportBusy(false);
+    }
+  };
 
   const load = async (preferId?: number) => {
     setLoading(true);
@@ -408,6 +424,9 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                   style={{ display: 'none' }}
                   onChange={(e) => uploadPlan(e.target.files)}
                 />
+                <Button size="sm" variant="ghost" loading={exportBusy} onClick={exportPackage}>
+                  导出交付包
+                </Button>
               </div>
             </Card>
 

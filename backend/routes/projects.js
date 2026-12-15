@@ -16,6 +16,7 @@ const { saveBuffer, publicUrl, STUDIO_DIR } = require('../services/studioAssets'
 const db = require('../db');
 const nativeFolder = require('../services/nativeFolder');
 const { listTemplates } = require('../services/templateService');
+const { buildProjectZip } = require('../services/projectExportService');
 
 const isLocalRequest = (req) => {
   const ip = String(req.ip || '');
@@ -303,6 +304,17 @@ router.delete('/:id/sketches/:index', requireStudioUser, async (req, res) => {
     res.json({ sketches: list });
   } catch (err) {
     handle(res, err, 'SKETCH_DELETE_FAILED', '草图删除失败');
+  }
+});
+
+
+router.post('/:id/export', requireStudioUser, async (req, res) => {
+  try {
+    const { buffer, count } = await buildProjectZip(req.studioUser.userId, Number(req.params.id));
+    const url = saveBuffer(buffer, `project-${req.params.id}-package-${Date.now()}.zip`);
+    res.json({ url, files: count });
+  } catch (err) {
+    handle(res, err, 'PROJECT_EXPORT_FAILED', '交付包导出失败');
   }
 });
 

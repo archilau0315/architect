@@ -22,7 +22,8 @@ const TEMPLATES = [
       { title: '提案大纲', kind: 'outline', agentKey: 'layout', instruction: '给出 12 页提案页序与每页一句话要点。' },
       { title: '版式细化', kind: 'slides', agentKey: 'layout', instruction: '每页标题不超过 28 字，列出图表与配图建议。' },
       { title: '项目落地页', kind: 'page', agentKey: 'frontend', instruction: '输出单文件 HTML 落地页结构：首屏、策略、案例、联系。' },
-      { title: '审核与验收', kind: 'review', agentKey: 'strategist', instruction: '按验收标准核对：品牌色、页数、字数、链接、错别字。' }
+      { title: '审核与验收', kind: 'review', agentKey: 'strategist', instruction: '按验收标准核对：品牌色、页数、字数、链接、错别字。' },
+      { title: '三档预算概算', kind: 'budget', agentKey: 'strategist', instruction: '按建筑面积给出基础/品质/豪华三档概算与分项占比，并附 CSV 下载。' },
     ]
   },
   {
