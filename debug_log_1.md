@@ -1895,3 +1895,8 @@
 - HTML 提案页效果图区支持 mp4 视频标签；画布同步跳过视频（避免图片卡片报错）。
 - 实测：分镜脚本 6 镜头生成正常；视频请求返回「免费视频排队已满，请稍后重试」，任务队列记录 media:failed:video（上游配额限制，稍后重试）。
 - 备注：PPTX 暂未内嵌视频；自定义视频 Key 通道未接。
+## 2026-12-15｜开发期模型策略：免费模型跑闭环，付费后置
+
+- 对话默认模型切到 `openrouter/free`（`OPENROUTER_DEFAULT_MODEL`），代码兜底同样为免费优先；实测免费对话返回正常。
+- 当前开发链路全免费：识图 = OpenRouter 免费 Nemotron；对话 = openrouter/free；出图 = Pollinations 免费（45 秒 1 张）；视频 = Agnes 免费队列；图生图/上色/鸟瞰走同一套免费通道。
+- 付费升级点保留：OPENROUTER_DEFAULT_MODEL、MEDIA_PREFER_USER_KEY / 用户图像 Key（OpenAI/Google）、AGNES_VIDEO_MODEL、MEDIA_VISION_MODEL，后续换 Key 即可，不改代码。
