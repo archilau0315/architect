@@ -192,6 +192,21 @@ async function createFromItem(userId, itemId, type, payload = {}) {
     else slides = textToSlides(text, item.title);
   }
 
+  if (type === 'pptx' && item.brief_id) {
+    try {
+      const [extraItems] = await db.query(
+        "SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND id <> ? AND kind IN ('storyboard', 'budget') AND status IN ('review', 'done') ORDER BY seq",
+        [item.brief_id, userId, itemId]
+      );
+      extraItems.forEach((extra) => {
+        const extraText = parseJson(extra.output_json, {}).text || '';
+        if (extraText) slides = [...slides, ...textToSlides(extraText, extra.title)];
+      });
+    } catch {
+      /* 补充章节读取失败不影响 PPTX */
+    }
+  }
+
   const input = type === 'pptx'
     ? { title, slides }
     : { title, content: textToHtml(text, item.title) };

@@ -5,6 +5,8 @@
 const { getProgram } = require('./areaProgramService');
 const { buildSiteSvg } = require('./siteDiagramService');
 const { buildAllDrawings } = require('./drawingService');
+const { computeBudget } = require('./budgetService');
+const { SHOTS } = require('./storyboardService');
 
 function esc(text) {
   return String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -52,6 +54,19 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
       ['二层小计', program.upper]
     ] : [])
   ];
+  const budgetRows = computeBudget({ total });
+  const storyboardHtml = `<table>
+    <thead><tr><th>镜头</th><th>场景</th><th>镜头</th><th>机位</th><th>运镜</th><th>时长</th></tr></thead>
+    <tbody>
+      ${SHOTS.map((shot) => `<tr><td>${shot.no}</td><td>${esc(shot.scene)}</td><td>${shot.lens}</td><td>${esc(shot.height)}</td><td>${esc(shot.movement)}</td><td>${shot.seconds}s</td></tr>`).join('\n      ')}
+    </tbody>
+  </table>`;
+  const budgetHtml = `<table>
+    <thead><tr><th>档位</th><th>单方（元/㎡）</th><th>合计（万元）</th><th>土建</th><th>装修</th><th>机电</th><th>景观</th></tr></thead>
+    <tbody>
+      ${budgetRows.map((row) => `<tr><td>${esc(row.label)}</td><td>${row.price}</td><td>${(row.sum / 10000).toFixed(1)}</td>${row.breakdown.map((part) => `<td>${(part.amount / 10000).toFixed(1)}万</td>`).join('')}</tr>`).join('\n      ')}
+    </tbody>
+  </table>`;
   const siteText = String(site || '').replace(/\s+/g, ' ').slice(0, 260);
 
   return `<!DOCTYPE html>
@@ -103,6 +118,9 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
 
   ${mediaHtml ? `<h2>效果图</h2><div>${mediaHtml}</div>` : ''}
 
+  <h2>分镜脚本</h2>
+  ${storyboardHtml}
+
   <h2>面积分配</h2>
   <table>
     <thead><tr><th>功能区</th><th>面积（㎡）</th></tr></thead>
@@ -130,6 +148,10 @@ function buildProposalPage({ total = 350, site = '', params = {} } = {}) {
     <li>石材基座：本地砂岩/花岗岩，干挂，设防潮层。</li>
     <li>金属坡屋顶：直立锁边，保温防水，檐口通风。</li>
   </ul>
+
+  <h2>三档预算概算（估算）</h2>
+  ${budgetHtml}
+  <p class="muted">估算口径：土建 45%、装修 35%、机电 12%、景观 8%；不含土地、税费、设计费与不可预见费；可配置 BUDGET_UNIT_PRICES。</p>
 
   <h2>待确认</h2>
   <ul>

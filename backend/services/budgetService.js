@@ -23,18 +23,18 @@ function unitPrices() {
   return { ...DEFAULT_PRICES, ...parsed };
 }
 
-function buildBudget({ total = 350, params = {}, projectId = null } = {}) {
+function computeBudget({ total = 350 } = {}) {
   const prices = unitPrices();
-  const tiers = [
-    { key: 'basic', label: '基础', price: prices.basic },
-    { key: 'quality', label: '品质', price: prices.quality },
-    { key: 'luxury', label: '豪华', price: prices.luxury }
-  ];
-
-  const rows = tiers.map((tier) => {
-    const sum = Math.round(total * tier.price);
-    return { ...tier, sum, breakdown: SPLIT.map((part) => ({ label: part.label, amount: Math.round(sum * part.pct) })) };
+  return ['basic', 'quality', 'luxury'].map((key) => {
+    const label = { basic: '基础', quality: '品质', luxury: '豪华' }[key];
+    const price = prices[key];
+    const sum = Math.round(total * price);
+    return { key, label, price, sum, breakdown: SPLIT.map((part) => ({ label: part.label, amount: Math.round(sum * part.pct) })) };
   });
+}
+
+function buildBudget({ total = 350, params = {}, projectId = null } = {}) {
+  const rows = computeBudget({ total });
 
   const csvLines = ['档位,单方造价(元/㎡),建筑面积(㎡),合计(元),土建与结构(元),装修与材料(元),机电与设备(元),景观与室外(元)'];
   rows.forEach((row) => {
@@ -59,4 +59,4 @@ function buildBudget({ total = 350, params = {}, projectId = null } = {}) {
   return lines.join('\n');
 }
 
-module.exports = { buildBudget, unitPrices };
+module.exports = { buildBudget, computeBudget, unitPrices };
