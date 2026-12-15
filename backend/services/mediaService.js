@@ -225,6 +225,26 @@ async function finishMediaJob(jobId, ok, output, error) {
   }
 }
 
+
+async function archiveToProject(projectId, urls, operation) {
+  try {
+    const [rows] = await db.query('SELECT root_path FROM kbit_studio_projects WHERE id = ? LIMIT 1', [projectId]);
+    const root = rows[0]?.root_path;
+    if (!root || !fs.existsSync(root)) return;
+    const dir = path.join(root, 'studio-output', 'images');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    urls.forEach((url, index) => {
+      const source = path.join(STUDIO_DIR, path.basename(String(url).split('?')[0]));
+      if (!fs.existsSync(source)) return;
+      const dest = path.join(dir, `效果图-${operation}-${stamp}-${index + 1}${path.extname(source) || '.jpg'}`);
+      fs.copyFileSync(source, dest);
+    });
+  } catch {
+    /* 归档失败不影响生成 */
+  }
+}
+
 async function generate(userId, { operation = 'text-to-image', prompt = '', referenceUrl = '', size = '1024x1024', n = 1, seed, describe = true, projectId = null } = {}) {
   const op = OPERATIONS[operation];
   if (!op) throw Object.assign(new Error('不支持的图像操作'), { code: 'INVALID_OPERATION' });
@@ -277,6 +297,7 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
         /* 统计/入库失败不影响出图 */
       }
       await finishMediaJob(jobLogId, true, { images: result.urls, provider: result.provider });
+      if (projectId) await archiveToProject(projectId, result.urls, operation);
       return { operation, prompt: finalPrompt, size: raw, ...result };
     } catch (err) {
       errors.push(`${err.code || 'ERR'}: ${err.message}`);

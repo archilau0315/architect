@@ -16,6 +16,8 @@ const { buildGeneratedText, KINDS } = require('./generatedContentService');
 const { parseParams } = require('./projectParamsService');
 const skillService = require('./skillService');
 const { buildPrecedent } = require('./precedentService');
+const { collectReferences } = require('./referenceService');
+const { buildMediaPlan } = require('./mediaPlanService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -66,7 +68,7 @@ async function startItem(userId, itemId) {
   let project = null;
   if (item.project_id) {
     const [projectRows] = await db.query(
-      'SELECT id, name, design_conditions, site_analysis, site_params, sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      'SELECT id, name, design_conditions, site_analysis, site_params, sketches_json, master_plan_url, master_plan_mime FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
       [item.project_id, userId]
     );
     project = projectRows[0];
@@ -133,6 +135,16 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
 
   if (item.kind === 'precedent') {
     const text = await buildPrecedent({ userId, project, item });
+    return saveReview(text, item.kind, agent?.key || null);
+  }
+
+  if (item.kind === 'references') {
+    const text = await collectReferences({ userId, project });
+    return saveReview(text, item.kind, agent?.key || null);
+  }
+
+  if (item.kind === 'mediaplan') {
+    const text = await buildMediaPlan({ userId, project, params });
     return saveReview(text, item.kind, agent?.key || null);
   }
 
@@ -497,7 +509,7 @@ async function proposeDirection(userId, briefId) {
   let project = null;
   let params = parseParams({});
   if (brief.project_id) {
-    const [projects] = await db.query('SELECT id, name, design_conditions, site_analysis, site_params, sketches_json FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [brief.project_id, userId]);
+    const [projects] = await db.query('SELECT id, name, design_conditions, site_analysis, site_params, sketches_json, master_plan_url, master_plan_mime FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [brief.project_id, userId]);
     project = projects[0] || null;
     params = parseParams({
       designConditions: project?.design_conditions || '',
