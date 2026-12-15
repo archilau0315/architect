@@ -8,7 +8,7 @@ import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
 import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Presentation, Video } from 'lucide-react';
-import { StudioModel, saveDocument } from '../api/studioClient';
+import { StudioModel, saveDocument, fetchProjectMedia, fetchProject } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
@@ -139,6 +139,61 @@ const StudioCanvas: React.FC<Props> = ({
       if (!saving) saveRef.current();
     });
   }, [onSaveReady, saving]);
+
+  // 项目素材库出的图，自动同步为画布节点（按 URL 去重）
+  useEffect(() => {
+    if (!ready || !projectId) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    let cancelled = false;
+    Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null)]).then(([list, project]) => {
+      if (cancelled) return;
+      const nodes = [
+        ...(list || []).map((item) => ({ url: item.url, title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '' })),
+        ...((project?.sketches || []).map((sketch, index) => ({ url: sketch.url, title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '' })))
+      ];
+      if (nodes.length === 0) return;
+      const existing = new Set<string>();
+      editor.getCurrentPageShapes().forEach((shape) => {
+        const props = shape.props as unknown as StudioCardProps;
+        if (!props?.imagesJson) return;
+        try {
+          (JSON.parse(props.imagesJson) as Array<{ url?: string }>).forEach((img) => {
+            if (img?.url) existing.add(img.url);
+          });
+        } catch {
+          /* 忽略坏数据 */
+        }
+      });
+      const pending = nodes.filter((item) => !existing.has(item.url));
+      if (pending.length === 0) return;
+      const center = editor.getViewportPageBounds().center;
+      const size = CARD_SIZES.image;
+      pending.slice(0, 12).forEach((item, index) => {
+        const base = createCardProps('image', item.prompt || '', item.title);
+        editor.createShape({
+          id: createShapeId(),
+          type: 'studio-card',
+          x: center.x - size.w + (index % 3) * (size.w + 24),
+          y: center.y - size.h / 2 + Math.floor(index / 3) * (size.h + 24),
+          props: {
+            ...base,
+            status: 'succeeded',
+            imagesJson: JSON.stringify([{ url: item.url }])
+          }
+        });
+      });
+      report(`已同步 ${Math.min(12, pending.length)} 张项目图片到画布`);
+      setTimeout(() => {
+        if (!cancelled) saveRef.current?.();
+      }, 1200);
+    }).catch(() => {
+      /* 素材库不可用时不影响画布 */
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, projectId]);
 
   const createCard = () => {
     const editor = editorRef.current;
