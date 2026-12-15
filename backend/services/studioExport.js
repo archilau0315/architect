@@ -26,7 +26,7 @@ function normalizeSlides(input) {
  * 生成 PPTX
  * @returns {Promise<{url: string, slideCount: number}>}
  */
-async function buildPptx({ title, slides, filename, imagePath, images = [] }) {
+async function buildPptx({ title, slides, filename, imagePath, images = [], videos = [] }) {
   let PptxGenJS;
   try {
     PptxGenJS = require('pptxgenjs');
@@ -77,6 +77,18 @@ async function buildPptx({ title, slides, filename, imagePath, images = [] }) {
     imgPage.background = { color: 'FFFFFF' };
     imgPage.addImage({ path: imgPath, x: 0.7, y: 0.5, w: 8.6, h: 4.6, sizing: { type: 'contain', w: 8.6, h: 4.6 } });
     imgPage.addText(`效果图 ${index + 1}`, { x: 0.7, y: 5.15, w: 8.6, h: 0.35, fontSize: 12, color: '64748B' });
+  });
+
+  (Array.isArray(videos) ? videos : []).slice(0, 4).forEach((videoPath, index) => {
+    if (!fs.existsSync(videoPath)) return;
+    const videoPage = pptx.addSlide();
+    videoPage.background = { color: '000000' };
+    videoPage.addText(`视频 ${index + 1}`, { x: 0.7, y: 0.3, w: 8.6, h: 0.35, fontSize: 12, color: 'FFFFFF' });
+    try {
+      videoPage.addMedia({ type: 'video', path: videoPath, x: 0.7, y: 0.7, w: 8.6, h: 4.8 });
+    } catch {
+      videoPage.addText('视频嵌入失败（请检查 mp4 编码）', { x: 0.7, y: 4.8, w: 8.6, h: 0.5, fontSize: 14, color: 'F87171' });
+    }
   });
 
   list.forEach((slide, index) => {

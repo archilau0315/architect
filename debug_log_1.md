@@ -1935,3 +1935,10 @@
 - 模型面板新增「外部 Agent API」：生成（仅显示一次）、复制、列出、撤销 token；对应 /api/studio-api/tokens。
 - 画布自动保存复核：项目 18 画布保存成功，doc id=4 且 project_id=18，节点 8 个；此前 403 根因是快照被 SQL 注入正则误判，已修复。
 - 截图：design/ui-shots/10-token-panel.png。
+## 2026-12-15｜P1：PPTX 嵌入视频 + 媒体任务运行状态
+
+- PPTX 导出支持视频：读取项目素材库中 operation=video 的本地 mp4，追加视频页并 addMedia；图片查询排除视频。
+- 修复媒体路径 split('?')[0] 遗漏导致图片/视频列表被异常清空的问题。
+- 实测（测试视频）：PPTX 内出现 6 张效果图 + 1 个 mp4（ppt/media/media-8-1.mp4）并有视频 slide；测试后已清理测试视频。
+- 媒体任务 mediaplan 执行期间状态置为 running，异常置 failed，便于任务单看板显示。
+- 真实视频重试实测：约 182 秒后仍失败（Agnes 免费队列/通道不可用），接口返回 502；重试逻辑按预期工作。

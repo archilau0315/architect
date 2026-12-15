@@ -144,8 +144,14 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   }
 
   if (item.kind === 'mediaplan') {
-    const text = await buildMediaPlan({ userId, project, params });
-    return saveReview(text, item.kind, agent?.key || null);
+    await db.query("UPDATE kbit_brief_items SET status = 'running' WHERE id = ?", [itemId]);
+    try {
+      const text = await buildMediaPlan({ userId, project, params });
+      return saveReview(text, item.kind, agent?.key || null);
+    } catch (err) {
+      await db.query("UPDATE kbit_brief_items SET status = 'failed', output_json = ? WHERE id = ?", [JSON.stringify({ text: err.message || '媒体任务失败' }), itemId]);
+      throw err;
+    }
   }
 
   if (KINDS.has(item.kind)) {
