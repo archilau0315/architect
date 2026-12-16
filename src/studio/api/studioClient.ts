@@ -749,6 +749,54 @@ export async function archiveDirection(id: number) {
   return request<DirectionsState>(`/api/directions/${id}/archive`, { method: 'POST', body: JSON.stringify({}) });
 }
 
+export interface ProjectConsent {
+  id: number;
+  projectId: number;
+  taskRunId?: number | null;
+  purpose: string;
+  scopeSummary?: Record<string, unknown>;
+  provider: string;
+  model: string;
+  isFreeEndpoint?: boolean;
+  feeEstimate?: number | null;
+  currency?: string | null;
+  status: 'granted' | 'denied' | 'revoked' | 'expired';
+  grantedAt?: string | null;
+  expiresAt?: string | null;
+  revokedAt?: string | null;
+  createdAt?: string;
+}
+
+export interface ProjectModelCall {
+  id: number;
+  taskRunId?: number | null;
+  purpose: string;
+  provider: string;
+  model: string;
+  status: string;
+  costAmount?: number | null;
+  costCurrency?: string | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  createdAt?: string;
+}
+
+export async function listProjectConsents(projectId: number) {
+  const data = await request<{ consents: ProjectConsent[] }>(`/api/projects/${projectId}/consents`);
+  return data.consents || [];
+}
+
+export async function revokeConsent(id: number) {
+  return request<{ revoked: boolean }>(`/api/consents/${id}`, { method: 'DELETE' });
+}
+
+export async function listProjectModelCalls(projectId: number) {
+  const data = await request<{ calls: ProjectModelCall[] }>(`/api/projects/${projectId}/model-calls`);
+  return data.calls || [];
+}
+
 export async function createConsent(payload: {
   projectId: number;
   purpose: string;

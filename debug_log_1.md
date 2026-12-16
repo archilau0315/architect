@@ -2065,3 +2065,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - KnowledgeScreen：428 弹 ConsentDialog，授权后重试抽取。
 - 构建通过；stage-b 30、studio-tests 全过；后端重启正常。
 - 未完成：videoDirector/gemini/旧搜索等旧调用；同意管理页；其他入口同意弹窗。
+## 2026-12-16｜阶段 B 迭代 8：同意管理页
+
+- 新增 `src/studio/panels/ConsentPanel.tsx`，接入 ProjectsScreen：同意记录（状态/用途/服务商/费用/有效期）、撤销有效同意、最近模型调用列表，4 个新客户端 API。
+- 前端构建通过；stage-b 30、studio-tests 全过。
+- 未完成：画布/聊天入口同意弹窗、旧外部调用接入。
