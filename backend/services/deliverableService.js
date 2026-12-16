@@ -2,6 +2,7 @@
  * 交付物：把任务项文本产物转成 PPTX / HTML 文件
  */
 const db = require('../db');
+const deliveryService = require('./deliveryService');
 const jobRunner = require('./jobRunner');
 const { chooseProvider } = require('./modelPicker');
 const path = require('path');
@@ -266,6 +267,23 @@ async function createFromItem(userId, itemId, type, payload = {}) {
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [userId, item.brief_id, itemId, title, type, fileUrl, version]
   );
+
+  // B-08：追加交付版本草稿与来源 manifest（不覆盖旧版）
+  try {
+    let projectId = null;
+    if (item.brief_id) {
+      const [projectRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ? LIMIT 1', [item.brief_id]);
+      projectId = projectRows[0]?.project_id || null;
+    }
+    if (projectId) {
+      await deliveryService.recordDeliverableVersion(
+        { id: Number(insert.insertId), user_id: userId, brief_id: item.brief_id, item_id: itemId, title, type, file_url: fileUrl, version },
+        projectId
+      );
+    }
+  } catch (err) {
+    console.warn('[Deliverables] 交付版本记录失败（留待迁移/重试）:', err.message);
+  }
 
   return { id: Number(insert.insertId), title, type, fileUrl, version, slidesSource };
 }

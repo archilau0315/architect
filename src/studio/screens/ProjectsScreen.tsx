@@ -10,6 +10,7 @@ import MediaPanel from '../panels/MediaPanel';
 import DesignBriefPanel from '../panels/DesignBriefPanel';
 import DirectionsPanel from '../panels/DirectionsPanel';
 import ConsentPanel from '../panels/ConsentPanel';
+import DeliveryPanel from '../panels/DeliveryPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -540,6 +541,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             <DirectionsPanel projectId={detail.id} onNotify={onNotify} />
 
             <ConsentPanel projectId={detail.id} onNotify={onNotify} />
+
+            <DeliveryPanel projectId={detail.id} onNotify={onNotify} />
 
             {detail.recentBriefs && detail.recentBriefs.length > 0 && (
               <Card>

@@ -2077,3 +2077,10 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 前端 studioClient.request 428 全局事件 + ConsentGate（挂 StudioApp），同意后自动重试；新增 queue-tests 前置校验用例（6/6）。
 - E2E：开网关 POST /api/jobs 返回 428（含 projectId/scope），未创建 job；验后关闭网关并重启。前端构建通过，全套回归通过。
 - 未完成：旧外部调用、B-07/08/09。
+## 2026-12-16｜阶段 B 迭代 10：B-08 交付版本与 G3
+
+- 新增 backend/services/deliveryService.js、routes/delivery.js 并挂载；deliverableService 生成后追写 deliverable_versions 草稿+manifest。
+- G3：部分/全部批准、final、review g3 + audit；新草稿使 G3 失效；无草稿不重复；权限/版本校验。
+- 新增 migrate-b08.js 回填历史交付物（测试/主库各 17 条）；项目页新增 DeliveryPanel、客户端 fetchProjectDelivery/approveProjectG3。
+- 测试：stage-b-delivery-tests 14/14；stage-b 30；studio-tests 全过；构建通过；HTTP 200 验证。
+- 未完成：离线来源包下载、导出 G3 门禁、B-07 投影、旧外部调用、B-09。

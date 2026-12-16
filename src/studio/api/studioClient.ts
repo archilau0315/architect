@@ -862,6 +862,49 @@ export async function updateDeliverableReview(id: number, reviewStatus: 'passed'
   });
 }
 
+// ---------- 交付版本与 G3（B-08） ----------
+
+export interface DeliveryVersion {
+  id: number;
+  legacyDeliverableId?: number | null;
+  taskPlanId?: number | null;
+  title: string;
+  formats: string[];
+  version: number;
+  status: 'draft' | 'final';
+  fileUrl?: string | null;
+  reviewId?: number | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  createdAt?: string;
+  manifest?: {
+    designBriefVersionId?: number | null;
+    directionId?: number | null;
+    knowledgeSourceCount?: number;
+    modelCallCount?: number;
+    backfilled?: boolean;
+  };
+}
+
+export interface DeliveryState {
+  versions: DeliveryVersion[];
+  g3: {
+    approved: boolean;
+    reviewId?: number | null;
+    decidedAt?: string | null;
+    pendingDraftCount: number;
+    finalCount: number;
+  };
+}
+
+export async function fetchProjectDelivery(projectId: number) {
+  return request<DeliveryState>(`/api/projects/${projectId}/delivery`);
+}
+
+export async function approveProjectG3(projectId: number, payload: { versionIds?: number[]; comment?: string } = {}) {
+  return request<DeliveryState>(`/api/projects/${projectId}/delivery/g3`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
 // ---------- 项目 ----------
 
 export interface Project {
