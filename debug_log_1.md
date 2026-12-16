@@ -2036,3 +2036,10 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 同意弹窗：`StudioError` 携带 details；新增 `ConsentDialog` 并接入媒体面板图片/视频；428 后展示范围/费用/警告，仅本次 15 分钟/本项目本用途/取消并自动重试。
 - 测试：新增 `tools/stage-b-brief-tests.mjs`（29 通过 0 失败）；stage-b 30/30；studio-tests 全过；前端构建通过；后端路由实测 200。
 - 未完成：B-03；其他调用入口弹窗；同意管理页；剩余外部调用接入网关。
+## 2026-12-16｜阶段 B 迭代 4：B-03 方向 + G2
+
+- 新增 `backend/services/directionService.js`、`backend/routes/directions.js` 并挂载 `/api`；项目页新增 `DirectionsPanel`。
+- 方向基于 G1 确认 Brief 版本生成 3 个候选，含比较字段与风险；选定=G2（review g2 + audit），重选保留历史（superseded_by），否决/归档；Brief 修订后旧 G2 失效。
+- `startItem`/`runAll` 在 DESIGN_BRIEF 开关下增加 G2 门禁（GATE_PENDING details.gate=g2）。
+- 测试：新增 `tools/stage-b-direction-tests.mjs` 26/26；回归 stage-b 30、brief 29、studio-tests 全过；构建通过；HTTP 路由实测 200。
+- 未完成：任务单/画布与 v2 G1/G2 对接；B-04+；其他外部调用/同意管理页。

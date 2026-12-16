@@ -20,6 +20,7 @@ const { collectReferences } = require('./referenceService');
 const { buildMediaPlan } = require('./mediaPlanService');
 const flags = require('./featureFlags');
 const designBrief = require('./designBriefService');
+const directionService = require('./directionService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -54,6 +55,8 @@ async function startItem(userId, itemId) {
   // B-02：DESIGN_BRIEF 开关打开时，G1 未确认不得执行任务
   if (flags.isEnabled('DESIGN_BRIEF') && item.project_id) {
     await designBrief.assertG1(userId, item.project_id);
+    // B-03：同一开关下，G2 未确认也不得深化/生成
+    await directionService.assertG2(userId, item.project_id);
   }
 
   let agent = null;
@@ -552,6 +555,7 @@ async function runAll(userId, briefId) {
   if (!briefs[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
   if (flags.isEnabled('DESIGN_BRIEF') && briefs[0].project_id) {
     await designBrief.assertG1(userId, briefs[0].project_id);
+    await directionService.assertG2(userId, briefs[0].project_id);
   }
   if (briefs[0].direction_status === 'proposed') {
     throw Object.assign(new Error('方向待确认：请先确认方向，再一键执行'), { code: 'DIRECTION_PENDING' });

@@ -624,6 +624,67 @@ export interface ConsentDetails {
   warnings?: string[];
 }
 
+// ---------- 方向 + G2（B-03） ----------
+
+export interface DirectionCandidate {
+  id: number;
+  projectId: number;
+  briefVersionId: number | null;
+  title: string;
+  summary: string;
+  payload: {
+    styleKey?: string;
+    keywords?: string[];
+    massing?: Record<string, unknown>;
+    program?: Record<string, unknown>;
+    materials?: string[];
+    landscape?: string;
+    pros?: string[];
+    cons?: string[];
+    comparison?: Record<string, string>;
+    assumptions?: string[];
+    facts?: Record<string, unknown>;
+  };
+  status: 'proposed' | 'approved' | 'rejected' | 'archived';
+  decidedAt?: string | null;
+  supersededBy?: number | null;
+  createdAt?: string;
+}
+
+export interface DirectionsState {
+  directions: DirectionCandidate[];
+  g2: {
+    approved: boolean;
+    directionId: number | null;
+    briefVersionId: number | null;
+    currentBriefVersionId: number | null;
+    g1Approved: boolean;
+  };
+}
+
+export async function fetchDirections(projectId: number) {
+  return request<DirectionsState>(`/api/projects/${projectId}/directions`);
+}
+
+export async function generateDirections(projectId: number, force = false) {
+  return request<DirectionsState>(`/api/projects/${projectId}/directions/generate`, {
+    method: 'POST',
+    body: JSON.stringify({ force })
+  });
+}
+
+export async function selectDirection(id: number) {
+  return request<DirectionsState>(`/api/directions/${id}/select`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function rejectDirection(id: number) {
+  return request<DirectionsState>(`/api/directions/${id}/reject`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function archiveDirection(id: number) {
+  return request<DirectionsState>(`/api/directions/${id}/archive`, { method: 'POST', body: JSON.stringify({}) });
+}
+
 export async function createConsent(payload: {
   projectId: number;
   purpose: string;
