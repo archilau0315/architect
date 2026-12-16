@@ -5,6 +5,7 @@
  * - 写 kbit_reviews(gate=g1) 与 kbit_audit_logs
  */
 const db = require('../db');
+const staleService = require('./staleService');
 
 const REQUIRED_FIELDS = [
   { key: 'totalArea', label: '总建筑面积', unit: '㎡' },
@@ -320,6 +321,7 @@ async function reviseBrief(userId, briefId) {
   const versionId = await createVersion(userId, brief.project_id, brief.id, nextVersion, { fields: injected.fields, missing: injected.missing, sources: injected.sources });
   await db.query("UPDATE kbit_design_briefs SET status = 'draft', current_version = ?, updated_at = NOW() WHERE id = ?", [nextVersion, brief.id]);
   await audit(userId, brief.project_id, 'design_brief.revised', 'design_brief_version', versionId, nextVersion, '设计 Brief 创建新修订版本');
+  await staleService.markProjectTasksStale(userId, brief.project_id, 'design_brief_revised');
 
   // 受影响任务（同一项目、未完成的任务单任务项）
   const [affectedRows] = await db.query(

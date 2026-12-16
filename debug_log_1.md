@@ -2043,3 +2043,11 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - `startItem`/`runAll` 在 DESIGN_BRIEF 开关下增加 G2 门禁（GATE_PENDING details.gate=g2）。
 - 测试：新增 `tools/stage-b-direction-tests.mjs` 26/26；回归 stage-b 30、brief 29、studio-tests 全过；构建通过；HTTP 路由实测 200。
 - 未完成：任务单/画布与 v2 G1/G2 对接；B-04+；其他外部调用/同意管理页。
+## 2026-12-16｜阶段 B 迭代 5：B-04 TaskRun 状态机与依赖
+
+- 新增 `backend/services/taskRunService.js`、`backend/routes/taskRuns.js`；以 kbit_brief_items 过渡承载 Task。
+- 运行历史/幂等/重试新 run/输入快照/输出与费用；依赖添加删除、成环/自依赖/跨项目校验；依赖未完成生成 blocked run；取消仅 queued/running 且不误改已完成；读取时同步 job 状态。
+- G1/G2 门禁接入新 TaskRun API（DESIGN_BRIEF 开关）；新增 `staleService`，Brief/方向变更标记任务 stale。
+- 新增幂等迁移 `migrate-b04.js`（kbit_task_runs.job_id + 索引），已应用测试库与主库。
+- 测试：新增 stage-b-task-tests 20/20；回归 30/29/26 + studio-tests 全过；后端重启正常。
+- 未完成：TaskRun 前端 UI；B-05 队列恢复；B-07 投影；独立 Task 表迁移。

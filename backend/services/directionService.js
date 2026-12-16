@@ -7,6 +7,7 @@
  */
 const db = require('../db');
 const designBrief = require('./designBriefService');
+const staleService = require('./staleService');
 
 function bad(code, message, details) {
   return Object.assign(new Error(message), { code, details });
@@ -180,6 +181,7 @@ async function generateDirections(userId, projectId, { force = false } = {}) {
       "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW() WHERE user_id = ? AND project_id = ? AND status IN ('proposed','approved')",
       [userId, userId, projectId]
     );
+    await staleService.markProjectTasksStale(userId, projectId, 'directions_regenerated');
   }
   for (const candidate of candidates) {
     const [insert] = await db.query(
@@ -223,6 +225,7 @@ async function selectDirection(userId, directionId, { comment = '' } = {}) {
     );
     await audit(userId, direction.project_id, 'direction.selected_g2', direction.id, `G2 选定方向：${direction.title}`, { reviewId: Number(review.insertId), briefVersionId: Number(version.id), superseded: ratified.map(label) }, conn);
     await conn.commit();
+    if (ratified.length > 0) await staleService.markProjectTasksStale(userId, direction.project_id, 'direction_reselected');
   } catch (err) {
     await conn.rollback();
     throw err;
