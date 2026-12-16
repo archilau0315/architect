@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/**
+ * Stage B-07 测试（过渡投影）：画布卡片状态/输出从后端 job 事实重建，布局不变；跨用户隔离；项目事实投影
+ * 用法：node tools/stage-b-projection-tests.mjs（强制测试库，临时数据结束时清理）
+ */
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const testsDir = path.dirname(fileURLToPath(import.meta.url));
+require('../backend/node_modules/dotenv').config({ path: path.join(testsDir, '..', 'backend', '.env') });
+const TEST_DB = process.env.STAGEB_TEST_DATABASE || 'kbitai0302_test_stageb';
+process.env.DB_DATABASE = TEST_DB;
+
+let passed = 0;
+let failed = 0;
+function check(name, cond, detail = '') {
+  if (cond) { passed += 1; console.log(`PASS  ${name}`); }
+  else { failed += 1; console.log(`FAIL  ${name}${detail ? ' — ' + detail : ''}`); }
+}
+
+const db = require('../backend/db');
+const projection = require('../backend/services/canvasProjectionService');
+const USER = 'stageb-projection-user';
+const JOBS = ['proj-chat-job', 'proj-image-job', 'proj-fail-job', 'proj-other-job'];
+
+const cardProps = (overrides) => ({
+  w: 380, h: 320, kind: 'chat', title: '卡片', prompt: 'p', status: 'running', text: '旧文本',
+  imagesJson: '', videoUrl: '', fileUrl: '', jobId: '', error: '', ...overrides
+});
+const shape = (id, overrides, x, y) => ({
+  id, typeName: 'shape', type: 'studio-card', x, y, rotation: 0, parentId: 'page:1',
+  index: 'a1', isLocked: false, opacity: 1, meta: {}, props: cardProps(overrides)
+});
+
+async function cleanup() {
+  await db.query('DELETE FROM kbit_jobs WHERE job_id IN (?)', [JOBS]);
+  await db.query('DELETE FROM kbit_task_runs WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_studio_documents WHERE user_id = ?', [USER]);
+  await db.query('DELETE i FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id WHERE b.user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_briefs WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_studio_projects WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_deliverable_versions WHERE user_id = ?', [USER]);
+}
+
+(async () => {
+  try {
+    await cleanup();
+    const [p] = await db.query('INSERT INTO kbit_studio_projects (user_id, name) VALUES (?, ?)', [USER, 'B07 投影测试项目']);
+    const projectId = p.insertId;
+    const [b] = await db.query("INSERT INTO kbit_briefs (user_id, project_id, title, direction_status) VALUES (?, ?, 'B07 任务单', 'approved')", [USER, projectId]);
+    const [i] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status, job_id, stale) VALUES (?, ?, 1, 'task', '投影任务', '指令', 'review', 'none', ?, 1)", [b.insertId, USER, 'proj-chat-job']);
+
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, output_json) VALUES (?, ?, 'chat', 'openrouter', 'openrouter/free', 'succeeded', 100, '{}', ?)", ['proj-chat-job', USER, JSON.stringify({ text: '后端事实文本' })]);
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, output_json) VALUES (?, ?, 'image', 'agnes', 'agnes-image-2.5-flash', 'succeeded', 100, '{}', ?)", ['proj-image-job', USER, JSON.stringify({ images: [{ url: '/api/upload/studio/new.png' }] })]);
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, error_message) VALUES (?, ?, 'video', 'agnes', 'x', 'failed', 10, '{}', '上游失败')", ['proj-fail-job', USER]);
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, output_json) VALUES (?, 'stageb-other-user', 'chat', 'openrouter', 'openrouter/free', 'succeeded', 100, '{}', ?)", ['proj-other-job', JSON.stringify({ text: '别人的文本' })]);
+    await db.query("INSERT INTO kbit_task_runs (user_id, project_id, task_id, run_no, status, job_id) VALUES (?, ?, ?, 1, 'running', ?)", [USER, projectId, i.insertId, 'proj-chat-job']);
+    const [doc] = await db.query("INSERT INTO kbit_studio_documents (user_id, project_id, title, snapshot_json) VALUES (?, ?, 'B07 画布', ?)", [USER, projectId, JSON.stringify({ version: 2, editor: { document: { store: {} }, session: {} } })]);
+
+    const snapshot = {
+      version: 2,
+      editor: {
+        document: {
+          store: {
+            'shape:1': shape('shape:1', { jobId: 'proj-chat-job' }, 10, 20),
+            'shape:2': shape('shape:2', { jobId: 'proj-other-job' }, 30, 40),
+            'shape:3': shape('shape:3', {}, 50, 60),
+            'shape:4': shape('shape:4', { kind: 'image', jobId: 'proj-image-job' }, 70, 80),
+            'shape:5': shape('shape:5', { kind: 'video', jobId: 'proj-fail-job' }, 90, 100)
+          }
+        },
+        session: {}
+      }
+    };
+    const result = await projection.projectSnapshot(USER, snapshot);
+    const store = result.snapshot.editor.document.store;
+    check('同步成功卡片状态/文本', store['shape:1'].props.status === 'succeeded' && store['shape:1'].props.text === '后端事实文本');
+    check('布局坐标不变', store['shape:1'].x === 10 && store['shape:1'].y === 20 && store['shape:4'].x === 70 && store['shape:5'].y === 100);
+    check('图片输出投影', store['shape:4'].props.status === 'succeeded' && store['shape:4'].props.imagesJson.includes('/api/upload/studio/new.png'));
+    check('失败状态/错误投影', store['shape:5'].props.status === 'failed' && store['shape:5'].props.error === '上游失败');
+    check('其他用户 job 不投影', store['shape:2'].props.status === 'running' && store['shape:2'].props.text === '旧文本');
+    check('无 jobId 卡片保持原样', store['shape:3'].props.status === 'running');
+    check('原快照未被原地修改', snapshot.editor.document.store['shape:1'].props.status === 'running');
+    check('仅统计可投影卡片', result.projected === 3, String(result.projected));
+
+    const facts = await projection.getProjection(USER, projectId);
+    check('项目事实投影含任务与运行', facts.tasks.length === 1 && facts.tasks[0].stale === true && facts.tasks[0].jobId === 'proj-chat-job' && facts.taskRuns.length === 1);
+    let denied = false;
+    try { await projection.getProjection('stageb-other-user', projectId); } catch (err) { denied = err.code === 'PROJECT_NOT_FOUND'; }
+    check('其他用户无法读取项目投影', denied === true);
+
+    await db.query('DELETE FROM kbit_studio_documents WHERE id = ?', [doc.insertId]);
+    await cleanup();
+  } catch (err) {
+    console.error('ERROR', err);
+    failed += 1;
+    try { await cleanup(); } catch {}
+  }
+  console.log(`\nStage B-07（投影过渡）：${passed} 通过，${failed} 失败`);
+  process.exit(failed ? 1 : 0);
+})();

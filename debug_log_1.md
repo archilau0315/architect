@@ -2084,3 +2084,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 migrate-b08.js 回填历史交付物（测试/主库各 17 条）；项目页新增 DeliveryPanel、客户端 fetchProjectDelivery/approveProjectG3。
 - 测试：stage-b-delivery-tests 14/14；stage-b 30；studio-tests 全过；构建通过；HTTP 200 验证。
 - 未完成：离线来源包下载、导出 G3 门禁、B-07 投影、旧外部调用、B-09。
+## 2026-12-16｜阶段 B 迭代 11：B-07 投影过渡
+
+- 新增 canvasProjectionService（projectSnapshot / getProjection）；画布读取接口在 CANVAS_PROJECTION 开关下用 job 事实重建 studio-card 状态/输出，布局不变；新增项目事实投影接口。
+- 新增 tools/stage-b-projection-tests.mjs 10/10；stage-b 30、studio-tests 全过；开关实测 200（现有卡片无 jobId，projectedCards=0）。
+- 未完成：ref_type/ref_id、任务/交付版本关联与切换、画布命令接口、完整 B-07/B-09。

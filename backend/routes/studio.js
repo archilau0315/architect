@@ -7,6 +7,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { requireStudioUser } = require('../services/studioAuth');
+const flags = require('../services/featureFlags');
+const canvasProjection = require('../services/canvasProjectionService');
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
@@ -99,6 +101,16 @@ router.get('/documents/:id', requireStudioUser, async (req, res) => {
     } catch {
       snapshot = null;
     }
+    let projection = null;
+    if (flags.isEnabled('CANVAS_PROJECTION') && snapshot) {
+      try {
+        const result = await canvasProjection.projectSnapshot(req.studioUser.userId, snapshot);
+        snapshot = result.snapshot;
+        projection = { projectedCards: result.projected, source: 'backend_facts' };
+      } catch (err) {
+        console.warn('[Studio] 画布投影失败，回退旧快照:', err.message);
+      }
+    }
     res.json({
       document: {
         id: row.id,
@@ -107,7 +119,8 @@ router.get('/documents/:id', requireStudioUser, async (req, res) => {
         snapshot,
         thumbUrl: row.thumb_url,
         version: row.version,
-        updatedAt: row.updated_at
+        updatedAt: row.updated_at,
+        projection
       }
     });
   } catch (err) {
@@ -145,6 +158,17 @@ router.post('/documents', requireStudioUser, async (req, res) => {
   } catch (err) {
     console.error('[Studio] 画布保存失败:', err.message);
     res.status(500).json({ error: { code: 'DOC_SAVE_FAILED', message: '画布保存失败' } });
+  }
+});
+
+// B-07：项目事实投影（任务/运行/交付版本），画布节点可据此刷新，不改变布局
+router.get('/projects/:id/canvas-projection', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await canvasProjection.getProjection(req.studioUser.userId, Number(req.params.id)));
+  } catch (err) {
+    if (err.code === 'PROJECT_NOT_FOUND') return fail(res, 404, 'PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    console.error('[Studio] 画布投影读取失败:', err.message);
+    res.status(500).json({ error: { code: 'CANVAS_PROJECTION_FAILED', message: '画布投影读取失败' } });
   }
 });
 
