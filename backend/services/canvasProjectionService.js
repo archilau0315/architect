@@ -28,7 +28,42 @@ async function projectSnapshot(userId, snapshot) {
   const cards = Object.values(store).filter((record) => record && record.typeName === 'shape' && record.type === 'studio-card');
   for (const card of cards) {
     const props = card.props;
-    if (!props || !props.jobId) continue;
+    if (!props) continue;
+    const ref = card.meta && card.meta.studioRef ? card.meta.studioRef : null;
+
+    if (ref && ref.type === 'task' && ref.id) {
+      let task = null;
+      try {
+        const [rows] = await db.query('SELECT id, status, output_json, blocked_reason FROM kbit_brief_items WHERE id = ? AND user_id = ? LIMIT 1', [ref.id, userId]);
+        task = rows[0] || null;
+      } catch { task = null; }
+      if (!task) continue;
+      const output = parseJson(task.output_json, {});
+      if (task.status === 'done' || task.status === 'review') props.status = 'succeeded';
+      else if (task.status === 'failed' || task.status === 'cancelled' || task.status === 'blocked') props.status = 'failed';
+      else props.status = 'running';
+      if (typeof output.text === 'string') props.text = output.text;
+      if (task.status === 'failed' || task.status === 'cancelled' || task.status === 'blocked') props.error = String(task.blocked_reason || output.error || '任务未成功').slice(0, 500);
+      else if (task.status === 'done' || task.status === 'review') props.error = '';
+      projected += 1;
+      continue;
+    }
+
+    if (ref && ref.type === 'deliverable' && ref.id) {
+      let version = null;
+      try {
+        const [rows] = await db.query('SELECT id, title, status, file_url FROM kbit_deliverable_versions WHERE id = ? AND user_id = ? LIMIT 1', [ref.id, userId]);
+        version = rows[0] || null;
+      } catch { version = null; }
+      if (!version) continue;
+      props.status = version.status === 'final' ? 'succeeded' : 'running';
+      if (version.file_url) props.fileUrl = version.file_url;
+      if (version.status === 'final') props.error = '';
+      projected += 1;
+      continue;
+    }
+
+    if (!props.jobId) continue;
     let job = null;
     try { job = await jobRunner.getJob(props.jobId); } catch { job = null; }
     if (!job || String(job.user_id || '') !== String(userId)) continue;
@@ -85,4 +120,47 @@ async function getProjection(userId, projectId) {
   };
 }
 
-module.exports = { projectSnapshot, getProjection };
+async function applyCommand(userId, projectId, { documentId, command, shapeId, refType = null, refId = null } = {}) {
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  if (!documentId || !shapeId || !['attach_ref', 'detach_ref'].includes(command)) {
+    throw fail('VALIDATION_FAILED', '缺少画布命令参数');
+  }
+  const [docs] = await db.query('SELECT id, project_id, snapshot_json FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1', [documentId, userId]);
+  if (!docs[0] || Number(docs[0].project_id) !== Number(projectId)) throw fail('NOT_FOUND', '画布不存在或不属于该项目');
+  let snapshot;
+  try { snapshot = JSON.parse(docs[0].snapshot_json); } catch { throw fail('VALIDATION_FAILED', '画布快照无法解析'); }
+  const store = snapshot?.editor?.document?.store;
+  if (!store) throw fail('VALIDATION_FAILED', '画布快照缺少 store');
+  const shape = Object.values(store).find((record) => record && record.id === shapeId && record.typeName === 'shape' && record.type === 'studio-card');
+  if (!shape) throw fail('NOT_FOUND', '卡片不存在');
+
+  if (command === 'attach_ref') {
+    if (!['job', 'task', 'deliverable'].includes(refType) || !refId) throw fail('VALIDATION_FAILED', '不支持的引用类型');
+    if (refType === 'task') {
+      const [rows] = await db.query(
+        `SELECT i.id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE i.id = ? AND i.user_id = ? AND b.user_id = ? AND b.project_id = ? LIMIT 1`,
+        [refId, userId, userId, projectId]
+      );
+      if (!rows[0]) throw fail('VALIDATION_FAILED', '任务不属于该项目');
+    } else if (refType === 'deliverable') {
+      const [rows] = await db.query('SELECT id FROM kbit_deliverable_versions WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
+      if (!rows[0]) throw fail('VALIDATION_FAILED', '交付版本不属于该项目');
+    } else {
+      const [rows] = await db.query('SELECT job_id FROM kbit_jobs WHERE job_id = ? AND user_id = ? LIMIT 1', [refId, userId]);
+      if (!rows[0]) throw fail('VALIDATION_FAILED', '任务运行记录不存在');
+    }
+    shape.meta = { ...(shape.meta || {}), studioRef: { type: refType, id: String(refId) } };
+  } else {
+    if (shape.meta && shape.meta.studioRef) {
+      const nextMeta = { ...shape.meta };
+      delete nextMeta.studioRef;
+      shape.meta = nextMeta;
+    }
+  }
+
+  await db.query('UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?', [JSON.stringify(snapshot), documentId, userId]);
+  return { ok: true, command, documentId: Number(documentId), shapeId, ref: shape.meta?.studioRef || null };
+}
+
+module.exports = { projectSnapshot, getProjection, applyCommand };

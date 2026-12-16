@@ -172,6 +172,25 @@ router.get('/projects/:id/canvas-projection', requireStudioUser, async (req, res
   }
 });
 
+// B-07：画布命令（只改引用，不改后端事实与布局位置）
+router.post('/projects/:id/canvas/commands', requireStudioUser, async (req, res) => {
+  try {
+    const body = req.body || {};
+    res.json(await canvasProjection.applyCommand(req.studioUser.userId, Number(req.params.id), {
+      documentId: body.documentId,
+      command: body.command,
+      shapeId: body.shapeId,
+      refType: body.refType,
+      refId: body.refId
+    }));
+  } catch (err) {
+    if (err.code === 'NOT_FOUND') return fail(res, 404, 'NOT_FOUND', err.message);
+    if (err.code === 'VALIDATION_FAILED') return fail(res, 400, 'VALIDATION_FAILED', err.message);
+    console.error('[Studio] 画布命令失败:', err.message);
+    res.status(500).json({ error: { code: 'CANVAS_COMMAND_FAILED', message: '画布命令失败' } });
+  }
+});
+
 router.delete('/documents/:id', requireStudioUser, async (req, res) => {
   try {
     const [result] = await db.query(

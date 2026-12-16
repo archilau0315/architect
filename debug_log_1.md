@@ -2094,3 +2094,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 tools/stage-b-pilot-tests.mjs：测试库串起 G1→G2 门禁→TaskRun→外发同意（模拟记录）→交付版本→G3→审核/审计齐全，14/14。
 - 外部媒体为模拟（未真实调用/未生成媒体），真实项目试点与浏览器 E2E 仍待做。
 - 回归 stage-b 30、studio-tests 全过。
+## 2026-12-16｜阶段 B 迭代 13：B-07 meta 引用与画布命令
+
+- canvasProjectionService：投影支持 meta.studioRef（job/task/deliverable），保留 jobId 回退；新增 applyCommand（attach_ref/detach_ref，校验归属、只改引用不改布局）。
+- cardJobs 创建 job 后写入 meta.studioRef；routes/studio.js 新增画布命令接口。
+- 测试：projection 16/16；stage-b 30、studio-tests 全过；构建通过；后端重启。
+- 未完成：前端关联入口、版本切换/跳转、画布完整命令语义、真实试点、旧外部调用。

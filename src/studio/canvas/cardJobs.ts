@@ -150,6 +150,15 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
   const startJob = async (payload: Parameters<typeof createJob>[0]) => {
     const res = await createJob(payload);
     updateCard(editor, shapeId, { jobId: res.jobId });
+    // B-07：在 meta 记录后端事实引用（不新增 shape props，兼容旧快照）
+    try {
+      const shape = editor.getShape(shapeId);
+      editor.updateShape({
+        id: shapeId,
+        type: 'studio-card',
+        meta: { ...((shape?.meta as Record<string, unknown>) || {}), studioRef: { type: 'job', id: res.jobId } }
+      } as any);
+    } catch { /* meta 写入失败不影响任务 */ }
     return res;
   };
 
