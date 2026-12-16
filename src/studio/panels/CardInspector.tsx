@@ -2,13 +2,13 @@
  * 卡片属性检查器（v4）
  * 只读展示选中卡片的类型、状态、提示词与产物入口。
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Copy, ExternalLink, Square } from 'lucide-react';
 import Chip from '../../ui/Chip';
 import { StudioCardData, StudioCardKind } from '../cards/types';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
-import { cancelJob } from '../api/studioClient';
+import { DeliveryVersion, cancelJob, fetchCanvasProjection } from '../api/studioClient';
 
 const KIND_LABEL: Record<StudioCardKind, string> = {
   chat: '对话',
@@ -26,9 +26,33 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-const CardInspector: React.FC<{ card: StudioCardData | null; onRerun?: () => void; onDelete?: () => void }> = ({ card, onRerun, onDelete }) => {
+const CardInspector: React.FC<{
+  card: StudioCardData | null;
+  onRerun?: () => void;
+  onDelete?: () => void;
+  projectId?: number | null;
+  onAttachRef?: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+  onOpenSource?: (view: 'tasks' | 'deliverables') => void;
+}> = ({ card, onRerun, onDelete, projectId, onAttachRef, onOpenSource }) => {
   const { lang } = useStudioUi();
   const [notice, setNotice] = useState('');
+  const [tasks, setTasks] = useState<Array<{ id: number; title: string; status: string; seq?: number }>>([]);
+  const [versions, setVersions] = useState<DeliveryVersion[]>([]);
+  const [taskPick, setTaskPick] = useState('');
+  const [versionPick, setVersionPick] = useState('');
+
+  useEffect(() => {
+    if (!projectId || !card) return;
+    let alive = true;
+    fetchCanvasProjection(projectId)
+      .then((data) => {
+        if (!alive) return;
+        setTasks((data.tasks || []).map((task) => ({ id: task.id, title: task.title, status: task.status, seq: task.seq })));
+        setVersions(data.delivery?.versions || []);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [projectId, card?.shapeId, card?.ref?.type, card?.ref?.id]);
 
   const handleCancel = async () => {
     if (!card?.jobId) {
@@ -102,6 +126,84 @@ const CardInspector: React.FC<{ card: StudioCardData | null; onRerun?: () => voi
       {card.error && (
         <Row label="错误">
           <p className="kb-caption" style={{ margin: 0, color: 'var(--kb-err)' }}>{card.error}</p>
+        </Row>
+      )}
+
+      {projectId && onAttachRef && (
+        <Row label="来源">
+          <div style={{ display: 'grid', gap: 6 }}>
+            <span className="kb-caption">
+              当前引用：{card.ref ? `${card.ref.type} / ${card.ref.id}` : '无（卡片由提示词直接生成）'}
+            </span>
+            {card.ref && (card.ref.type === 'task' || card.ref.type === 'deliverable') && onOpenSource && (
+              <button
+                className="kb-btn kb-btn--ghost kb-btn--sm"
+                style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
+                onClick={() => onOpenSource(card.ref!.type === 'task' ? 'tasks' : 'deliverables')}
+              >
+                <ExternalLink size={12} /> 查看来源
+              </button>
+            )}
+            {tasks.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={taskPick} onChange={(e) => setTaskPick(e.target.value)}>
+                  <option value="">关联任务…</option>
+                  {tasks.map((task) => (
+                    <option key={task.id} value={task.id}>#{task.seq ?? task.id} {task.title}（{task.status}）</option>
+                  ))}
+                </select>
+                <button
+                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                  style={{ height: 26, padding: '0 8px' }}
+                  disabled={!taskPick}
+                  onClick={() => {
+                    if (onAttachRef({ type: 'task', id: taskPick })) {
+                      setTaskPick('');
+                      setNotice('已关联任务，保存后生效');
+                    }
+                  }}
+                >
+                  关联
+                </button>
+              </div>
+            )}
+            {versions.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={versionPick} onChange={(e) => setVersionPick(e.target.value)}>
+                  <option value="">关联交付版本…</option>
+                  {versions.map((version) => (
+                    <option key={version.id} value={version.id}>
+                      {version.title} v{version.version}（{(version.formats || []).join('/')} · {version.status}）
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                  style={{ height: 26, padding: '0 8px' }}
+                  disabled={!versionPick}
+                  onClick={() => {
+                    if (onAttachRef({ type: 'deliverable', id: versionPick })) {
+                      setVersionPick('');
+                      setNotice('已关联交付版本，保存后生效');
+                    }
+                  }}
+                >
+                  关联
+                </button>
+              </div>
+            )}
+            {card.ref && (
+              <button
+                className="kb-btn kb-btn--ghost kb-btn--sm"
+                style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
+                onClick={() => {
+                  if (onAttachRef(null)) setNotice('已清除引用');
+                }}
+              >
+                清除引用
+              </button>
+            )}
+          </div>
         </Row>
       )}
 

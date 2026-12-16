@@ -2100,3 +2100,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - cardJobs 创建 job 后写入 meta.studioRef；routes/studio.js 新增画布命令接口。
 - 测试：projection 16/16；stage-b 30、studio-tests 全过；构建通过；后端重启。
 - 未完成：前端关联入口、版本切换/跳转、画布完整命令语义、真实试点、旧外部调用。
+## 2026-12-16｜阶段 B 迭代 14：B-07 检查器来源关联
+
+- StudioCardData 增 shapeId/ref；StudioCanvas 上报 meta.studioRef 并新增 attachSelectedRef 动作；CardInspector 增加来源区（关联任务/交付版本/清除/查看来源），StudioApp 传入 projectId 与动作；studioClient 增 fetchCanvasProjection。
+- 构建通过；stage-b 30、studio-tests 全过；未做浏览器 E2E。

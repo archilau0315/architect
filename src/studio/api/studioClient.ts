@@ -907,6 +907,17 @@ export async function approveProjectG3(projectId: number, payload: { versionIds?
 
 // ---------- 项目 ----------
 
+export interface CanvasProjection {
+  projectId: number;
+  tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;
+  taskRuns?: Array<Record<string, unknown>>;
+  delivery?: { g3?: { approved: boolean; pendingDraftCount: number; finalCount: number }; versions?: DeliveryVersion[] } | null;
+}
+
+export async function fetchCanvasProjection(projectId: number) {
+  return request<CanvasProjection>(`/api/studio/projects/${projectId}/canvas-projection`);
+}
+
 export interface Project {
   id: number;
   name: string;

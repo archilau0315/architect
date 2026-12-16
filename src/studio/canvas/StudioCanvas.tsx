@@ -50,7 +50,13 @@ interface Props {
   onNeedLogin: () => void;
   onStatus?: (message: string) => void;
   onSaveReady?: (save: () => void) => void;
-  onActionsReady?: (actions: { rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number>; rerunFailedImages: () => Promise<number> }) => void;
+  onActionsReady?: (actions: {
+    rerunSelected: () => Promise<boolean>;
+    deleteSelected: () => boolean;
+    rerunAllImages: () => Promise<number>;
+    rerunFailedImages: () => Promise<number>;
+    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+  }) => void;
   /** 选中卡片变化时上报，供右侧检查器显示属性 */
   onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
 }
@@ -114,7 +120,12 @@ const StudioCanvas: React.FC<Props> = ({
     const emit = () => {
       const shape = editor.getSelectedShapes()[0];
       if (shape && shape.type === 'studio-card') {
-        onSelectionChange?.(toCardData(shape.props as unknown as StudioCardProps));
+        const metaRef = (shape as any).meta?.studioRef;
+        onSelectionChange?.({
+          ...toCardData(shape.props as unknown as StudioCardProps),
+          shapeId: shape.id,
+          ref: metaRef && metaRef.type && metaRef.id ? { type: metaRef.type, id: String(metaRef.id) } : null
+        });
       } else {
         onSelectionChange?.(null);
       }
@@ -236,11 +247,25 @@ const StudioCanvas: React.FC<Props> = ({
       return okCount;
     };
 
+    const attachSelectedRef = (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => {
+      const editor = editorRef.current;
+      if (!editor) return false;
+      const shape = editor.getSelectedShapes().find((item) => item.type === 'studio-card');
+      if (!shape) return false;
+      const meta = { ...(((shape as any).meta as Record<string, unknown>) || {}) } as Record<string, unknown>;
+      if (ref) meta.studioRef = { type: ref.type, id: String(ref.id) };
+      else delete meta.studioRef;
+      editor.updateShape({ id: shape.id, type: 'studio-card', meta } as any);
+      setTimeout(() => saveRef.current?.(), 400);
+      return true;
+    };
+
     onActionsReady?.({
       rerunSelected,
       deleteSelected,
       rerunAllImages: () => runImageBatch(false),
-      rerunFailedImages: () => runImageBatch(true)
+      rerunFailedImages: () => runImageBatch(true),
+      attachSelectedRef
     });
   }, [ready, providerKey, model, projectId, lang, onActionsReady, onSelectionChange]);
 

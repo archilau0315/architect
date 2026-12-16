@@ -46,7 +46,13 @@ const StudioShell: React.FC = () => {
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
-  const canvasActionsRef = useRef<{ rerunSelected: () => Promise<boolean>; deleteSelected: () => boolean; rerunAllImages: () => Promise<number>; rerunFailedImages: () => Promise<number> } | null>(null);
+  const canvasActionsRef = useRef<{
+    rerunSelected: () => Promise<boolean>;
+    deleteSelected: () => boolean;
+    rerunAllImages: () => Promise<number>;
+    rerunFailedImages: () => Promise<number>;
+    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+  } | null>(null);
   const [batchRerun, setBatchRerun] = useState(false);
 
   const handleSelectionChange = useCallback((card: StudioCardData | null) => {
@@ -351,8 +357,11 @@ const StudioShell: React.FC = () => {
           {inspectorTab === 'props' ? (
             <CardInspector
             card={selectedCard}
+            projectId={activeProject?.id || null}
             onRerun={() => { void canvasActionsRef.current?.rerunSelected(); }}
             onDelete={() => { canvasActionsRef.current?.deleteSelected(); }}
+            onAttachRef={(ref) => canvasActionsRef.current?.attachSelectedRef(ref) || false}
+            onOpenSource={(target) => setView(target)}
           />
           ) : loading ? (
             <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
