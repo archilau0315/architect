@@ -147,6 +147,16 @@ async function assertEgress(userId, params = {}) {
   if (!flags.isEnabled('EGRESS_GATEWAY')) {
     return { allowed: true, mode: 'legacy', consentId: null, warning: 'EGRESS_GATEWAY_DISABLED' };
   }
+  if (!params.projectId) {
+    throw bad('CONSENT_REQUIRED', '需要项目上下文与数据外发同意后才能调用云模型', {
+      required: true,
+      purpose: params.purpose,
+      provider: params.provider,
+      model: params.model,
+      warnings: ['PROJECT_REQUIRED_FOR_CONSENT'],
+      scopeSummary: params.scopeSummary || {}
+    });
+  }
   const preview = await previewConsent(userId, params);
   const existing = await findValidConsent(userId, {
     projectId: params.projectId,
@@ -199,6 +209,56 @@ async function listModelCalls(userId, projectId) {
   }));
 }
 
+async function startModelCall(userId, payload = {}) {
+  const { projectId = null, taskRunId = null, purpose, provider, model, consentId = null, inputSummary = {}, fallbackOf = null, status = 'running', outputRef = null, usage = null, costAmount = null, costCurrency = null, errorCode = null, errorMessage = null } = payload;
+  validatePurpose(purpose);
+  if (!provider || !model) return null;
+  try {
+    const startedAt = status === 'running' ? new Date() : new Date();
+    const finishedAt = status === 'running' ? null : new Date();
+    const [result] = await db.query(
+      `INSERT INTO kbit_model_calls
+         (user_id, project_id, task_run_id, purpose, provider, model, consent_id, status,
+          input_summary_json, output_ref_json, usage_json, cost_amount, cost_currency, fallback_of,
+          error_code, error_message, started_at, finished_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId, projectId, taskRunId, purpose, provider, model, consentId, status,
+        JSON.stringify(inputSummary || {}), outputRef ? JSON.stringify(outputRef) : null,
+        usage ? JSON.stringify(usage) : null, costAmount, costCurrency, fallbackOf,
+        errorCode, errorMessage ? String(errorMessage).slice(0, 500) : null, startedAt, finishedAt
+      ]
+    );
+    return result.insertId;
+  } catch {
+    return null;
+  }
+}
+
+async function finishModelCall(id, payload = {}) {
+  if (!id) return;
+  const { status = 'succeeded', outputRef = null, usage = null, costAmount = null, costCurrency = null, errorCode = null, errorMessage = null } = payload;
+  try {
+    await db.query(
+      `UPDATE kbit_model_calls
+          SET status = ?, output_ref_json = ?, usage_json = ?, cost_amount = ?, cost_currency = ?,
+              error_code = ?, error_message = ?, finished_at = NOW()
+        WHERE id = ?`,
+      [
+        status, outputRef ? JSON.stringify(outputRef) : null, usage ? JSON.stringify(usage) : null,
+        costAmount, costCurrency, errorCode, errorMessage ? String(errorMessage).slice(0, 500) : null, id
+      ]
+    );
+  } catch {
+    /* 记录失败不影响业务 */
+  }
+}
+
+async function recordModelCall(userId, payload = {}) {
+  const id = await startModelCall(userId, { ...payload, status: payload.status || 'succeeded' });
+  return id;
+}
+
 module.exports = {
   PURPOSES,
   isLocalProvider,
@@ -209,5 +269,8 @@ module.exports = {
   findValidConsent,
   listConsents,
   revokeConsent,
-  listModelCalls
+  listModelCalls,
+  startModelCall,
+  finishModelCall,
+  recordModelCall
 };

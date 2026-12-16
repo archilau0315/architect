@@ -1678,7 +1678,8 @@
 ## 2026-12-09｜付费模型接入与程序化面积表
 
 - 模型：OpenRouter 付费通道中 GPT-4o / Gemini 在本地区 403；DeepSeek、Qwen、Llama 可用，默认改用 deepseek/deepseek-chat。
-- 修复：easoning: { enabled: false } 关闭推理输出；对话 maxTokens 4096。
+- 修复：
+easoning: { enabled: false } 关闭推理输出；对话 maxTokens 4096。
 - 新增 reaProgramService：面积分配表由程序计算，不再让模型做加法；kind=program 的任务直接生成，不调模型。
 - 任务执行时把本项目已完成的任务内容作为上下文，后续提案大纲能引用面积表。
 - 结果：面积表 175+175=350㎡，5 卧、5 卫（主卫 2 + 公卫/客卫 3）、双主卧套间、厨房 30 + 餐厅 20、双车位车库 40；提案大纲引用面积数据并标注缺失场地信息。
@@ -1783,7 +1784,8 @@
 - 任务单页新增「运行队列」卡片：最近 10 个任务，状态/进度/错误，执行中每 4 秒刷新；支持取消与失败重试。
 - listJobs 客户端接口；列表接口去掉 output 文本，3 条记录响应从数十 KB 降到 ~950 字节。
 - 新增 describeJobError/describeError：常见错误码（EMPTY_OUTPUT/KEY_NOT_CONFIGURED/RATE_LIMIT/PATH_* 等）映射为可操作中文提示。
-- 知识导入进度 emaining 修正为 total-imported-skipped-failed。
+- 知识导入进度 
+emaining 修正为 total-imported-skipped-failed。
 - 说明：用量页已有阈值与告警，本轮不重复实现。
 
 ## 2026-12-15｜P8-1：项目参数化，去掉写死的用地与房间
@@ -1824,8 +1826,10 @@
 
 - 数据库：kbit_briefs 新增 direction_status（none/proposed/approved）与 direction_text（database/p10_orchestration.sql）。
 - 方向：proposeDirection 根据项目参数生成两方向 + 材料 + 待确认问题；decideDirection 确认/退回；方向为 proposed 时执行任务项会被拒绝（DIRECTION_PENDING）。
-- 研究员：新增默认员工 esearcher，模板新增「案例与先例研究」（kind=precedent）；precedentService 用关键词分词检索知识库，给出命中片段，无命中直接说明不编造。
-- 一键执行：unAll 按序执行全部待办项（程序任务即时、模型任务等待最多 90 秒并同步状态）。
+- 研究员：新增默认员工 
+esearcher，模板新增「案例与先例研究」（kind=precedent）；precedentService 用关键词分词检索知识库，给出命中片段，无命中直接说明不编造。
+- 一键执行：
+unAll 按序执行全部待办项（程序任务即时、模型任务等待最多 90 秒并同步状态）。
 - 前端：任务单页新增方向卡片（生成/确认/一键执行）与状态提示；错误提示增加 DIRECTION_PENDING。
 - 验证：新建 13 项任务单 → 生成方向 → 未确认执行被拒 → 确认后 13/13 done；先例检索命中知识资料。回归测试通过。
 - 备注：runAll 目前串行；画布主工作台与节点编排未做。
@@ -2015,3 +2019,12 @@
 - B-06 骨架：`featureFlags.js`、`egressGateway.js`（preview/consent/assert/list/revoke + 调用列表）、`routes/consents.js` 挂载 /api；HTTP 实测 preview→grant→list→calls→revoke；现有调用点尚未接入，盘点见 DOCS/开发计划/B-06-外部调用盘点.md。
 - 测试：`tools/stage-b-tests.mjs` 27 通过 0 失败（测试库）；`tools/studio-tests.mjs` 全部通过；后端已重启。
 - 进度记录：DOCS/开发计划/进度记录.md。
+## 2026-12-16｜阶段 B 迭代 2：B-06 网关接入（媒体/视频/任务/视觉）+ 调用记录
+
+- `egressGateway` 新增 startModelCall/finishModelCall/recordModelCall；缺少项目上下文时按 CONSENT_REQUIRED 拒绝提示。
+- 接入：`mediaService`（Agnes/Pollinations/用户 Key/OpenRouter 视觉描述）、`videoService`、`jobRunner`（chat/image/video）、`visionService`（现状图/草图）；调用前 `assertEgress`，调用写 `kbit_model_calls`；CONSENT_REQUIRED 不落回退。
+- 传入 projectId：`briefService`（任务 chat、AI 拆解）、`deliverableService`（AI 分页）、前端 `cardJobs`/`StudioCanvas`；`/api/media`、`/api/projects` 返回 428/403 含 preview details。
+- 校验层对 `scopeSummary/dataSummary/model/provider` 跳过转义（修复 slash 被转成 &#x2F;、对象 scope 字符串化导致同意匹配失败）。
+- Pollinations：`NODE_ENV=production` 默认关闭（需显式 MEDIA_POLLINATIONS=true），开发环境保持。
+- 验证：开启网关 HTTP 端到端（428 → grant → 200 出图 → model_calls 记录 → revoke → 428），验后关闭开关并清理测试产物；`stage-b-tests` 30/30、`studio-tests` 全过、前端构建通过。
+- 未接入：skillExtraction/videoDirector/geminiService/旧搜索；前端同意弹窗待做。

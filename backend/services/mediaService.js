@@ -12,6 +12,12 @@ const providerRegistry = require('./providerRegistry');
 const adapters = require('../providers');
 const { decrypt } = require('./keyVault');
 const { saveBuffer, saveBase64, STUDIO_DIR } = require('./studioAssets');
+const egress = require('./egressGateway');
+
+const promptScope = (prompt) => ({
+  promptChars: String(prompt || '').length,
+  promptHash: crypto.createHash('sha256').update(String(prompt || '')).digest('hex').slice(0, 16)
+});
 
 const OPERATIONS = {
   'text-to-image': {
@@ -86,12 +92,21 @@ async function imageToDataUri(url) {
   }
 }
 
-async function describeImage(userId, url) {
+async function describeImage(userId, url, projectId = null) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return '';
   const dataUri = await imageToDataUri(url);
   if (!dataUri) return '';
   const model = process.env.MEDIA_VISION_MODEL || 'nvidia/nemotron-3.5-super-vl:free';
+  const mimeMatch = String(dataUri).match(/^data:([^;]+);base64,/);
+  const scopeSummary = {
+    kind: 'vision',
+    imageMime: mimeMatch ? mimeMatch[1] : 'image/*',
+    imageBytes: Math.round(sourceBufferBytes(dataUri)),
+    promptChars: 0
+  };
+  const gate = await egress.assertEgress(userId, { projectId, purpose: 'vision', provider: 'openrouter', model, scopeSummary });
+  const callId = await egress.startModelCall(userId, { projectId, purpose: 'vision', provider: 'openrouter', model, consentId: gate.consentId, inputSummary: scopeSummary });
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -110,71 +125,101 @@ async function describeImage(userId, url) {
       })
     });
     const data = await res.json();
-    return String(data.choices?.[0]?.message?.content || '').trim();
-  } catch {
+    const text = String(data.choices?.[0]?.message?.content || '').trim();
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { chars: text.length }, usage: data.usage || null });
+    return text;
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'VISION_FAILED', errorMessage: err.message });
+    if (err.code === 'CONSENT_REQUIRED' || err.code === 'EGRESS_BLOCKED') throw err;
     return '';
   }
 }
 
-async function generateViaAgnes({ prompt, n, size, reference }) {
-  if (process.env.AGNES_ENABLED !== 'true') throw Object.assign(new Error('Agnes 未启用'), { code: 'AGNES_DISABLED' });
-  const dataUri = reference ? await imageToDataUri(reference) : null;
-  const result = await agnesService.generateImage({
-    model: process.env.AGNES_IMAGE_MODEL || undefined,
-    prompt,
-    n,
-    size,
-    images: dataUri ? [dataUri] : []
-  });
-  const urls = [];
-  let index = 0;
-  for (const image of result.images || []) {
-    index += 1;
-    if (image.b64_json) {
-      urls.push(saveBase64(image.b64_json, `media-agnes-${Date.now()}-${index}.png`));
-    } else if (image.url) {
-      let saved = image.url;
-      try {
-        const res = await fetch(image.url, { signal: AbortSignal.timeout(60000) });
-        const buffer = Buffer.from(await res.arrayBuffer());
-        if (res.ok && buffer.length > 1000) saved = saveBuffer(buffer, `media-agnes-${Date.now()}-${index}.png`);
-      } catch {
-        /* 下载失败保留远端地址 */
-      }
-      urls.push(saved);
-    }
-  }
-  if (urls.length === 0) throw Object.assign(new Error('Agnes 未返回图片'), { code: 'EMPTY_IMAGE' });
-  return { urls, model: result.model || process.env.AGNES_IMAGE_MODEL, provider: 'agnes' };
+function sourceBufferBytes(dataUri) {
+  const idx = String(dataUri).indexOf(',');
+  if (idx < 0) return 0;
+  return Math.floor((String(dataUri).length - idx - 1) * 0.75);
 }
 
-async function generateViaPollinations({ prompt, n, width, height, seed }) {
+async function generateViaAgnes({ prompt, n, size, reference, userId, projectId = null, scopeSummary = {} }) {
+  if (process.env.AGNES_ENABLED !== 'true') throw Object.assign(new Error('Agnes 未启用'), { code: 'AGNES_DISABLED' });
+  const model = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.5-flash';
+  const gate = await egress.assertEgress(userId, { projectId, purpose: 'image', provider: 'agnes', model, scopeSummary });
+  const callId = await egress.startModelCall(userId, { projectId, purpose: 'image', provider: 'agnes', model, consentId: gate.consentId, inputSummary: scopeSummary });
+  try {
+    const dataUri = reference ? await imageToDataUri(reference) : null;
+    const result = await agnesService.generateImage({
+      model: process.env.AGNES_IMAGE_MODEL || undefined,
+      prompt,
+      n,
+      size,
+      images: dataUri ? [dataUri] : []
+    });
+    const urls = [];
+    let index = 0;
+    for (const image of result.images || []) {
+      index += 1;
+      if (image.b64_json) {
+        urls.push(saveBase64(image.b64_json, `media-agnes-${Date.now()}-${index}.png`));
+      } else if (image.url) {
+        let saved = image.url;
+        try {
+          const res = await fetch(image.url, { signal: AbortSignal.timeout(60000) });
+          const buffer = Buffer.from(await res.arrayBuffer());
+          if (res.ok && buffer.length > 1000) saved = saveBuffer(buffer, `media-agnes-${Date.now()}-${index}.png`);
+        } catch {
+          /* 下载失败保留远端地址 */
+        }
+        urls.push(saved);
+      }
+    }
+    if (urls.length === 0) throw Object.assign(new Error('Agnes 未返回图片'), { code: 'EMPTY_IMAGE' });
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { images: urls.length } });
+    return { urls, model: result.model || model, provider: 'agnes' };
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'IMAGE_FAILED', errorMessage: err.message });
+    throw err;
+  }
+}
+
+async function generateViaPollinations({ prompt, n, width, height, seed, userId, projectId = null, scopeSummary = {} }) {
   width = Math.min(512, width);
   height = Math.min(384, height);
-  if (process.env.MEDIA_POLLINATIONS === 'false') throw Object.assign(new Error('Pollinations 已禁用'), { code: 'POLLINATIONS_DISABLED' });
+  const explicit = process.env.MEDIA_POLLINATIONS;
+  const enabled = explicit === 'true' || (process.env.NODE_ENV !== 'production' && explicit !== 'false');
+  if (!enabled) throw Object.assign(new Error('Pollinations 已禁用'), { code: 'POLLINATIONS_DISABLED' });
+  const model = 'pollinations/flux';
+  const gate = await egress.assertEgress(userId, { projectId, purpose: 'image', provider: 'pollinations', model, scopeSummary, isFreeEndpoint: true });
+  const callId = await egress.startModelCall(userId, { projectId, purpose: 'image', provider: 'pollinations', model, consentId: gate.consentId, inputSummary: scopeSummary });
   const urls = [];
-  for (let i = 0; i < n; i += 1) {
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Number(seed || 42) + i}`;
-    let buffer = null;
-    for (let attempt = 0; attempt < 3 && !buffer; attempt += 1) {
-      const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
-      const data = Buffer.from(await res.arrayBuffer());
-      if (res.ok && data.length > 1000) {
-        buffer = data;
-        break;
+  try {
+    for (let i = 0; i < n; i += 1) {
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${Number(seed || 42) + i}`;
+      let buffer = null;
+      for (let attempt = 0; attempt < 3 && !buffer; attempt += 1) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(90000) });
+        const data = Buffer.from(await res.arrayBuffer());
+        if (res.ok && data.length > 1000) {
+          buffer = data;
+          break;
+        }
+        const text = data.toString('utf8');
+        const retry = Number((text.match(/Retry after (\d+)s/) || [])[1] || 0);
+        if (res.status === 402 && attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, Math.min(60, retry || 20) * 1000 + 500));
+          continue;
+        }
+        throw Object.assign(new Error(`Pollinations 限流或返回空图（HTTP ${res.status}）`), { code: 'EMPTY_IMAGE' });
       }
-      const text = data.toString('utf8');
-      const retry = Number((text.match(/Retry after (\d+)s/) || [])[1] || 0);
-      if (res.status === 402 && attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, Math.min(60, retry || 20) * 1000 + 500));
-        continue;
-      }
-      throw Object.assign(new Error(`Pollinations 限流或返回空图（HTTP ${res.status}）`), { code: 'EMPTY_IMAGE' });
+      if (!buffer) throw Object.assign(new Error('Pollinations 暂时不可用'), { code: 'EMPTY_IMAGE' });
+      urls.push(saveBuffer(buffer, `media-poll-${Date.now()}-${i + 1}.jpg`));
     }
-    if (!buffer) throw Object.assign(new Error('Pollinations 暂时不可用'), { code: 'EMPTY_IMAGE' });
-    urls.push(saveBuffer(buffer, `media-poll-${Date.now()}-${i + 1}.jpg`));
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { images: urls.length } });
+    return { urls, model, provider: 'pollinations' };
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'IMAGE_FAILED', errorMessage: err.message });
+    throw err;
   }
-  return { urls, model: 'pollinations/flux', provider: 'pollinations' };
 }
 
 async function userImageProvider(userId) {
@@ -193,23 +238,31 @@ async function userImageProvider(userId) {
   return null;
 }
 
-async function generateViaUserKey(userId, { prompt, n, size, reference }) {
+async function generateViaUserKey(userId, { prompt, n, size, reference, projectId = null, scopeSummary = {} }) {
   const target = await userImageProvider(userId);
   if (!target) throw Object.assign(new Error('没有可用的图像 Key'), { code: 'NO_IMAGE_KEY' });
-  const result = await adapters.image(target.provider, target.apiKey, {
-    model: target.model,
-    prompt,
-    n,
-    size,
-    imageUrl: reference || undefined
-  });
-  const urls = [];
-  for (const image of result.images || []) {
-    if (image.b64) urls.push(saveBase64(image.b64, `media-${Date.now()}.png`));
-    else if (image.url) urls.push(image.url);
+  const gate = await egress.assertEgress(userId, { projectId, purpose: 'image', provider: target.provider.key, model: target.model, scopeSummary });
+  const callId = await egress.startModelCall(userId, { projectId, purpose: 'image', provider: target.provider.key, model: target.model, consentId: gate.consentId, inputSummary: scopeSummary });
+  try {
+    const result = await adapters.image(target.provider, target.apiKey, {
+      model: target.model,
+      prompt,
+      n,
+      size,
+      imageUrl: reference || undefined
+    });
+    const urls = [];
+    for (const image of result.images || []) {
+      if (image.b64) urls.push(saveBase64(image.b64, `media-${Date.now()}.png`));
+      else if (image.url) urls.push(image.url);
+    }
+    if (urls.length === 0) throw Object.assign(new Error('模型未返回图片'), { code: 'EMPTY_IMAGE' });
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { images: urls.length }, usage: result.usage || null });
+    return { urls, model: target.model, provider: target.provider.key };
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'IMAGE_FAILED', errorMessage: err.message });
+    throw err;
   }
-  if (urls.length === 0) throw Object.assign(new Error('模型未返回图片'), { code: 'EMPTY_IMAGE' });
-  return { urls, model: target.model, provider: target.provider.key };
 }
 
 
@@ -278,14 +331,30 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
 
   let finalPrompt = [prompt, op.instruction].filter(Boolean).join('。');
   if (referenceUrl && (op.describe || describe)) {
-    const description = await describeImage(userId, referenceUrl);
+    let description = '';
+    try {
+      description = await describeImage(userId, referenceUrl, projectId);
+    } catch (err) {
+      if (err.code === 'CONSENT_REQUIRED' || err.code === 'EGRESS_BLOCKED') {
+        await finishMediaJob(jobLogId, false, null, err.message);
+        throw err;
+      }
+      description = '';
+    }
     if (description) finalPrompt = `${finalPrompt}。参考图内容：${description}`;
   }
 
+  const scopeSummary = {
+    operation,
+    ...promptScope(finalPrompt),
+    reference: Boolean(referenceUrl),
+    n: count,
+    size: raw
+  };
   const errors = [];
-  const pollinations = () => generateViaPollinations({ prompt: finalPrompt, n: count, width, height, seed });
-  const agnes = () => generateViaAgnes({ prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
-  const userKey = () => generateViaUserKey(userId, { prompt: finalPrompt, n: count, size: raw, reference: referenceUrl });
+  const pollinations = () => generateViaPollinations({ prompt: finalPrompt, n: count, width, height, seed, userId, projectId, scopeSummary });
+  const agnes = () => generateViaAgnes({ prompt: finalPrompt, n: count, size: raw, reference: referenceUrl, userId, projectId, scopeSummary });
+  const userKey = () => generateViaUserKey(userId, { prompt: finalPrompt, n: count, size: raw, reference: referenceUrl, projectId, scopeSummary });
   let attempts;
   if (process.env.MEDIA_PREFER_USER_KEY === 'true') attempts = [userKey, agnes, pollinations];
   else if (process.env.MEDIA_PREFER_POLLINATIONS === 'true') attempts = [pollinations, agnes, userKey];
@@ -313,6 +382,10 @@ async function generate(userId, { operation = 'text-to-image', prompt = '', refe
       if (projectId) await archiveToProject(projectId, result.urls, operation);
       return { operation, prompt: finalPrompt, size: raw, ...result };
     } catch (err) {
+      if (err.code === 'CONSENT_REQUIRED' || err.code === 'EGRESS_BLOCKED') {
+        await finishMediaJob(jobLogId, false, null, err.message);
+        throw err;
+      }
       errors.push(`${err.code || 'ERR'}: ${err.message}`);
     }
   }
@@ -324,8 +397,8 @@ async function listProjectMedia(userId, projectId) {
   return rows.map((row) => ({ id: Number(row.id), url: row.url, operation: row.operation, prompt: row.prompt, provider: row.provider, referenceUrl: row.reference_url || null, createdAt: row.created_at }));
 }
 
-async function reversePrompt(userId, imageUrl) {
-  const description = await describeImage(userId, imageUrl);
+async function reversePrompt(userId, imageUrl, projectId = null) {
+  const description = await describeImage(userId, imageUrl, projectId);
   if (!description) throw Object.assign(new Error('反推提示词失败（需要可用的视觉模型）'), { code: 'REVERSE_PROMPT_FAILED' });
   return { prompt: description };
 }

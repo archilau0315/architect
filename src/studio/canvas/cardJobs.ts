@@ -138,10 +138,11 @@ export interface RunCardParams {
   model: StudioModel | null;
   linked: LinkedInput;
   lang: Lang;
+  projectId?: number | null;
 }
 
 export async function runCardJob(params: RunCardParams): Promise<void> {
-  const { editor, shapeId, kind, prompt, providerKey, model, linked, lang } = params;
+  const { editor, shapeId, kind, prompt, providerKey, model, linked, lang, projectId } = params;
 
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
   const succeed = (patch: Partial<StudioCardProps>) =>
@@ -167,6 +168,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         providerKey,
         model: model.id,
         input: {
+          projectId: projectId || undefined,
           useKnowledge: true,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
@@ -186,7 +188,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         type: 'image',
         providerKey,
         model: model.id,
-        input: { prompt: prompt + contextText, size: '1024x1024', n: 1, imageUrl: linked.imageUrl || undefined }
+        input: { projectId: projectId || undefined, prompt: prompt + contextText, size: '1024x1024', n: 1, imageUrl: linked.imageUrl || undefined }
       });
       const job = await waitJob(jobId);
       succeed({ imagesJson: JSON.stringify(job.output?.images || []) });
@@ -199,6 +201,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         providerKey,
         model: model.id,
         input: {
+          projectId: projectId || undefined,
           prompt: prompt + contextText,
           imageUrl: linked.imageUrl || undefined,
           aspectRatio: '16:9',
@@ -218,6 +221,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         providerKey,
         model: model.id,
         input: {
+          projectId: projectId || undefined,
           useKnowledge: true,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
@@ -254,6 +258,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       providerKey,
       model: model.id,
       input: {
+        projectId: projectId || undefined,
         useKnowledge: true,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },

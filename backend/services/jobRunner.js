@@ -5,7 +5,9 @@
  * 约束：密钥只在执行瞬间解密；任务表只记录 key_id，不落明文
  */
 const { v4: uuidv4 } = require('uuid');
+const crypto = require('crypto');
 const db = require('../db');
+const egress = require('./egressGateway');
 const { decrypt } = require('./keyVault');
 const providerRegistry = require('./providerRegistry');
 const adapters = require('../providers');
@@ -159,10 +161,54 @@ async function applyKnowledge(job, input) {
   }
 }
 
+/**
+ * 仅包含长度/哈希等元信息的发送范围摘要（不记录/不外传原文）
+ */
+function jobScopeSummary(type, input, model) {
+  const hash = (text) => crypto.createHash('sha256').update(String(text || '')).digest('hex').slice(0, 16);
+  if (type === 'chat') {
+    const messages = Array.isArray(input.messages) ? input.messages : [];
+    const chars = messages.reduce((sum, message) => {
+      const content = message && message.content != null
+        ? (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))
+        : '';
+      return sum + String(content).length;
+    }, 0);
+    return {
+      messages: messages.length,
+      chars,
+      useKnowledge: Boolean(input.useKnowledge),
+      skillKind: input.skillKind || null,
+      model,
+      promptHash: hash(messages.map((m) => (typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content || ''))).join('\n'))
+    };
+  }
+  if (type === 'image') {
+    return {
+      promptChars: String(input.prompt || '').length,
+      promptHash: hash(input.prompt),
+      n: Number(input.n) || 1,
+      size: input.size || null,
+      aspectRatio: input.aspectRatio || null,
+      reference: Boolean(input.imageUrl),
+      model
+    };
+  }
+  return {
+    promptChars: String(input.prompt || '').length,
+    promptHash: hash(input.prompt),
+    seconds: Number(input.durationSeconds) || 4,
+    ratio: input.aspectRatio || '16:9',
+    reference: Boolean(input.imageUrl),
+    model
+  };
+}
+
 async function execute(jobId) {
   const job = await getJob(jobId);
   if (!job || job.status !== 'queued') return;
   const startedAt = Date.now();
+  let modelCallId = null;
 
   if (cancels.has(jobId)) {
     cancels.delete(jobId);
@@ -271,6 +317,24 @@ async function execute(jobId) {
       }
     }
 
+    const purpose = job.type;
+    const scopeSummary = jobScopeSummary(job.type, input, job.model);
+    const gate = await egress.assertEgress(job.user_id, {
+      projectId: input.projectId || null,
+      purpose,
+      provider: provider.key,
+      model: job.model,
+      scopeSummary
+    });
+    modelCallId = await egress.startModelCall(job.user_id, {
+      projectId: input.projectId || null,
+      purpose,
+      provider: provider.key,
+      model: job.model,
+      consentId: gate.consentId,
+      inputSummary: scopeSummary
+    });
+
     emit(jobId, 'progress', { jobId, status: 'running', progress: 30 });
     await updateJob(jobId, { progress: 30 });
 
@@ -299,6 +363,8 @@ async function execute(jobId) {
       throw Object.assign(new Error('任务已取消'), { code: 'CANCELLED' });
     }
 
+    await egress.finishModelCall(modelCallId, { status: 'succeeded', outputRef: { type: job.type }, usage });
+
     await updateJob(jobId, {
       status: 'succeeded',
       progress: 100,
@@ -324,6 +390,9 @@ async function execute(jobId) {
     emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output });
   } catch (err) {
     const code = err.code || 'JOB_FAILED';
+    if (modelCallId) {
+      await egress.finishModelCall(modelCallId, { status: 'failed', errorCode: code, errorMessage: err.message });
+    }
 
     if (code === 'CANCELLED' || cancels.has(jobId)) {
       cancels.delete(jobId);

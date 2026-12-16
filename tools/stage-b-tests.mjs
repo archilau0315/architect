@@ -37,6 +37,7 @@ const USER = 'stageb-test-user';
 
 async function cleanupConsents() {
   await db.query('DELETE FROM kbit_consents WHERE user_id = ? AND project_id = ?', [USER, PROJECT]);
+  await db.query('DELETE FROM kbit_model_calls WHERE user_id = ? AND project_id = ?', [USER, PROJECT]);
 }
 
 (async () => {
@@ -145,6 +146,25 @@ async function cleanupConsents() {
     check('同意列表可查（含撤销状态）', list.some((item) => item.id === granted.id && item.status === 'revoked'));
     const calls = await egress.listModelCalls(USER, PROJECT);
     check('模型调用列表接口可用', Array.isArray(calls));
+
+    // ---- 模型调用记录（start/finish） ----
+    const callId = await egress.startModelCall(USER, {
+      projectId: PROJECT, purpose: 'image', provider: 'agnes', model: 'test-model', inputSummary: { promptChars: 3 }
+    });
+    check('模型调用开始记录', Boolean(callId));
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { images: 1 } });
+    const callsAfter = await egress.listModelCalls(USER, PROJECT);
+    check('模型调用完成记录可查', callsAfter.some((item) => item.id === callId && item.status === 'succeeded'));
+
+    // ---- 网关开启但缺少项目上下文时必须拒绝并提示 ----
+    process.env.STUDIO_V2_EGRESS_GATEWAY = 'true';
+    let noProjectError = null;
+    try {
+      await egress.assertEgress(USER, { purpose: 'image', provider: 'agnes', model: 'x', scopeSummary: {} });
+    } catch (err) {
+      noProjectError = err;
+    }
+    check('缺少项目上下文时拒绝并提示', noProjectError?.code === 'CONSENT_REQUIRED' && Array.isArray(noProjectError?.details?.warnings) && noProjectError.details.warnings.includes('PROJECT_REQUIRED_FOR_CONSENT'));
     delete process.env.STUDIO_V2_EGRESS_GATEWAY;
 
     await cleanupConsents();

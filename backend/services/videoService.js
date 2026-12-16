@@ -7,6 +7,7 @@ const db = require('../db');
 const agnesService = require('./agnesService');
 const { saveBuffer } = require('./studioAssets');
 const { buildCameraPrompt } = require('./storyboardService');
+const egress = require('./egressGateway');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -34,11 +35,24 @@ async function generateVideo(userId, { operation = 'text-to-video', prompt = '',
   const mode = referenceUrl ? 'keyframe' : 'text';
   const finalPrompt = buildCameraPrompt(camera, [prompt, '建筑方案视频，真实材质与自然光'].filter(Boolean).join('。'));
   const jobId = await logJob(userId, 'start', { operation, prompt: finalPrompt, referenceUrl, seconds, aspectRatio, projectId });
+  let callId = null;
 
   try {
     if (process.env.AGNES_ENABLED !== 'true') {
       throw Object.assign(new Error('Agnes 视频通道未启用'), { code: 'VIDEO_UNAVAILABLE' });
     }
+    const videoModel = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
+    const scopeSummary = {
+      operation,
+      promptChars: finalPrompt.length,
+      promptHash: crypto.createHash('sha256').update(finalPrompt).digest('hex').slice(0, 16),
+      seconds: Number(seconds) || 4,
+      reference: Boolean(referenceUrl),
+      camera,
+      aspectRatio
+    };
+    const gate = await egress.assertEgress(userId, { projectId, purpose: 'video', provider: 'agnes', model: videoModel, scopeSummary });
+    callId = await egress.startModelCall(userId, { projectId, purpose: 'video', provider: 'agnes', model: videoModel, consentId: gate.consentId, inputSummary: scopeSummary });
     const maxRetries = Number(process.env.VIDEO_QUEUE_RETRIES || 3);
     let created = null;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
@@ -119,9 +133,13 @@ async function generateVideo(userId, { operation = 'text-to-video', prompt = '',
       }
     } catch { /* 入库失败不影响返回 */ }
 
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { video: true } });
     await logJob(userId, 'ok', { jobId, video: url, provider: 'agnes' });
     return { url, provider: 'agnes', model: process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash', seconds: Number(seconds) || 4, prompt: finalPrompt };
   } catch (err) {
+    if (callId) {
+      await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'VIDEO_FAILED', errorMessage: err.message });
+    }
     if (!String(err.message || '').includes('视频生成失败') && err.code !== 'VIDEO_UNAVAILABLE') {
       await logJob(userId, 'fail', { jobId, error: err.message });
     }

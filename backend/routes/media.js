@@ -19,6 +19,12 @@ function handle(res, err, code, fallback) {
     VIDEO_UNAVAILABLE: [400, '视频通道未启用'],
     AUDIO_FAILED: [502, '音频生成失败']
   };
+  if (err.code === 'CONSENT_REQUIRED') {
+    return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+  }
+  if (err.code === 'EGRESS_BLOCKED') {
+    return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+  }
   if (map[err.code]) return res.status(map[err.code][0]).json({ error: { code: err.code, message: map[err.code][1] } });
   return res.status(500).json({ error: { code, message: err.message || fallback } });
 }
@@ -39,7 +45,7 @@ router.post('/generate', requireStudioUser, async (req, res) => {
 
 router.post('/reverse-prompt', requireStudioUser, async (req, res) => {
   try {
-    res.json(await media.reversePrompt(req.studioUser.userId, req.body?.imageUrl));
+    res.json(await media.reversePrompt(req.studioUser.userId, req.body?.imageUrl, req.body?.projectId || null));
   } catch (err) {
     handle(res, err, 'MEDIA_REVERSE_FAILED', '反推提示词失败');
   }

@@ -165,6 +165,7 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
     providerKey: target.providerKey,
     model: target.model,
     input: {
+      projectId: project?.id || null,
       useKnowledge: true,
       skillKind: item.kind,
       skillRole: agent?.key || null,
@@ -351,7 +352,7 @@ function parsePlan(text) {
     .slice(0, 12);
 }
 
-async function aiPlan(userId, brief) {
+async function aiPlan(userId, brief, projectId = null) {
   const target = await chooseProvider(userId, null);
   if (!target) return null;
 
@@ -376,6 +377,7 @@ async function aiPlan(userId, brief) {
     providerKey: target.providerKey,
     model: target.model,
     input: {
+      projectId: projectId || brief?.project_id || null,
       useKnowledge: true,
       jsonMode: true,
       temperature: 0.4,
@@ -419,7 +421,7 @@ async function planBrief(userId, briefId) {
     source = `template:${appliedTemplate.key}`;
   } else {
     try {
-      items = await aiPlan(userId, current.brief);
+      items = await aiPlan(userId, current.brief, projectId);
       if (items && items.length > 0) source = 'ai';
     } catch (err) {
       console.warn('[Brief] AI 拆解失败，回落模板:', err.message);

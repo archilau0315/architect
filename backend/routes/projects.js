@@ -51,6 +51,12 @@ function handle(res, err, code, fallback) {
     PICK_FAILED: [500, '无法打开系统文件夹选择框'],
     UNSUPPORTED_PLATFORM: [501, '当前系统不支持系统文件夹选择']
   };
+  if (err.code === 'CONSENT_REQUIRED') {
+    return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+  }
+  if (err.code === 'EGRESS_BLOCKED') {
+    return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+  }
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR') {
     return fail(res, 503, 'PROJECTS_NOT_READY', '项目表尚未迁移，请先执行 database/p4_projects.sql');
@@ -277,7 +283,7 @@ router.post('/:id/sketches/:index/analyze', requireStudioUser, async (req, res) 
     if (!fs.existsSync(filePath)) return fail(res, 404, 'FILE_MISSING', '草图文件不存在，请重新上传');
     const ext = path.extname(filename).toLowerCase();
     const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-    const result = await vision.analyzeSketch(userId, fs.readFileSync(filePath), mime);
+    const result = await vision.analyzeSketch(userId, fs.readFileSync(filePath), mime, Number(req.params.id));
     entry.visionText = result.text;
     await db.query('UPDATE kbit_studio_projects SET sketches_json = ? WHERE id = ? AND user_id = ?', [JSON.stringify(list), req.params.id, userId]);
     res.json({ visionText: result.text, model: result.model, sketches: list });

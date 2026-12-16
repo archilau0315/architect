@@ -8,6 +8,42 @@ const providerRegistry = require('./providerRegistry');
 const { decrypt } = require('./keyVault');
 const adapters = require('../providers');
 const { STUDIO_DIR } = require('./studioAssets');
+const egress = require('./egressGateway');
+
+async function runVisionChat(userId, projectId, target, scopeSummary, messages, maxTokens) {
+  const gate = await egress.assertEgress(userId, {
+    projectId,
+    purpose: 'vision',
+    provider: target.provider.key,
+    model: target.model.id,
+    scopeSummary
+  });
+  const callId = await egress.startModelCall(userId, {
+    projectId,
+    purpose: 'vision',
+    provider: target.provider.key,
+    model: target.model.id,
+    consentId: gate.consentId,
+    inputSummary: scopeSummary
+  });
+  try {
+    const result = await adapters.chat(target.provider, target.apiKey, {
+      model: target.model.id,
+      messages,
+      temperature: 0.2,
+      maxTokens
+    });
+    await egress.finishModelCall(callId, {
+      status: 'succeeded',
+      outputRef: { chars: String(result?.text || '').length },
+      usage: result?.usage || null
+    });
+    return result;
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'VISION_FAILED', errorMessage: err.message });
+    throw err;
+  }
+}
 
 function fail(code, message) {
   return Object.assign(new Error(message), { code });
@@ -107,12 +143,13 @@ async function analyzeSite(userId, projectId) {
         ]
       }];
 
-  const result = await adapters.chat(target.provider, target.apiKey, {
-    model: target.model.id,
-    messages,
-    temperature: 0.2,
-    maxTokens: 4000
-  });
+  const scopeSummary = {
+    kind: 'site',
+    imageMime: mime,
+    imageBytes: Buffer.byteLength(b64, 'base64'),
+    promptChars: prompt.length
+  };
+  const result = await runVisionChat(userId, projectId, target, scopeSummary, messages, 4000);
 
   let text = String(result?.text || '').trim();
   // 去掉模型输出的重复数值（例如连续重复 90.77）
@@ -128,7 +165,7 @@ async function analyzeSite(userId, projectId) {
 }
 
 
-async function analyzeSketch(userId, buffer, mime = 'image/png') {
+async function analyzeSketch(userId, buffer, mime = 'image/png', projectId = null) {
   const target = await pickVision(userId);
   if (!target) throw fail('NO_VISION_MODEL', '没有可用的视觉模型，请在模型市场配置支持识图的 Key');
 
@@ -153,12 +190,13 @@ async function analyzeSketch(userId, buffer, mime = 'image/png') {
         ]
       }];
 
-  const result = await adapters.chat(target.provider, target.apiKey, {
-    model: target.model.id,
-    messages,
-    temperature: 0.2,
-    maxTokens: 2000
-  });
+  const scopeSummary = {
+    kind: 'sketch',
+    imageMime: mime,
+    imageBytes: Buffer.byteLength(b64, 'base64'),
+    promptChars: prompt.length
+  };
+  const result = await runVisionChat(userId, projectId, target, scopeSummary, messages, 2000);
   const text = String(result?.text || '').trim();
   if (!text) throw fail('EMPTY_ANALYSIS', '模型没有返回解读内容');
   return { text, model: target.model.id, provider: target.provider.key };

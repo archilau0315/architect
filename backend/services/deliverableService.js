@@ -106,7 +106,7 @@ function parseSlides(text) {
   return slides.length >= 3 ? slides : null;
 }
 
-async function aiSlides(userId, text, title) {
+async function aiSlides(userId, text, title, projectId = null) {
   const target = await chooseProvider(userId);
   if (!target) return null;
 
@@ -116,6 +116,7 @@ async function aiSlides(userId, text, title) {
     providerKey: target.providerKey,
     model: target.model,
     input: {
+      projectId: projectId || null,
       jsonMode: true,
       temperature: 0.4,
       maxTokens: 2000,
@@ -184,7 +185,12 @@ async function createFromItem(userId, itemId, type, payload = {}) {
   let slidesSource = 'rule';
   if (type === 'pptx') {
     try {
-      slides = await aiSlides(userId, text, item.title);
+      let deliverableProjectId = null;
+      if (item.brief_id) {
+        const [projectRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ? LIMIT 1', [item.brief_id]);
+        deliverableProjectId = projectRows[0]?.project_id || null;
+      }
+      slides = await aiSlides(userId, text, item.title, deliverableProjectId);
     } catch (err) {
       console.warn('[Deliverables] AI 分页失败，回落规则切分:', err.message);
     }

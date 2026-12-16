@@ -182,7 +182,7 @@ const StudioCanvas: React.FC<Props> = ({
         return true;
       }
       try {
-        await runCardJob({ editor, shapeId: shape.id, kind, prompt: props.prompt || props.title, providerKey, model, linked, lang });
+        await runCardJob({ editor, shapeId: shape.id, kind, prompt: props.prompt || props.title, providerKey, model, linked, lang, projectId: projectId || undefined });
       } catch (err: any) {
         editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || '执行失败' } } as any);
       }
@@ -431,7 +431,7 @@ const StudioCanvas: React.FC<Props> = ({
     setPrompt('');
     report(t('cardCreated', { kind: label }));
 
-    runCardJob({ editor, shapeId: id, kind, prompt: text, providerKey, model, linked, lang })
+    runCardJob({ editor, shapeId: id, kind, prompt: text, providerKey, model, linked, lang, projectId: projectId || undefined })
       .then(() => report(t('taskEnded', { kind: label })))
       .catch((err) => report(err?.message || t('taskFailed')));
   };
