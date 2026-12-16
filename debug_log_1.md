@@ -2007,3 +2007,11 @@
 - 自查：设计 Brief 与现有任务单（kbit_briefs）命名冲突已用术语表/新表 kbit_design_brief* 隔离；拟新增表名与现有 kbit_* 无碰撞；现有 kbit_brief_items.status 为 ENUM 需迁移扩展；E:\test\project001\site.pdf 与 E:\test\knowlage 存在；2026-12-16 回归测试全部通过、前端构建成功。
 - 结论：具备开工条件（有条件）——需先做备份、功能分支隔离无关改动、测试库隔离、功能开关；默认策略/命名等确认项见 05 号文档。
 - 本轮仅新增/更新文档，未改业务代码、未改数据库。
+## 2026-12-16｜阶段 B 开工：准备 + 迭代 1（B-01 迁移底座 / B-06 网关骨架）
+
+- 分支 `feat/studio-stage-b`；备份 `backend/backups/2026-12-16-stageb-pre/`（库 718KB + uploads 17MB，已 gitignore）；测试库 `kbitai0302_test_stageb`（克隆自 43 表）。
+- 修复本机 MySQL `caching_sha2_password` 新连接认证：`db.js` 增加 `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` 开关（默认关闭，本机 .env 开启，.env.example 注明）。
+- B-01：新增 `database/migrations/b01_001_core_domain.sql`（17 张/组新表）、`backend/scripts/migrate-b01.js`（幂等建表/加列/扩 ENUM/按行事务回填）；测试库 dry-run→实跑→复跑；主库备份后实跑两次（11 条媒体→11 Artifact 版本）；任务状态枚举扩展；不删旧表/不 DROP。
+- B-06 骨架：`featureFlags.js`、`egressGateway.js`（preview/consent/assert/list/revoke + 调用列表）、`routes/consents.js` 挂载 /api；HTTP 实测 preview→grant→list→calls→revoke；现有调用点尚未接入，盘点见 DOCS/开发计划/B-06-外部调用盘点.md。
+- 测试：`tools/stage-b-tests.mjs` 27 通过 0 失败（测试库）；`tools/studio-tests.mjs` 全部通过；后端已重启。
+- 进度记录：DOCS/开发计划/进度记录.md。

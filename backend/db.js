@@ -20,6 +20,9 @@ const poolConfig = {
   // 启用keepAlive
   enableKeepAlive: true,
   keepAliveInitialDelay: 10000,
+  // 仅本机开发：MySQL caching_sha2_password 完整认证需要 RSA 公钥；
+  // 默认关闭，只有显式设置 DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true 时启用（勿在公网明文链路使用）
+  ...(process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true' ? { allowPublicKeyRetrieval: true } : {}),
 };
 
 const pool = mysql.createPool(poolConfig);

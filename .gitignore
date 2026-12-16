@@ -58,3 +58,6 @@ DOCS/images/_originals/
 /architect/
 
 .trae-html-share-packages/
+
+# Local backups / restore points
+backend/backups/
