@@ -2089,3 +2089,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 canvasProjectionService（projectSnapshot / getProjection）；画布读取接口在 CANVAS_PROJECTION 开关下用 job 事实重建 studio-card 状态/输出，布局不变；新增项目事实投影接口。
 - 新增 tools/stage-b-projection-tests.mjs 10/10；stage-b 30、studio-tests 全过；开关实测 200（现有卡片无 jobId，projectedCards=0）。
 - 未完成：ref_type/ref_id、任务/交付版本关联与切换、画布命令接口、完整 B-07/B-09。
+## 2026-12-16｜阶段 B 迭代 12：B-09 试点链路验收脚本
+
+- 新增 tools/stage-b-pilot-tests.mjs：测试库串起 G1→G2 门禁→TaskRun→外发同意（模拟记录）→交付版本→G3→审核/审计齐全，14/14。
+- 外部媒体为模拟（未真实调用/未生成媒体），真实项目试点与浏览器 E2E 仍待做。
+- 回归 stage-b 30、studio-tests 全过。
