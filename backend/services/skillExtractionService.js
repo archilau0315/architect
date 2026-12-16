@@ -7,6 +7,12 @@ const providerRegistry = require('./providerRegistry');
 const adapters = require('../providers');
 const { decrypt } = require('./keyVault');
 const skillService = require('./skillService');
+const egress = require('./egressGateway');
+const crypto = require('crypto');
+
+function promptHash(text) {
+  return crypto.createHash('sha256').update(String(text || '')).digest('hex').slice(0, 16);
+}
 
 const TRIGGERS = ['program', 'plan', 'outline', 'site', 'materials', 'slides', 'research', 'strategy', 'visual', 'page', 'review', 'drawings'];
 const ROLES = ['strategist', 'visual', 'storyboard', 'layout', 'frontend'];
@@ -34,9 +40,9 @@ async function getApiKey(userId, providerKey) {
   return decrypt({ cipher: rows[0].key_cipher, iv: rows[0].key_iv, tag: rows[0].key_tag });
 }
 
-async function extractSkillFromSource(userId, sourceId) {
+async function extractSkillFromSource(userId, sourceId, projectId = null) {
   const [sources] = await db.query(
-    'SELECT id, name, kind FROM kbit_knowledge_sources WHERE id = ? AND user_id = ? LIMIT 1',
+    'SELECT id, project_id, name, kind FROM kbit_knowledge_sources WHERE id = ? AND user_id = ? LIMIT 1',
     [sourceId, userId]
   );
   if (!sources[0]) throw Object.assign(new Error('资料不存在或无权访问'), { code: 'SOURCE_NOT_FOUND' });
@@ -62,16 +68,47 @@ async function extractSkillFromSource(userId, sourceId) {
     'procedure（字符串数组，最多 5 步）、tools（字符串数组，可为空）。',
     '资料没有的规范不要编造；不确定就用空数组或空字符串。'
   ].join('\n');
-  const result = await adapters.chat(provider, apiKey, {
+  const scopeSummary = {
+    operation: 'skill_extract',
+    sourceId: Number(sourceId),
+    sourceName: String(sources[0].name || '').slice(0, 80),
+    excerptChars: excerpt.length,
+    promptChars: excerpt.length,
+    promptHash: promptHash(excerpt)
+  };
+  const projectContextId = projectId || sources[0].project_id || null;
+  const gate = await egress.assertEgress(userId, {
+    projectId: projectContextId,
+    purpose: 'skill_extract',
+    provider: target.providerKey,
     model: target.model,
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: `资料名称：${sources[0].name}\n资料片段：\n${excerpt}` }
-    ],
-    temperature: 0.2,
-    maxTokens: 1500,
-    jsonMode: true
+    scopeSummary
   });
+  const callId = await egress.startModelCall(userId, {
+    projectId: projectContextId,
+    purpose: 'skill_extract',
+    provider: target.providerKey,
+    model: target.model,
+    consentId: gate.consentId || null,
+    inputSummary: scopeSummary
+  });
+  let result;
+  try {
+    result = await adapters.chat(provider, apiKey, {
+      model: target.model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: `资料名称：${sources[0].name}\n资料片段：\n${excerpt}` }
+      ],
+      temperature: 0.2,
+      maxTokens: 1500,
+      jsonMode: true
+    });
+    await egress.finishModelCall(callId, { status: 'succeeded', outputRef: { kind: 'skill_draft', chars: String(result?.text || '').length } });
+  } catch (err) {
+    await egress.finishModelCall(callId, { status: 'failed', errorCode: err.code || 'SKILL_EXTRACT_FAILED', errorMessage: err.message });
+    throw err;
+  }
 
   const draft = parseJsonLoose(result.text) || {};
   const name = String(draft.name || sources[0].name).slice(0, 40);

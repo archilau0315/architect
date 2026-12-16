@@ -2058,3 +2058,10 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - jobRunner.recoverInterruptedJobs：running → failed(SERVER_RESTART) 不自动重跑；queued 去重后重新入队并执行。
 - 新增 `tools/stage-b-queue-tests.mjs` 5/5；前端构建通过；全部回归通过；后端重启正常。
 - 未完成：完整 B-05（心跳/超时/调度/续跑）、B-07 投影、B-08、B-09。
+## 2026-12-16｜阶段 B 迭代 7：B-06 技能抽取接入网关
+
+- skillExtractionService：extractSkillFromSource 增加 assertEgress(purpose=skill_extract) + start/finishModelCall（含失败）；projectId 优先请求值否则资料来源 project_id。
+- routes/knowledge.js：透传 projectId，428/403 返回 details；客户端 extractSkill 支持 projectId。
+- KnowledgeScreen：428 弹 ConsentDialog，授权后重试抽取。
+- 构建通过；stage-b 30、studio-tests 全过；后端重启正常。
+- 未完成：videoDirector/gemini/旧搜索等旧调用；同意管理页；其他入口同意弹窗。

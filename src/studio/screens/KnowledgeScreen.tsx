@@ -6,7 +6,9 @@ import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
+import ConsentDialog from '../panels/ConsentDialog';
 import {
+  ConsentDetails,
   KnowledgeChunk,
   KnowledgeSearchHit,
   KnowledgeSkill,
@@ -69,6 +71,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [dirBusy, setDirBusy] = useState(false);
   const [skillForm, setSkillForm] = useState({ name: '', content: '', kind: 'style', triggerKind: '', roleKey: '', rulesText: '' });
   const [skillBusy, setSkillBusy] = useState(false);
+  const [consent, setConsent] = useState<ConsentDetails | null>(null);
   const [extractSourceId, setExtractSourceId] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -234,12 +237,16 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     }
     setSkillBusy(true);
     try {
-      const result = await extractSkill(extractSourceId);
+      const result = await extractSkill(extractSourceId, projectId || null);
       onNotify?.('已生成候选技能（草稿），请在列表里发布');
       setSkillOpen(false);
       load();
       return result;
     } catch (err: any) {
+      if (err?.code === 'CONSENT_REQUIRED' && err?.details?.required) {
+        setConsent(err.details);
+        return null;
+      }
       onNotify?.(err?.message || '抽取失败');
       return null;
     } finally {
@@ -595,6 +602,17 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
           )}
         </div>
       </Dialog>
+      <ConsentDialog
+        open={Boolean(consent)}
+        details={consent}
+        projectId={projectId || null}
+        onClose={() => setConsent(null)}
+        onGranted={() => {
+          setConsent(null);
+          onNotify?.('已记录同意，继续抽取');
+          void extractFromSource();
+        }}
+      />
     </div>
   );
 };

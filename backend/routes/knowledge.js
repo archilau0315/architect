@@ -33,6 +33,12 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     ASSET_MISSING: [404, '图片文件不存在'],
     NOTHING_TO_UPDATE: [400, '没有可更新的字段']
   };
+  if (err.code === 'CONSENT_REQUIRED') {
+    return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+  }
+  if (err.code === 'EGRESS_BLOCKED') {
+    return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+  }
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE') {
     return fail(res, 503, 'KNOWLEDGE_NOT_READY', '知识表尚未迁移，请先执行 database/knowledge.sql');
@@ -131,7 +137,7 @@ router.post('/skills/extract', requireStudioUser, async (req, res) => {
   try {
     const sourceId = Number(req.body?.sourceId);
     if (!sourceId) throw Object.assign(new Error('缺少资料 ID'), { code: 'SOURCE_REQUIRED' });
-    const result = await extractSkillFromSource(req.studioUser.userId, sourceId);
+    const result = await extractSkillFromSource(req.studioUser.userId, sourceId, req.body?.projectId || null);
     res.json(result);
   } catch (err) {
     handle(res, err, 'SKILL_EXTRACT_FAILED', '技能抽取失败');

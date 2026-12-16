@@ -434,10 +434,10 @@ export async function createSkill(payload: {
   return request<{ id: number }>('/api/knowledge/skills', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function extractSkill(sourceId: number) {
+export async function extractSkill(sourceId: number, projectId?: number | null) {
   return request<{ skillId: number; draft: Record<string, unknown> }>('/api/knowledge/skills/extract', {
     method: 'POST',
-    body: JSON.stringify({ sourceId })
+    body: JSON.stringify({ sourceId, projectId: projectId || undefined })
   });
 }
 
