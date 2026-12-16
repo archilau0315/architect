@@ -60,6 +60,17 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     check('排队中 job 重启后重新入队并被执行', ['failed', 'succeeded'].includes(queued?.status) && Number(queued?.attempts || 0) >= 1, JSON.stringify(queued));
     check('重新入队的 job 保留失败记录（不支持类型）', queued?.status === 'failed' && queued?.error_code === 'NOT_IMPLEMENTED', JSON.stringify(queued));
 
+    // 创建任务前出口校验：网关开启且缺少项目上下文时直接拒绝，不创建 job
+    process.env.STUDIO_V2_EGRESS_GATEWAY = 'true';
+    let preflight = null;
+    try {
+      await jobRunner.createJob({ userId: USER, type: 'chat', providerKey: 'openrouter', model: 'openrouter/free', input: { messages: [{ role: 'user', content: 'hi' }] } });
+    } catch (err) {
+      preflight = err;
+    }
+    delete process.env.STUDIO_V2_EGRESS_GATEWAY;
+    check('创建任务前执行出口校验（缺项目上下文拒绝）', preflight?.code === 'CONSENT_REQUIRED' && preflight?.details?.warnings?.includes('PROJECT_REQUIRED_FOR_CONSENT'));
+
     await db.query('DELETE FROM kbit_jobs WHERE job_id IN (?, ?)', [RUNNING_JOB, QUEUED_JOB]);
   } catch (err) {
     console.error('ERROR', err);

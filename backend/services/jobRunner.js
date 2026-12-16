@@ -458,6 +458,16 @@ function pump() {
 }
 
 async function createJob({ userId, type, providerKey, model, input }) {
+  // 创建任务前先做出口校验：同意/外发范围有问题直接返回 428/403，不产生失败 job
+  if (providerKey && !egress.isLocalProvider(providerKey) && egress.PURPOSES.includes(type)) {
+    await egress.assertEgress(userId, {
+      projectId: input?.projectId || null,
+      purpose: type,
+      provider: providerKey,
+      model,
+      scopeSummary: jobScopeSummary(type, input || {}, model)
+    });
+  }
   const jobId = uuidv4();
   await db.query(
     `INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json)

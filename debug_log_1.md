@@ -2070,3 +2070,10 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 `src/studio/panels/ConsentPanel.tsx`，接入 ProjectsScreen：同意记录（状态/用途/服务商/费用/有效期）、撤销有效同意、最近模型调用列表，4 个新客户端 API。
 - 前端构建通过；stage-b 30、studio-tests 全过。
 - 未完成：画布/聊天入口同意弹窗、旧外部调用接入。
+## 2026-12-16｜阶段 B 迭代 9：同意前置校验 + 全局同意接管
+
+- egress preview 增加 projectId；jobRunner.createJob 创建前 assertEgress（非本地 chat/image/video）；routes/jobs、taskRuns、briefs 透传 428/403 details。
+- 修复 routes/jobs.js 未定义 provider 的 500 bug（改为 providerRegistry.getProvider）。
+- 前端 studioClient.request 428 全局事件 + ConsentGate（挂 StudioApp），同意后自动重试；新增 queue-tests 前置校验用例（6/6）。
+- E2E：开网关 POST /api/jobs 返回 428（含 projectId/scope），未创建 job；验后关闭网关并重启。前端构建通过，全套回归通过。
+- 未完成：旧外部调用、B-07/08/09。

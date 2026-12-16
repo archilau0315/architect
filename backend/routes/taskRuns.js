@@ -10,6 +10,12 @@ const { requireStudioUser } = require('../services/studioAuth');
 const runs = require('../services/taskRunService');
 
 function handle(res, err) {
+  if (err.code === 'CONSENT_REQUIRED') {
+    return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+  }
+  if (err.code === 'EGRESS_BLOCKED') {
+    return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+  }
   const map = { VALIDATION_FAILED: 400, NOT_FOUND: 404, VERSION_CONFLICT: 409, GATE_PENDING: 409, NO_MODEL: 400 };
   res.status(map[err.code] || 500).json({
     error: { code: err.code || 'TASK_RUN_ERROR', message: err.message || '请求失败', details: err.details || undefined }

@@ -81,7 +81,7 @@ export const getSessionToken = (): string => {
 const DEV_TOKEN = 'dev-local';
 export const requestToken = (): string => getSessionToken() || DEV_TOKEN;
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, consentRetry = false): Promise<T> {
   const token = requestToken();
 
   let response: Response;
@@ -101,7 +101,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const error = data?.error;
-      throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`, error?.details);
+    // 统一同意接管：428 且带项目上下文时，交给全局 ConsentGate 弹窗；同意后自动重试一次
+    if (
+      response.status === 428 &&
+      error?.code === 'CONSENT_REQUIRED' &&
+      error?.details?.required &&
+      error?.details?.projectId &&
+      !consentRetry &&
+      typeof window !== 'undefined' &&
+      (window as any).__studioConsentReady
+    ) {
+      const granted = await new Promise<boolean>((resolve) => {
+        window.dispatchEvent(new CustomEvent('studio:consent-required', { detail: { details: error.details, resolve } }));
+      });
+      if (granted) return request<T>(path, options, true);
+    }
+    throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`, error?.details);
   }
   return (data || {}) as T;
 }
@@ -677,6 +692,7 @@ export async function reviseDesignBrief(briefId: number) {
 
 export interface ConsentDetails {
   required?: boolean;
+  projectId?: number | null;
   purpose: string;
   provider: string;
   model: string;

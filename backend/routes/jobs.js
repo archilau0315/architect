@@ -88,6 +88,8 @@ router.post('/', requireStudioUser, async (req, res) => {
   try {
     let keyId = null;
     if (!isLocal) {
+      const provider = await providerRegistry.getProvider(providerKey, req.studioUser.userId);
+      if (!provider) return fail(res, 400, 'PROVIDER_NOT_FOUND', '厂商不存在');
       if (!provider.platform) {
         const envKey = providerKey === 'openrouter' ? process.env.OPENROUTER_API_KEY : '';
         if (!envKey) {
@@ -112,6 +114,12 @@ router.post('/', requireStudioUser, async (req, res) => {
     });
     res.json({ jobId, status: 'queued' });
   } catch (err) {
+    if (err.code === 'CONSENT_REQUIRED') {
+      return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+    }
+    if (err.code === 'EGRESS_BLOCKED') {
+      return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+    }
     console.error('[Jobs] 创建失败:', err.message);
     res.status(500).json({ error: { code: 'JOB_CREATE_FAILED', message: '任务创建失败，请确认数据库已迁移' } });
   }

@@ -10,6 +10,12 @@ const briefs = require('../services/briefService');
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
 function handle(res, err, code, fallback) {
+  if (err.code === 'CONSENT_REQUIRED') {
+    return res.status(428).json({ error: { code: 'CONSENT_REQUIRED', message: err.message || '需要先确认数据外发', details: err.details || undefined } });
+  }
+  if (err.code === 'EGRESS_BLOCKED') {
+    return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
+  }
   const map = {
     TITLE_REQUIRED: [400, '请填写任务单标题'],
     BRIEF_NOT_FOUND: [404, '任务单不存在或无权访问'],

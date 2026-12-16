@@ -15,6 +15,7 @@ import {
 import ModelMarketPanel from './panels/ModelMarketPanel';
 import CardInspector from './panels/CardInspector';
 import StudioCanvas from './canvas/StudioCanvas';
+import ConsentGate from './panels/ConsentGate';
 import AppShell from '../shell/AppShell';
 import Tabs from '../ui/Tabs';
 import { StudioCardData } from './cards/types';
@@ -447,6 +448,7 @@ const StudioShell: React.FC = () => {
       ) : (
         <UsageScreen onNotify={setStatus} />
       )}
+      <ConsentGate />
     </AppShell>
   );
 };

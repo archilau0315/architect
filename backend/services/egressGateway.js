@@ -100,6 +100,7 @@ async function previewConsent(userId, payload = {}) {
 
   return {
     required,
+    projectId: Number(projectId),
     purpose,
     provider,
     model,
