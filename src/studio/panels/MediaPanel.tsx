@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
-import { Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, fetchProjectIgnored, clearProjectIgnored, generateMedia, generateVideoMedia, generateAudioMedia, MediaOperation } from '../api/studioClient';
+import ConsentDialog from './ConsentDialog';
+import { ConsentDetails, Project, ProjectMedia, fetchMediaOperations, fetchProjectMedia, fetchProjectIgnored, clearProjectIgnored, generateMedia, generateVideoMedia, generateAudioMedia, MediaOperation } from '../api/studioClient';
 
 /**
  * AI 出图面板：文生图 / 草图转效果图 / 线稿上色 / 总平上色 / 总平转鸟瞰 / 照片改造 / 高清
@@ -28,6 +29,15 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
   const [audioPrompt, setAudioPrompt] = useState('');
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioUrl, setAudioUrl] = useState('');
+  const [consent, setConsent] = useState<{ details: ConsentDetails; retry: () => void } | null>(null);
+
+  const handleError = (err: any, fallback: string, retry: () => void) => {
+    if (err?.code === 'CONSENT_REQUIRED' && err?.details?.required) {
+      setConsent({ details: err.details, retry });
+      return;
+    }
+    onNotify?.(err?.message || fallback);
+  };
 
   useEffect(() => {
     fetchMediaOperations().then(setOperations).catch(() => setOperations([]));
@@ -52,7 +62,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       fetchProjectMedia(project.id).then(setMedia).catch(() => {});
       onNotify?.(`已生成（${result.provider}）`);
     } catch (err: any) {
-      onNotify?.(err?.message || '生成失败');
+      handleError(err, '生成失败', () => { void run(); });
     } finally {
       setBusy(false);
     }
@@ -76,7 +86,7 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
       fetchProjectMedia(project.id).then(setMedia).catch(() => {});
       onNotify?.(`视频已生成（${result.provider}）`);
     } catch (err: any) {
-      onNotify?.(err?.message || '视频生成失败');
+      handleError(err, '视频生成失败', () => { void runVideo(); });
     } finally {
       setVideoBusy(false);
     }
@@ -283,6 +293,18 @@ const MediaPanel: React.FC<{ project: Project; onNotify?: (msg: string) => void 
           {audioUrl && <audio controls src={audioUrl} style={{ width: '100%', marginTop: 8 }} />}
         </div>
       </div>
+      <ConsentDialog
+        open={Boolean(consent)}
+        details={consent?.details || null}
+        projectId={project.id}
+        onClose={() => setConsent(null)}
+        onGranted={() => {
+          const pending = consent;
+          setConsent(null);
+          onNotify?.('已记录同意，继续执行');
+          pending?.retry();
+        }}
+      />
     </Card>
   );
 };

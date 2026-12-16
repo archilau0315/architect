@@ -182,6 +182,7 @@ app.use('/api/projects', require('./routes/projects'));
 app.use('/api/media', require('./routes/media'));
 app.use('/api/studio-api', require('./routes/studioApi'));
 app.use('/api', require('./routes/consents'));
+app.use('/api', require('./routes/designBrief'));
 // P1 生成产物（图片 / 视频 / PPTX / HTML）静态访问
 app.use('/api/upload/studio', express.static(path.join(__dirname, 'uploads', 'studio'), { maxAge: '7d' }));
 // 服务重启后把悬挂任务标记为失败，避免长期 running

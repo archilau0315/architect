@@ -17,7 +17,8 @@ function handle(res, err, code, fallback) {
     INVALID_STATUS: [400, '状态不合法'],
     INVALID_REVIEW: [400, '审核状态不合法'],
     NOTHING_TO_UPDATE: [400, '没有可更新的字段'],
-    DIRECTION_PENDING: [409, '方向尚未确认，请先在任务单确认方向']
+    DIRECTION_PENDING: [409, '方向尚未确认，请先在任务单确认方向'],
+    GATE_PENDING: [409, '设计条件尚未确认（G1），请先在项目页确认设计 Brief']
   };
   if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE') {

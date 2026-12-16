@@ -7,6 +7,7 @@ import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import ProjectFolderDialog from '../panels/ProjectFolderDialog';
 import MediaPanel from '../panels/MediaPanel';
+import DesignBriefPanel from '../panels/DesignBriefPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -531,6 +532,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                 onChange={(e) => setConditions(e.target.value)}
               />
             </Card>
+
+            <DesignBriefPanel projectId={detail.id} onNotify={onNotify} />
 
             {detail.recentBriefs && detail.recentBriefs.length > 0 && (
               <Card>

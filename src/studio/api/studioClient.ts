@@ -52,9 +52,11 @@ export interface StudioJob {
 
 export class StudioError extends Error {
   code: string;
-  constructor(code: string, message: string) {
+  details?: any;
+  constructor(code: string, message: string, details?: any) {
     super(message);
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -99,7 +101,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const error = data?.error;
-    throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`);
+      throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`, error?.details);
   }
   return (data || {}) as T;
 }
@@ -546,6 +548,96 @@ export async function updateBriefItem(id: number, patch: { status?: string; revi
 
 export async function runBriefItem(id: number) {
   return request<{ jobId: string }>(`/api/briefs/items/${id}/run`, { method: 'POST' });
+}
+
+// ---------- 设计 Brief + G1（B-02） ----------
+
+export interface DesignBriefField {
+  label: string;
+  value: string | number | null;
+  unit?: string | null;
+  source?: string | null;
+}
+
+export interface DesignBriefMissing {
+  key: string;
+  label: string;
+  reason: string;
+}
+
+export interface DesignBriefVersion {
+  id: number;
+  briefId: number;
+  version: number;
+  status: 'draft' | 'confirmed' | 'locked' | 'superseded';
+  content: { fields?: Record<string, DesignBriefField> };
+  sources?: Array<{ field: string; source: string }>;
+  missing: DesignBriefMissing[];
+  confirmedAt?: string | null;
+}
+
+export interface DesignBriefState {
+  brief: { id: number; projectId: number; status: string; currentVersion: number } | null;
+  currentVersion: DesignBriefVersion | null;
+  versions: DesignBriefVersion[];
+  affectedTasks?: Array<{ id: number; title: string; status: string; taskPlanId: number }>;
+}
+
+export async function fetchDesignBrief(projectId: number) {
+  return request<DesignBriefState>(`/api/projects/${projectId}/design-brief`);
+}
+
+export async function createDesignBriefDraft(projectId: number) {
+  return request<DesignBriefState>(`/api/projects/${projectId}/design-brief/draft`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function updateDesignBrief(
+  briefId: number,
+  patch: { expectedVersion?: number; content?: unknown; missing?: DesignBriefMissing[]; sources?: unknown[] }
+) {
+  return request<DesignBriefState>(`/api/design-briefs/${briefId}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+export async function confirmDesignBrief(briefId: number, expectedVersion: number) {
+  return request<DesignBriefState>(`/api/design-briefs/${briefId}/confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ expectedVersion })
+  });
+}
+
+export async function reviseDesignBrief(briefId: number) {
+  return request<DesignBriefState>(`/api/design-briefs/${briefId}/revise`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+// ---------- 数据外发同意（B-06） ----------
+
+export interface ConsentDetails {
+  required?: boolean;
+  purpose: string;
+  provider: string;
+  model: string;
+  isFreeEndpoint?: boolean;
+  feeEstimate?: number | null;
+  currency?: string;
+  scopeSummary?: Record<string, unknown>;
+  dataSummary?: Record<string, unknown>;
+  warnings?: string[];
+}
+
+export async function createConsent(payload: {
+  projectId: number;
+  purpose: string;
+  provider: string;
+  model: string;
+  scopeSummary?: Record<string, unknown>;
+  dataSummary?: Record<string, unknown>;
+  isFreeEndpoint?: boolean;
+  feeEstimate?: number | null;
+  currency?: string;
+  decision: 'grant' | 'deny';
+  ttlMinutes?: number;
+}) {
+  return request<{ id: number; status: string }>('/api/consents', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 // ---------- 交付物 ----------

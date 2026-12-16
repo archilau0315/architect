@@ -2028,3 +2028,11 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - Pollinations：`NODE_ENV=production` 默认关闭（需显式 MEDIA_POLLINATIONS=true），开发环境保持。
 - 验证：开启网关 HTTP 端到端（428 → grant → 200 出图 → model_calls 记录 → revoke → 428），验后关闭开关并清理测试产物；`stage-b-tests` 30/30、`studio-tests` 全过、前端构建通过。
 - 未接入：skillExtraction/videoDirector/geminiService/旧搜索；前端同意弹窗待做。
+## 2026-12-16｜阶段 B 迭代 3：B-02 设计 Brief + G1 + 最小 UI / 同意弹窗
+
+- 新增 `backend/services/designBriefService.js`、`backend/routes/designBrief.js` 并挂载 `/api`；项目页新增 `DesignBriefPanel`。
+- B-02：字段抽取（含中文层数）、缺项列举、版本化草稿/确认锁定/修订、G1 review + audit、项目权限与版本冲突、修订后受影响任务列表。
+- G1 门禁：`STUDIO_V2_DESIGN_BRIEF=true` 时 `startItem` / `proposeDirection` / `runAll` 未确认返回 `GATE_PENDING`；`briefs` 路由映射 409。
+- 同意弹窗：`StudioError` 携带 details；新增 `ConsentDialog` 并接入媒体面板图片/视频；428 后展示范围/费用/警告，仅本次 15 分钟/本项目本用途/取消并自动重试。
+- 测试：新增 `tools/stage-b-brief-tests.mjs`（29 通过 0 失败）；stage-b 30/30；studio-tests 全过；前端构建通过；后端路由实测 200。
+- 未完成：B-03；其他调用入口弹窗；同意管理页；剩余外部调用接入网关。

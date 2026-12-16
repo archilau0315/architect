@@ -18,6 +18,8 @@ const skillService = require('./skillService');
 const { buildPrecedent } = require('./precedentService');
 const { collectReferences } = require('./referenceService');
 const { buildMediaPlan } = require('./mediaPlanService');
+const flags = require('./featureFlags');
+const designBrief = require('./designBriefService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -49,6 +51,10 @@ async function startItem(userId, itemId) {
   );
   if (rows.length === 0) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
   const item = rows[0];
+  // B-02：DESIGN_BRIEF 开关打开时，G1 未确认不得执行任务
+  if (flags.isEnabled('DESIGN_BRIEF') && item.project_id) {
+    await designBrief.assertG1(userId, item.project_id);
+  }
 
   let agent = null;
   if (item.agent_id) {
@@ -514,6 +520,9 @@ async function proposeDirection(userId, briefId) {
   const [rows] = await db.query('SELECT id, title, project_id FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
   if (!rows[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
   const brief = rows[0];
+  if (flags.isEnabled('DESIGN_BRIEF') && brief.project_id) {
+    await designBrief.assertG1(userId, brief.project_id);
+  }
   let project = null;
   let params = parseParams({});
   if (brief.project_id) {
@@ -539,8 +548,11 @@ async function decideDirection(userId, briefId, approve) {
 }
 
 async function runAll(userId, briefId) {
-  const [briefs] = await db.query('SELECT id, direction_status FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  const [briefs] = await db.query('SELECT id, project_id, direction_status FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
   if (!briefs[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+  if (flags.isEnabled('DESIGN_BRIEF') && briefs[0].project_id) {
+    await designBrief.assertG1(userId, briefs[0].project_id);
+  }
   if (briefs[0].direction_status === 'proposed') {
     throw Object.assign(new Error('方向待确认：请先确认方向，再一键执行'), { code: 'DIRECTION_PENDING' });
   }
