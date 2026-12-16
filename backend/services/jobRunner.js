@@ -521,30 +521,27 @@ async function retryJob(jobId, userId) {
   return { ok: true };
 }
 
-/** 服务重启后把未完成任务重新入队；超过最大尝试次数才判失败 */
+/** 服务重启后：运行中的任务安全标记失败（不重复执行）；排队中的任务重新入队（去重） */
 async function recoverInterruptedJobs() {
   try {
-    const [cols] = await db.query("SHOW COLUMNS FROM kbit_jobs LIKE 'attempts'");
-    const hasAttempts = cols.length > 0;
-
-    if (hasAttempts) {
-      await db.query(
-        "UPDATE kbit_jobs SET status='failed', error_code='SERVER_RESTART', error_message='服务重启，重试次数已用尽' WHERE status='running' AND attempts >= ?",
-        [MAX_ATTEMPTS]
-      );
-      await db.query(
-        "UPDATE kbit_jobs SET status='queued', progress=0 WHERE status='running' AND attempts < ?",
-        [MAX_ATTEMPTS]
-      );
-    } else {
-      await db.query("UPDATE kbit_jobs SET status='queued', progress=0 WHERE status='running'");
-    }
+    // 运行中的任务可能已产生外部副作用，重启后不自动重跑，留记录由用户手动重试
+    await db.query(
+      "UPDATE kbit_jobs SET status='failed', error_code='SERVER_RESTART', error_message='服务重启中断，已安全标记失败；请手动重试' WHERE status='running'"
+    );
 
     const [rows] = await db.query(
       "SELECT job_id FROM kbit_jobs WHERE status='queued' ORDER BY created_at ASC LIMIT 200"
     );
-    rows.forEach((row) => queue.push(row.job_id));
-    if (rows.length > 0) setImmediate(pump);
+    const queued = new Set(queue);
+    let added = 0;
+    rows.forEach((row) => {
+      if (!queued.has(row.job_id)) {
+        queue.push(row.job_id);
+        queued.add(row.job_id);
+        added += 1;
+      }
+    });
+    if (added > 0) setImmediate(pump);
   } catch (err) {
     if (err.code !== 'ER_NO_SUCH_TABLE') {
       console.warn('[JobRunner] 任务恢复失败:', err.message);

@@ -550,6 +550,70 @@ export async function runBriefItem(id: number) {
   return request<{ jobId: string }>(`/api/briefs/items/${id}/run`, { method: 'POST' });
 }
 
+// ---------- TaskRun 与依赖（B-04） ----------
+
+export interface TaskRun {
+  id: number;
+  taskId: number;
+  runNo: number;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
+  jobId?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  output?: { text?: string } | null;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  cost?: { usage?: Record<string, number> | null; estimate?: number | null } | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  createdAt?: string;
+}
+
+export interface TaskDependency {
+  taskId: number;
+  title: string;
+  status: string;
+  stale?: boolean;
+}
+
+export async function listTaskRuns(taskId: number) {
+  const data = await request<{ runs: TaskRun[] }>(`/api/tasks/${taskId}/runs`);
+  return data.runs || [];
+}
+
+export async function startTaskRun(taskId: number, payload: { providerKey?: string; model?: string; idempotencyKey?: string } = {}) {
+  return request<{ run: TaskRun; blocked?: boolean; blockers?: TaskDependency[]; idempotent?: boolean }>(`/api/tasks/${taskId}/runs`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function cancelTaskRun(runId: number) {
+  return request<{ run: TaskRun }>(`/api/task-runs/${runId}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function retryTaskRun(runId: number) {
+  return request<{ run: TaskRun }>(`/api/task-runs/${runId}/retry`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function listTaskDependencies(taskId: number) {
+  const data = await request<{ dependencies: TaskDependency[] }>(`/api/tasks/${taskId}/dependencies`);
+  return data.dependencies || [];
+}
+
+export async function addTaskDependency(taskId: number, dependsOnTaskId: number) {
+  const data = await request<{ dependencies: TaskDependency[] }>(`/api/tasks/${taskId}/dependencies`, {
+    method: 'POST',
+    body: JSON.stringify({ dependsOnTaskId })
+  });
+  return data.dependencies || [];
+}
+
+export async function removeTaskDependency(taskId: number, dependsOnTaskId: number) {
+  const data = await request<{ dependencies: TaskDependency[] }>(`/api/tasks/${taskId}/dependencies/${dependsOnTaskId}`, { method: 'DELETE' });
+  return data.dependencies || [];
+}
+
 // ---------- 设计 Brief + G1（B-02） ----------
 
 export interface DesignBriefField {

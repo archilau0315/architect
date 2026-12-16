@@ -6,6 +6,7 @@ import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
+import TaskRunPanel from '../panels/TaskRunPanel';
 import {
   BriefDetail,
   BriefItem,
@@ -292,6 +293,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
           </>
         )}
       </div>
+      <TaskRunPanel taskId={item.id} tasks={items} onNotify={onNotify} />
     </div>
   );
 
