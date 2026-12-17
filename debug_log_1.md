@@ -2379,3 +2379,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 84：Knowledge 成员可见性
 
 - knowledgeService listSources/getSource/getAsset/search 项目成员分支；非成员/非成员检索拒绝；测试 rbac-knowledge-member 8/8；E05 回归 13/13；后端重启；技能共享与 directions/canvas/jobs 待做。
+## 2026-12-17｜RBAC 迭代 85：Canvas 文档成员可见性
+
+- studio routes documents list/read/save/delete RBAC（成员可见、owner/editor 写、viewer 403；非成员 404）；测试 rbac-canvas-member 9/9（Express 临时端口 HTTP）；后端重启；投影/命令与 start/directions/jobs 待做。

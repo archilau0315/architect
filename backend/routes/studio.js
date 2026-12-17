@@ -8,6 +8,7 @@ const router = express.Router();
 const db = require('../db');
 const { requireStudioUser } = require('../services/studioAuth');
 const flags = require('../services/featureFlags');
+const rbac = require('../services/rbacService');
 const canvasProjection = require('../services/canvasProjectionService');
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
@@ -72,8 +73,11 @@ router.patch('/projects/:id', requireStudioUser, async (req, res) => {
 // ---------- 画布快照 ----------
 router.get('/documents', requireStudioUser, async (req, res) => {
   try {
-    const params = [req.studioUser.userId];
-    let sql = 'SELECT id, project_id, title, thumb_url, version, updated_at FROM kbit_studio_documents WHERE user_id = ?';
+    const useRbac = flags.isEnabled('RBAC');
+    const params = useRbac ? [req.studioUser.userId, req.studioUser.userId] : [req.studioUser.userId];
+    let sql = useRbac
+      ? 'SELECT id, project_id, title, thumb_url, version, updated_at FROM kbit_studio_documents WHERE (user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = kbit_studio_documents.project_id AND m.user_id = ?))'
+      : 'SELECT id, project_id, title, thumb_url, version, updated_at FROM kbit_studio_documents WHERE user_id = ?';
     if (req.query.projectId) {
       sql += ' AND project_id = ?';
       params.push(req.query.projectId);
@@ -89,18 +93,20 @@ router.get('/documents', requireStudioUser, async (req, res) => {
 
 router.get('/documents/:id', requireStudioUser, async (req, res) => {
   try {
-    const [rows] = await db.query(
-      'SELECT * FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1',
-      [req.params.id, req.studioUser.userId]
-    );
+    const useRbac = flags.isEnabled('RBAC');
+    const [rows] = useRbac
+      ? await db.query('SELECT * FROM kbit_studio_documents WHERE id = ? LIMIT 1', [req.params.id])
+      : await db.query('SELECT * FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1', [req.params.id, req.studioUser.userId]);
     if (rows.length === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+    if (useRbac) {
+      if (rows[0].project_id) {
+        const role = await rbac.getRole(req.studioUser.userId, Number(rows[0].project_id));
+        if (!role) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+      } else if (String(rows[0].user_id) !== String(req.studioUser.userId)) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+    }
     const row = rows[0];
     let snapshot = null;
-    try {
-      snapshot = row.snapshot_json ? JSON.parse(row.snapshot_json) : null;
-    } catch {
-      snapshot = null;
-    }
+    try { snapshot = row.snapshot_json ? JSON.parse(row.snapshot_json) : null; } catch { snapshot = null; }
     let projection = null;
     if (flags.isEnabled('CANVAS_PROJECTION') && snapshot) {
       try {
@@ -111,18 +117,7 @@ router.get('/documents/:id', requireStudioUser, async (req, res) => {
         console.warn('[Studio] 画布投影失败，回退旧快照:', err.message);
       }
     }
-    res.json({
-      document: {
-        id: row.id,
-        projectId: row.project_id,
-        title: row.title,
-        snapshot,
-        thumbUrl: row.thumb_url,
-        version: row.version,
-        updatedAt: row.updated_at,
-        projection
-      }
-    });
+    res.json({ document: { id: row.id, projectId: row.project_id, title: row.title, snapshot, thumbUrl: row.thumb_url, version: row.version, updatedAt: row.updated_at, projection } });
   } catch (err) {
     console.error('[Studio] 画布读取失败:', err.message);
     res.status(500).json({ error: { code: 'DOC_READ_FAILED', message: '画布读取失败' } });
@@ -135,25 +130,34 @@ router.post('/documents', requireStudioUser, async (req, res) => {
   const title = String(req.body?.title || '未命名画布').slice(0, 200);
   const projectId = req.body?.projectId || null;
   const snapshot = req.body?.snapshot;
-  if (!snapshot || typeof snapshot !== 'object') {
-    return fail(res, 400, 'SNAPSHOT_REQUIRED', '画布快照不能为空');
-  }
+  if (!snapshot || typeof snapshot !== 'object') return fail(res, 400, 'SNAPSHOT_REQUIRED', '画布快照不能为空');
   const snapshotJson = JSON.stringify(snapshot);
-
+  const userId = req.studioUser.userId;
+  const useRbac = flags.isEnabled('RBAC');
   try {
+    if (useRbac) {
+      if (id) {
+        const [docRows] = await db.query('SELECT id, user_id, project_id FROM kbit_studio_documents WHERE id = ? LIMIT 1', [id]);
+        if (!docRows[0]) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+        if (docRows[0].project_id) {
+          const role = await rbac.getRole(userId, Number(docRows[0].project_id));
+          if (!['owner', 'editor'].includes(role)) return fail(res, 403, 'RBAC_FORBIDDEN', '无权修改该画布');
+        } else if (String(docRows[0].user_id) !== String(userId)) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+        const [result] = await db.query('UPDATE kbit_studio_documents SET title = ?, snapshot_json = ?, version = version + 1 WHERE id = ?', [title, snapshotJson, id]);
+        if (result.affectedRows === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+        return res.json({ success: true, id });
+      }
+      if (projectId) {
+        const role = await rbac.getRole(userId, Number(projectId));
+        if (!['owner', 'editor'].includes(role)) return fail(res, 403, 'RBAC_FORBIDDEN', '无权在该项目创建画布');
+      }
+    }
     if (id) {
-      const [result] = await db.query(
-        'UPDATE kbit_studio_documents SET title = ?, snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?',
-        [title, snapshotJson, id, req.studioUser.userId]
-      );
+      const [result] = await db.query('UPDATE kbit_studio_documents SET title = ?, snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?', [title, snapshotJson, id, userId]);
       if (result.affectedRows === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
       return res.json({ success: true, id });
     }
-
-    const [result] = await db.query(
-      'INSERT INTO kbit_studio_documents (user_id, project_id, title, snapshot_json) VALUES (?, ?, ?, ?)',
-      [req.studioUser.userId, projectId, title, snapshotJson]
-    );
+    const [result] = await db.query('INSERT INTO kbit_studio_documents (user_id, project_id, title, snapshot_json) VALUES (?, ?, ?, ?)', [userId, projectId, title, snapshotJson]);
     res.json({ success: true, id: result.insertId });
   } catch (err) {
     console.error('[Studio] 画布保存失败:', err.message);
@@ -193,10 +197,18 @@ router.post('/projects/:id/canvas/commands', requireStudioUser, async (req, res)
 
 router.delete('/documents/:id', requireStudioUser, async (req, res) => {
   try {
-    const [result] = await db.query(
-      'DELETE FROM kbit_studio_documents WHERE id = ? AND user_id = ?',
-      [req.params.id, req.studioUser.userId]
-    );
+    const useRbac = flags.isEnabled('RBAC');
+    if (useRbac) {
+      const [rows] = await db.query('SELECT id, user_id, project_id FROM kbit_studio_documents WHERE id = ? LIMIT 1', [req.params.id]);
+      if (!rows[0]) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+      if (rows[0].project_id) {
+        const role = await rbac.getRole(req.studioUser.userId, Number(rows[0].project_id));
+        if (!['owner', 'editor'].includes(role)) return fail(res, 403, 'RBAC_FORBIDDEN', '无权删除该画布');
+      } else if (String(rows[0].user_id) !== String(req.studioUser.userId)) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
+      await db.query('DELETE FROM kbit_studio_documents WHERE id = ?', [req.params.id]);
+      return res.json({ success: true });
+    }
+    const [result] = await db.query('DELETE FROM kbit_studio_documents WHERE id = ? AND user_id = ?', [req.params.id, req.studioUser.userId]);
     if (result.affectedRows === 0) return fail(res, 404, 'DOC_NOT_FOUND', '画布不存在或无权访问');
     res.json({ success: true });
   } catch (err) {
