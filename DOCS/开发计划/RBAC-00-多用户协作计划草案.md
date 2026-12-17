@@ -61,7 +61,7 @@ CREATE TABLE kbit_project_members (
 
 | ID | 任务包 | 范围 | DoD |
 |---|---|---|---|
-| RBAC-01 | 成员表与权限服务 | 迁移、回填、成员 CRUD（owner）、角色校验 helper | 成员/角色 CRUD；至少保留 1 owner；越权 403 |
+| RBAC-01 ✅ | 成员表与权限服务（2026-12-17 已实施） | 迁移、回填、成员 CRUD（owner）、角色校验 helper | 成员/角色 CRUD；至少保留 1 owner；越权 403 |
 | RBAC-02 | 项目资源鉴权 | projects/briefs/directions/tasks/deliveries/knowledge/canvas/jobs 接入 `assertProjectPermission` | editor 可编辑、reviewer 可审不可改、viewer 只读；开关关闭兼容 |
 | RBAC-03 | 审批人分离 | 审核提交记录 author/submittedBy；approve/return 校验审批人不同；工作台过滤我可审的 | 自审被拒绝；reviewer 可审；owner 非提交人可审；审计记录 |
 | RBAC-04 | 成员与审核 UI | 项目成员面板（邀请/改角色/移除）、审核工作台显示提交人/审批人 | 浏览器验证成员邀请/角色变更/审批人分离 |

@@ -191,6 +191,7 @@ app.use('/api', require('./routes/sourceGrants'));
 app.use('/api/employees', require('./routes/employees'));
 app.use('/api/quality', require('./routes/quality'));
 app.use('/api/review-queue', require('./routes/reviewQueue'));
+app.use('/api', require('./routes/rbac'));
 // P1 生成产物（图片 / 视频 / PPTX / HTML）静态访问
 app.use('/api/upload/studio', express.static(path.join(__dirname, 'uploads', 'studio'), { maxAge: '7d' }));
 // 服务重启后把悬挂任务标记为失败，避免长期 running

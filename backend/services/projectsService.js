@@ -91,6 +91,12 @@ async function create(userId, payload = {}) {
       getTemplate(payload.templateKey) ? String(payload.templateKey) : null
     ]
   );
+  try {
+    await db.query(
+      "INSERT IGNORE INTO kbit_project_members (project_id, user_id, role, invited_by) VALUES (?, ?, 'owner', ?)",
+      [result.insertId, String(userId), String(userId)]
+    );
+  } catch { /* 成员表未迁移时不影响项目创建 */ }
   return { id: Number(result.insertId) };
 }
 

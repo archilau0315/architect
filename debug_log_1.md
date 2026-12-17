@@ -2301,3 +2301,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 D 迭代 58：RBAC 计划
 
 - 新增 RBAC-00-多用户协作计划草案.md（角色矩阵、kbit_project_members、RBAC-01~05、审批人分离、测试/风险）；未改代码/数据库；D-05 报告引用该计划。
+## 2026-12-17｜RBAC 迭代 59：RBAC-01
+
+- migrate-rbac01 建 kbit_project_members 并回填 owner；rbacService 角色/成员 CRUD/最后 owner 保护；routes/rbac；projects.create 自动 owner；测试 rbac-role 15/15；后端重启；RBAC-02~05 待做。
