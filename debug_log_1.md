@@ -2177,3 +2177,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - jobRunner 队列条目 {jobId,priority} 降序排序；createJob/routes jobs 接收 priority；retry/recover 按持久化优先级入队；getQueueSnapshot 导出；JOB_RUNNER_PAUSED 测试钩子。
 - 新增 stage-b-priority-tests 4/4；回归 stage-b 30、task 20、queue 6、studio-tests 全过；后端重启。
 - B-05 仍未做抢占/独立持久队列/断点续跑。
+## 2026-12-17｜阶段 B 迭代 29：总收尾
+
+- 全量测试+构建通过（30/29/26/20/6/4/4/23/18/14/14/3 + studio-tests；build 18.73s）。
+- 验收报告更新后续顺序、生产开关/上线顺序、阶段 C 入口条件；无业务代码变更。
