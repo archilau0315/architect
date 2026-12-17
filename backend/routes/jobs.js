@@ -110,6 +110,7 @@ router.post('/', requireStudioUser, async (req, res) => {
       type,
       providerKey: providerKey || 'local',
       model: model || 'local',
+      priority: req.body?.priority ?? 0,
       input: keyId ? { ...input, keyId } : input
     });
     res.json({ jobId, status: 'queued' });

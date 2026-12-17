@@ -41,6 +41,18 @@ const JOB_TIMEOUTS = {
 };
 const DEFAULT_JOB_TIMEOUT_MS = 10 * 60 * 1000;
 
+function normalizePriority(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-100, Math.min(100, Math.trunc(n)));
+}
+
+/** 入队并按优先级降序排序（同优先级保持 FIFO，依赖 V8 稳定排序） */
+function enqueueJob(jobId, priority = 0) {
+  queue.push({ jobId, priority: normalizePriority(priority) });
+  queue.sort((a, b) => b.priority - a.priority);
+}
+
 function parseJson(value, fallback = null) {
   if (!value) return fallback;
   try {
@@ -497,8 +509,9 @@ async function execute(jobId) {
 }
 
 function pump() {
+  if (process.env.JOB_RUNNER_PAUSED === 'true') return;
   while (running < MAX_CONCURRENCY && queue.length > 0) {
-    const jobId = queue.shift();
+    const { jobId } = queue.shift();
     running += 1;
     execute(jobId)
       .catch((err) => console.error('[JobRunner] 未捕获异常:', err.message))
@@ -509,7 +522,7 @@ function pump() {
   }
 }
 
-async function createJob({ userId, type, providerKey, model, input }) {
+async function createJob({ userId, type, providerKey, model, input, priority = 0 }) {
   // 创建任务前先做出口校验：同意/外发范围有问题直接返回 428/403，不产生失败 job
   if (providerKey && !egress.isLocalProvider(providerKey) && egress.PURPOSES.includes(type)) {
     await egress.assertEgress(userId, {
@@ -522,11 +535,11 @@ async function createJob({ userId, type, providerKey, model, input }) {
   }
   const jobId = uuidv4();
   await db.query(
-    `INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json)
-     VALUES (?, ?, ?, ?, ?, 'queued', 0, ?)`,
-    [jobId, userId, type, providerKey, model, JSON.stringify(input || {})]
+    `INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, priority, status, progress, input_json)
+     VALUES (?, ?, ?, ?, ?, ?, 'queued', 0, ?)`,
+    [jobId, userId, type, providerKey, model, normalizePriority(priority), JSON.stringify(input || {})]
   );
-  queue.push(jobId);
+  enqueueJob(jobId, priority);
   setImmediate(pump);
   return jobId;
 }
@@ -579,7 +592,7 @@ async function retryJob(jobId, userId) {
     started_at: null,
     finished_at: null
   });
-  queue.push(jobId);
+  enqueueJob(jobId, job.priority);
   setImmediate(pump);
   return { ok: true };
 }
@@ -593,13 +606,13 @@ async function recoverInterruptedJobs() {
     );
 
     const [rows] = await db.query(
-      "SELECT job_id FROM kbit_jobs WHERE status='queued' ORDER BY created_at ASC LIMIT 200"
+      "SELECT job_id, priority FROM kbit_jobs WHERE status='queued' ORDER BY priority DESC, created_at ASC LIMIT 200"
     );
-    const queued = new Set(queue);
+    const queued = new Set(queue.map((entry) => entry.jobId));
     let added = 0;
     rows.forEach((row) => {
       if (!queued.has(row.job_id)) {
-        queue.push(row.job_id);
+        enqueueJob(row.job_id, row.priority);
         queued.add(row.job_id);
         added += 1;
       }
@@ -655,5 +668,6 @@ module.exports = {
   emit,
   recoverInterruptedJobs,
   checkJobTimeouts,
+  getQueueSnapshot: () => queue.map((entry) => ({ ...entry })),
   SUPPORTED_TYPES
 };

@@ -2171,3 +2171,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 legacyEgressGuard：EGRESS_GATEWAY 开启时旧 API 统一 403 EGRESS_BLOCKED；关闭保持旧行为；挂载到 ph8*、gateway、agnes、search、analyze 等。
 - 测试 stage-b-legacy-egress 3/3；E2E 开 flag 各旧路径 403、关 flag 可达；stage-b 30、studio-tests 全过；后端重启。
 - 验收报告 B-06 标为完成（开关启用）；剩余 B-05、浏览器 B-09。
+## 2026-12-17｜阶段 B 迭代 28：B-05 任务优先级
+
+- migrate-b05-priority：kbit_jobs.priority + 索引（测试/主库）。
+- jobRunner 队列条目 {jobId,priority} 降序排序；createJob/routes jobs 接收 priority；retry/recover 按持久化优先级入队；getQueueSnapshot 导出；JOB_RUNNER_PAUSED 测试钩子。
+- 新增 stage-b-priority-tests 4/4；回归 stage-b 30、task 20、queue 6、studio-tests 全过；后端重启。
+- B-05 仍未做抢占/独立持久队列/断点续跑。
