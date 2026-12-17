@@ -2104,3 +2104,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - StudioCardData 增 shapeId/ref；StudioCanvas 上报 meta.studioRef 并新增 attachSelectedRef 动作；CardInspector 增加来源区（关联任务/交付版本/清除/查看来源），StudioApp 传入 projectId 与动作；studioClient 增 fetchCanvasProjection。
 - 构建通过；stage-b 30、studio-tests 全过；未做浏览器 E2E。
+## 2026-12-17｜阶段 B 迭代 15：B-09 真实试点（测试库）
+
+- 新增 tools/stage-b-pilot-real-tests.mjs：真实导入 site.pdf+5 个 md（6 来源）、G1、3 方向/G2、TaskRun、真实 pollinations 图片（428 同意后重试）、真实 PPTX/HTML 文件、交付版本 manifest、G3 final，14/14（exit 0）。
+- 测试后清理：所有测试行计数为 0，生成文件删除；MySQL WSL 重启后执行。
+- 未做浏览器 E2E；PPTX AI 分页来源未单独核验；B-07 版本切换/旧外部调用仍未完成。
