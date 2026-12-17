@@ -4,6 +4,8 @@
  * - 决策：任务项通过/退回（写回任务状态）
  */
 const db = require('../db');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 function bad(code, message) {
   return Object.assign(new Error(message), { code });
@@ -15,24 +17,53 @@ function parseJson(value, fallback) {
 }
 
 async function listReviewQueue(userId, projectId = null) {
-  const params = [userId];
-  let taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
-                   FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
-                  WHERE i.user_id = ? AND i.status = 'review'`;
+  const useRbac = flags.isEnabled('RBAC');
+  let taskSql;
+  const params = [];
+  if (useRbac) {
+    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
+                 FROM kbit_brief_items i
+                 JOIN kbit_briefs b ON b.id = i.brief_id
+                 JOIN kbit_project_members m ON m.project_id = b.project_id AND m.user_id = ?
+                WHERE i.status = 'review'`;
+    params.push(String(userId));
+  } else {
+    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
+                 FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+                WHERE i.user_id = ? AND i.status = 'review'`;
+    params.push(userId);
+  }
   if (projectId) { taskSql += ' AND b.project_id = ?'; params.push(projectId); }
   taskSql += ' ORDER BY i.id DESC LIMIT 100';
   const [tasks] = await db.query(taskSql, params);
 
-  const reviewParams = [userId];
-  let reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.user_id = ? AND r.status IN ('pending','returned')";
-  if (projectId) { reviewSql += ' AND project_id = ?'; reviewParams.push(projectId); }
-  reviewSql += ' ORDER BY id DESC LIMIT 100';
+  const reviewParams = [];
+  let reviewSql;
+  if (useRbac) {
+    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r JOIN kbit_project_members m ON m.project_id = r.project_id AND m.user_id = ? LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.status IN ('pending','returned')";
+    reviewParams.push(String(userId));
+  } else {
+    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.user_id = ? AND r.status IN ('pending','returned')";
+    reviewParams.push(userId);
+  }
+  if (projectId) { reviewSql += ' AND r.project_id = ?'; reviewParams.push(projectId); }
+  reviewSql += ' ORDER BY r.id DESC LIMIT 100';
   const [reviews] = await db.query(reviewSql, reviewParams);
 
-  const draftParams = [userId];
-  let draftSql = "SELECT id, project_id, title, formats_json, version, file_url, created_at FROM kbit_deliverable_versions WHERE user_id = ? AND status = 'draft'";
-  if (projectId) { draftSql += ' AND project_id = ?'; draftParams.push(projectId); }
-  draftSql += ' ORDER BY id DESC LIMIT 100';
+  const draftParams = [];
+  let draftSql;
+  if (useRbac) {
+    draftSql = "SELECT d.id, d.project_id, d.title, d.formats_json, d.version, d.file_url, d.created_at FROM kbit_deliverable_versions d JOIN kbit_project_members m ON m.project_id = d.project_id AND m.user_id = ? WHERE d.status = 'draft'";
+    draftParams.push(String(userId));
+  } else {
+    draftSql = "SELECT id, project_id, title, formats_json, version, file_url, created_at FROM kbit_deliverable_versions WHERE user_id = ? AND status = 'draft'";
+    draftParams.push(userId);
+  }
+  if (projectId) {
+    draftSql += useRbac ? ' AND d.project_id = ?' : ' AND project_id = ?';
+    draftParams.push(projectId);
+  }
+  draftSql += ' ORDER BY ' + (useRbac ? 'd.id' : 'id') + ' DESC LIMIT 100';
   const [drafts] = await db.query(draftSql, draftParams);
 
   return {
@@ -45,16 +76,36 @@ async function listReviewQueue(userId, projectId = null) {
 async function decideTaskItem(userId, itemId, { decision = 'approve', comment = '' } = {}) {
   const safe = ['approve', 'reject'].includes(decision) ? decision : null;
   if (!safe) throw bad('VALIDATION_FAILED', 'decision 必须是 approve / reject');
-  const [rows] = await db.query('SELECT id, feedback_json FROM kbit_brief_items WHERE id = ? AND user_id = ? LIMIT 1', [itemId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = await db.query(
+    `SELECT i.id, i.user_id, i.feedback_json, b.user_id AS brief_user_id, b.project_id
+       FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+      WHERE i.id = ? LIMIT 1`,
+    [itemId]
+  );
   if (!rows[0]) throw bad('ITEM_NOT_FOUND', '任务项不存在或无权访问');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(rows[0].project_id));
+    if (!['owner', 'reviewer'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner 或 reviewer 可以审核');
+    if (String(rows[0].user_id) === String(userId) || String(rows[0].brief_user_id) === String(userId)) {
+      throw bad('SELF_REVIEW_FORBIDDEN', '提交人不能审批自己的提交');
+    }
+  } else if (String(rows[0].user_id) !== String(userId)) {
+    throw bad('ITEM_NOT_FOUND', '任务项不存在或无权访问');
+  }
   const status = safe === 'approve' ? 'done' : 'todo';
   const reviewStatus = safe === 'approve' ? 'passed' : 'rejected';
-  await db.query('UPDATE kbit_brief_items SET status = ?, review_status = ?, stale = 0 WHERE id = ? AND user_id = ?', [status, reviewStatus, itemId, userId]);
+  const where = useRbac ? 'id = ?' : 'id = ? AND user_id = ?';
+  const updateParams = [status, reviewStatus, itemId];
+  if (!useRbac) updateParams.push(userId);
+  await db.query(`UPDATE kbit_brief_items SET status = ?, review_status = ?, stale = 0 WHERE ${where}`, updateParams);
   const text = String(comment || '').trim().slice(0, 1000);
   if (text) {
     const list = parseJson(rows[0].feedback_json, []);
     const next = [...(Array.isArray(list) ? list : []), { verdict: safe === 'approve' ? 'approve' : 'reject', comment: text, source: 'review_workbench', createdAt: new Date().toISOString() }].slice(-20);
-    await db.query('UPDATE kbit_brief_items SET feedback_json = ? WHERE id = ? AND user_id = ?', [JSON.stringify(next), itemId, userId]);
+    const feedbackParams = [JSON.stringify(next), itemId];
+    if (!useRbac) feedbackParams.push(userId);
+    await db.query(`UPDATE kbit_brief_items SET feedback_json = ? WHERE ${where}`, feedbackParams);
   }
   return { id: Number(itemId), status, reviewStatus };
 }
