@@ -2412,3 +2412,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 95：技能候选审核分离
 
 - loadCandidate RBAC；submit 候选 owner/editor/创建人；review owner/reviewer 且创建人禁自审；创建技能归属候选创建人；guard 候选 review 白名单 reviewer；测试 rbac-skill-candidate-review 7/7；后端重启；provider key 与 G1/G2/G3 自审策略待做。
+## 2026-12-17｜RBAC 迭代 96：全量验收
+
+- 20 个 RBAC 脚本全量 169/169 通过（WSL MySQL 中途停止已重启恢复）；新增 RBAC-05-验收报告.md（测试矩阵、浏览器验证、非目标/遗留、运维备注）；RBAC-00 更新 RBAC-02/05 ✅；后端重启。
