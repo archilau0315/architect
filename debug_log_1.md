@@ -2442,3 +2442,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 105：F-01A 计划
 
 - 新增 F-01A-完整方案生成与图文汇报计划.md（5 工作包：执行器/图片/交付整理/图文汇报/完整试点；顺序/默认决策/测试/风险）；F-00 更新；下一步 F-01A-01。
+## 2026-12-17｜阶段 F 迭代 106：F-01A-01 批量执行器
+
+- migrate-f01a 建 kbit_run_batches；batchService（start/execute/get/cancel/list；taskRunService 轮询；maxTasks/maxTokens/取消/结果）；routes/runBatches；测试 f01a-run-batch 6/6；后端重启；UI 待做。
