@@ -2448,3 +2448,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 107：F-01A-M1 指标校核
 
 - metricsCheckService（面积表/Brief/总图/研究解析与 14 项校核；pass/warn/missing/fail）；修复合计段重复计入（350→700）bug；GET /projects/:id/metrics-check；report checks 章节；测试 12/12；Lindfield v7 pass11/warn2/missing1/fail0；report v7 HTML/ZIP；后端重启。
+## 2026-12-17｜阶段 F 迭代 108：F-01A-02 图片生成入库
+
+- visualMediaService（visual 任务生成图片→tag/backfill；失败 IMAGE_FAILED）；briefService visual 分支；mediaPlanService 打标回填；测试 f01a-media 6/6；Lindfield item461 run9 pollinations 图片 36.6KB、artifact 13/版本15、标签概念方案；后端重启。

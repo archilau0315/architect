@@ -18,6 +18,7 @@ const skillService = require('./skillService');
 const { buildPrecedent } = require('./precedentService');
 const { collectReferences } = require('./referenceService');
 const { buildMediaPlan } = require('./mediaPlanService');
+const { buildVisualBoard } = require('./visualMediaService');
 const flags = require('./featureFlags');
 const designBrief = require('./designBriefService');
 const employeeService = require('./employeeService');
@@ -190,6 +191,11 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
       await db.query("UPDATE kbit_brief_items SET status = 'failed', output_json = ? WHERE id = ?", [JSON.stringify({ text: err.message || '媒体任务失败' }), itemId]);
       throw err;
     }
+  }
+
+  if (item.kind === 'visual') {
+    const text = await buildVisualBoard({ userId, project, item, params });
+    return saveReview(text, item.kind, agent?.key || null);
   }
 
   if (KINDS.has(item.kind)) {

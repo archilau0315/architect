@@ -2,6 +2,7 @@
  * 总平上色 + 总平转鸟瞰：以项目现状图为参考，走媒体服务生成并入库
  */
 const media = require('./mediaService');
+const { tagAndBackfill } = require('./visualMediaService');
 
 async function buildMediaPlan({ userId, project, params = {} } = {}) {
   const planUrl = project?.master_plan_url;
@@ -20,6 +21,7 @@ async function buildMediaPlan({ userId, project, params = {} } = {}) {
     { operation: 'masterplan-birdseye', label: '总平转鸟瞰', prompt: '把总平面图转为鸟瞰效果图：保持建筑位置、道路与红线范围，增加体量高度、光影与周边环境。' }
   ];
 
+  const generated = [];
   for (const target of targets) {
     try {
       const result = await media.generate(userId, {
@@ -30,12 +32,14 @@ async function buildMediaPlan({ userId, project, params = {} } = {}) {
         n: 1,
         projectId: project?.id || null
       });
+      generated.push({ urls: result.urls || [], provider: result.provider });
       lines.push(`- **${target.label}**（${result.provider}）：${result.urls.join('、')}`);
     } catch (err) {
       lines.push(`- **${target.label}**：生成失败（${err.message}）`);
     }
   }
 
+  for (const g of generated) { await tagAndBackfill(userId, project.id, g.urls, g.provider); }
   lines.push('', `> 已写入项目素材库；${params.floors || 2} 层方案可继续在画布中精修。`, '> 免费通道约 45 秒 1 张，建议至少间隔 45 秒；如需批量出图请配置图像 Key。');
   return lines.join('\n');
 }
