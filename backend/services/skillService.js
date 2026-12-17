@@ -53,9 +53,6 @@ async function listSkills(userId) {
 }
 
 async function ensureDefaults(userId) {
-  const [rows] = await db.query('SELECT COUNT(*) AS n FROM kbit_knowledge_skills WHERE user_id = ?', [userId]);
-  if (Number(rows[0].n) > 0) return;
-
   const defaults = [
     {
       name: '面积分配校核',
@@ -89,14 +86,67 @@ async function ensureDefaults(userId) {
         { type: 'regex', value: 'P1', message: '缺少页序编号' },
         { type: 'contains', value: '待确认', message: '缺少待确认事项' }
       ]
+    },
+    // C-04 首批可验证技能
+    {
+      name: '设计说明结构',
+      kind: 'template',
+      triggerKind: 'plan',
+      roleKey: 'layout',
+      content: '设计说明按七段组织：项目概况、场地与限制、设计策略、空间与功能、材料与构造、可持续与合规、待确认事项；每条结论注明依据（规范/资料/数据）或假设。',
+      rules: [
+        { type: 'contains', value: '待确认事项', message: '缺少待确认事项' },
+        { type: 'regex', value: '依据|数据|假设', message: '结论缺少依据/数据/假设标注' },
+        { type: 'min', value: 200, message: '设计说明过短（至少 200 字）' }
+      ]
+    },
+    {
+      name: '方案汇报叙事',
+      kind: 'template',
+      triggerKind: 'slides',
+      roleKey: 'storyboard',
+      content: '汇报按「问题—策略—方案—证据—下一步」五段叙事；每页一个主张，先结论后论据；结尾列待确认事项与决策请求。',
+      rules: [
+        { type: 'contains', value: '问题', message: '缺少问题定义' },
+        { type: 'contains', value: '下一步', message: '缺少下一步' },
+        { type: 'contains', value: '决策请求', message: '缺少决策请求' }
+      ]
+    },
+    {
+      name: '公司版式与配色指南',
+      kind: 'style',
+      triggerKind: 'page',
+      roleKey: 'layout',
+      content: '公司版式：留白不低于 20%，标题层级不超过三级；主色 #1F3A5F，辅助色 #C8A96A，背景 #F7F5F0，正文 #1A1A1A；图表统一使用主色/辅助色，避免大面积高饱和大渐变。',
+      rules: [
+        { type: 'contains', value: '#1F3A5F', message: '缺少主色 #1F3A5F' },
+        { type: 'contains', value: '#C8A96A', message: '缺少辅助色 #C8A96A' },
+        { type: 'contains', value: '留白', message: '缺少留白要求' }
+      ]
+    },
+    {
+      name: '任务书响应校核清单',
+      kind: 'checklist',
+      triggerKind: 'review',
+      roleKey: 'strategist',
+      content: '逐条核对任务书：用地与退界、面积与房间数、层数与高度、停车与消防、材料与造价、交付物与时间；每条给出响应、偏差或待确认。',
+      rules: [
+        { type: 'contains', value: '响应', message: '缺少响应结论' },
+        { type: 'contains', value: '偏差', message: '缺少偏差说明' },
+        { type: 'contains', value: '待确认', message: '缺少待确认事项' }
+      ]
     }
   ];
 
   for (const skill of defaults) {
-    await db.query(
+    const [existing] = await db.query('SELECT id FROM kbit_knowledge_skills WHERE user_id = ? AND name = ? LIMIT 1', [userId, skill.name]);
+    if (existing[0]) continue;
+    const status = flags.isEnabled('SKILL_GOVERNANCE') ? 'draft' : 'published';
+    const [result] = await db.query(
       'INSERT INTO kbit_knowledge_skills (user_id, name, kind, content, enabled, trigger_kind, role_key, rules_json, status) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)',
-      [userId, skill.name, skill.kind, skill.content, skill.triggerKind, skill.roleKey, JSON.stringify(skill.rules), 'published']
+      [userId, skill.name, skill.kind, skill.content, skill.triggerKind, skill.roleKey, JSON.stringify(skill.rules), status]
     );
+    if (flags.isEnabled('SKILL_GOVERNANCE')) await governance.recordInitialVersion(userId, result.insertId);
   }
 }
 

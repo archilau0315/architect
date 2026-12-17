@@ -2234,3 +2234,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - 新增 SkillGovernancePanel（候选审核 + 版本/G4/回滚）；KnowledgeScreen 显示受治理开关控制，隐藏旧发布按钮；skill-governance 状态接口；client 类型/函数。
 - 构建 19.41s；候选测试 8/8、治理 11/11、stage-b 30/30；临时开开关浏览器确认面板渲染，随后恢复关闭重启。C-03 标记完成；C-04/C-05 待做。
+## 2026-12-17｜阶段 C 迭代 41：C-04 首批技能
+
+- skillService.ensureDefaults 扩展 4 个 C-04 技能并 names 幂等；GET /skills 调 ensureDefaults；开关下默认技能草稿+版本。
+- 新增 stage-c-c04-skills-tests 13/13；C-01 13、C-02 6、C-03 8/11、stage-b 30 全过；主库 dev-local 现有 7 技能；后端重启。C-05 待做。

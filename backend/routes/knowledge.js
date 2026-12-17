@@ -157,6 +157,7 @@ router.post('/skills/extract', requireStudioUser, async (req, res) => {
 
 router.get('/skills', requireStudioUser, async (req, res) => {
   try {
+    if (knowledge.ensureDefaults) await knowledge.ensureDefaults(req.studioUser.userId);
     const skills = await knowledge.listSkills(req.studioUser.userId);
     res.json({ skills });
   } catch (err) {
