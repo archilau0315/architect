@@ -43,6 +43,7 @@ async function cleanup() {
   await db.query('DELETE FROM kbit_knowledge_assets WHERE user_id = ?', [USER]);
   await db.query('DELETE FROM kbit_knowledge_sources WHERE user_id = ?', [USER]);
   await db.query('DELETE FROM kbit_project_media WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_project_media WHERE user_id = ?', [USER]);
   await db.query('DELETE FROM kbit_studio_projects WHERE user_id = ?', [USER]);
   for (const f of files) { try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {} }
 }
@@ -63,6 +64,10 @@ async function cleanup() {
     files.push(path.join(STUDIO_DIR, deliverableFile));
     const deliverableUrl = `/api/upload/studio/${deliverableFile}`;
     await db.query("INSERT INTO kbit_deliverable_versions (user_id, project_id, task_plan_id, title, formats_json, version, status, manifest_json, file_url) VALUES (?, ?, ?, 'E03 交付', ?, 1, 'draft', '{}', ?)", [USER, projectId, plan.insertId, JSON.stringify(['html']), deliverableUrl]);
+    const imageFile = `e03-image-${Date.now()}.jpg`;
+    fs.writeFileSync(path.join(STUDIO_DIR, imageFile), Buffer.from('fake-jpg-for-report-test'));
+    files.push(path.join(STUDIO_DIR, imageFile));
+    await db.query("INSERT INTO kbit_project_media (user_id, project_id, url, operation, prompt, provider) VALUES (?, ?, ?, 'text-to-image', 'E03 效果图', 'test')", [USER, projectId, `/api/upload/studio/${imageFile}`]);
     const [src] = await db.query("INSERT INTO kbit_knowledge_sources (user_id, project_id, name, kind, mime, size_bytes, status, chunk_count) VALUES (?, ?, '场地资料', 'file', 'text/markdown', 10, 'ready', 1)", [USER, projectId]);
     const [asset] = await db.query("INSERT INTO kbit_knowledge_assets (user_id, source_id, path, name, mime, size_bytes, caption) VALUES (?, ?, '/tmp/e03.jpg', 'E03 图片', 'image/jpeg', 100, '场地')", [USER, src.insertId]);
     await db.query("INSERT INTO kbit_asset_tags (user_id, project_id, asset_type, asset_id, tag_group, tag, license) VALUES (?, ?, 'knowledge_asset', ?, 'style', '现代', 'CC-BY')", [USER, projectId, asset.insertId]);
@@ -71,6 +76,9 @@ async function cleanup() {
     check('装配生成版本 1 与 HTML 文件', v1.version === 1 && Boolean(v1.fileUrl));
     files.push(path.join(STUDIO_DIR, path.basename(String(v1.fileUrl).split('?')[0])));
     check('HTML 文件真实存在', fs.existsSync(files[files.length - 1]));
+    const reportHtml = fs.readFileSync(files[files.length - 1], 'utf8');
+    check('汇报 HTML 嵌入项目图片', reportHtml.includes('<img') && reportHtml.includes(imageFile));
+    check('汇报 HTML 显示交付卡片与链接', reportHtml.includes('E03 交付') && reportHtml.includes('打开/下载'));
     const keys = v1.content.sections.map((s) => s.key);
     check('章节包含 Brief/方向/任务/交付/素材/来源', ['brief', 'directions', 'tasks', 'deliverables', 'assets', 'sources'].every((k) => keys.includes(k)));
     check('装配内容包含 Brief 面积与来源许可', v1.content.sections.find((s) => s.key === 'brief').content.includes('480') && v1.content.licenses.length === 1);
@@ -87,10 +95,10 @@ async function cleanup() {
     check('版本比较识别改动章节', diff.changed === true && diff.changes.some((c) => c.key === 'tasks' && c.status === 'changed'));
 
     const exp = await reports.exportReportZip(USER, v2.id);
-    check('离线包包含报告与 manifest', exp.files >= 2 && Boolean(exp.url));
+    check('离线包包含报告与 manifest（含图片）', exp.files >= 4 && Boolean(exp.url));
     files.push(path.join(STUDIO_DIR, path.basename(String(exp.url).split('?')[0])));
     check('离线包文件存在', fs.existsSync(files[files.length - 1]));
-    check('manifest 含来源/许可/交付', exp.manifest.sources.length === 1 && exp.manifest.licenses.length === 1 && exp.manifest.deliverables.length === 1);
+    check('manifest 含来源/许可/交付/图片', exp.manifest.sources.length === 1 && exp.manifest.licenses.length === 1 && exp.manifest.deliverables.length === 1 && exp.manifest.images.length === 1);
 
     await cleanup();
   } catch (err) {

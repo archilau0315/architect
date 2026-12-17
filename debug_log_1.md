@@ -2454,3 +2454,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 109：F-01A-03 交付版本整理
 
 - migrate-f01a-delivery 加 superseded；deliveryMaintenanceService get/select/regenerate；routes；guard；report 过滤 superseded；测试 8/8；Lindfield 7 current/10 superseded，G3保持，报告v8（9文件）；后端重启；完整重建待 F-01A-05。
+## 2026-12-17｜阶段 F 迭代 110：F-01A-04 图文汇报
+
+- reportService images/drawings、交付卡片、画廊、offline 资产/HTML URL 重写；测试 stage-e-report 13/13；Lindfield v9（10 图片+4 图纸+7 交付，离线22文件，v9 HTML）后端重启；外部 Agnes 图片未本地化。

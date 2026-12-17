@@ -80,6 +80,15 @@ async function buildContent(userId, projectId) {
   const [media] = await db.query('SELECT id, url, operation, prompt, provider FROM kbit_project_media WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 100', [projectId, userId]);
   const [tagRows] = await db.query("SELECT tag_group, tag, license, asset_type, asset_id FROM kbit_asset_tags WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 200", [userId, projectId]);
   const [sources] = await db.query('SELECT id, name, kind, status FROM kbit_knowledge_sources WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 100', [userId, projectId]);
+  const imageRe = /\.(jpg|jpeg|png|webp|gif|svg)(\?|$)/i;
+  const images = media.filter((m) => imageRe.test(String(m.url || ''))).map((m) => ({ id: Number(m.id), url: m.url, caption: `${m.operation || '素材'} · ${String(m.prompt || '').slice(0, 80)}`, provider: m.provider || null }));
+  const drawings = [];
+  try {
+    for (const file of fs.readdirSync(STUDIO_DIR)) {
+      if (!file.startsWith(`drawing-${projectId}-`) || !/\.(svg|png|jpg|jpeg|webp)$/i.test(file)) continue;
+      drawings.push({ name: file.replace(`drawing-${projectId}-`, '').replace(/\.(svg|png|jpg|jpeg|webp)$/i, ''), url: `/api/upload/studio/${file}` });
+    }
+  } catch { /* 没有图纸文件 */ }
   let metrics = null;
   try { metrics = await metricsCheck.checkProject(userId, projectId); } catch { metrics = null; }
 
@@ -96,6 +105,8 @@ async function buildContent(userId, projectId) {
       { key: 'sources', title: '来源清单', content: sources.length === 0 ? '尚无知识来源' : sources.map((s) => `- ${s.name}（${s.kind}/${s.status}）`).join('\n') }
     ],
     assets: media.map((m) => ({ id: Number(m.id), type: 'project_media', url: m.url, operation: m.operation, prompt: m.prompt || '', provider: m.provider || null })),
+    images,
+    drawings,
     licenses: tagRows.filter((t) => t.license).map((t) => ({ assetType: t.asset_type, assetId: Number(t.asset_id), group: t.tag_group, tag: t.tag, license: t.license })),
     sources: sources.map((s) => ({ id: Number(s.id), name: s.name, kind: s.kind, status: s.status })),
     metrics,
@@ -104,7 +115,19 @@ async function buildContent(userId, projectId) {
 }
 
 function renderReportHtml(title, content) {
-  return content.sections.map((section) => `<section id="${escapeHtml(section.key)}"><h2>${escapeHtml(section.title)}</h2><pre style="white-space:pre-wrap">${escapeHtml(section.content)}</pre></section>`).join('\n');
+  const gallery = (items, empty) => (items && items.length > 0
+    ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0">${items.map((it) => `<figure style="margin:0;background:#0b1220;border:1px solid #1f2937;border-radius:10px;padding:8px"><img src="${escapeHtml(it.url)}" alt="${escapeHtml(it.name || it.caption || '')}" loading="lazy" style="width:100%;height:auto;border-radius:6px;display:block" /><figcaption style="margin-top:6px;font-size:12px;color:#94a3b8">${escapeHtml(it.caption || it.name || '')}</figcaption></figure>`).join('')}</div>`
+    : `<p style="color:#94a3b8;font-size:13px">${escapeHtml(empty)}</p>`);
+  const deliverableCards = (items) => {
+    if (!items || items.length === 0) return '<p style="color:#94a3b8;font-size:13px">尚无当前交付版本</p>';
+    return `<div style="display:grid;gap:8px;margin:14px 0">${items.map((d) => `<div style="border:1px solid #1f2937;border-radius:8px;padding:10px 12px;background:#0b1220"><strong style="color:#f8fafc">${escapeHtml(d.title || '')}</strong> <span style="color:#94a3b8;font-size:12px">v${Number(d.version) || 1} · ${escapeHtml((d.formats || []).join('/'))} · ${escapeHtml(d.status || '')}</span>${d.fileUrl ? ` <a href="${escapeHtml(d.fileUrl)}" target="_blank" rel="noreferrer" style="color:#60a5fa">打开/下载</a>` : ''}</div>`).join('')}</div>`;
+  };
+  return content.sections.map((section) => {
+    let extra = '';
+    if (section.key === 'assets') extra = `<h3 style="color:#e2e8f0">项目图片</h3>${gallery(content.images || [], '尚无项目图片')}<h3 style="color:#e2e8f0">图纸（概念级/示意）</h3>${gallery((content.drawings || []).map((d) => ({ ...d, caption: d.name })), '尚无图纸文件')}`;
+    if (section.key === 'deliverables') extra = deliverableCards(content.deliverables || []);
+    return `<section id="${escapeHtml(section.key)}"><h2>${escapeHtml(section.title)}</h2>${extra}<pre style="white-space:pre-wrap">${escapeHtml(section.content)}</pre></section>`;
+  }).join('\n');
 }
 
 async function saveNewVersion(userId, projectId, title, content) {
@@ -167,11 +190,35 @@ async function exportReportZip(userId, reportId) {
   const manifest = {
     projectId: report.projectId, reportId: report.id, reportVersion: report.version, title: report.title,
     exportedAt: new Date().toISOString(), sections: report.content.sections.map((s) => ({ key: s.key, title: s.title })),
-    sources: report.content.sources || [], licenses: report.content.licenses || [], deliverables: report.content.deliverables || []
+    sources: report.content.sources || [], licenses: report.content.licenses || [], deliverables: report.content.deliverables || [],
+    images: report.content.images || [], drawings: report.content.drawings || []
   };
   const htmlName = path.basename(String(report.fileUrl || '').split('?')[0]);
   const htmlPath = path.join(STUDIO_DIR, htmlName);
-  if (fs.existsSync(htmlPath)) entries.push({ name: `report/${report.version}/report.html`, data: fs.readFileSync(htmlPath) });
+  const urlMap = new Map();
+  for (const img of report.content.images || []) {
+    const name = path.basename(String(img.url || '').split('?')[0]);
+    if (name) { urlMap.set(img.url, `images/${name}`); urlMap.set(`/api/upload/studio/${name}`, `images/${name}`); }
+  }
+  for (const d of report.content.drawings || []) {
+    const name = path.basename(String(d.url || '').split('?')[0]);
+    if (name) { urlMap.set(d.url, `drawings/${name}`); urlMap.set(`/api/upload/studio/${name}`, `drawings/${name}`); }
+  }
+  if (fs.existsSync(htmlPath)) {
+    let html = fs.readFileSync(htmlPath, 'utf8');
+    for (const [from, to] of urlMap) html = html.split(from).join(to);
+    entries.push({ name: `report/${report.version}/report.html`, data: html });
+  }
+  for (const img of report.content.images || []) {
+    const name = path.basename(String(img.url || '').split('?')[0]);
+    const filePath = path.join(STUDIO_DIR, name);
+    if (name && fs.existsSync(filePath)) entries.push({ name: `images/${name}`, data: fs.readFileSync(filePath) });
+  }
+  for (const d of report.content.drawings || []) {
+    const name = path.basename(String(d.url || '').split('?')[0]);
+    const filePath = path.join(STUDIO_DIR, name);
+    if (name && fs.existsSync(filePath)) entries.push({ name: `drawings/${name}`, data: fs.readFileSync(filePath) });
+  }
   for (const d of report.content.deliverables || []) {
     const name = path.basename(String(d.fileUrl || '').split('?')[0]);
     const filePath = path.join(STUDIO_DIR, name);
