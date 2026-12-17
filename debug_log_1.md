@@ -2238,3 +2238,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - skillService.ensureDefaults 扩展 4 个 C-04 技能并 names 幂等；GET /skills 调 ensureDefaults；开关下默认技能草稿+版本。
 - 新增 stage-c-c04-skills-tests 13/13；C-01 13、C-02 6、C-03 8/11、stage-b 30 全过；主库 dev-local 现有 7 技能；后端重启。C-05 待做。
+## 2026-12-17｜阶段 C 迭代 42：C-05 验收
+
+- 新增 stage-c-pilot-tests（真实 knowlage）20/20；浏览器临时项目 22 授权创建/撤销通过并清理；新增 C-05-阶段C验收报告.md，C-00 C-05 ✅；阶段 C 完成，可规划阶段 D。
