@@ -2403,3 +2403,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 92：技能版本/候选成员只读
 
 - skillGovernance listVersions/listCandidates RBAC 成员读；测试 rbac-skill-version-member 5/5（修正清理列错）；后端重启；写/审仍 owner；startItem/runAll 待做。
+## 2026-12-17｜RBAC 迭代 93：任务运行授权
+
+- briefService authorizeItemRun/startItem/runAll RBAC（owner/editor，项目/agent/前序/媒体按成员读）；测试 rbac-run-authorization 8/8（stub modelPicker，不调外部模型）；后端重启；startTaskRun 的 item 状态 user_id 过滤与 provider key 归属待后续。

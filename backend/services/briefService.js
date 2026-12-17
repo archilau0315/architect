@@ -44,14 +44,34 @@ function parseJson(value, fallback) {
 }
 
 /** 开始执行某个任务项：按员工绑定模型建对话任务 */
-async function startItem(userId, itemId) {
+async function authorizeItemRun(userId, itemId) {
   const [rows] = await db.query(
     `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id, b.direction_status
-       FROM kbit_brief_items i
-       JOIN kbit_briefs b ON b.id = i.brief_id
-      WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
-    [itemId, userId]
+       FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+      WHERE i.id = ? LIMIT 1`,
+    [itemId]
   );
+  if (!rows[0]) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
+  if (rows[0].project_id) {
+    const role = await rbac.getRole(userId, Number(rows[0].project_id));
+    if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('无权执行该任务项'), { code: 'RBAC_FORBIDDEN' });
+  } else if (String(rows[0].user_id) !== String(userId)) {
+    throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
+  }
+  return rows[0];
+}
+
+async function startItem(userId, itemId) {
+  const useRbac = flags.isEnabled('RBAC');
+  const rows = useRbac
+    ? [await authorizeItemRun(userId, itemId)]
+    : await db.query(
+        `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id, b.direction_status
+           FROM kbit_brief_items i
+           JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
+        [itemId, userId]
+      );
   if (rows.length === 0) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
   const item = rows[0];
   // B-02：DESIGN_BRIEF 开关打开时，G1 未确认不得执行任务
@@ -63,7 +83,9 @@ async function startItem(userId, itemId) {
 
   let agent = null;
   if (item.agent_id) {
-    const [agents] = await db.query('SELECT * FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [item.agent_id, userId]);
+    const [agents] = useRbac
+      ? await db.query('SELECT * FROM kbit_agents WHERE id = ? LIMIT 1', [item.agent_id])
+      : await db.query('SELECT * FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [item.agent_id, userId]);
     agent = agents[0] || null;
   }
 
@@ -78,10 +100,9 @@ async function startItem(userId, itemId) {
 
   let project = null;
   if (item.project_id) {
-    const [projectRows] = await db.query(
-      'SELECT id, name, design_conditions, site_analysis, site_params, sketches_json, master_plan_url, master_plan_mime FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
-      [item.project_id, userId]
-    );
+    const [projectRows] = useRbac
+      ? await db.query('SELECT id, name, design_conditions, site_analysis, site_params, sketches_json, master_plan_url, master_plan_mime FROM kbit_studio_projects WHERE id = ? LIMIT 1', [item.project_id])
+      : await db.query('SELECT id, name, design_conditions, site_analysis, site_params, sketches_json, master_plan_url, master_plan_mime FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [item.project_id, userId]);
     project = projectRows[0];
     if (project?.design_conditions) systemParts.push(`设计条件：${String(project.design_conditions).slice(0, 1500)}`);
     if (project?.site_analysis) systemParts.push(`现状地形图解读：${String(project.site_analysis).slice(0, 1200)}`);
@@ -95,10 +116,15 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   }
 
   systemParts.push('规则：场地、规范、甲方要求等事实信息只使用已提供的内容，缺失写「资料未提供，需补充」，禁止编造；设计建议（房间面积分配、布局方案等）可以提出，但必须标注为「建议值」，并满足已知硬指标（如总建筑面积 350 平米）。如果本项目已有面积分配表，房间名称、数量与面积必须与其一致，不得另立一套。');
-  const [prevItems] = await db.query(
-    `SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND id <> ? AND status IN ('review','done') ORDER BY seq ASC`,
-    [item.brief_id, userId, itemId]
-  );
+  const [prevItems] = useRbac
+    ? await db.query(
+        `SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND id <> ? AND status IN ('review','done') ORDER BY seq ASC`,
+        [item.brief_id, itemId]
+      )
+    : await db.query(
+        `SELECT title, output_json FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND id <> ? AND status IN ('review','done') ORDER BY seq ASC`,
+        [item.brief_id, userId, itemId]
+      );
   if (prevItems.length > 0) {
     const context = prevItems
       .map((row) => {
@@ -121,7 +147,9 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   params.sketchSummary = sketches.map((sketch) => `${sketch.name}：${String(sketch.visionText || sketch.note || '').slice(0, 160)}`).join('；');
   try {
     if (project?.id) {
-      const [mediaRows] = await db.query('SELECT url, operation, prompt FROM kbit_project_media WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 6', [project.id, userId]);
+      const [mediaRows] = useRbac
+        ? await db.query('SELECT url, operation, prompt FROM kbit_project_media WHERE project_id = ? ORDER BY id DESC LIMIT 6', [project.id])
+        : await db.query('SELECT url, operation, prompt FROM kbit_project_media WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 6', [project.id, userId]);
       params.media = mediaRows;
     }
   } catch {
@@ -608,7 +636,19 @@ async function decideDirection(userId, briefId, approve) {
 }
 
 async function runAll(userId, briefId) {
-  const [briefs] = await db.query('SELECT id, project_id, direction_status FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  let briefs;
+  if (useRbac) {
+    const [rows] = await db.query('SELECT id, project_id, direction_status, user_id FROM kbit_briefs WHERE id = ? LIMIT 1', [briefId]);
+    if (!rows[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('无权执行该任务单'), { code: 'RBAC_FORBIDDEN' });
+    } else if (String(rows[0].user_id) !== String(userId)) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
+    briefs = rows;
+  } else {
+    [briefs] = await db.query('SELECT id, project_id, direction_status FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  }
   if (!briefs[0]) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
   if (flags.isEnabled('DESIGN_BRIEF') && briefs[0].project_id) {
     await designBrief.assertG1(userId, briefs[0].project_id);
@@ -617,10 +657,9 @@ async function runAll(userId, briefId) {
   if (briefs[0].direction_status === 'proposed') {
     throw Object.assign(new Error('方向待确认：请先确认方向，再一键执行'), { code: 'DIRECTION_PENDING' });
   }
-  const [items] = await db.query(
-    "SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status IN ('todo','failed') ORDER BY seq ASC",
-    [briefId, userId]
-  );
+  const [items] = useRbac
+    ? await db.query("SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND status IN ('todo','failed') ORDER BY seq ASC", [briefId])
+    : await db.query("SELECT id, title FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status IN ('todo','failed') ORDER BY seq ASC", [briefId, userId]);
   const results = [];
   for (const item of items) {
     try {
