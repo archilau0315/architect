@@ -62,6 +62,9 @@ async function cleanup() {
     state = await delivery.getDeliveryState(USER, projectId);
     check('记录 v1 草稿', state.versions.length === 1 && state.versions[0].status === 'draft' && state.g3.pendingDraftCount === 1);
     check('manifest 记录来源与模型调用', state.versions[0].manifest.knowledgeSourceCount === 1 && state.versions[0].manifest.modelCallCount === 1);
+    let exportBlocked = false;
+    try { await delivery.assertExportAllowed(USER, projectId); } catch (err) { exportBlocked = err.code === 'G3_REQUIRED'; }
+    check('G3 前导出被拦截', exportBlocked === true);
 
     const d2 = await makeDeliverable('方案A', 2);
     const v2Id = await delivery.recordDeliverableVersion(d2, projectId);
@@ -71,9 +74,15 @@ async function cleanup() {
     state = await delivery.approveG3(USER, projectId, { versionIds: [v1Id], comment: '仅确认 v1' });
     check('只批准部分版本时其余仍为草稿', state.versions.find((v) => v.id === v1Id).status === 'final' && state.versions.find((v) => v.id === v2Id).status === 'draft');
     check('仍有草稿时 G3 不算通过', state.g3.approved === false && state.g3.pendingDraftCount === 1);
+    let partialExportBlocked = false;
+    try { await delivery.assertExportAllowed(USER, projectId); } catch (err) { partialExportBlocked = err.code === 'G3_REQUIRED'; }
+    check('部分批准（仍有草稿）时导出仍被拦截', partialExportBlocked === true);
 
     state = await delivery.approveG3(USER, projectId, { comment: '全部确认' });
     check('批准全部草稿后 G3 通过', state.g3.approved === true && state.versions.every((v) => v.status === 'final'));
+    let exportAllowed = false;
+    try { await delivery.assertExportAllowed(USER, projectId); exportAllowed = true; } catch { exportAllowed = false; }
+    check('G3 通过后允许导出', exportAllowed === true);
     const [reviews] = await db.query("SELECT * FROM kbit_reviews WHERE user_id = ? AND project_id = ? AND gate = 'g3' AND status = 'approved'", [USER, projectId]);
     check('写入 G3 审核记录', reviews.length === 2);
     const [audits] = await db.query("SELECT COUNT(*) AS n FROM kbit_audit_logs WHERE user_id = ? AND action = 'delivery.g3_approved'", [USER]);
@@ -86,6 +95,9 @@ async function cleanup() {
     const d3 = await makeDeliverable('方案A', 3);
     await delivery.recordDeliverableVersion(d3, projectId);
     check('新草稿产生后 G3 自动失效', (await delivery.isG3Approved(USER, projectId)) === false);
+    let reblocked = false;
+    try { await delivery.assertExportAllowed(USER, projectId); } catch (err) { reblocked = err.code === 'G3_REQUIRED'; }
+    check('新草稿后导出再次被拦截', reblocked === true);
     state = await delivery.approveG3(USER, projectId, {});
     check('重新审批后旧版本保留且 G3 恢复', state.versions.length === 3 && state.g3.approved === true && state.versions.filter((v) => v.status === 'final').length === 3);
 

@@ -108,6 +108,7 @@ async function cleanup() {
 
     const facts = await projection.getProjection(USER, projectId);
     check('项目事实投影含任务与运行', facts.tasks.length === 1 && facts.tasks[0].stale === true && facts.tasks[0].jobId === 'proj-chat-job' && facts.taskRuns.length === 1);
+    check('删除画布卡片不影响后端事实', facts.tasks.some((t) => t.id === Number(i.insertId)) && facts.delivery.versions.some((v) => v.id === Number(dv.insertId)));
     let denied = false;
     try { await projection.getProjection('stageb-other-user', projectId); } catch (err) { denied = err.code === 'PROJECT_NOT_FOUND'; }
     check('其他用户无法读取项目投影', denied === true);

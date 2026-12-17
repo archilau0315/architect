@@ -197,4 +197,16 @@ async function isG3Approved(userId, projectId) {
   return state.g3.approved;
 }
 
-module.exports = { recordDeliverableVersion, getDeliveryState, approveG3, isG3Approved };
+/** 导出包门禁：项目存在交付版本时，必须 G3 通过才允许导出 */
+async function assertExportAllowed(userId, projectId) {
+  const state = await getDeliveryState(userId, projectId);
+  if (state.versions.length > 0 && !state.g3.approved) {
+    throw bad('G3_REQUIRED', '交付版本尚未通过 G3（最终审批），请先在项目页确认 G3 后再导出', {
+      pendingDraftCount: state.g3.pendingDraftCount,
+      versions: state.versions.length
+    });
+  }
+  return state;
+}
+
+module.exports = { recordDeliverableVersion, getDeliveryState, approveG3, isG3Approved, assertExportAllowed };

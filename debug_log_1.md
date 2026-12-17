@@ -2124,3 +2124,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 临时 doc 验证 CANVAS_PROJECTION：projectedCards=1、task 引用状态/文本投影、坐标不变、无引用卡片不动；删除临时文档并关闭开关。
 - 新增 DOCS/开发计划/B-09-阶段B验收报告.md：任务包状态、测试矩阵、真实/浏览器试点证据、缺口与后续顺序。
 - 未改业务代码。
+## 2026-12-17｜阶段 B 迭代 19：导出 G3 门禁
+
+- deliveryService.assertExportAllowed；routes/projects.js 导出在 DELIVERY_VERSIONS 开关下校验 G3，未通过返回 409 G3_REQUIRED（含 pendingDraftCount/versions）。
+- 测试：delivery 18/18（新增导出拦截/放行场景）、projection 17/17（删除卡片不影响事实）；HTTP E2E 开开关 POST /api/projects/18/export → 409，验后关闭。
+- 更新验收报告；未完成 B-07 剩余/旧外部调用/B-05 完整队列/浏览器 B-09。

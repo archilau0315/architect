@@ -17,6 +17,8 @@ const db = require('../db');
 const nativeFolder = require('../services/nativeFolder');
 const { listTemplates } = require('../services/templateService');
 const { buildProjectZip } = require('../services/projectExportService');
+const flags = require('../services/featureFlags');
+const delivery = require('../services/deliveryService');
 
 const isLocalRequest = (req) => {
   const ip = String(req.ip || '');
@@ -316,6 +318,19 @@ router.delete('/:id/sketches/:index', requireStudioUser, async (req, res) => {
 
 router.post('/:id/export', requireStudioUser, async (req, res) => {
   try {
+    // B-08：DELIVERY_VERSIONS 开关开启时，有交付版本的项目必须 G3 通过才能导出
+    if (flags.isEnabled('DELIVERY_VERSIONS')) {
+      try {
+        await delivery.assertExportAllowed(req.studioUser.userId, Number(req.params.id));
+      } catch (gateErr) {
+        if (gateErr.code === 'G3_REQUIRED') {
+          return res.status(409).json({
+            error: { code: 'G3_REQUIRED', message: gateErr.message, details: gateErr.details || undefined }
+          });
+        }
+        throw gateErr;
+      }
+    }
     const { buffer, count } = await buildProjectZip(req.studioUser.userId, Number(req.params.id));
     const url = saveBuffer(buffer, `project-${req.params.id}-package-${Date.now()}.zip`);
     res.json({ url, files: count });
