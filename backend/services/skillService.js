@@ -3,6 +3,8 @@
  * 技能 = 名称 + 内容 + 绑定（trigger_kind/role_key）+ rules + 状态/版本/统计
  */
 const db = require('../db');
+const flags = require('./featureFlags');
+const governance = require('./skillGovernanceService');
 
 const KINDS = ['style', 'checklist', 'template', 'fact'];
 
@@ -104,7 +106,9 @@ async function createSkill(userId, payload = {}) {
   if (!title) throw bad('NAME_REQUIRED', '请先填写技能名称');
   if (!body) throw bad('CONTENT_REQUIRED', '请先填写技能内容');
   const safeKind = KINDS.includes(payload.kind) ? payload.kind : 'style';
-  const status = ['draft', 'published', 'archived'].includes(payload.status) ? payload.status : 'published';
+  const status = flags.isEnabled('SKILL_GOVERNANCE')
+    ? 'draft'
+    : (['draft', 'published', 'archived'].includes(payload.status) ? payload.status : 'published');
 
   const [result] = await db.query(
     `INSERT INTO kbit_knowledge_skills
@@ -122,10 +126,18 @@ async function createSkill(userId, payload = {}) {
       status
     ]
   );
-  return { id: Number(result.insertId) };
+  const skillId = Number(result.insertId);
+  if (flags.isEnabled('SKILL_GOVERNANCE')) await governance.recordInitialVersion(userId, skillId);
+  return { id: skillId };
 }
 
 async function updateSkill(userId, skillId, patch = {}) {
+  if (flags.isEnabled('SKILL_GOVERNANCE')) {
+    const disallowed = Object.keys(patch).filter((key) => patch[key] !== undefined && key !== 'enabled');
+    if (disallowed.length > 0) {
+      throw bad('SKILL_VERSION_REQUIRED', '技能内容修改需先创建新版本并完成 G4 审核');
+    }
+  }
   const fields = [];
   const params = [];
   if (typeof patch.enabled === 'boolean') {
@@ -177,7 +189,7 @@ async function updateSkill(userId, skillId, patch = {}) {
     params.push(patch.status);
   }
   if (fields.length === 0) throw bad('NOTHING_TO_UPDATE', '没有可更新的字段');
-  fields.push('version = version + 1');
+  if (!flags.isEnabled('SKILL_GOVERNANCE')) fields.push('version = version + 1');
 
   params.push(skillId, userId);
   const [result] = await db.query(

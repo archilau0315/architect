@@ -2220,3 +2220,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - search 结果加 citation；buildContext 加 citations/skills/reason 与来源标记；jobRunner applyKnowledge 带 citations/skills，chat output 写入；KnowledgeScreen 查看来源按钮；client 类型。
 - 测试 stage-c-citation 6/6；grant 13/13；stage-b 30；studio-tests 全过；构建 20.15s；后端重启。
 - C-03/C-04/C-05 未开始。
+## 2026-12-17｜阶段 C 迭代 38：C-03 技能版本/G4
+
+- flag SKILL_GOVERNANCE；新增 skillGovernanceService（recordInitialVersion/listVersions/createDraftVersion/approveVersion/rollbackVersion）；skillService create 草稿+版本，update 内容拦截、启停不涨版本。
+- knowledge 路由 versions/approve/rollback；新增 stage-c-skill-governance-tests 11/11；C-01 13、C-02 6、stage-b 30、studio-tests 全过；后端重启。
+- 候选审核与 UI 待补；C-04/C-05 未开始。

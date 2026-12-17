@@ -10,6 +10,7 @@ const multer = require('multer');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const knowledge = require('../services/knowledgeService');
+const governance = require('../services/skillGovernanceService');
 const { allowedRoots } = require('../services/knowledgeImportService');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -28,6 +29,8 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     QUERY_TOO_LONG: [400, '检索词过长'],
     NAME_REQUIRED: [400, '请填写技能名称'],
     SKILL_NOT_FOUND: [404, '技能不存在或无权访问'],
+    SKILL_VERSION_NOT_FOUND: [404, '技能版本不存在或无权访问'],
+    SKILL_VERSION_REQUIRED: [409, '技能内容修改需先创建新版本并完成 G4 审核'],
     ASSET_NOT_FOUND: [404, '图片不存在或无权访问'],
     ASSET_FORBIDDEN: [403, '图片不在允许目录内'],
     ASSET_MISSING: [404, '图片文件不存在'],
@@ -181,6 +184,28 @@ router.delete('/skills/:id', requireStudioUser, async (req, res) => {
 });
 
 // multer 错误（如超过 10MB）
+// C-03：技能版本与 G4 审批
+router.get('/skills/:id/versions', requireStudioUser, async (req, res) => {
+  try {
+    res.json({ versions: await governance.listVersions(req.studioUser.userId, Number(req.params.id)) });
+  } catch (err) { handle(res, err, 'SKILL_VERSION_LIST_FAILED', '技能版本加载失败'); }
+});
+router.post('/skills/:id/versions', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await governance.createDraftVersion(req.studioUser.userId, Number(req.params.id), req.body || {}));
+  } catch (err) { handle(res, err, 'SKILL_VERSION_CREATE_FAILED', '技能版本创建失败'); }
+});
+router.post('/skill-versions/:id/approve', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await governance.approveVersion(req.studioUser.userId, Number(req.params.id), { comment: req.body?.comment || '' }));
+  } catch (err) { handle(res, err, 'SKILL_VERSION_APPROVE_FAILED', '技能版本审批失败'); }
+});
+router.post('/skill-versions/:id/rollback', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await governance.rollbackVersion(req.studioUser.userId, Number(req.params.id), req.body?.comment || ''));
+  } catch (err) { handle(res, err, 'SKILL_VERSION_ROLLBACK_FAILED', '技能版本回滚失败'); }
+});
+
 router.use((err, req, res, next) => {
   if (err && err.code === 'LIMIT_FILE_SIZE') {
     return fail(res, 413, 'FILE_TOO_LARGE', '文件不能超过 10MB');
