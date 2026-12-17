@@ -13,6 +13,7 @@ import ConsentPanel from '../panels/ConsentPanel';
 import DeliveryPanel from '../panels/DeliveryPanel';
 import SourceGrantsPanel from '../panels/SourceGrantsPanel';
 import ReviewWorkbenchPanel from '../panels/ReviewWorkbenchPanel';
+import ProjectMembersPanel from '../panels/ProjectMembersPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -547,6 +548,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             </div>
 
             <SourceGrantsPanel projectId={detail.id} rootPath={detail.rootPath} onNotify={onNotify} />
+
+            <ProjectMembersPanel projectId={detail.id} onNotify={onNotify} />
 
             <ConsentPanel projectId={detail.id} onNotify={onNotify} />
 

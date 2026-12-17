@@ -2313,3 +2313,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 62：RBAC-03 任务审核
 
 - reviewService RBAC 可见性（按项目成员）与新审核规则（owner/reviewer，禁止自审）；测试 rbac-review-separation 7/7、stage-d-review 11/11；后端重启；G4 审批分离待技能共享。
+## 2026-12-17｜RBAC 迭代 63：RBAC-04 成员 UI
+
+- listMembers 加 email/nickname（修 collation）；/api/rbac/status + Vite proxy；ProjectMembersPanel（邀请/角色/移除）；测试项目 27 浏览器邀请/移除通过并清理；flag 恢复关闭；构建 18.16s；角色点击与审核 UI 待补。

@@ -26,7 +26,9 @@ function mapMember(row) {
     userId: String(row.user_id),
     role: row.role,
     invitedBy: row.invited_by || null,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    email: row.email || null,
+    nickname: row.nickname || null
   };
 }
 
@@ -60,8 +62,17 @@ async function requireProjectRole(userId, projectId, roles = []) {
 async function listMembers(userId, projectId) {
   await loadProject(projectId);
   await requireProjectRole(userId, projectId);
-  const [rows] = await db.query('SELECT * FROM kbit_project_members WHERE project_id = ? ORDER BY FIELD(role, \'owner\',\'editor\',\'reviewer\',\'viewer\'), id ASC', [projectId]);
-  return rows.map(mapMember);
+  const [rows] = await db.query(
+    "SELECT * FROM kbit_project_members WHERE project_id = ? ORDER BY FIELD(role, 'owner','editor','reviewer','viewer'), id ASC",
+    [projectId]
+  );
+  const numericIds = [...new Set(rows.map((row) => Number(row.user_id)).filter((id) => Number.isInteger(id) && id > 0))];
+  let users = [];
+  if (numericIds.length > 0) {
+    [users] = await db.query('SELECT id, email, nickname FROM kbit_users WHERE id IN (?)', [numericIds]);
+  }
+  const userMap = new Map(users.map((u) => [String(u.id), u]));
+  return rows.map((row) => mapMember({ ...row, email: userMap.get(String(row.user_id))?.email || null, nickname: userMap.get(String(row.user_id))?.nickname || null }));
 }
 
 async function resolveTargetUser({ email = null, userId = null }) {

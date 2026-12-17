@@ -1074,6 +1074,38 @@ export async function revokeSourceGrant(id: number) {
   return request<SourceGrant>(`/api/source-grants/${id}/revoke`, { method: 'POST', body: JSON.stringify({}) });
 }
 
+export interface ProjectMember {
+  id: number;
+  projectId: number;
+  userId: string;
+  role: 'owner' | 'editor' | 'reviewer' | 'viewer';
+  email?: string | null;
+  nickname?: string | null;
+  createdAt?: string;
+}
+
+export async function fetchRbacStatus() {
+  const data = await request<{ enabled: boolean }>('/api/rbac/status');
+  return Boolean(data.enabled);
+}
+
+export async function fetchProjectMembers(projectId: number) {
+  const data = await request<{ members: ProjectMember[] }>(`/api/projects/${projectId}/members`);
+  return data.members || [];
+}
+
+export async function addProjectMember(projectId: number, payload: { email: string; role: ProjectMember['role'] }) {
+  return request<ProjectMember>(`/api/projects/${projectId}/members`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function updateProjectMemberRole(projectId: number, userId: string, role: ProjectMember['role']) {
+  return request<ProjectMember>(`/api/projects/${projectId}/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ role }) });
+}
+
+export async function removeProjectMember(projectId: number, userId: string) {
+  return request<{ ok: boolean; userId: string }>(`/api/projects/${projectId}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+}
+
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;

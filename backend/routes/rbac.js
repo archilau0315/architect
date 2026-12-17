@@ -10,6 +10,7 @@ const express = require('express');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const rbac = require('../services/rbacService');
+const flags = require('../services/featureFlags');
 
 function handle(res, err, fallbackCode, fallbackMessage) {
   const map = {
@@ -22,6 +23,10 @@ function handle(res, err, fallbackCode, fallbackMessage) {
   console.error(`[RBAC] ${fallbackCode}:`, err.message);
   return res.status(500).json({ error: { code: fallbackCode, message: fallbackMessage } });
 }
+
+router.get('/rbac/status', requireStudioUser, async (req, res) => {
+  res.json({ enabled: flags.isEnabled('RBAC') });
+});
 
 router.get('/projects/:id/members', requireStudioUser, async (req, res) => {
   try { res.json({ members: await rbac.listMembers(req.studioUser.userId, Number(req.params.id)) }); }
