@@ -33,6 +33,7 @@ async function resolveProjectId(req) {
   if ((m = path.match(/^\/knowledge\/skills\/(\d+)/))) return firstProject('SELECT project_id FROM kbit_knowledge_skills WHERE id = ? LIMIT 1', [Number(m[1])]);
   if ((m = path.match(/^\/knowledge\/skill-candidates\/(\d+)/))) return firstProject('SELECT project_id FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [Number(m[1])]);
   if ((m = path.match(/^\/reports\/(\d+)/))) return firstProject('SELECT project_id FROM kbit_report_versions WHERE id = ? LIMIT 1', [Number(m[1])]);
+  if ((m = path.match(/^\/projects\/(\d+)\/metrics-check/))) return Number(m[1]);
   if (path === '/reports/compare' || path === '/reports' ) return req.query?.projectId ? Number(req.query.projectId) : null;
   if ((path === '/reports/assemble' || path === '/reports/retro') && req.body?.projectId) return Number(req.body.projectId);
   if ((m = path.match(/^\/artifacts\/versions\/(\d+)/))) return firstProject('SELECT a.project_id FROM kbit_artifact_versions v JOIN kbit_artifacts a ON a.id = v.artifact_id WHERE v.id = ? LIMIT 1', [Number(m[1])]);

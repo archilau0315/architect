@@ -11,6 +11,7 @@ const db = require('../db');
 const { buildHtmlFile } = require('./studioExport');
 const { STUDIO_DIR, saveBuffer } = require('./studioAssets');
 const { createZip } = require('./zipService');
+const metricsCheck = require('./metricsCheckService');
 
 function bad(code, message, details) {
   return Object.assign(new Error(message), { code, details });
@@ -79,6 +80,8 @@ async function buildContent(userId, projectId) {
   const [media] = await db.query('SELECT id, url, operation, prompt, provider FROM kbit_project_media WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 100', [projectId, userId]);
   const [tagRows] = await db.query("SELECT tag_group, tag, license, asset_type, asset_id FROM kbit_asset_tags WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 200", [userId, projectId]);
   const [sources] = await db.query('SELECT id, name, kind, status FROM kbit_knowledge_sources WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 100', [userId, projectId]);
+  let metrics = null;
+  try { metrics = await metricsCheck.checkProject(userId, projectId); } catch { metrics = null; }
 
   return {
     generatedAt: new Date().toISOString(),
@@ -89,11 +92,13 @@ async function buildContent(userId, projectId) {
       { key: 'tasks', title: '任务与产物', content: taskText },
       { key: 'deliverables', title: '交付版本', content: deliverableText },
       { key: 'assets', title: '素材与许可', content: media.length === 0 ? '尚无项目素材' : media.map((m) => `- 素材 #${m.id}（${m.provider || '未知来源'}）${m.operation || ''}：${String(m.prompt || '').slice(0, 120)}`).join('\n') },
+      { key: 'checks', title: '指标校核', content: metricsCheck.formatMetricsText(metrics) },
       { key: 'sources', title: '来源清单', content: sources.length === 0 ? '尚无知识来源' : sources.map((s) => `- ${s.name}（${s.kind}/${s.status}）`).join('\n') }
     ],
     assets: media.map((m) => ({ id: Number(m.id), type: 'project_media', url: m.url, operation: m.operation, prompt: m.prompt || '', provider: m.provider || null })),
     licenses: tagRows.filter((t) => t.license).map((t) => ({ assetType: t.asset_type, assetId: Number(t.asset_id), group: t.tag_group, tag: t.tag, license: t.license })),
     sources: sources.map((s) => ({ id: Number(s.id), name: s.name, kind: s.kind, status: s.status })),
+    metrics,
     deliverables: deliverables.map((d) => ({ id: Number(d.id), title: d.title, version: Number(d.version), status: d.status, formats: parseJson(d.formats_json, []), fileUrl: d.file_url || null }))
   };
 }

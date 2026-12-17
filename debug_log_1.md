@@ -2445,3 +2445,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 106：F-01A-01 批量执行器
 
 - migrate-f01a 建 kbit_run_batches；batchService（start/execute/get/cancel/list；taskRunService 轮询；maxTasks/maxTokens/取消/结果）；routes/runBatches；测试 f01a-run-batch 6/6；后端重启；UI 待做。
+## 2026-12-17｜阶段 F 迭代 107：F-01A-M1 指标校核
+
+- metricsCheckService（面积表/Brief/总图/研究解析与 14 项校核；pass/warn/missing/fail）；修复合计段重复计入（350→700）bug；GET /projects/:id/metrics-check；report checks 章节；测试 12/12；Lindfield v7 pass11/warn2/missing1/fail0；report v7 HTML/ZIP；后端重启。
