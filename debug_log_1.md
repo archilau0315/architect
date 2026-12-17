@@ -2451,3 +2451,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 108：F-01A-02 图片生成入库
 
 - visualMediaService（visual 任务生成图片→tag/backfill；失败 IMAGE_FAILED）；briefService visual 分支；mediaPlanService 打标回填；测试 f01a-media 6/6；Lindfield item461 run9 pollinations 图片 36.6KB、artifact 13/版本15、标签概念方案；后端重启。
+## 2026-12-17｜阶段 F 迭代 109：F-01A-03 交付版本整理
+
+- migrate-f01a-delivery 加 superseded；deliveryMaintenanceService get/select/regenerate；routes；guard；report 过滤 superseded；测试 8/8；Lindfield 7 current/10 superseded，G3保持，报告v8（9文件）；后端重启；完整重建待 F-01A-05。

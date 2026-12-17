@@ -180,6 +180,7 @@ app.use('/api/knowledge', require('./routes/knowledge'));
 app.use('/api/agents', require('./routes/agents'));
 app.use('/api', require('./routes/runBatches'));
 app.use('/api', require('./routes/metricsCheck'));
+app.use('/api', require('./routes/deliveryMaintenance'));
 app.use('/api/briefs', require('./routes/briefs'));
 app.use('/api/deliverables', require('./routes/deliverables'));
 app.use('/api/projects', require('./routes/projects'));

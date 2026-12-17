@@ -72,7 +72,7 @@ async function buildContent(userId, projectId) {
   ].join('\n');
 
   const [deliverables] = await db.query(
-    'SELECT id, title, formats_json, version, status, file_url FROM kbit_deliverable_versions WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 100',
+    'SELECT id, title, formats_json, version, status, file_url FROM kbit_deliverable_versions WHERE project_id = ? AND user_id = ? AND status <> \'superseded\' ORDER BY id DESC LIMIT 100',
     [projectId, userId]
   );
   const deliverableText = deliverables.length === 0 ? '尚无交付版本' : deliverables.map((d) => `- ${d.title} v${d.version}（${d.status}）· ${parseJson(d.formats_json, []).join('/')}`).join('\n');
