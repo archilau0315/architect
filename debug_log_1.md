@@ -2286,3 +2286,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - 临时项目 24：工作台通过/退回 DB 状态通过；审核来源跳转点击无错误；TaskRunPanel 方向下拉/方向显示/反馈提交 → DB note+feedback_json；已清理。
 - 无代码变更；交付源文件链接未点击；五员工真跑未做。
+## 2026-12-17｜阶段 D 迭代 55：源文件链接与五员工真跑
+
+- 临时项目 25：工作台“查看源文件”点击新标签打开 HTML 成功，已清理。
+- 测试库 OpenRouter 五员工链连续 5/5 succeeded（逐轮传结论），job/tool_calls 清理；新增 stage-d-employees-real-tests.mjs。D-05 报告更新；残余 employeeKey UI/G4 UI 点击/RBAC。
