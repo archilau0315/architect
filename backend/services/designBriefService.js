@@ -217,8 +217,15 @@ async function createVersion(userId, projectId, briefId, version, extracted) {
 }
 
 async function createDraft(userId, projectId, { forceNew = false } = {}) {
+  const useRbac = flags.isEnabled('RBAC');
   const project = await loadProject(userId, projectId);
-  const [existing] = await db.query('SELECT * FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1', [userId, projectId]);
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 可以创建设计 Brief');
+  }
+  const [existing] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_briefs WHERE project_id = ? LIMIT 1', [projectId])
+    : await db.query('SELECT * FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1', [userId, projectId]);
   const extracted = extractFields(project);
 
   if (!existing[0]) {
@@ -255,19 +262,33 @@ async function createDraft(userId, projectId, { forceNew = false } = {}) {
 }
 
 async function loadBrief(userId, briefId) {
-  const [rows] = await db.query('SELECT * FROM kbit_design_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_briefs WHERE id = ? LIMIT 1', [briefId])
+    : await db.query('SELECT * FROM kbit_design_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
   if (!rows[0]) throw bad('NOT_FOUND', '设计 Brief 不存在或无权访问');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(rows[0].project_id));
+    if (!role) throw bad('NOT_FOUND', '设计 Brief 不存在或无权访问');
+  }
   return rows[0];
 }
 
 async function getLatestVersion(userId, briefId) {
-  const [rows] = await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 1', [briefId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? ORDER BY version DESC LIMIT 1', [briefId])
+    : await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 1', [briefId, userId]);
   if (!rows[0]) throw bad('NOT_FOUND', '设计 Brief 没有可用版本');
   return rows[0];
 }
 
 async function updateBrief(userId, briefId, patch = {}) {
   const brief = await loadBrief(userId, briefId);
+  if (flags.isEnabled('RBAC')) {
+    const role = await rbac.getRole(userId, Number(brief.project_id));
+    if (!['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 可以修改设计 Brief');
+  }
   const latest = await getLatestVersion(userId, briefId);
   if (latest.status !== 'draft') {
     throw bad('VERSION_CONFLICT', '已确认/锁定版本不可原地修改，请先修订新版本');
@@ -289,6 +310,10 @@ async function updateBrief(userId, briefId, patch = {}) {
 
 async function confirmBrief(userId, briefId, { expectedVersion, comment = '' } = {}) {
   const brief = await loadBrief(userId, briefId);
+  if (flags.isEnabled('RBAC')) {
+    const role = await rbac.getRole(userId, Number(brief.project_id));
+    if (!['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 可以确认设计 Brief');
+  }
   const latest = await getLatestVersion(userId, briefId);
   if (latest.status !== 'draft') throw bad('VERSION_CONFLICT', '当前版本不是草稿，无法再次确认');
   if (expectedVersion != null && Number(expectedVersion) !== Number(latest.version)) {
@@ -315,7 +340,12 @@ async function confirmBrief(userId, briefId, { expectedVersion, comment = '' } =
 }
 
 async function reviseBrief(userId, briefId) {
+  const useRbac = flags.isEnabled('RBAC');
   const brief = await loadBrief(userId, briefId);
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(brief.project_id));
+    if (!['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 可以修订设计 Brief');
+  }
   const latest = await getLatestVersion(userId, briefId);
   const nextVersion = Number(latest.version) + 1;
   const injected = {
@@ -330,16 +360,24 @@ async function reviseBrief(userId, briefId) {
   const versionId = await createVersion(userId, brief.project_id, brief.id, nextVersion, { fields: injected.fields, missing: injected.missing, sources: injected.sources });
   await db.query("UPDATE kbit_design_briefs SET status = 'draft', current_version = ?, updated_at = NOW() WHERE id = ?", [nextVersion, brief.id]);
   await audit(userId, brief.project_id, 'design_brief.revised', 'design_brief_version', versionId, nextVersion, '设计 Brief 创建新修订版本');
-  await staleService.markProjectTasksStale(userId, brief.project_id, 'design_brief_revised');
+  await staleService.markProjectTasksStale(brief.user_id || userId, brief.project_id, 'design_brief_revised');
 
   // 受影响任务（同一项目、未完成的任务单任务项）
-  const [affectedRows] = await db.query(
-    `SELECT i.id, i.title, i.status, i.brief_id
-       FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
-      WHERE b.project_id = ? AND b.user_id = ? AND i.user_id = ? AND i.status NOT IN ('done')
-      ORDER BY i.id DESC LIMIT 50`,
-    [brief.project_id, userId, userId]
-  );
+  const [affectedRows] = useRbac
+    ? await db.query(
+        `SELECT i.id, i.title, i.status, i.brief_id
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE b.project_id = ? AND i.status NOT IN ('done')
+          ORDER BY i.id DESC LIMIT 50`,
+        [brief.project_id]
+      )
+    : await db.query(
+        `SELECT i.id, i.title, i.status, i.brief_id
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE b.project_id = ? AND b.user_id = ? AND i.user_id = ? AND i.status NOT IN ('done')
+          ORDER BY i.id DESC LIMIT 50`,
+        [brief.project_id, userId, userId]
+      );
   const state = await getBriefState(userId, brief.project_id);
   state.affectedTasks = affectedRows.map((row) => ({ id: Number(row.id), title: row.title, status: row.status, taskPlanId: Number(row.brief_id) }));
   return state;
@@ -365,8 +403,11 @@ async function assertG1(userId, projectId) {
 }
 
 async function listVersions(userId, briefId) {
+  const useRbac = flags.isEnabled('RBAC');
   await loadBrief(userId, briefId);
-  const [rows] = await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 50', [briefId, userId]);
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? ORDER BY version DESC LIMIT 50', [briefId])
+    : await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 50', [briefId, userId]);
   return rows.map(mapVersion);
 }
 

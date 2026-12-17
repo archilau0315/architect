@@ -2391,3 +2391,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 88：Directions 成员可见性
 
 - designBrief loadProject/getBriefState/isG1Approved RBAC；directionService listState/loadDirection/generate/select/isG2Approved RBAC（写 owner/editor、stale owner）；测试 rbac-direction-member 7/7；修复 select useRbac；后端重启；G1 写入与 startItem 待做。
+## 2026-12-17｜RBAC 迭代 89：DesignBrief G1 写入
+
+- designBrief createDraft/loadBrief/getLatestVersion/updateBrief/confirmBrief/reviseBrief/listVersions RBAC；修订受影响任务项目范围；测试 rbac-designbrief-member 9/9；后端重启；startItem/runAll/技能共享/job cancel 待做。
