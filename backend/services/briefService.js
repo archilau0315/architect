@@ -20,6 +20,7 @@ const { collectReferences } = require('./referenceService');
 const { buildMediaPlan } = require('./mediaPlanService');
 const flags = require('./featureFlags');
 const designBrief = require('./designBriefService');
+const employeeService = require('./employeeService');
 const directionService = require('./directionService');
 
 const TEMPLATE = [
@@ -178,6 +179,7 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
       useKnowledge: true,
       skillKind: item.kind,
       skillRole: agent?.key || null,
+      ...(agent && employeeService.findEmployee(agent.key) ? { employeeKey: agent.key } : {}),
       messages: [
         { role: 'system', content: systemParts.join('\n\n') },
         { role: 'user', content: item.instruction || item.title }

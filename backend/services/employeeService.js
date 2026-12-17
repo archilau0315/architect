@@ -15,7 +15,7 @@ const EMPLOYEES = [
     description: '查阅项目资料与先例，整理证据、引用与待确认项。',
     triggerKinds: ['research', 'site', 'materials'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply'],
-    allowedSkillRoles: ['research', 'strategist']
+    allowedSkillRoles: ['research', 'strategist', 'researcher']
   },
   {
     key: 'strategist',
@@ -55,7 +55,7 @@ const EMPLOYEES = [
     description: '按任务书与规则核对面积、退界、响应与交付完整性，给出偏差与待确认。',
     triggerKinds: ['review', 'drawings'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply'],
-    allowedSkillRoles: ['review', 'strategist']
+    allowedSkillRoles: ['review', 'strategist', 'reviewer']
   }
 ];
 

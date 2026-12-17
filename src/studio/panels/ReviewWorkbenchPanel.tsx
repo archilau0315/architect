@@ -101,7 +101,10 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
         <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
           <Chip tone="warn" style={{ fontSize: 10 }}>草稿</Chip>
           <span className="kb-caption">{d.title} · v{d.version} · {(d.formats || []).join(' / ')}</span>
-          <span className="kb-caption" style={{ marginLeft: 'auto' }}>请在交付面板确认 G3</span>
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+            {d.fileUrl && <a className="kb-caption" href={d.fileUrl} target="_blank" rel="noreferrer">查看源文件</a>}
+            <span className="kb-caption">请在交付面板确认 G3</span>
+          </span>
         </div>
       ))}
 

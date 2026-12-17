@@ -30,7 +30,7 @@ async function listReviewQueue(userId, projectId = null) {
   const [reviews] = await db.query(reviewSql, reviewParams);
 
   const draftParams = [userId];
-  let draftSql = "SELECT id, project_id, title, formats_json, version, created_at FROM kbit_deliverable_versions WHERE user_id = ? AND status = 'draft'";
+  let draftSql = "SELECT id, project_id, title, formats_json, version, file_url, created_at FROM kbit_deliverable_versions WHERE user_id = ? AND status = 'draft'";
   if (projectId) { draftSql += ' AND project_id = ?'; draftParams.push(projectId); }
   draftSql += ' ORDER BY id DESC LIMIT 100';
   const [drafts] = await db.query(draftSql, draftParams);
@@ -38,7 +38,7 @@ async function listReviewQueue(userId, projectId = null) {
   return {
     tasks: tasks.map((row) => ({ id: Number(row.id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title })),
     reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '' })),
-    draftDeliverables: drafts.map((row) => ({ id: Number(row.id), projectId: Number(row.project_id), title: row.title, formats: parseJson(row.formats_json, []), version: Number(row.version) }))
+    draftDeliverables: drafts.map((row) => ({ id: Number(row.id), projectId: Number(row.project_id), title: row.title, formats: parseJson(row.formats_json, []), version: Number(row.version), fileUrl: row.file_url || null }))
   };
 }
 

@@ -2268,3 +2268,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 D 迭代 49：D-05 验收
 
 - 新增 stage-d-pilot-tests 10/10（员工协议/方向反馈/质量/审核）；浏览器确认员工页含校核员、任务单页正常；新增 D-05-阶段D验收报告.md，D-00 D-05 ✅；残留：画布反馈卡、来源跳转、五员工真跑。
+## 2026-12-17｜阶段 D 迭代 50：补残留
+
+- feedbackService 写画布反馈卡（最近文档，meta.feedback/text，版本+1）；新增 stage-d-canvas-feedback 6/6。
+- reviewService 草稿交付返回 file_url；工作台“查看源文件”；employeeService 角色别名；briefService 任务绑定默认 agent 时传 employeeKey；构建 21.64s；D-03 ✅（接口/UI），D-04 仍 🟡。
