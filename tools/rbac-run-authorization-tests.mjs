@@ -84,6 +84,8 @@ async function cleanup() {
     err = null;
     try { await taskRuns.startTaskRun(editor, item.insertId, { idempotencyKey: 'rbacrun-editor' }); } catch (e) { err = e; }
     check('editor 通过 startTaskRun 授权并到达模型选择', err?.code === 'NO_MODEL');
+    const [itemAfter] = await db.query('SELECT status FROM kbit_brief_items WHERE id = ?', [item.insertId]);
+    check('editor 运行失败时同步更新 owner 任务项状态', itemAfter[0].status === 'failed');
     err = null;
     try { await taskRuns.startTaskRun(viewer, item.insertId, { idempotencyKey: 'rbacrun-viewer' }); } catch (e) { err = e; }
     check('viewer 不能 startTaskRun', err?.code === 'RBAC_FORBIDDEN');

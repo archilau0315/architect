@@ -2406,3 +2406,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 93：任务运行授权
 
 - briefService authorizeItemRun/startItem/runAll RBAC（owner/editor，项目/agent/前序/媒体按成员读）；测试 rbac-run-authorization 8/8（stub modelPicker，不调外部模型）；后端重启；startTaskRun 的 item 状态 user_id 过滤与 provider key 归属待后续。
+## 2026-12-17｜RBAC 迭代 94：startTaskRun 状态/上下文
+
+- taskRunService currentContext RBAC 项目上下文；startTaskRun/cancelTaskRun 的 item 更新按 id；测试 run-authorization 扩到 9/9（editor 失败同步 owner item 状态）；后端重启；provider key 与技能候选审核角色待做。

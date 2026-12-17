@@ -89,23 +89,27 @@ async function loadRun(userId, runId, requireWrite = false) {
 }
 
 async function currentContext(userId, task) {
-  const [briefRows] = await db.query(
-    'SELECT current_version FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1',
-    [userId, task.project_id]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [briefRows] = useRbac
+    ? await db.query('SELECT current_version FROM kbit_design_briefs WHERE project_id = ? LIMIT 1', [task.project_id])
+    : await db.query('SELECT current_version FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1', [userId, task.project_id]);
   let briefVersionId = null;
   let directionId = null;
   if (briefRows[0]?.current_version) {
-    const [versionRows] = await db.query(
-      "SELECT id FROM kbit_design_brief_versions WHERE brief_id = (SELECT id FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1) AND version = ? AND status = 'confirmed' LIMIT 1",
-      [userId, task.project_id, briefRows[0].current_version]
-    );
+    const [versionRows] = useRbac
+      ? await db.query(
+          "SELECT id FROM kbit_design_brief_versions WHERE brief_id = (SELECT id FROM kbit_design_briefs WHERE project_id = ? LIMIT 1) AND version = ? AND status = 'confirmed' LIMIT 1",
+          [task.project_id, briefRows[0].current_version]
+        )
+      : await db.query(
+          "SELECT id FROM kbit_design_brief_versions WHERE brief_id = (SELECT id FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1) AND version = ? AND status = 'confirmed' LIMIT 1",
+          [userId, task.project_id, briefRows[0].current_version]
+        );
     briefVersionId = versionRows[0] ? Number(versionRows[0].id) : null;
     if (briefVersionId) {
-      const [dirRows] = await db.query(
-        "SELECT id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND brief_version_id = ? AND status = 'approved' LIMIT 1",
-        [userId, task.project_id, briefVersionId]
-      );
+      const [dirRows] = useRbac
+        ? await db.query("SELECT id FROM kbit_directions WHERE project_id = ? AND brief_version_id = ? AND status = 'approved' LIMIT 1", [task.project_id, briefVersionId])
+        : await db.query("SELECT id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND brief_version_id = ? AND status = 'approved' LIMIT 1", [userId, task.project_id, briefVersionId]);
       directionId = dirRows[0] ? Number(dirRows[0].id) : null;
     }
   }
@@ -228,6 +232,7 @@ async function nextRunNo(taskId) {
 
 async function startTaskRun(userId, taskId, { providerKey = null, model = null, idempotencyKey = null, directionId = null } = {}) {
   const task = await loadTask(userId, taskId, true);
+  const useRbac = flags.isEnabled('RBAC');
   if (idempotencyKey) {
     const [existing] = await db.query('SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? AND idempotency_key = ? LIMIT 1', [userId, taskId, String(idempotencyKey).slice(0, 128)]);
     if (existing[0]) {
@@ -272,7 +277,10 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
        VALUES (?, ?, ?, ?, 'blocked', ?, ?, ?, ?, ?, 'DEPENDENCY_PENDING', ?, ?, NOW())`,
       [userId, task.project_id || 0, taskId, runNo, task.agent_id || null, JSON.stringify(inputSnapshot), context.directionId, providerKey, model, reason, idempotencyKey ? String(idempotencyKey).slice(0, 128) : null]
     );
-    await db.query("UPDATE kbit_brief_items SET status = 'blocked', blocked_reason = ? WHERE id = ? AND user_id = ?", [reason, taskId, userId]);
+    await db.query(
+      useRbac ? "UPDATE kbit_brief_items SET status = 'blocked', blocked_reason = ? WHERE id = ?" : "UPDATE kbit_brief_items SET status = 'blocked', blocked_reason = ? WHERE id = ? AND user_id = ?",
+      useRbac ? [reason, taskId] : [reason, taskId, userId]
+    );
     return { run: mapRun(await loadRun(userId, insert.insertId)), blocked: true, blockers };
   }
 
@@ -284,7 +292,10 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
   );
   const runId = insert.insertId;
 
-  await db.query("UPDATE kbit_brief_items SET status = 'queued', stale = 0, blocked_reason = NULL WHERE id = ? AND user_id = ?", [taskId, userId]);
+  await db.query(
+    useRbac ? "UPDATE kbit_brief_items SET status = 'queued', stale = 0, blocked_reason = NULL WHERE id = ?" : "UPDATE kbit_brief_items SET status = 'queued', stale = 0, blocked_reason = NULL WHERE id = ? AND user_id = ?",
+    useRbac ? [taskId] : [taskId, userId]
+  );
   try {
     const result = await briefService.startItem(userId, taskId);
     if (result && result.jobId) {
@@ -302,8 +313,10 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
       [err.code || 'TASK_RUN_FAILED', String(err.message || '执行失败').slice(0, 500), runId]
     );
     await db.query(
-      "UPDATE kbit_brief_items SET status = 'failed', blocked_reason = ? WHERE id = ? AND user_id = ? AND status IN ('queued','running','todo','failed','blocked','cancelled')",
-      [String(err.message || '执行失败').slice(0, 500), taskId, userId]
+      useRbac
+        ? "UPDATE kbit_brief_items SET status = 'failed', blocked_reason = ? WHERE id = ? AND status IN ('queued','running','todo','failed','blocked','cancelled')"
+        : "UPDATE kbit_brief_items SET status = 'failed', blocked_reason = ? WHERE id = ? AND user_id = ? AND status IN ('queued','running','todo','failed','blocked','cancelled')",
+      useRbac ? [String(err.message || '执行失败').slice(0, 500), taskId] : [String(err.message || '执行失败').slice(0, 500), taskId, userId]
     );
     throw err;
   }
@@ -312,17 +325,20 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
 
 async function cancelTaskRun(userId, runId) {
   const row = await loadRun(userId, runId, true);
+  const useRbac = flags.isEnabled('RBAC');
   if (!['queued', 'running'].includes(row.status)) {
     throw bad('VERSION_CONFLICT', '任务已结束，不能取消', { run: mapRun(row) });
   }
   if (row.job_id) {
-    await jobRunner.cancelJob(row.job_id, userId);
+    await jobRunner.cancelJob(row.job_id, row.user_id || userId);
   }
   await db.query("UPDATE kbit_task_runs SET status = 'cancelled', error_code = 'CANCELLED', error_message = '用户取消', finished_at = NOW() WHERE id = ?", [runId]);
   if (row.job_id) {
     await db.query(
-      "UPDATE kbit_brief_items SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status IN ('queued','running') AND job_id = ?",
-      [row.task_id, userId, row.job_id]
+      useRbac
+        ? "UPDATE kbit_brief_items SET status = 'cancelled' WHERE id = ? AND status IN ('queued','running') AND job_id = ?"
+        : "UPDATE kbit_brief_items SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status IN ('queued','running') AND job_id = ?",
+      useRbac ? [row.task_id, row.job_id] : [row.task_id, row.user_id || userId, row.job_id]
     );
   }
   return mapRun(await loadRun(userId, runId));
