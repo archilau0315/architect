@@ -644,7 +644,7 @@ export async function planBrief(id: number) {
   return request<BriefDetail>(`/api/briefs/${id}/plan`, { method: 'POST' });
 }
 
-export async function updateBriefItem(id: number, patch: { status?: string; reviewStatus?: string }) {
+export async function updateBriefItem(id: number, patch: { status?: string; reviewStatus?: string; agentId?: number | null }) {
   return request<{ success: boolean }>(`/api/briefs/items/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 }
 

@@ -18,6 +18,8 @@ import {
   runBriefItem,
   createItemDeliverable,
   updateBriefItem,
+  fetchAgents,
+  fetchEmployees,
   listJobs,
   cancelJob,
   retryJob,
@@ -59,6 +61,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   const [jobs, setJobs] = useState<StudioJob[]>([]);
   const [directionBusy, setDirectionBusy] = useState(false);
   const [runningAll, setRunningAll] = useState(false);
+  const [employeeAgents, setEmployeeAgents] = useState<Array<{ id: number; key: string; name: string; employeeName: string }>>([]);
 
   const proposeDir = async () => {
     if (!selectedId) return;
@@ -113,6 +116,17 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
 
   useEffect(() => {
     loadJobs();
+  }, []);
+
+  useEffect(() => {
+    Promise.all([fetchAgents(), fetchEmployees()])
+      .then(([agents, contractData]) => {
+        const contracts = new Map((contractData.employees || []).map((c) => [c.agentKey, c.name]));
+        setEmployeeAgents((agents || [])
+          .filter((agent) => contracts.has(agent.key))
+          .map((agent) => ({ id: agent.id, key: agent.key, name: agent.name, employeeName: contracts.get(agent.key) || agent.name })));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -231,7 +245,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     }
   };
 
-  const move = async (item: BriefItem, patch: { status?: string; reviewStatus?: string }) => {
+  const move = async (item: BriefItem, patch: { status?: string; reviewStatus?: string; agentId?: number | null }) => {
     try {
       await updateBriefItem(item.id, patch);
       if (selectedId) {
@@ -273,7 +287,19 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       <p className="kb-caption" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>{item.instruction}</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
         <Chip>{item.kind}</Chip>
-        <span className="kb-caption" style={{ marginLeft: 'auto' }}>{item.agentName || '未分派'}</span>
+        <select
+          className="kb-input"
+          aria-label="分派员工"
+          title="分派员工"
+          style={{ height: 26, maxWidth: 170, marginLeft: 'auto' }}
+          value={item.agentId || ''}
+          onChange={(e) => move(item, { agentId: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">未分派</option>
+          {employeeAgents.map((agent) => (
+            <option key={agent.id} value={agent.id}>{agent.name}（{agent.employeeName}）</option>
+          ))}
+        </select>
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
         {item.status === 'todo' && (

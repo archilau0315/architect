@@ -478,6 +478,18 @@ async function updateItem(userId, itemId, patch = {}) {
     fields.push('review_status = ?');
     params.push(patch.reviewStatus);
   }
+  if (patch.agentId !== undefined) {
+    if (patch.agentId === null || patch.agentId === '') {
+      fields.push('agent_id = NULL');
+    } else {
+      const agentId = Number(patch.agentId);
+      if (!Number.isInteger(agentId) || agentId <= 0) throw Object.assign(new Error('员工不合法'), { code: 'INVALID_AGENT' });
+      const [agents] = await db.query('SELECT id FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [agentId, userId]);
+      if (!agents[0]) throw Object.assign(new Error('员工不存在或无权访问'), { code: 'AGENT_NOT_FOUND' });
+      fields.push('agent_id = ?');
+      params.push(agentId);
+    }
+  }
   if (fields.length === 0) throw Object.assign(new Error('没有可更新的字段'), { code: 'NOTHING_TO_UPDATE' });
 
   params.push(itemId, userId);

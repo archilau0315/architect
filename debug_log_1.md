@@ -2290,3 +2290,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - 临时项目 25：工作台“查看源文件”点击新标签打开 HTML 成功，已清理。
 - 测试库 OpenRouter 五员工链连续 5/5 succeeded（逐轮传结论），job/tool_calls 清理；新增 stage-d-employees-real-tests.mjs。D-05 报告更新；残余 employeeKey UI/G4 UI 点击/RBAC。
+## 2026-12-17｜阶段 D 迭代 56：员工分派 UI
+
+- briefService.updateItem 支持 agentId 校验/清空；客户 updateBriefItem；TasksScreen 任务项分派员工下拉（5 类契约 Agent）；浏览器验证 agent_id=7；临时项目 26 清理；构建 20.00s。
+- 剩余：G4 治理 UI 点击验证、多用户 RBAC。

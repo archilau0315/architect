@@ -22,6 +22,8 @@ function handle(res, err, code, fallback) {
     ITEM_NOT_FOUND: [404, '任务项不存在或无权访问'],
     INVALID_STATUS: [400, '状态不合法'],
     INVALID_REVIEW: [400, '审核状态不合法'],
+    INVALID_AGENT: [400, '员工不合法'],
+    AGENT_NOT_FOUND: [404, '员工不存在或无权访问'],
     NOTHING_TO_UPDATE: [400, '没有可更新的字段'],
     DIRECTION_PENDING: [409, '方向尚未确认，请先在任务单确认方向'],
     GATE_PENDING: [409, '设计条件尚未确认（G1），请先在项目页确认设计 Brief']
