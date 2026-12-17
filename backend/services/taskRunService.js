@@ -11,6 +11,7 @@ const briefService = require('./briefService');
 const designBrief = require('./designBriefService');
 const directionService = require('./directionService');
 const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 function bad(code, message, details) {
   return Object.assign(new Error(message), { code, details });
@@ -45,20 +46,45 @@ function mapRun(row) {
   };
 }
 
-async function loadTask(userId, taskId) {
-  const [rows] = await db.query(
-    `SELECT i.*, b.project_id, b.title AS plan_title, b.direction_status
-       FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
-      WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
-    [taskId, userId]
-  );
+async function loadTask(userId, taskId, requireWrite = false) {
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query(
+        `SELECT i.*, b.project_id, b.title AS plan_title, b.direction_status
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE i.id = ? LIMIT 1`,
+        [taskId]
+      )
+    : await db.query(
+        `SELECT i.*, b.project_id, b.title AS plan_title, b.direction_status
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
+        [taskId, userId]
+      );
   if (!rows[0]) throw bad('NOT_FOUND', '任务不存在或无权访问');
+  if (useRbac) {
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('NOT_FOUND', '任务不存在或无权访问');
+      if (requireWrite && !['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '无权执行该操作');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('NOT_FOUND', '任务不存在或无权访问');
+  }
   return rows[0];
 }
 
-async function loadRun(userId, runId) {
-  const [rows] = await db.query('SELECT * FROM kbit_task_runs WHERE id = ? AND user_id = ? LIMIT 1', [runId, userId]);
+async function loadRun(userId, runId, requireWrite = false) {
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_task_runs WHERE id = ? LIMIT 1', [runId])
+    : await db.query('SELECT * FROM kbit_task_runs WHERE id = ? AND user_id = ? LIMIT 1', [runId, userId]);
   if (!rows[0]) throw bad('NOT_FOUND', '任务运行不存在或无权访问');
+  if (useRbac) {
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('NOT_FOUND', '任务运行不存在或无权访问');
+      if (requireWrite && !['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '无权执行该操作');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('NOT_FOUND', '任务运行不存在或无权访问');
+  }
   return rows[0];
 }
 
@@ -123,11 +149,14 @@ async function syncRun(row) {
 
 async function listRuns(userId, taskId) {
   await loadTask(userId, taskId);
-  const [rows] = await db.query('SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? ORDER BY run_no DESC', [userId, taskId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const runSql = useRbac ? 'SELECT * FROM kbit_task_runs WHERE task_id = ? ORDER BY run_no DESC' : 'SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? ORDER BY run_no DESC';
+  const runParams = useRbac ? [taskId] : [userId, taskId];
+  const [rows] = await db.query(runSql, runParams);
   for (const row of rows) {
     if (['queued', 'running'].includes(row.status)) await syncRun(row);
   }
-  const [fresh] = await db.query('SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? ORDER BY run_no DESC', [userId, taskId]);
+  const [fresh] = await db.query(runSql, runParams);
   return fresh.map(mapRun);
 }
 
@@ -141,19 +170,27 @@ async function getRun(userId, runId) {
 
 async function listDependencies(userId, taskId) {
   await loadTask(userId, taskId);
-  const [rows] = await db.query(
-    `SELECT d.depends_on_task_id, i.title, i.status, i.stale
-       FROM kbit_task_dependencies d JOIN kbit_brief_items i ON i.id = d.depends_on_task_id AND i.user_id = d.user_id
-      WHERE d.task_id = ? AND d.user_id = ? ORDER BY i.seq ASC`,
-    [taskId, userId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query(
+        `SELECT d.depends_on_task_id, i.title, i.status, i.stale
+           FROM kbit_task_dependencies d JOIN kbit_brief_items i ON i.id = d.depends_on_task_id
+          WHERE d.task_id = ? ORDER BY i.seq ASC`,
+        [taskId]
+      )
+    : await db.query(
+        `SELECT d.depends_on_task_id, i.title, i.status, i.stale
+           FROM kbit_task_dependencies d JOIN kbit_brief_items i ON i.id = d.depends_on_task_id AND i.user_id = d.user_id
+          WHERE d.task_id = ? AND d.user_id = ? ORDER BY i.seq ASC`,
+        [taskId, userId]
+      );
   return rows.map((row) => ({ taskId: Number(row.depends_on_task_id), title: row.title, status: row.status, stale: Boolean(row.stale) }));
 }
 
 async function addDependency(userId, taskId, dependsOnTaskId) {
   if (Number(taskId) === Number(dependsOnTaskId)) throw bad('VALIDATION_FAILED', '任务不能依赖自己');
-  const task = await loadTask(userId, taskId);
-  const upstream = await loadTask(userId, dependsOnTaskId);
+  const task = await loadTask(userId, taskId, true);
+  const upstream = await loadTask(userId, dependsOnTaskId, true);
   if (Number(task.project_id) !== Number(upstream.project_id)) throw bad('VALIDATION_FAILED', '依赖任务必须属于同一项目');
 
   const [edges] = await db.query('SELECT task_id, depends_on_task_id FROM kbit_task_dependencies WHERE user_id = ?', [userId]);
@@ -177,7 +214,7 @@ async function addDependency(userId, taskId, dependsOnTaskId) {
 }
 
 async function removeDependency(userId, taskId, dependsOnTaskId) {
-  await loadTask(userId, taskId);
+  await loadTask(userId, taskId, true);
   await db.query('DELETE FROM kbit_task_dependencies WHERE user_id = ? AND task_id = ? AND depends_on_task_id = ?', [userId, taskId, dependsOnTaskId]);
   return listDependencies(userId, taskId);
 }
@@ -190,7 +227,7 @@ async function nextRunNo(taskId) {
 }
 
 async function startTaskRun(userId, taskId, { providerKey = null, model = null, idempotencyKey = null, directionId = null } = {}) {
-  const task = await loadTask(userId, taskId);
+  const task = await loadTask(userId, taskId, true);
   if (idempotencyKey) {
     const [existing] = await db.query('SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? AND idempotency_key = ? LIMIT 1', [userId, taskId, String(idempotencyKey).slice(0, 128)]);
     if (existing[0]) {
@@ -274,7 +311,7 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
 }
 
 async function cancelTaskRun(userId, runId) {
-  const row = await loadRun(userId, runId);
+  const row = await loadRun(userId, runId, true);
   if (!['queued', 'running'].includes(row.status)) {
     throw bad('VERSION_CONFLICT', '任务已结束，不能取消', { run: mapRun(row) });
   }
@@ -292,7 +329,7 @@ async function cancelTaskRun(userId, runId) {
 }
 
 async function retryTaskRun(userId, runId, { idempotencyKey = null } = {}) {
-  const row = await loadRun(userId, runId);
+  const row = await loadRun(userId, runId, true);
   if (['succeeded'].includes(row.status)) throw bad('VERSION_CONFLICT', '已成功的运行无需重试');
   return startTaskRun(userId, row.task_id, { providerKey: row.provider, model: row.model, idempotencyKey });
 }
