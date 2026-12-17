@@ -31,6 +31,8 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     NAME_REQUIRED: [400, '请填写技能名称'],
     SKILL_NOT_FOUND: [404, '技能不存在或无权访问'],
     SKILL_VERSION_NOT_FOUND: [404, '技能版本不存在或无权访问'],
+    SKILL_REVIEW_FORBIDDEN: [403, '只有项目 owner 或 reviewer 可以审批技能版本'],
+    SELF_REVIEW_FORBIDDEN: [403, '提交人或技能 owner 不能审批自己的提交'],
     SKILL_VERSION_REQUIRED: [409, '技能内容修改需先创建新版本并完成 G4 审核'],
     SKILL_CANDIDATE_NOT_FOUND: [404, '技能候选不存在或无权访问'],
     CANDIDATE_STATE_INVALID: [409, '技能候选当前状态不可操作'],

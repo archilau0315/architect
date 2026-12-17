@@ -4,6 +4,8 @@
  * - 发布/回滚必须经 G4 审核，审核通过后才更新现用技能（kbit_knowledge_skills）
  */
 const db = require('../db');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 const VERSION_TYPE = { style: 'style', checklist: 'rule', template: 'process', fact: 'text' };
 
@@ -121,10 +123,20 @@ async function createDraftVersion(userId, skillId, patch = {}) {
 }
 
 async function approveVersion(userId, versionId, { comment = '', action = 'skill_version.approved' } = {}) {
-  const [rows] = await db.query('SELECT * FROM kbit_skill_versions WHERE id = ? AND user_id = ? LIMIT 1', [versionId, userId]);
+  const [rows] = await db.query('SELECT * FROM kbit_skill_versions WHERE id = ? LIMIT 1', [versionId]);
   if (!rows[0]) throw bad('SKILL_VERSION_NOT_FOUND', '技能版本不存在或无权访问');
   const version = mapVersion(rows[0]);
-  const skill = await loadSkill(userId, version.skillId);
+  const [skillRows] = await db.query('SELECT * FROM kbit_knowledge_skills WHERE id = ? LIMIT 1', [version.skillId]);
+  if (!skillRows[0]) throw bad('SKILL_NOT_FOUND', '技能不存在');
+  const skill = skillFromRow(skillRows[0]);
+  const ownerId = String(skillRows[0].user_id);
+  if (flags.isEnabled('RBAC')) {
+    const role = skill.projectId ? await rbac.getRole(userId, skill.projectId) : null;
+    if (!['owner', 'reviewer'].includes(role)) throw bad('SKILL_REVIEW_FORBIDDEN', '只有项目 owner 或 reviewer 可以审批技能版本');
+    if (ownerId === String(userId)) throw bad('SELF_REVIEW_FORBIDDEN', '技能 owner 不能审批自己的版本');
+  } else if (ownerId !== String(userId)) {
+    throw bad('SKILL_VERSION_NOT_FOUND', '技能版本不存在或无权访问');
+  }
   const content = version.content || {};
   const [reviewResult] = await db.query(
     `INSERT INTO kbit_reviews (user_id, project_id, gate, target_type, target_id, target_version, status, comment, reviewer, decided_at)
@@ -133,7 +145,7 @@ async function approveVersion(userId, versionId, { comment = '', action = 'skill
   );
   const reviewId = reviewResult.insertId;
 
-  await db.query("UPDATE kbit_skill_versions SET status = 'archived' WHERE user_id = ? AND skill_id = ? AND id <> ?", [userId, skill.id, versionId]);
+  await db.query("UPDATE kbit_skill_versions SET status = 'archived' WHERE user_id = ? AND skill_id = ? AND id <> ?", [ownerId, skill.id, versionId]);
   await db.query("UPDATE kbit_skill_versions SET status = 'published', review_id = ?, published_at = NOW() WHERE id = ?", [reviewId, versionId]);
   await db.query(
     `UPDATE kbit_knowledge_skills SET
@@ -149,7 +161,7 @@ async function approveVersion(userId, versionId, { comment = '', action = 'skill
       JSON.stringify(Array.isArray(content.tools) ? content.tools : []),
       JSON.stringify(Array.isArray(content.examples) ? content.examples : []),
       JSON.stringify(Array.isArray(content.sourceRefs) ? content.sourceRefs : []),
-      version.version, skill.id, userId
+      version.version, skill.id, ownerId
     ]
   );
   await audit(userId, action, versionId, `技能「${content.name || skill.name}」发布 v${version.version}（G4 审核通过）`, { skillId: skill.id, version: version.version, reviewId });
@@ -247,6 +259,7 @@ async function reviewCandidate(userId, candidateId, { decision = 'approve', comm
   const content = parseJson(row.content_json, {});
   const skillService = require('./skillService');
   const created = await skillService.createSkill(userId, {
+    projectId: row.project_id || null,
     name: String(content.name || row.name || '').slice(0, 200),
     kind: content.kind,
     content: content.content,

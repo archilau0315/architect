@@ -162,10 +162,10 @@ async function createSkill(userId, payload = {}) {
 
   const [result] = await db.query(
     `INSERT INTO kbit_knowledge_skills
-      (user_id, name, kind, content, enabled, trigger_kind, role_key, rules_json, procedure_json, tools_json, examples_json, source_refs, status)
-     VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (user_id, project_id, name, kind, content, enabled, trigger_kind, role_key, rules_json, procedure_json, tools_json, examples_json, source_refs, status)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      userId, title, safeKind, body.slice(0, 20000),
+      userId, payload.projectId ? Number(payload.projectId) : null, title, safeKind, body.slice(0, 20000),
       payload.triggerKind || null,
       payload.roleKey || null,
       JSON.stringify(Array.isArray(payload.rules) ? payload.rules : []),
