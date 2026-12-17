@@ -1204,6 +1204,51 @@ export async function addArtifactLink(versionId: number, payload: { refType: str
   return request(`/api/artifacts/versions/${versionId}/links`, { method: 'POST', body: JSON.stringify(payload) });
 }
 
+export interface ReportSection {
+  key: string;
+  title: string;
+  content: string;
+}
+
+export interface Report {
+  id: number;
+  projectId: number;
+  version: number;
+  title: string;
+  fileUrl?: string | null;
+  createdAt?: string;
+  content?: {
+    sections: ReportSection[];
+    licenses?: Array<{ assetType: string; assetId: number; group: string; tag: string; license: string }>;
+    sources?: Array<{ id: number; name: string; kind: string; status: string }>;
+  };
+}
+
+export async function fetchReports(projectId: number) {
+  const data = await request<{ reports: Report[] }>(`/api/reports?projectId=${projectId}`);
+  return data.reports || [];
+}
+
+export async function fetchReport(id: number) {
+  return request<Report>(`/api/reports/${id}`);
+}
+
+export async function assembleReport(projectId: number, title = '项目汇报') {
+  return request<Report>('/api/reports/assemble', { method: 'POST', body: JSON.stringify({ projectId, title }) });
+}
+
+export async function updateReportSection(id: number, section: string, content: string) {
+  return request<Report>(`/api/reports/${id}/sections`, { method: 'POST', body: JSON.stringify({ section, content }) });
+}
+
+export async function compareReports(projectId: number, a: number, b: number) {
+  return request<{ changed: boolean; changes: Array<{ key: string; status: string; title?: string; before?: string; after?: string }> }>(`/api/reports/compare?projectId=${projectId}&a=${a}&b=${b}`);
+}
+
+export async function exportReport(id: number) {
+  return request<{ url: string; files: number; manifest: Record<string, unknown> }>(`/api/reports/${id}/export`, { method: 'POST', body: JSON.stringify({}) });
+}
+
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;
