@@ -110,3 +110,13 @@
   - v3 → v4 比较：tasks 章节 changed
   - 汇报 v4 HTML：http://localhost:3001/api/upload/studio/report-18-v4-1797494864813.html
   - 汇报 v4 离线包：http://localhost:3001/api/upload/studio/report-18-v4-offline-1797494864858.zip
+
+## 8. G3 交付验收扩展（2026-12-17 继续）
+
+- Lindfield 原有 17 个交付版本均为 draft；本次执行 G3 验收并全部转 final：
+  - G3：approved=true，reviewId=11，finalCount=17，pendingDraftCount=0
+- 项目交付包导出：`http://localhost:3001/api/upload/studio/project-18-package-1797494952395.zip`（26 个文件）
+- 汇报 v5「F-01 Lindfield 最小试点汇报（G3 交付版）」：
+  - HTML：http://localhost:3001/api/upload/studio/report-18-v5-1797494952411.html
+  - 离线包：http://localhost:3001/api/upload/studio/report-18-v5-offline-1797494952483.zip（19 个文件）
+- 说明：G3 将 17 个 draft 全部转 final（包括历史重复版本）；后续如需按版本挑选，应先用 delivery 版本管理清理/选择。

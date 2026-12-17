@@ -2430,3 +2430,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 101：run 元数据与汇报去重
 
 - taskRunService startTaskRun/syncRun 回填 provider/model；主库回填3条；回归 f01-taskrun-metadata 3/3；reportService tasks 去重+摘要；stage-e-report 11/11；Lindfield 汇报v4（47→18条）；试点报告更新；后端重启。
+## 2026-12-17｜阶段 F 迭代 102：G3 交付验收
+
+- Lindfield 17 个交付版本全部 final，G3 approved（review11）；项目交付包 26 文件；汇报 v5 HTML/ZIP；F-01 报告第8节更新；无代码改动。
