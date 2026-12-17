@@ -278,4 +278,43 @@ async function reviewCandidate(userId, candidateId, { decision = 'approve', comm
   return { candidate: mapCandidate(fresh[0]), skillId: created.id };
 }
 
-module.exports = { recordInitialVersion, listVersions, createDraftVersion, approveVersion, rollbackVersion, skillType, snapshotOf, createCandidate, listCandidates, submitCandidate, reviewCandidate };
+async function listSkillMetrics(userId) {
+  const [rows] = await db.query(
+    `SELECT s.id, s.name, s.status, s.version, s.usage_count, s.pass_count, s.updated_at,
+            COUNT(r.id) AS run_count, SUM(CASE WHEN r.result = 'pass' THEN 1 ELSE 0 END) AS pass_runs, MAX(r.created_at) AS last_run_at
+       FROM kbit_knowledge_skills s
+       LEFT JOIN kbit_skill_runs r ON r.skill_id = s.id
+      WHERE s.user_id = ?
+      GROUP BY s.id
+      ORDER BY s.updated_at DESC
+      LIMIT 200`,
+    [userId]
+  );
+  return rows.map((row) => {
+    const runCount = Number(row.run_count) || 0;
+    const passRuns = Number(row.pass_runs) || 0;
+    return {
+      id: Number(row.id), name: row.name, status: row.status, version: Number(row.version) || 1,
+      usageCount: Number(row.usage_count) || 0, passCount: Number(row.pass_count) || 0,
+      runCount, passRuns, passRate: runCount > 0 ? Number((passRuns / runCount).toFixed(2)) : null,
+      lastRunAt: row.last_run_at || null, updatedAt: row.updated_at
+    };
+  });
+}
+
+async function retireSkill(userId, skillId) {
+  await loadSkill(userId, skillId);
+  await db.query("UPDATE kbit_knowledge_skills SET status = 'archived', enabled = 0 WHERE id = ? AND user_id = ?", [skillId, userId]);
+  await audit(userId, 'skill.retired', skillId, '技能退役（归档，保留历史版本与统计）', {});
+  return { id: Number(skillId), status: 'archived', enabled: false };
+}
+
+async function restoreSkill(userId, skillId) {
+  const skill = await loadSkill(userId, skillId);
+  if (skill.status !== 'archived') throw bad('SKILL_STATE_INVALID', '只有已退役技能可以恢复');
+  await db.query("UPDATE kbit_knowledge_skills SET status = 'published', enabled = 1 WHERE id = ? AND user_id = ?", [skillId, userId]);
+  await audit(userId, 'skill.restored', skillId, '技能恢复启用', {});
+  return { id: Number(skillId), status: 'published', enabled: true };
+}
+
+module.exports = { recordInitialVersion, listVersions, createDraftVersion, approveVersion, rollbackVersion, skillType, snapshotOf, createCandidate, listCandidates, submitCandidate, reviewCandidate, listSkillMetrics, retireSkill, restoreSkill };

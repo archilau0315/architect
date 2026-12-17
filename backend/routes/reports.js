@@ -11,6 +11,7 @@ const express = require('express');
 const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const reports = require('../services/reportService');
+const retro = require('../services/retroService');
 
 function handle(res, err, fallbackCode, fallbackMessage) {
   const map = { PROJECT_NOT_FOUND: [404, '项目不存在或无权访问'], REPORT_NOT_FOUND: [404, '汇报版本不存在或无权访问'], VALIDATION_FAILED: [400, '参数不合法'] };
@@ -24,8 +25,12 @@ router.post('/assemble', requireStudioUser, async (req, res) => {
   catch (err) { handle(res, err, 'REPORT_ASSEMBLE_FAILED', '汇报装配失败'); }
 });
 
-router.get('/compare', requireStudioUser, async (req, res) => {
-  try { res.json(await reports.compareReports(req.studioUser.userId, Number(req.query.projectId), Number(req.query.a), Number(req.query.b))); }
+router.post('/retro', requireStudioUser, async (req, res) => {
+  try { res.json(await retro.generateRetroCandidate(req.studioUser.userId, Number(req.body?.projectId))); }
+  catch (err) { handle(res, err, 'RETRO_GENERATE_FAILED', '项目复盘候选生成失败'); }
+});
+
+router.get('/compare', requireStudioUser, async (req, res) => {  try { res.json(await reports.compareReports(req.studioUser.userId, Number(req.query.projectId), Number(req.query.a), Number(req.query.b))); }
   catch (err) { handle(res, err, 'REPORT_COMPARE_FAILED', '汇报版本比较失败'); }
 });
 

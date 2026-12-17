@@ -35,6 +35,7 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     SELF_REVIEW_FORBIDDEN: [403, '提交人或技能 owner 不能审批自己的提交'],
     SKILL_VERSION_REQUIRED: [409, '技能内容修改需先创建新版本并完成 G4 审核'],
     SKILL_CANDIDATE_NOT_FOUND: [404, '技能候选不存在或无权访问'],
+    SKILL_STATE_INVALID: [409, '技能当前状态不可操作'],
     CANDIDATE_STATE_INVALID: [409, '技能候选当前状态不可操作'],
     SKILL_GOVERNANCE_REQUIRED: [409, '技能候选转正式技能需先开启 STUDIO_V2_SKILL_GOVERNANCE'],
     ASSET_NOT_FOUND: [404, '图片不存在或无权访问'],
@@ -196,6 +197,19 @@ router.delete('/skills/:id', requireStudioUser, async (req, res) => {
 
 // multer 错误（如超过 10MB）
 // C-03：技能版本与 G4 审批
+router.get('/skills/metrics', requireStudioUser, async (req, res) => {
+  try { res.json({ metrics: await governance.listSkillMetrics(req.studioUser.userId) }); }
+  catch (err) { handle(res, err, 'SKILL_METRICS_FAILED', '技能指标加载失败'); }
+});
+router.post('/skills/:id/retire', requireStudioUser, async (req, res) => {
+  try { res.json(await governance.retireSkill(req.studioUser.userId, Number(req.params.id))); }
+  catch (err) { handle(res, err, 'SKILL_RETIRE_FAILED', '技能退役失败'); }
+});
+router.post('/skills/:id/restore', requireStudioUser, async (req, res) => {
+  try { res.json(await governance.restoreSkill(req.studioUser.userId, Number(req.params.id))); }
+  catch (err) { handle(res, err, 'SKILL_RESTORE_FAILED', '技能恢复失败'); }
+});
+
 router.get('/skills/:id/versions', requireStudioUser, async (req, res) => {
   try {
     res.json({ versions: await governance.listVersions(req.studioUser.userId, Number(req.params.id)) });

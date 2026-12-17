@@ -2349,3 +2349,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 74：E-03 汇报 UI
 
 - client report API/类型；ReportsPanel（装配/章节编辑/保存新版本/比较/导出）；项目页挂载；项目 32 浏览器验证通过并清理；构建 18.55s；E-03 ✅。
+## 2026-12-17｜阶段 E 迭代 75：E-04 后端
+
+- skillGovernance listSkillMetrics/retireSkill/restoreSkill；retroService.generateRetroCandidate；knowledge 指标/退役/恢复路由；reports/retro；测试 stage-e-retro 7/7；修复指标 JOIN collation；后端重启；UI 待做。
