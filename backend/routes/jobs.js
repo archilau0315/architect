@@ -8,6 +8,23 @@ const db = require('../db');
 const { requireStudioUser } = require('../services/studioAuth');
 const jobRunner = require('../services/jobRunner');
 const providerRegistry = require('../services/providerRegistry');
+const flags = require('../services/featureFlags');
+const rbac = require('../services/rbacService');
+
+function jobProjectId(row) {
+  try {
+    const input = typeof row.input_json === 'string' ? JSON.parse(row.input_json || '{}') : (row.input_json || {});
+    return input.projectId ? Number(input.projectId) : null;
+  } catch { return null; }
+}
+
+async function canReadJob(userId, row) {
+  if (String(row.user_id) === String(userId)) return true;
+  if (!flags.isEnabled('RBAC')) return false;
+  const projectId = jobProjectId(row);
+  if (!projectId) return false;
+  return Boolean(await rbac.getRole(userId, projectId));
+}
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
@@ -40,10 +57,13 @@ function toClientJob(row) {
 router.get('/', requireStudioUser, async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 20, 50);
-    const [rows] = await db.query(
-      'SELECT * FROM kbit_jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
-      [req.studioUser.userId, limit]
-    );
+    const useRbac = flags.isEnabled('RBAC');
+    const [rows] = useRbac
+      ? await db.query(
+          "SELECT * FROM kbit_jobs WHERE user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.user_id = ? AND m.project_id = COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(input_json, '$.projectId')) AS UNSIGNED), 0)) ORDER BY created_at DESC LIMIT ?",
+          [req.studioUser.userId, req.studioUser.userId, limit]
+        )
+      : await db.query('SELECT * FROM kbit_jobs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?', [req.studioUser.userId, limit]);
     res.json({ jobs: rows.map((row) => ({ ...toClientJob(row), output: null })) });
   } catch (err) {
     console.error('[Jobs] 列表查询失败:', err.message);
@@ -57,6 +77,10 @@ router.post('/', requireStudioUser, async (req, res) => {
   const providerKey = String(req.body?.providerKey || '').trim();
   const model = String(req.body?.model || '').trim();
   const input = req.body?.input && typeof req.body.input === 'object' ? { ...req.body.input } : {};
+  if (input.projectId && flags.isEnabled('RBAC')) {
+    const role = await rbac.getRole(req.studioUser.userId, Number(input.projectId));
+    if (!['owner', 'editor'].includes(role)) return fail(res, 403, 'RBAC_FORBIDDEN', '只有项目 owner/editor 可以创建项目任务');
+  }
 
   if (!jobRunner.SUPPORTED_TYPES.includes(type)) {
     return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放');
@@ -170,7 +194,7 @@ router.post('/:jobId/retry', requireStudioUser, async (req, res) => {
 router.get('/:jobId', requireStudioUser, async (req, res) => {
   try {
     const row = await jobRunner.getJob(req.params.jobId);
-    if (!row || row.user_id !== req.studioUser.userId) {
+    if (!row || !(await canReadJob(req.studioUser.userId, row))) {
       return fail(res, 404, 'JOB_NOT_FOUND', '任务不存在或无权访问');
     }
     res.json({ job: toClientJob(row) });
@@ -185,7 +209,7 @@ router.get('/:jobId/stream', requireStudioUser, async (req, res) => {
   const jobId = req.params.jobId;
   try {
     const row = await jobRunner.getJob(jobId);
-    if (!row || row.user_id !== req.studioUser.userId) {
+    if (!row || !(await canReadJob(req.studioUser.userId, row))) {
       return fail(res, 404, 'JOB_NOT_FOUND', '任务不存在或无权访问');
     }
 

@@ -2385,3 +2385,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 86：画布投影/命令
 
 - canvasProjectionService getProjection/applyCommand RBAC；viewer 可读投影但命令 403；editor 引用 owner 任务/交付/运行；job 引用仍按用户；测试 rbac-projection-member 7/7；后端重启。
+## 2026-12-17｜RBAC 迭代 87：Jobs 成员可见性
+
+- jobs routes list JSON_EXTRACT projectId 成员过滤；get/stream canReadJob；create projectId owner/editor；测试 rbac-jobs-member 6/6；后端重启；cancel/retry 仍 owner。
