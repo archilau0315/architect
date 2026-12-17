@@ -2400,3 +2400,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 91：项目技能共享
 
 - skillService listSkills RBAC 含项目成员；任务匹配/应用生效；指标按 skill_id 汇总；编辑仍 owner；测试 rbac-skill-share 7/7；后端重启；startItem/runAll/版本与候选成员可见待做。
+## 2026-12-17｜RBAC 迭代 92：技能版本/候选成员只读
+
+- skillGovernance listVersions/listCandidates RBAC 成员读；测试 rbac-skill-version-member 5/5（修正清理列错）；后端重启；写/审仍 owner；startItem/runAll 待做。

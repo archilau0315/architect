@@ -95,8 +95,20 @@ async function recordInitialVersion(userId, skillId) {
 }
 
 async function listVersions(userId, skillId) {
-  await loadSkill(userId, skillId);
-  const [rows] = await db.query('SELECT * FROM kbit_skill_versions WHERE user_id = ? AND skill_id = ? ORDER BY version DESC LIMIT 100', [userId, skillId]);
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const [rows] = await db.query('SELECT * FROM kbit_knowledge_skills WHERE id = ? LIMIT 1', [skillId]);
+    if (!rows[0]) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('SKILL_NOT_FOUND', '技能不存在或无权访问');
+  } else {
+    await loadSkill(userId, skillId);
+  }
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_skill_versions WHERE skill_id = ? ORDER BY version DESC LIMIT 100', [skillId])
+    : await db.query('SELECT * FROM kbit_skill_versions WHERE user_id = ? AND skill_id = ? ORDER BY version DESC LIMIT 100', [userId, skillId]);
   return rows.map(mapVersion);
 }
 
@@ -217,8 +229,11 @@ async function createCandidate(userId, payload = {}) {
 }
 
 async function listCandidates(userId, status = null) {
-  const params = [userId];
-  let sql = 'SELECT * FROM kbit_skill_candidates WHERE user_id = ?';
+  const useRbac = flags.isEnabled('RBAC');
+  const params = useRbac ? [userId, userId] : [userId];
+  let sql = useRbac
+    ? 'SELECT * FROM kbit_skill_candidates WHERE (user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = kbit_skill_candidates.project_id AND m.user_id = ?))'
+    : 'SELECT * FROM kbit_skill_candidates WHERE user_id = ?';
   if (status) {
     sql += ' AND status = ?';
     params.push(status);
