@@ -1106,6 +1106,57 @@ export async function removeProjectMember(projectId: number, userId: string) {
   return request<{ ok: boolean; userId: string }>(`/api/projects/${projectId}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
 }
 
+export interface TaggingAsset {
+  assetType: 'project_media' | 'knowledge_asset';
+  assetId: number;
+  name: string;
+  projectId?: number | null;
+  url?: string;
+  provider?: string | null;
+  mime?: string | null;
+}
+
+export interface AssetTag {
+  id: number;
+  projectId?: number | null;
+  assetType: string;
+  assetId: number;
+  tagGroup: 'style' | 'space' | 'material' | 'scene';
+  tag: string;
+  source: string;
+  license?: string | null;
+  note?: string | null;
+  createdAt?: string;
+}
+
+export async function fetchTaggingAssets(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  const data = await request<{ assets: TaggingAsset[] }>(`/api/asset-tags/assets${suffix}`);
+  return data.assets || [];
+}
+
+export async function fetchAssetTags(assetType: string, assetId: number) {
+  const data = await request<{ tags: AssetTag[] }>(`/api/asset-tags/assets/${encodeURIComponent(assetType)}/${assetId}`);
+  return data.tags || [];
+}
+
+export async function searchAssetsByTags(payload: { tagGroup?: string | null; tag?: string | null; projectId?: number | null }) {
+  const params = new URLSearchParams();
+  if (payload.tagGroup) params.set('tagGroup', payload.tagGroup);
+  if (payload.tag) params.set('tag', payload.tag);
+  if (payload.projectId) params.set('projectId', String(payload.projectId));
+  const data = await request<{ results: Array<{ asset: TaggingAsset; tags: AssetTag[] }> }>(`/api/asset-tags/search?${params.toString()}`);
+  return data.results || [];
+}
+
+export async function addAssetTag(payload: { assetType: string; assetId: number; tagGroup: string; tag: string; license?: string; note?: string }) {
+  return request<AssetTag>('/api/asset-tags', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function removeAssetTag(id: number) {
+  return request<{ ok: boolean }>(`/api/asset-tags/${id}`, { method: 'DELETE' });
+}
+
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;

@@ -2334,3 +2334,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 69：E-01 标签后端
 
 - migrate-e01 建 kbit_asset_tags；assetTagService（project_media/knowledge_asset、四类标签、许可、检索）；routes/assetTags；测试 stage-e-tags 8/8；后端重启；UI/代理待补。
+## 2026-12-17｜阶段 E 迭代 70：E-01 标签 UI
+
+- client 标签函数/类型；StyleTagsPanel（选素材/加标签/许可/删除/检索）；Vite /api/asset-tags；项目页挂载；浏览器验证添加/检索/删除；构建 17.88s。
