@@ -22,13 +22,14 @@ function toolForJobType(type) {
 }
 
 /** 员工任务契约校验；非员工任务（无 employeeKey 或开关关闭）直接放行并返回 null */
-function validateEmployeeTask({ type, input = {} }) {
+function validateEmployeeTask({ type, input = {}, providerKey = null }) {
   if (!flags.isEnabled('EMPLOYEES') || !input.employeeKey) return null;
   const employeeKey = String(input.employeeKey);
   const tool = toolForJobType(type);
   employeeService.assertToolAllowed(employeeKey, tool);
   if (input.skillKind) employeeService.assertEmployeeTaskKind(employeeKey, String(input.skillKind));
   if (input.skillRole) employeeService.assertSkillAllowed(employeeKey, { roleKey: String(input.skillRole) });
+  employeeService.assertProviderAllowed(employeeKey, providerKey || input.providerKey || null);
   const employee = employeeService.getEmployee(employeeKey);
   return { employeeKey, tool, employeeName: employee.name };
 }

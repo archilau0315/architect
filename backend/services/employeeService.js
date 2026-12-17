@@ -5,6 +5,8 @@
  * - 员工之间不允许直接调用（不存在 employee.call 工具）
  */
 const TOOL_CATALOG = ['chat', 'image', 'video', 'knowledge.search', 'skill.apply', 'ppt', 'html'];
+const CHAT_PROVIDERS = ['agnes', 'openai', 'openrouter', 'google', 'anthropic', 'deepseek', 'moonshot', 'zhipu', 'siliconflow', 'local'];
+const MEDIA_PROVIDERS = [...CHAT_PROVIDERS, 'pollinations'];
 
 const EMPLOYEES = [
   {
@@ -15,7 +17,8 @@ const EMPLOYEES = [
     description: '查阅项目资料与先例，整理证据、引用与待确认项。',
     triggerKinds: ['research', 'site', 'materials'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply'],
-    allowedSkillRoles: ['research', 'strategist', 'researcher']
+    allowedSkillRoles: ['research', 'strategist', 'researcher'],
+    allowedProviders: CHAT_PROVIDERS
   },
   {
     key: 'strategist',
@@ -25,7 +28,8 @@ const EMPLOYEES = [
     description: '把 Brief 与场地条件转化为概念方向、空间策略与取舍。',
     triggerKinds: ['program', 'strategy', 'plan'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply', 'image'],
-    allowedSkillRoles: ['strategist', 'layout']
+    allowedSkillRoles: ['strategist', 'layout'],
+    allowedProviders: CHAT_PROVIDERS
   },
   {
     key: 'visual',
@@ -35,7 +39,8 @@ const EMPLOYEES = [
     description: '输出效果图、材质/光线方向与视觉参考；外部生成需先获得同意。',
     triggerKinds: ['visual', 'page'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply', 'image', 'video'],
-    allowedSkillRoles: ['visual', 'layout', 'storyboard']
+    allowedSkillRoles: ['visual', 'layout', 'storyboard'],
+    allowedProviders: MEDIA_PROVIDERS
   },
   {
     key: 'layout',
@@ -45,7 +50,8 @@ const EMPLOYEES = [
     description: '组织叙事与页面结构，生成 PPTX/HTML 汇报文件。',
     triggerKinds: ['slides', 'outline', 'page'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply', 'image', 'ppt', 'html'],
-    allowedSkillRoles: ['layout', 'storyboard', 'visual']
+    allowedSkillRoles: ['layout', 'storyboard', 'visual'],
+    allowedProviders: MEDIA_PROVIDERS
   },
   {
     key: 'reviewer',
@@ -55,7 +61,8 @@ const EMPLOYEES = [
     description: '按任务书与规则核对面积、退界、响应与交付完整性，给出偏差与待确认。',
     triggerKinds: ['review', 'drawings'],
     allowedTools: ['chat', 'knowledge.search', 'skill.apply'],
-    allowedSkillRoles: ['review', 'strategist', 'reviewer']
+    allowedSkillRoles: ['review', 'strategist', 'reviewer'],
+    allowedProviders: CHAT_PROVIDERS
   }
 ];
 
@@ -68,6 +75,7 @@ function publicEmployee(employee) {
     ...employee,
     allowedTools: [...employee.allowedTools],
     allowedSkillRoles: [...employee.allowedSkillRoles],
+    allowedProviders: [...(employee.allowedProviders || [])],
     triggerKinds: [...employee.triggerKinds],
     canCallPeers: false
   };
@@ -92,6 +100,17 @@ function assertToolAllowed(employeeKey, tool) {
   if (!employee) throw bad('EMPLOYEE_NOT_FOUND', '数字员工不存在');
   if (!TOOL_CATALOG.includes(tool) || !employee.allowedTools.includes(tool)) {
     throw bad('EMPLOYEE_TOOL_FORBIDDEN', `员工「${employee.name}」无权调用工具：${tool}`, { employeeKey, tool });
+  }
+  return true;
+}
+
+function assertProviderAllowed(employeeKey, providerKey) {
+  const employee = findEmployee(employeeKey);
+  if (!employee) throw bad('EMPLOYEE_NOT_FOUND', '数字员工不存在');
+  const key = String(providerKey || '').trim();
+  if (!key) throw bad('EMPLOYEE_PROVIDER_FORBIDDEN', `员工「${employee.name}」未指定可用厂商`, { employeeKey, providerKey: null });
+  if (!(employee.allowedProviders || []).includes(key)) {
+    throw bad('EMPLOYEE_PROVIDER_FORBIDDEN', `员工「${employee.name}」无权使用厂商：${key}`, { employeeKey, providerKey: key });
   }
   return true;
 }
@@ -121,4 +140,4 @@ function assertEmployeeTaskKind(employeeKey, kind) {
   return true;
 }
 
-module.exports = { TOOL_CATALOG, listEmployees, getEmployee, findEmployee, assertToolAllowed, isSkillAllowed, assertSkillAllowed, assertEmployeeTaskKind };
+module.exports = { TOOL_CATALOG, listEmployees, getEmployee, findEmployee, assertToolAllowed, assertProviderAllowed, isSkillAllowed, assertSkillAllowed, assertEmployeeTaskKind };

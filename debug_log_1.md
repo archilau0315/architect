@@ -2278,3 +2278,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 D 迭代 52：审核记录来源跳转
 
 - reviewService 返回 skillId；ReviewWorkbenchPanel 查看来源（g1/g2/g3 滚动锚点、g4 open-skill）；ProjectsScreen 锚点；StudioApp open-skill；KnowledgeScreen/SkillGovernancePanel focusSkillId；构建 17.90s；D-04 ✅（点击验证待补）。
+## 2026-12-17｜阶段 D 迭代 53：厂商白名单与画布验证
+
+- employeeService allowedProviders/assertProviderAllowed；toolProtocol 校验 provider；jobRunner 传 providerKey；D-01 13/13、D-02 7/7、D-05 10/10。
+- 临时项目 23 画布反馈卡 tldraw 前端加载通过（无报错，反馈卡文案出现），已清理；后端重启。剩余 UI 点击验证与五员工真跑。

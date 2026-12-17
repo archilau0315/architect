@@ -44,6 +44,11 @@ const USER = 'stage-d-employee-user';
     let skillDenied = null;
     try { employees.assertSkillAllowed('reviewer', { roleKey: 'visual' }); } catch (err) { skillDenied = err; }
     check('越权技能被拒绝（校核员不可用视觉技能）', skillDenied?.code === 'EMPLOYEE_SKILL_FORBIDDEN');
+    employees.assertProviderAllowed('reviewer', 'openrouter');
+    let providerDenied = null;
+    try { employees.assertProviderAllowed('reviewer', 'pollinations'); } catch (err) { providerDenied = err; }
+    check('越权厂商被拒绝（校核员不可用 pollinations）', providerDenied?.code === 'EMPLOYEE_PROVIDER_FORBIDDEN');
+    check('员工声明允许厂商', list.every((e) => Array.isArray(e.allowedProviders) && e.allowedProviders.length > 0));
     employees.assertEmployeeTaskKind('researcher', 'site');
     let kindDenied = null;
     try { employees.assertEmployeeTaskKind('visual', 'review'); } catch (err) { kindDenied = err; }

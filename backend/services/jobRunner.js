@@ -533,7 +533,7 @@ function pump() {
 
 async function createJob({ userId, type, providerKey, model, input, priority = 0 }) {
   try {
-    toolProtocol.validateEmployeeTask({ type, input: input || {} });
+    toolProtocol.validateEmployeeTask({ type, input: input || {}, providerKey });
   } catch (err) {
     await toolProtocol.recordRejected({ userId, type, input: input || {}, err });
     throw err;
