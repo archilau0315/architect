@@ -2272,3 +2272,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - feedbackService 写画布反馈卡（最近文档，meta.feedback/text，版本+1）；新增 stage-d-canvas-feedback 6/6。
 - reviewService 草稿交付返回 file_url；工作台“查看源文件”；employeeService 角色别名；briefService 任务绑定默认 agent 时传 employeeKey；构建 21.64s；D-03 ✅（接口/UI），D-04 仍 🟡。
+## 2026-12-17｜阶段 D 迭代 51：D-04 任务跳转
+
+- review queue 加 briefId；工作台“查看任务”发 studio:open-task；StudioApp 切任务页并传 focus；TasksScreen 自动选中任务单/滚动；浏览器验证通过；构建 17.42s；D-04 仍 🟡 审核记录来源跳转待补。

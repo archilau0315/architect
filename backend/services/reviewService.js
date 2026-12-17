@@ -16,7 +16,7 @@ function parseJson(value, fallback) {
 
 async function listReviewQueue(userId, projectId = null) {
   const params = [userId];
-  let taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.project_id, b.title AS plan_title, i.updated_at
+  let taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
                    FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
                   WHERE i.user_id = ? AND i.status = 'review'`;
   if (projectId) { taskSql += ' AND b.project_id = ?'; params.push(projectId); }
@@ -36,7 +36,7 @@ async function listReviewQueue(userId, projectId = null) {
   const [drafts] = await db.query(draftSql, draftParams);
 
   return {
-    tasks: tasks.map((row) => ({ id: Number(row.id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title })),
+    tasks: tasks.map((row) => ({ id: Number(row.id), briefId: Number(row.brief_id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title })),
     reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '' })),
     draftDeliverables: drafts.map((row) => ({ id: Number(row.id), projectId: Number(row.project_id), title: row.title, formats: parseJson(row.formats_json, []), version: Number(row.version), fileUrl: row.file_url || null }))
   };

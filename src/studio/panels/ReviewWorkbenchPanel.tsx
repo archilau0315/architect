@@ -84,6 +84,14 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
           <span className="kb-body" style={{ fontSize: 12.5 }}>{task.title}</span>
           <span className="kb-caption">{task.planTitle}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center' }}>
+            <Button
+              size="sm"
+              variant="ghost"
+              style={{ height: 26 }}
+              onClick={() => window.dispatchEvent(new CustomEvent('studio:open-task', { detail: { briefId: task.briefId, taskId: task.id } }))}
+            >
+              查看任务
+            </Button>
             <input
               className="kb-input"
               style={{ height: 26, minWidth: 150 }}

@@ -44,7 +44,17 @@ const StudioShell: React.FC = () => {
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
+  const [taskFocus, setTaskFocus] = useState<{ briefId?: number; taskId?: number; nonce: number } | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+  useEffect(() => {
+    const onOpenTask = (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      setView('tasks');
+      setTaskFocus({ briefId: detail.briefId, taskId: detail.taskId, nonce: Date.now() });
+    };
+    window.addEventListener('studio:open-task', onOpenTask);
+    return () => window.removeEventListener('studio:open-task', onOpenTask);
+  }, []);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
   const canvasActionsRef = useRef<{
     rerunSelected: () => Promise<boolean>;
@@ -451,7 +461,7 @@ const StudioShell: React.FC = () => {
       ) : view === 'agents' ? (
         <AgentsScreen onNotify={setStatus} />
       ) : view === 'tasks' ? (
-        <TasksScreen projectId={activeProject?.id || null} onNotify={setStatus} />
+        <TasksScreen projectId={activeProject?.id || null} onNotify={setStatus} focusBriefId={taskFocus?.briefId ?? null} focusTaskId={taskFocus?.taskId ?? null} focusNonce={taskFocus?.nonce} />
       ) : view === 'deliverables' ? (
         <DeliverablesScreen onNotify={setStatus} />
       ) : (

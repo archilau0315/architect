@@ -45,7 +45,7 @@ const COLUMNS: Array<{ id: BriefItem['status']; title: string }> = [
   { id: 'done', title: '已完成' }
 ];
 
-const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
+const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null; focusBriefId?: number | null; focusTaskId?: number | null; focusNonce?: number }> = ({ onNotify, projectId, focusBriefId, focusTaskId, focusNonce }) => {
   const [briefs, setBriefs] = useState<BriefSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<BriefDetail | null>(null);
@@ -177,6 +177,17 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!focusBriefId) return;
+    void loadBriefs(focusBriefId);
+    if (!focusTaskId) return;
+    const timer = setTimeout(() => {
+      document.getElementById(`task-item-${focusTaskId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 700);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusNonce]);
+
   const select = async (id: number) => {
     setSelectedId(id);
     try {
@@ -257,7 +268,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   };
 
   const renderItem = (item: BriefItem) => (
-    <div key={item.id} className="kb-card" style={{ padding: 12 }}>
+    <div key={item.id} id={`task-item-${item.id}`} className="kb-card" style={{ padding: 12 }}>
       <div className="kb-body" style={{ fontSize: 13, fontWeight: 500 }}>{item.seq}. {item.title}</div>
       <p className="kb-caption" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>{item.instruction}</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>

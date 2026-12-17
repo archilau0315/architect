@@ -731,7 +731,7 @@ export async function fetchProjectQuality(projectId: number) {
 }
 
 export interface ReviewQueue {
-  tasks: Array<{ id: number; title: string; status: string; reviewStatus: string; kind: string; projectId: number; planTitle: string }>;
+  tasks: Array<{ id: number; briefId: number; title: string; status: string; reviewStatus: string; kind: string; projectId: number; planTitle: string }>;
   reviews: Array<{ id: number; gate: string; targetType: string; targetId: number; status: string; comment?: string }>;
   draftDeliverables: Array<{ id: number; title: string; formats: string[]; version: number; fileUrl?: string | null }>;
 }
