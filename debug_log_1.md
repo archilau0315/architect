@@ -2146,3 +2146,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 发现 attachSelectedRef 延迟 400ms 保存在立即切视图时丢引用；改为立即保存后复测 DB meta.studioRef=deliverable/17 保存成功。
 - 回归 stage-b 30、studio-tests 全过；构建 17.00s；已恢复 doc5 备份（version 5）。
 - 未做：清除引用浏览器实测、删除/忽略语义、B-05、旧外部调用、浏览器 B-09。
+## 2026-12-17｜阶段 B 迭代 23：清除引用浏览器验证与 meta 合并修复
+
+- 发现 tldraw updateShape meta 合并导致 delete 键不清除；改为 studioRef=null。复测浏览器清除生效，DB studioRef=null 且其他形状引用保留；已恢复 doc5 v5。
+- 构建 17.11s；stage-b 30、studio-tests 全过。
+- 未完成：删除/忽略语义、投影开关默认关闭、B-05、旧外部调用、浏览器 B-09。
