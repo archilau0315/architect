@@ -26,6 +26,7 @@ const db = require('../backend/db');
 let USER = '';
 let captured = null;
 let briefId = null;
+let targetToReturn = { providerKey: 'stub', model: 'stub-model' };
 
 async function cleanup() {
   if (!USER) return;
@@ -45,7 +46,7 @@ async function cleanup() {
 
     const picker = require.resolve('../backend/services/modelPicker');
     const realPicker = require(picker);
-    require.cache[picker].exports = { ...realPicker, chooseProvider: async () => ({ providerKey: 'stub', model: 'stub-model' }) };
+    require.cache[picker].exports = { ...realPicker, chooseProvider: async () => targetToReturn };
     const jobRunner = require('../backend/services/jobRunner');
     jobRunner.createJob = async (args) => { captured = args; return 'stub-job-id'; };
     const briefs = require('../backend/services/briefService');
@@ -58,6 +59,19 @@ async function cleanup() {
     check('用户消息使用任务 instruction（非 undefined）', userMessage === '请输出三条风险与建议。', String(userMessage));
     check('系统消息含任务单标题', system.includes('F01 输入回归任务单') && system.includes('任务单：'));
     check('job 以 custom 任务进入 chat', captured?.type === 'chat' && captured?.input?.projectId === null);
+
+    const [templateItem] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 2, 'research', '模板模型任务', '请输出研究结论。', 'todo', 'none')", [briefId, USER]);
+    captured = null;
+    await briefs.startItem(USER, templateItem.insertId);
+    const templateMsg = (captured?.input?.messages || []).find((m) => m.role === 'user')?.content;
+    check('模板任务默认走真实模型（有模型时创建 chat job）', captured?.type === 'chat' && templateMsg === '请输出研究结论。');
+
+    targetToReturn = null;
+    const [fallbackItem] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 3, 'research', '模板本地兜底任务', '请输出研究结论。', 'todo', 'none')", [briefId, USER]);
+    captured = null;
+    await briefs.startItem(USER, fallbackItem.insertId);
+    const [fallbackRow] = await db.query('SELECT status, output_json FROM kbit_brief_items WHERE id = ?', [fallbackItem.insertId]);
+    check('无可用模型时模板任务回退本地生成', captured === null && fallbackRow[0].status === 'review' && String(fallbackRow[0].output_json || '').length > 10);
 
     await cleanup();
   } catch (err) {

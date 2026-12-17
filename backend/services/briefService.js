@@ -90,7 +90,6 @@ async function startItem(userId, itemId) {
   }
 
   const target = await chooseProvider(userId, agent);
-  if (!target) throw Object.assign(new Error('还没有可用的对话模型，请先在模型市场配置 Key'), { code: 'NO_MODEL' });
 
   const systemParts = [
     agent?.system_prompt || '你是内容制作团队的一员，输出直接、可执行。',
@@ -194,9 +193,13 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   }
 
   if (KINDS.has(item.kind)) {
-    const text = buildGeneratedText(item.kind, { total, project, item, params });
-    return saveReview(text, item.kind, agent?.key || null);
+    const localTemplates = String(process.env.STUDIO_TEMPLATE_TASKS_LOCAL || '').toLowerCase() === 'true';
+    if (!target || localTemplates) {
+      const text = buildGeneratedText(item.kind, { total, project, item, params });
+      return saveReview(text, item.kind, agent?.key || null);
+    }
   }
+  if (!target) throw Object.assign(new Error('还没有可用的对话模型，请先在模型市场配置 Key'), { code: 'NO_MODEL' });
 
   const jobId = await jobRunner.createJob({
     userId,

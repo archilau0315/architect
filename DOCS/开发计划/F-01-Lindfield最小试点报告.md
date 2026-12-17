@@ -70,6 +70,24 @@
 ## 5. 下一步
 
 1. 由用户查看汇报 v2 与复盘候选（草稿），决定是否发布技能候选；
-2. 决策模板任务是否默认调用真实模型；
+2. ~~决策模板任务是否默认调用真实模型~~ → 用户已选 1：模板任务默认调用真实模型，已实施并验证（见第 6 节）；
 3. 修复小项：task_run 回填 provider/model、汇报任务章节去重/摘要；
 4. 后续 F-01 扩展试点（G1→G2→真实模型→审核→G3→见面包→候选）已具备链路；CAD/BIM/三维/几何分析按用户决定继续暂缓。
+
+## 6. 模板任务默认模型化（后续验证，2026-12-17）
+
+- 用户选择：模板任务默认调用真实模型。
+- 实现：
+  - `briefService.startItem` 对 `KINDS` 模板任务，有可用模型时不再直接本地生成，而是走 `jobRunner` chat 模型；
+  - 无可用模型时回退本地生成（保持无 Key 环境可用）；
+  - 显式设置 `STUDIO_TEMPLATE_TASKS_LOCAL=true` 可恢复全部本地生成。
+  - 注：`precedent` / `references` / `mediaplan` 专用分支本次保持不变。
+- 回归：`tools/f01-startitem-input-tests.mjs` 扩展为 **6/6 通过**（新增模板任务走 chat、无模型回退本地生成）。
+- 真实验证：
+  - Lindfield 模板任务 item id=456「场地与约束」（kind=research），run id=8；
+  - `openrouter/free`，succeeded，耗时 9.1s，tokens 2005 prompt + 175 completion = 2180；
+  - 输出 5 条场地硬约束（红线、退界未标注、高差约 1.8m、双车位/独立入口、钢木石坡屋顶）；
+  - 人工审核通过；汇报生成 v3「F-01 Lindfield 最小试点汇报（模板模型版）」，离线包 19 个文件；
+  - 汇报 v3 HTML：http://localhost:3001/api/upload/studio/report-18-v3-1797494690305.html
+  - 汇报 v3 离线包：http://localhost:3001/api/upload/studio/report-18-v3-offline-1797494690338.zip
+- 说明：run 记录的 provider/model 仍为空，实际 provider/model/usage 在 job 记录中（后续待回填）。

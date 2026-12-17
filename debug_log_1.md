@@ -2424,3 +2424,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 99：F-01 Lindfield 真实试点
 
 - Lindfield（18）：G1 brief4、G2 方向6、任务单47、custom 任务473；openrouter/free run7 成功 9.1s/1966 tokens；审核、汇报v2、离线包19文件、复盘候选4；修复 startItem 解构 bug + 回归测试 4/4；F-01 报告。
+## 2026-12-17｜阶段 F 迭代 100：模板任务默认模型
+
+- startItem 模板 KINDS 有模型→chat，无模型/STUDIO_TEMPLATE_TASKS_LOCAL=true→本地；回归 f01-startitem-input 6/6；Lindfield research task456 run8 openrouter/free 9.1s/2180 tokens，汇报v3；F-01 报告更新。
