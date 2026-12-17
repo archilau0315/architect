@@ -710,6 +710,43 @@ export async function addTaskFeedback(runId: number, payload: { verdict?: TaskFe
   return request<TaskFeedback>(`/api/task-runs/${runId}/feedback`, { method: 'POST', body: JSON.stringify(payload) });
 }
 
+export interface QualityCheck {
+  key: string;
+  status: 'pass' | 'warn' | 'fail';
+  message: string;
+}
+
+export interface QualityResult {
+  passed: boolean;
+  checks: QualityCheck[];
+  checkedAt?: string;
+}
+
+export async function fetchTaskQuality(runId: number) {
+  return request<QualityResult>(`/api/quality/task-runs/${runId}`);
+}
+
+export async function fetchProjectQuality(projectId: number) {
+  return request<QualityResult>(`/api/quality/projects/${projectId}`);
+}
+
+export interface ReviewQueue {
+  tasks: Array<{ id: number; title: string; status: string; reviewStatus: string; kind: string; projectId: number; planTitle: string }>;
+  reviews: Array<{ id: number; gate: string; targetType: string; targetId: number; status: string; comment?: string }>;
+  draftDeliverables: Array<{ id: number; title: string; formats: string[]; version: number }>;
+}
+
+export async function fetchReviewQueue(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  return request<ReviewQueue>(`/api/review-queue${suffix}`);
+}
+
+export async function decideReviewTask(taskId: number, decision: 'approve' | 'reject', comment = '') {
+  return request<{ id: number; status: string; reviewStatus: string }>(`/api/review-queue/tasks/${taskId}/decide`, {
+    method: 'POST', body: JSON.stringify({ decision, comment })
+  });
+}
+
 export async function cancelTaskRun(runId: number) {
   return request<{ run: TaskRun }>(`/api/task-runs/${runId}/cancel`, { method: 'POST', body: JSON.stringify({}) });
 }

@@ -2261,3 +2261,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - TaskRunPanel 方向分支下拉、运行方向显示、反馈表单/列表；TasksScreen 传 projectId；client TaskRun.directionId、startTaskRun directionId、feedback 类型与函数。
 - 构建 17.76s；画布反馈卡、D-04/05 未做；UI 未逐项浏览器点击。
+## 2026-12-17｜阶段 D 迭代 48：D-04 质量/审核
+
+- qualityService（task run/project checks）与 reviewService（queue/decideTaskItem）；routes quality/reviewQueue；Vite proxy；ReviewWorkbenchPanel 上项目页；client 类型/函数。
+- 测试 stage-d-review 11/11；D-03 7、D-02 7、C-05 20、stage-b 30；构建 17.34s；后端重启；浏览器确认工作台渲染（未点击）。
