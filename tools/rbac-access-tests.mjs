@@ -70,6 +70,12 @@ async function cleanup() {
     let viewerEdit = null;
     try { await rbac.requireProjectRole(viewer, projectId, ['owner', 'editor']); } catch (err) { viewerEdit = err; }
     check('viewer 编辑权限被拒绝', viewerEdit?.code === 'RBAC_FORBIDDEN');
+    await projects.update(editor, projectId, { description: 'editor 可编辑项目' });
+    const editorUpdated = await projects.get(editor, projectId);
+    check('editor 可更新项目', editorUpdated.description === 'editor 可编辑项目');
+    let viewerUpdate = null;
+    try { await projects.update(viewer, projectId, { description: 'viewer 不可编辑' }); } catch (err) { viewerUpdate = err; }
+    check('viewer 更新项目被拒绝', viewerUpdate?.code === 'RBAC_FORBIDDEN');
 
     process.env.STUDIO_V2_RBAC = 'false';
     const ownerListOff = await projects.list(owner);

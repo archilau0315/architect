@@ -2307,3 +2307,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 60：RBAC-02 项目访问
 
 - flag STUDIO_V2_RBAC；projects list/get 成员化；routes/projects 加 /:id 守卫（view/edit/delete/export）；rbac-access 7/7、role 15/15；后端重启；剩余资源鉴权与写服务。
+## 2026-12-17｜RBAC 迭代 61：RBAC-02 写服务
+
+- projectsService update/setMasterPlan 支持 RBAC editor；测试 rbac-access 9/9；后端重启；其他资源鉴权待接。

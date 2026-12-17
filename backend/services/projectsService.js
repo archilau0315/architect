@@ -142,6 +142,13 @@ async function update(userId, projectId, patch = {}) {
   }
   if (fields.length === 0) throw Object.assign(new Error('没有可更新的字段'), { code: 'NOTHING_TO_UPDATE' });
 
+  if (flags.isEnabled('RBAC')) {
+    await rbac.requireProjectRole(userId, projectId, ['owner', 'editor']);
+    params.push(projectId);
+    const [result] = await db.query(`UPDATE kbit_studio_projects SET ${fields.join(', ')} WHERE id = ?`, params);
+    if (result.affectedRows === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
+    return;
+  }
   params.push(projectId, userId);
   const [result] = await db.query(
     `UPDATE kbit_studio_projects SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
@@ -151,9 +158,13 @@ async function update(userId, projectId, patch = {}) {
 }
 
 async function setMasterPlan(userId, projectId, { url, name, mime }) {
+  if (flags.isEnabled('RBAC')) await rbac.requireProjectRole(userId, projectId, ['owner', 'editor']);
+  const where = flags.isEnabled('RBAC') ? 'WHERE id = ?' : 'WHERE id = ? AND user_id = ?';
+  const params = [url, String(name || '').slice(0, 255), String(mime || '').slice(0, 120), projectId];
+  if (!flags.isEnabled('RBAC')) params.push(userId);
   const [result] = await db.query(
-    'UPDATE kbit_studio_projects SET master_plan_url = ?, master_plan_name = ?, master_plan_mime = ?, site_analysis = NULL, site_analysis_at = NULL WHERE id = ? AND user_id = ?',
-    [url, String(name || '').slice(0, 255), String(mime || '').slice(0, 120), projectId, userId]
+    `UPDATE kbit_studio_projects SET master_plan_url = ?, master_plan_name = ?, master_plan_mime = ?, site_analysis = NULL, site_analysis_at = NULL ${where}`,
+    params
   );
   if (result.affectedRows === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
 }
