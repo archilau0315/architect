@@ -2394,3 +2394,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 89：DesignBrief G1 写入
 
 - designBrief createDraft/loadBrief/getLatestVersion/updateBrief/confirmBrief/reviseBrief/listVersions RBAC；修订受影响任务项目范围；测试 rbac-designbrief-member 9/9；后端重启；startItem/runAll/技能共享/job cancel 待做。
+## 2026-12-17｜RBAC 迭代 90：Jobs 取消/重试
+
+- jobRunner canManageJob（owner 或项目 owner/editor）；cancel/retry 权限；jobs 测试扩到 10/10；后端重启；重试费用仍归 job owner；startItem/runAll/技能共享待做。

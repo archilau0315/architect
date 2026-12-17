@@ -14,6 +14,24 @@ const adapters = require('../providers');
 const { fetchBinary } = require('../providers/http');
 const { saveBase64, saveBuffer } = require('./studioAssets');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
+
+function jobProjectId(job) {
+  try {
+    const input = typeof job.input_json === 'string' ? JSON.parse(job.input_json || '{}') : (job.input_json || {});
+    return input.projectId ? Number(input.projectId) : null;
+  } catch { return null; }
+}
+
+async function canManageJob(userId, job) {
+  if (String(job.user_id) === String(userId)) return true;
+  if (!flags.isEnabled('RBAC')) return false;
+  const projectId = jobProjectId(job);
+  if (!projectId) return false;
+  const role = await rbac.getRole(userId, projectId);
+  return ['owner', 'editor'].includes(role);
+}
 const keyUsage = require('./keyUsageService');
 const knowledgeService = require('./knowledgeService');
 const knowledgeImport = require('./knowledgeImportService');
@@ -582,7 +600,7 @@ function subscribe(jobId, res) {
 async function cancelJob(jobId, userId) {
   const job = await getJob(jobId);
   if (!job) return { ok: false, reason: 'NOT_FOUND' };
-  if (userId && String(job.user_id) !== String(userId)) return { ok: false, reason: 'FORBIDDEN' };
+  if (userId && !(await canManageJob(userId, job))) return { ok: false, reason: 'FORBIDDEN' };
   if (!['queued', 'running'].includes(job.status)) return { ok: false, reason: 'NOT_CANCELLABLE' };
 
   cancels.add(jobId);
@@ -600,7 +618,7 @@ async function cancelJob(jobId, userId) {
 async function retryJob(jobId, userId) {
   const job = await getJob(jobId);
   if (!job) return { ok: false, reason: 'NOT_FOUND' };
-  if (userId && String(job.user_id) !== String(userId)) return { ok: false, reason: 'FORBIDDEN' };
+  if (userId && !(await canManageJob(userId, job))) return { ok: false, reason: 'FORBIDDEN' };
   if (!['failed', 'cancelled'].includes(job.status)) return { ok: false, reason: 'NOT_RETRYABLE' };
   if (Number(job.attempts || 0) >= MAX_ATTEMPTS) return { ok: false, reason: 'MAX_ATTEMPTS' };
 

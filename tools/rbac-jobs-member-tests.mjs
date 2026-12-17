@@ -70,6 +70,10 @@ async function cleanup() {
     await rbac.addMember(owner, projectId, { email: EMAILS[2], role: 'viewer' });
     const jobId = 'rbacjo-job-1';
     await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, priority, status, progress, input_json) VALUES (?, ?, 'ppt', 'local', 'local', 0, 'succeeded', 100, ?)", [jobId, owner, JSON.stringify({ projectId })]);
+    const cancelJobId = 'rbacjo-cancel-1';
+    const retryJobId = 'rbacjo-retry-1';
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, priority, status, progress, input_json) VALUES (?, ?, 'ppt', 'local', 'local', 0, 'queued', 0, ?)", [cancelJobId, owner, JSON.stringify({ projectId })]);
+    await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, priority, status, progress, input_json, attempts) VALUES (?, ?, 'ppt', 'local', 'local', 0, 'failed', 0, ?, 99)", [retryJobId, owner, JSON.stringify({ projectId })]);
 
     const app = express();
     app.use(express.json());
@@ -89,6 +93,14 @@ async function cleanup() {
     check('viewer 不能创建项目 job', viewerCreate.status === 403 && viewerCreate.body?.error?.code === 'RBAC_FORBIDDEN');
     const outsiderCreate = await http('POST', '/api/jobs', outsider, { type: 'ppt', input: { projectId, slides: [] } });
     check('非成员不能创建项目 job', outsiderCreate.status === 403 && outsiderCreate.body?.error?.code === 'RBAC_FORBIDDEN');
+    let res = await http('POST', `/api/jobs/${cancelJobId}/cancel`, viewer);
+    check('viewer 不能取消项目 job', res.status === 403 && res.body?.error?.code === 'JOB_FORBIDDEN');
+    res = await http('POST', `/api/jobs/${cancelJobId}/cancel`, editor);
+    check('editor 可取消项目 job', res.status === 200 && res.body?.success === true);
+    res = await http('POST', `/api/jobs/${retryJobId}/retry`, outsider);
+    check('非成员不能重试项目 job', res.status === 403);
+    res = await http('POST', `/api/jobs/${retryJobId}/retry`, editor);
+    check('editor 可进入重试校验（次数上限）', res.status === 429 && res.body?.error?.code === 'JOB_MAX_ATTEMPTS');
 
     await cleanup();
   } catch (err) {
