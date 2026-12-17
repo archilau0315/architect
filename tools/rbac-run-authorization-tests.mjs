@@ -62,7 +62,7 @@ async function cleanup() {
     await rbac.addMember(owner, projectId, { email: EMAILS[1], role: 'editor' });
     await rbac.addMember(owner, projectId, { email: EMAILS[2], role: 'viewer' });
     const [brief] = await db.query("INSERT INTO kbit_briefs (user_id, project_id, title) VALUES (?, ?, '运行授权任务单')", [owner, projectId]);
-    const [item] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 1, 'review', '运行授权任务', '校核', 'todo', 'none')", [brief.insertId, owner]);
+    const [item] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 1, 'custom', '运行授权任务', '请输出方案风险清单。', 'todo', 'none')", [brief.insertId, owner]);
     process.env.STUDIO_V2_RBAC = 'true';
 
     let err = null;

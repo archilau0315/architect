@@ -120,3 +120,15 @@
   - HTML：http://localhost:3001/api/upload/studio/report-18-v5-1797494952411.html
   - 离线包：http://localhost:3001/api/upload/studio/report-18-v5-offline-1797494952483.zip（19 个文件）
 - 说明：G3 将 17 个 draft 全部转 final（包括历史重复版本）；后续如需按版本挑选，应先用 delivery 版本管理清理/选择。
+
+## 9. 测试收尾与决定（2026-12-17）
+
+- 模板任务默认模型化后，运行授权回归已适配（测试任务改为 kind=custom，避免本地兜底掩盖模型路径）
+  - `rbac-run-authorization-tests`：**9/9 通过**
+- F-01 + 阶段 E 全套回归：**57/57 通过**
+  - f01-startitem-input-tests 6/6、f01-taskrun-metadata-tests 3/3
+  - stage-e-tags 8/8、stage-e-assets 9/9、stage-e-report 11/11、stage-e-retro 7/7、stage-e-pilot 13/13
+- 决定：
+  - 复盘候选 id=3/4 保持草稿，不自动发布（需人工确认/走 C-03 流程）
+  - 试点历史数据（brief 46/47、run 4~8、汇报 v1~v5、17 个 final 交付版本）保留，不做删除
+  - 后续扩展试点（更多真实模型任务/更多方向）待用户另行指定，当前 F-01 最小试点收尾
