@@ -2282,3 +2282,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - employeeService allowedProviders/assertProviderAllowed；toolProtocol 校验 provider；jobRunner 传 providerKey；D-01 13/13、D-02 7/7、D-05 10/10。
 - 临时项目 23 画布反馈卡 tldraw 前端加载通过（无报错，反馈卡文案出现），已清理；后端重启。剩余 UI 点击验证与五员工真跑。
+## 2026-12-17｜阶段 D 迭代 54：浏览器逐项验证
+
+- 临时项目 24：工作台通过/退回 DB 状态通过；审核来源跳转点击无错误；TaskRunPanel 方向下拉/方向显示/反馈提交 → DB note+feedback_json；已清理。
+- 无代码变更；交付源文件链接未点击；五员工真跑未做。
