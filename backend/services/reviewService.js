@@ -21,14 +21,14 @@ async function listReviewQueue(userId, projectId = null) {
   let taskSql;
   const params = [];
   if (useRbac) {
-    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
+    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at, i.user_id AS submitter_id, b.user_id AS brief_owner_id
                  FROM kbit_brief_items i
                  JOIN kbit_briefs b ON b.id = i.brief_id
                  JOIN kbit_project_members m ON m.project_id = b.project_id AND m.user_id = ?
                 WHERE i.status = 'review'`;
     params.push(String(userId));
   } else {
-    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at
+    taskSql = `SELECT i.id, i.title, i.status, i.review_status, i.kind, b.id AS brief_id, b.project_id, b.title AS plan_title, i.updated_at, i.user_id AS submitter_id, b.user_id AS brief_owner_id
                  FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
                 WHERE i.user_id = ? AND i.status = 'review'`;
     params.push(userId);
@@ -36,14 +36,20 @@ async function listReviewQueue(userId, projectId = null) {
   if (projectId) { taskSql += ' AND b.project_id = ?'; params.push(projectId); }
   taskSql += ' ORDER BY i.id DESC LIMIT 100';
   const [tasks] = await db.query(taskSql, params);
+  const submitterIds = [...new Set(tasks.map((row) => Number(row.submitter_id)).filter((id) => Number.isInteger(id) && id > 0))];
+  let submitterRows = [];
+  if (submitterIds.length > 0) {
+    [submitterRows] = await db.query('SELECT id, email, nickname FROM kbit_users WHERE id IN (?)', [submitterIds]);
+  }
+  const submitterMap = new Map(submitterRows.map((u) => [String(u.id), u]));
 
   const reviewParams = [];
   let reviewSql;
   if (useRbac) {
-    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r JOIN kbit_project_members m ON m.project_id = r.project_id AND m.user_id = ? LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.status IN ('pending','returned')";
+    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, r.reviewer, sv.skill_id FROM kbit_reviews r JOIN kbit_project_members m ON m.project_id = r.project_id AND m.user_id = ? LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.status IN ('pending','returned')";
     reviewParams.push(String(userId));
   } else {
-    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.user_id = ? AND r.status IN ('pending','returned')";
+    reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, r.reviewer, sv.skill_id FROM kbit_reviews r LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.user_id = ? AND r.status IN ('pending','returned')";
     reviewParams.push(userId);
   }
   if (projectId) { reviewSql += ' AND r.project_id = ?'; reviewParams.push(projectId); }
@@ -67,8 +73,8 @@ async function listReviewQueue(userId, projectId = null) {
   const [drafts] = await db.query(draftSql, draftParams);
 
   return {
-    tasks: tasks.map((row) => ({ id: Number(row.id), briefId: Number(row.brief_id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title })),
-    reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '', skillId: row.skill_id ? Number(row.skill_id) : null })),
+    tasks: tasks.map((row) => ({ id: Number(row.id), briefId: Number(row.brief_id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title, submitterId: String(row.submitter_id), submitter: submitterMap.get(String(row.submitter_id))?.nickname || submitterMap.get(String(row.submitter_id))?.email || String(row.submitter_id) })),
+    reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '', reviewer: row.reviewer || null, skillId: row.skill_id ? Number(row.skill_id) : null })),
     draftDeliverables: drafts.map((row) => ({ id: Number(row.id), projectId: Number(row.project_id), title: row.title, formats: parseJson(row.formats_json, []), version: Number(row.version), fileUrl: row.file_url || null }))
   };
 }

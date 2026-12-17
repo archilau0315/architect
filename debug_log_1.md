@@ -2316,3 +2316,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 63：RBAC-04 成员 UI
 
 - listMembers 加 email/nickname（修 collation）；/api/rbac/status + Vite proxy；ProjectMembersPanel（邀请/角色/移除）；测试项目 27 浏览器邀请/移除通过并清理；flag 恢复关闭；构建 18.16s；角色点击与审核 UI 待补。
+## 2026-12-17｜RBAC 迭代 64：审核 UI 提交人与双用户试点
+
+- reviewService 返回 submitter/reviewer；ReviewWorkbenchPanel 显示提交人/审批人；新增 rbac-pilot-tests 9/9；修复测试 item id; 构建 18.10s；后端重启；剩余资源鉴权/G4/角色点击/浏览器双用户。

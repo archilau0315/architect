@@ -92,6 +92,7 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
           <span className="kb-caption">任务 #{task.id}</span>
           <span className="kb-body" style={{ fontSize: 12.5 }}>{task.title}</span>
           <span className="kb-caption">{task.planTitle}</span>
+          <span className="kb-caption">提交人：{task.submitter || task.submitterId || '-'}</span>
           <span style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center' }}>
             <Button
               size="sm"
@@ -129,6 +130,7 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
         <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
           <Chip tone={r.status === 'returned' ? 'warn' : 'neutral'} style={{ fontSize: 10 }}>{r.gate.toUpperCase()} · {r.status}</Chip>
           <span className="kb-caption">{r.targetType} #{r.targetId}{r.comment ? ` · ${r.comment}` : ''}</span>
+          {r.reviewer && <span className="kb-caption">审批人：{r.reviewer}</span>}
           <Button size="sm" variant="ghost" style={{ height: 24, marginLeft: 'auto' }} onClick={() => openReviewSource(r)}>查看来源</Button>
         </div>
       ))}
