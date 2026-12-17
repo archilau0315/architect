@@ -2370,3 +2370,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 81：TaskRuns 成员可见性
 
 - taskRunService loadTask/loadRun RBAC+requireWrite；listRuns/getRun/listDependencies 成员读；取消/重试/依赖写校验；测试 rbac-taskrun-member 9/9；后端重启；startTaskRun 执行仍 owner。
+## 2026-12-17｜RBAC 迭代 82：浏览器 HTTP 协同链路
+
+- editor 建单/plan/提交→reviewer 队列（提交人）/审批→viewer 只读→outsider 403；修复 reviewQueue 路由 RBAC/SELF_REVIEW 映射 403；项目 34 清理；开关恢复关闭重启；RBAC-05 验收（浏览器会话 HTTP）。
