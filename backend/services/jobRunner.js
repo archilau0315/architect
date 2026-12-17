@@ -18,13 +18,14 @@ const keyUsage = require('./keyUsageService');
 const knowledgeService = require('./knowledgeService');
 const knowledgeImport = require('./knowledgeImportService');
 const { guardMoney } = require('./factGuardService');
+const { JobQueue } = require('./jobQueue');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
 const LOCAL_TYPES = ['ppt', 'html'];
 const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'knowledge_import'];
 
-const queue = [];
+const queue = new JobQueue();
 const listeners = new Map(); // jobId -> Set<res>
 const cancels = new Set(); // jobId 已被用户取消或超时
 const timeouts = new Set(); // jobId 被 watchdog 判定超时（便于区分 cancelled/failed）
@@ -49,8 +50,7 @@ function normalizePriority(value) {
 
 /** 入队并按优先级降序排序（同优先级保持 FIFO，依赖 V8 稳定排序） */
 function enqueueJob(jobId, priority = 0) {
-  queue.push({ jobId, priority: normalizePriority(priority) });
-  queue.sort((a, b) => b.priority - a.priority);
+  queue.enqueue(jobId, priority);
 }
 
 function parseJson(value, fallback = null) {
@@ -510,8 +510,8 @@ async function execute(jobId) {
 
 function pump() {
   if (process.env.JOB_RUNNER_PAUSED === 'true') return;
-  while (running < MAX_CONCURRENCY && queue.length > 0) {
-    const { jobId } = queue.shift();
+  while (running < MAX_CONCURRENCY && queue.size() > 0) {
+    const jobId = queue.dequeue();
     running += 1;
     execute(jobId)
       .catch((err) => console.error('[JobRunner] 未捕获异常:', err.message))
@@ -608,7 +608,7 @@ async function recoverInterruptedJobs() {
     const [rows] = await db.query(
       "SELECT job_id, priority FROM kbit_jobs WHERE status='queued' ORDER BY priority DESC, created_at ASC LIMIT 200"
     );
-    const queued = new Set(queue.map((entry) => entry.jobId));
+    const queued = new Set(queue.ids());
     let added = 0;
     rows.forEach((row) => {
       if (!queued.has(row.job_id)) {
@@ -668,6 +668,6 @@ module.exports = {
   emit,
   recoverInterruptedJobs,
   checkJobTimeouts,
-  getQueueSnapshot: () => queue.map((entry) => ({ ...entry })),
+  getQueueSnapshot: () => queue.snapshot(),
   SUPPORTED_TYPES
 };

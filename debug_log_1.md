@@ -2201,3 +2201,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - 临时全开 DESIGN_BRIEF/EGRESS_GATEWAY/DELIVERY_VERSIONS/CANVAS_PROJECTION 重启：/api/jobs 428、/api/analyze/image 403、/api/projects/18/export 409（17 草稿）、projection 200、document projectedCards=0；恢复关闭并重启。
 - 验收报告记录演练结果；无代码变更。
+## 2026-12-17｜阶段 B 迭代 34：B-05 队列抽取与收尾
+
+- 新增 jobQueue.js（JobQueue 类）；jobRunner 改用；priority/queue/timeout 测试 4/6/4、stage-b 30、task 20、studio-tests 全过。
+- 验收报告 B-01~B-09 全部完成；B-05 安全失败策略完成；高优先缺口改为可选项；后端重启。
