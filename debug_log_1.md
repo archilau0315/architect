@@ -2331,3 +2331,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 68：阶段 E 计划
 
 - 新增 E-00-阶段E计划草案.md（风格标签/素材版本/汇报装配离线包/技能复盘退役/验收；E-01~E-05；默认决策/测试/风险）；未改代码；RBAC-02 列并行技术债。
+## 2026-12-17｜阶段 E 迭代 69：E-01 标签后端
+
+- migrate-e01 建 kbit_asset_tags；assetTagService（project_media/knowledge_asset、四类标签、许可、检索）；routes/assetTags；测试 stage-e-tags 8/8；后端重启；UI/代理待补。
