@@ -662,6 +662,7 @@ export interface TaskRun {
   jobId?: string | null;
   provider?: string | null;
   model?: string | null;
+  directionId?: number | null;
   output?: { text?: string } | null;
   errorCode?: string | null;
   errorMessage?: string | null;
@@ -683,11 +684,30 @@ export async function listTaskRuns(taskId: number) {
   return data.runs || [];
 }
 
-export async function startTaskRun(taskId: number, payload: { providerKey?: string; model?: string; idempotencyKey?: string } = {}) {
+export interface TaskFeedback {
+  id: number;
+  taskId: number | null;
+  taskRunId: number | null;
+  directionId: number | null;
+  verdict: 'note' | 'approve' | 'reject';
+  comment: string;
+  createdAt?: string;
+}
+
+export async function startTaskRun(taskId: number, payload: { providerKey?: string; model?: string; idempotencyKey?: string; directionId?: number | null } = {}) {
   return request<{ run: TaskRun; blocked?: boolean; blockers?: TaskDependency[]; idempotent?: boolean }>(`/api/tasks/${taskId}/runs`, {
     method: 'POST',
     body: JSON.stringify(payload)
   });
+}
+
+export async function listTaskFeedback(taskId: number) {
+  const data = await request<{ feedback: TaskFeedback[] }>(`/api/tasks/${taskId}/feedback`);
+  return data.feedback || [];
+}
+
+export async function addTaskFeedback(runId: number, payload: { verdict?: TaskFeedback['verdict']; comment?: string } = {}) {
+  return request<TaskFeedback>(`/api/task-runs/${runId}/feedback`, { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export async function cancelTaskRun(runId: number) {

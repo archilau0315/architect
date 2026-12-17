@@ -2257,3 +2257,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - migrate-d03 加 kbit_task_feedback 与 brief_items.feedback_json；taskRunService 支持 directionId 校验与带方向重跑；feedbackService（add/list + 任务回写）；taskRuns 路由 feedback 与 directionId。
 - 测试 stage-d-branch 7/7；D-02 7、D-01 11、C-05 20、stage-b 30、studio-tests 全过；后端重启。
 - 画布反馈/UI、D-04/05 未完成。
+## 2026-12-17｜阶段 D 迭代 47：D-03 UI
+
+- TaskRunPanel 方向分支下拉、运行方向显示、反馈表单/列表；TasksScreen 传 projectId；client TaskRun.directionId、startTaskRun directionId、feedback 类型与函数。
+- 构建 17.76s；画布反馈卡、D-04/05 未做；UI 未逐项浏览器点击。

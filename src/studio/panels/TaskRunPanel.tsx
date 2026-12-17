@@ -2,11 +2,16 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Chip from '../../ui/Chip';
 import {
+  DirectionCandidate,
   TaskDependency,
+  TaskFeedback,
   TaskRun,
   addTaskDependency,
+  addTaskFeedback,
   cancelTaskRun,
+  fetchDirections,
   listTaskDependencies,
+  listTaskFeedback,
   listTaskRuns,
   removeTaskDependency,
   retryTaskRun,
@@ -27,20 +32,28 @@ const STALE_TEXT: Record<string, string> = { done: '已完成', review: '待审�
 /** 任务详情内：运行历史、重试/取消、依赖编辑（B-04） */
 const TaskRunPanel: React.FC<{
   taskId: number;
+  projectId?: number | null;
   tasks: Array<{ id: number; title: string; seq?: number; status: string }>;
   onNotify?: (msg: string) => void;
-}> = ({ taskId, tasks, onNotify }) => {
+}> = ({ taskId, projectId, tasks, onNotify }) => {
   const [open, setOpen] = useState(false);
   const [runs, setRuns] = useState<TaskRun[]>([]);
   const [deps, setDeps] = useState<TaskDependency[]>([]);
+  const [directions, setDirections] = useState<DirectionCandidate[]>([]);
+  const [directionId, setDirectionId] = useState('');
+  const [feedbackList, setFeedbackList] = useState<TaskFeedback[]>([]);
+  const [feedbackRunId, setFeedbackRunId] = useState<number | null>(null);
+  const [feedbackVerdict, setFeedbackVerdict] = useState<'note' | 'approve' | 'reject'>('note');
+  const [feedbackComment, setFeedbackComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [addId, setAddId] = useState('');
 
   const refresh = async () => {
     try {
-      const [nextRuns, nextDeps] = await Promise.all([listTaskRuns(taskId), listTaskDependencies(taskId)]);
+      const [nextRuns, nextDeps, nextFeedback] = await Promise.all([listTaskRuns(taskId), listTaskDependencies(taskId), listTaskFeedback(taskId)]);
       setRuns(nextRuns);
       setDeps(nextDeps);
+      setFeedbackList(nextFeedback);
     } catch (err: any) {
       onNotify?.(err?.message || '运行记录加载失败');
     }
@@ -50,14 +63,20 @@ const TaskRunPanel: React.FC<{
     if (!open) return;
     let alive = true;
     setBusy(true);
-    Promise.all([listTaskRuns(taskId), listTaskDependencies(taskId)])
-      .then(([nextRuns, nextDeps]) => {
+    Promise.all([listTaskRuns(taskId), listTaskDependencies(taskId), listTaskFeedback(taskId)])
+      .then(([nextRuns, nextDeps, nextFeedback]) => {
         if (!alive) return;
         setRuns(nextRuns);
         setDeps(nextDeps);
+        setFeedbackList(nextFeedback);
       })
       .catch((err) => onNotify?.(err?.message || '运行记录加载失败'))
       .finally(() => alive && setBusy(false));
+    if (projectId) {
+      fetchDirections(projectId)
+        .then((state) => { if (alive) setDirections((state.directions || []).filter((d) => d.status !== 'rejected')); })
+        .catch(() => {});
+    }
     const timer = setInterval(() => {
       if (alive) void refresh();
     }, 4000);
@@ -141,14 +160,25 @@ const TaskRunPanel: React.FC<{
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             <span className="kb-caption">运行历史</span>
+            <select
+              className="kb-input"
+              aria-label="方向分支"
+              title="方向分支（不选则使用 G2 当前选定方向）"
+              style={{ height: 26, maxWidth: 220, marginLeft: 'auto' }}
+              value={directionId}
+              onChange={(e) => setDirectionId(e.target.value)}
+            >
+              <option value="">自动方向（G2 选定）</option>
+              {directions.map((d) => <option key={d.id} value={d.id}>{d.title}（{d.status}）</option>)}
+            </select>
             <Button
               size="sm"
               variant="ghost"
               loading={busy}
-              style={{ height: 24, marginLeft: 'auto' }}
-              onClick={() => run(() => startTaskRun(taskId), '已发起新运行')}
+              style={{ height: 24 }}
+              onClick={() => run(() => startTaskRun(taskId, { directionId: directionId ? Number(directionId) : null }), '已发起新运行')}
             >
               发起新运行
             </Button>
@@ -158,9 +188,26 @@ const TaskRunPanel: React.FC<{
             <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderTop: '1px solid var(--kb-line)', flexWrap: 'wrap' }}>
               <span className="kb-caption">#{item.runNo}</span>
               <Chip tone={RUN_STATUS[item.status]?.tone || 'neutral'} style={{ fontSize: 11 }}>{RUN_STATUS[item.status]?.label || item.status}</Chip>
+              {item.directionId && (
+                <Chip tone="neutral" style={{ fontSize: 11 }}>方向：{directions.find((d) => d.id === item.directionId)?.title || `#${item.directionId}`}</Chip>
+              )}
               {(item.provider || item.model) && <span className="kb-caption">{item.provider || '-'} / {item.model || '-'}</span>}
               {item.errorMessage && <span className="kb-caption" style={{ color: 'var(--kb-err, #b91c1c)' }}>{item.errorMessage}</span>}
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+                {item.status === 'succeeded' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    style={{ height: 24, padding: '0 8px' }}
+                    onClick={() => {
+                      setFeedbackRunId(feedbackRunId === item.id ? null : item.id);
+                      setFeedbackVerdict('note');
+                      setFeedbackComment('');
+                    }}
+                  >
+                    反馈
+                  </Button>
+                )}
                 {['queued', 'running'].includes(item.status) && (
                   <Button size="sm" variant="ghost" loading={busy} style={{ height: 24, padding: '0 8px' }} onClick={() => run(() => cancelTaskRun(item.id), `运行 #${item.runNo} 已取消`)}>
                     取消
@@ -174,6 +221,48 @@ const TaskRunPanel: React.FC<{
               </span>
             </div>
           ))}
+          {feedbackRunId !== null && (
+            <div style={{ marginTop: 8, padding: 8, border: '1px solid var(--kb-line)', borderRadius: 8 }}>
+              <div className="kb-caption" style={{ marginBottom: 4 }}>对运行 #{runs.find((r) => r.id === feedbackRunId)?.runNo || feedbackRunId} 反馈</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <select className="kb-input" style={{ height: 26, maxWidth: 120 }} value={feedbackVerdict} onChange={(e) => setFeedbackVerdict(e.target.value as 'note' | 'approve' | 'reject')}>
+                  <option value="note">备注</option>
+                  <option value="approve">认可</option>
+                  <option value="reject">退回</option>
+                </select>
+                <input className="kb-input" style={{ height: 26, flex: 1, minWidth: 180 }} placeholder="人工反馈（会写回任务）" value={feedbackComment} onChange={(e) => setFeedbackComment(e.target.value)} />
+                <Button
+                  size="sm"
+                  variant="tonal"
+                  loading={busy}
+                  style={{ height: 26 }}
+                  onClick={() => {
+                    if (!feedbackComment.trim()) { onNotify?.('请填写反馈内容'); return; }
+                    void run(async () => {
+                      await addTaskFeedback(feedbackRunId, { verdict: feedbackVerdict, comment: feedbackComment });
+                      setFeedbackRunId(null);
+                      setFeedbackComment('');
+                      setFeedbackVerdict('note');
+                    }, '反馈已写入任务');
+                  }}
+                >
+                  提交反馈
+                </Button>
+              </div>
+            </div>
+          )}
+          {feedbackList.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <span className="kb-caption">最近反馈</span>
+              {feedbackList.slice(0, 5).map((fb) => (
+                <div key={fb.id} className="kb-caption" style={{ padding: '4px 0' }}>
+                  {fb.verdict === 'approve' ? '认可' : fb.verdict === 'reject' ? '退回' : '备注'}
+                  {fb.directionId ? ` · 方向 #${fb.directionId}` : ''}
+                  {fb.comment ? ` · ${fb.comment}` : ''}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
