@@ -2343,3 +2343,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 72：E-02 版本 UI
 
 - ArtifactsPanel（素材选择/版本列表/设为当前/新增版本）；client artifact API/类型；artifactService 解码 HTML 实体（fileUrl 等）；项目 31 浏览器新增版本成功、URL 修复验证并清理；构建 18.11s；E-02 ✅。
+## 2026-12-17｜阶段 E 迭代 73：E-03 汇报装配后端
+
+- migrate-e03 建 kbit_report_versions；reportService（assemble/updateSection/list/get/compare/exportReportZip）；routes/reports；Vite proxy；测试 stage-e-report 10/10；后端重启；UI 待做。
