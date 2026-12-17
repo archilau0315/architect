@@ -9,6 +9,7 @@ import {
   exportReport,
   fetchReport,
   fetchReports,
+  generateRetroCandidate,
   updateReportSection
 } from '../api/studioClient';
 
@@ -94,6 +95,13 @@ const ReportsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => vo
     finally { setBusy(false); }
   };
 
+  const retro = async () => {
+    setBusy(true);
+    try { const c = await generateRetroCandidate(projectId); onNotify?.(`已生成复盘技能候选：${c.name}（草稿，待审核）`); }
+    catch (err: any) { onNotify?.(err?.message || '复盘候选生成失败'); }
+    finally { setBusy(false); }
+  };
+
   const firstPreview = detail?.content?.sections?.find((s) => s.key === sectionKey);
 
   return (
@@ -102,6 +110,7 @@ const ReportsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => vo
         <span className="kb-label">整套汇报装配</span>
         <Chip>{reports.length}</Chip>
         <Button size="sm" variant="tonal" loading={busy} style={{ height: 26, marginLeft: 'auto' }} onClick={assemble}>装配当前项目汇报</Button>
+        <Button size="sm" variant="ghost" loading={busy} style={{ height: 26 }} onClick={retro}>生成复盘技能候选</Button>
       </div>
       {reports.length === 0 ? (
         <p className="kb-caption" style={{ margin: 0 }}>还没有汇报版本；点击「装配当前项目汇报」生成 v1。</p>

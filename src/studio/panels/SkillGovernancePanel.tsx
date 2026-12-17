@@ -5,11 +5,15 @@ import Chip from '../../ui/Chip';
 import {
   KnowledgeSkill,
   SkillCandidate,
+  SkillMetric,
   SkillVersion,
   approveSkillVersion,
   createSkillVersion,
   fetchSkillCandidates,
+  fetchSkillMetrics,
   fetchSkillVersions,
+  restoreSkillById,
+  retireSkillById,
   reviewSkillCandidate,
   rollbackSkillVersion,
   submitSkillCandidate
@@ -28,6 +32,7 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
   const [candidates, setCandidates] = useState<SkillCandidate[]>([]);
   const [skillId, setSkillId] = useState<number | ''>('');
   const [versions, setVersions] = useState<SkillVersion[]>([]);
+  const [metrics, setMetrics] = useState<SkillMetric[]>([]);
   const [draftContent, setDraftContent] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -43,7 +48,11 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
     try { setVersions(await fetchSkillVersions(Number(id))); } catch (err: any) { onNotify?.(err?.message || '技能版本加载失败'); }
   };
 
-  useEffect(() => { void loadCandidates(); }, []);
+  const loadMetrics = async () => {
+    try { setMetrics(await fetchSkillMetrics()); } catch (err: any) { onNotify?.(err?.message || '技能指标加载失败'); }
+  };
+
+  useEffect(() => { void loadCandidates(); void loadMetrics(); }, []);
   useEffect(() => { void loadVersions(skillId); }, [skillId]);
   useEffect(() => {
     if (skillId === '' && skills.length > 0) setSkillId(skills[0].id);
@@ -101,6 +110,29 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
       await loadVersions(version.skillId);
       onChanged?.();
     } catch (err: any) { onNotify?.(err?.message || '审批失败'); }
+    finally { setBusy(false); }
+  };
+
+  const retire = async (metric: SkillMetric) => {
+    if (!window.confirm(`退役技能「${metric.name}」？退役后不参与任务生成，历史版本与统计保留。`)) return;
+    setBusy(true);
+    try {
+      await retireSkillById(metric.id);
+      onNotify?.('技能已退役（归档）');
+      await loadMetrics();
+      onChanged?.();
+    } catch (err: any) { onNotify?.(err?.message || '退役失败'); }
+    finally { setBusy(false); }
+  };
+
+  const restore = async (metric: SkillMetric) => {
+    setBusy(true);
+    try {
+      await restoreSkillById(metric.id);
+      onNotify?.('技能已恢复启用');
+      await loadMetrics();
+      onChanged?.();
+    } catch (err: any) { onNotify?.(err?.message || '恢复失败'); }
     finally { setBusy(false); }
   };
 
@@ -169,6 +201,27 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
             )}
           </>
         )}
+      </Card>
+      <Card>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span className="kb-label">技能效果与退役</span>
+          <Chip>{metrics.length}</Chip>
+        </div>
+        {metrics.length === 0 && <p className="kb-caption" style={{ margin: 0 }}>还没有技能指标。</p>}
+        {metrics.map((metric) => (
+          <div key={metric.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: '1px solid var(--kb-line)', flexWrap: 'wrap' }}>
+            <Chip tone={metric.status === 'archived' ? 'err' : metric.status === 'published' ? 'ok' : 'warn'} style={{ fontSize: 11 }}>{metric.status}</Chip>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="kb-body" style={{ fontSize: 13 }}>{metric.name}</div>
+              <div className="kb-caption">
+                运行 {metric.runCount} · 通过 {metric.passRuns}{metric.passRate != null ? ` · 通过率 ${Math.round(metric.passRate * 100)}%` : ''}{metric.lastRunAt ? ` · 最近 ${String(metric.lastRunAt).slice(0, 10)}` : ''}
+              </div>
+            </div>
+            {metric.status === 'archived'
+              ? <Button size="sm" variant="tonal" loading={busy} style={{ height: 26 }} onClick={() => restore(metric)}>恢复</Button>
+              : <Button size="sm" variant="ghost" loading={busy} style={{ height: 26 }} onClick={() => retire(metric)}>退役</Button>}
+          </div>
+        ))}
       </Card>
     </div>
   );

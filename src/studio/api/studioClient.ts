@@ -526,6 +526,36 @@ export async function reviewSkillCandidate(id: number, decision: 'approve' | 're
   });
 }
 
+export interface SkillMetric {
+  id: number;
+  name: string;
+  status: string;
+  version: number;
+  usageCount: number;
+  passCount: number;
+  runCount: number;
+  passRuns: number;
+  passRate: number | null;
+  lastRunAt?: string | null;
+}
+
+export async function fetchSkillMetrics() {
+  const data = await request<{ metrics: SkillMetric[] }>('/api/knowledge/skills/metrics');
+  return data.metrics || [];
+}
+
+export async function retireSkillById(id: number) {
+  return request<{ id: number; status: string; enabled: boolean }>(`/api/knowledge/skills/${id}/retire`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function restoreSkillById(id: number) {
+  return request<{ id: number; status: string; enabled: boolean }>(`/api/knowledge/skills/${id}/restore`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function generateRetroCandidate(projectId: number) {
+  return request<SkillCandidate>('/api/reports/retro', { method: 'POST', body: JSON.stringify({ projectId }) });
+}
+
 export async function updateSkill(id: number, patch: {
   enabled?: boolean;
   name?: string;
