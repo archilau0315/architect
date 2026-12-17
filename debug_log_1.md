@@ -2265,3 +2265,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - qualityService（task run/project checks）与 reviewService（queue/decideTaskItem）；routes quality/reviewQueue；Vite proxy；ReviewWorkbenchPanel 上项目页；client 类型/函数。
 - 测试 stage-d-review 11/11；D-03 7、D-02 7、C-05 20、stage-b 30；构建 17.34s；后端重启；浏览器确认工作台渲染（未点击）。
+## 2026-12-17｜阶段 D 迭代 49：D-05 验收
+
+- 新增 stage-d-pilot-tests 10/10（员工协议/方向反馈/质量/审核）；浏览器确认员工页含校核员、任务单页正常；新增 D-05-阶段D验收报告.md，D-00 D-05 ✅；残留：画布反馈卡、来源跳转、五员工真跑。
