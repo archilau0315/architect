@@ -2325,3 +2325,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 66：角色变更 UI 验证
 
 - 成员角色下拉 aria-label 带 userId；项目 28 浏览器改角色 editor→reviewer DB 确认；清理/恢复开关；构建 18.07s；RBAC-04 ✅。
+## 2026-12-17｜RBAC 迭代 67：浏览器多用户会话
+
+- 用 legacy token 切换 owner/editor/outsider：项目列表 owner/editor 1、outsider 0，无错误；项目 29/用户清理；RBAC 关闭重启；完整协同浏览器流程待 RBAC-02。
