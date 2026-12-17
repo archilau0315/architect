@@ -121,6 +121,9 @@ router.post('/', requireStudioUser, async (req, res) => {
     if (err.code === 'EGRESS_BLOCKED') {
       return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
     }
+    if (String(err.code || '').startsWith('EMPLOYEE_')) {
+      return res.status(403).json({ error: { code: err.code, message: err.message || '员工权限不足', details: err.details || undefined } });
+    }
     console.error('[Jobs] 创建失败:', err.message);
     res.status(500).json({ error: { code: 'JOB_CREATE_FAILED', message: '任务创建失败，请确认数据库已迁移' } });
   }

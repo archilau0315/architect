@@ -19,6 +19,7 @@ const knowledgeService = require('./knowledgeService');
 const knowledgeImport = require('./knowledgeImportService');
 const { guardMoney } = require('./factGuardService');
 const { JobQueue } = require('./jobQueue');
+const toolProtocol = require('./toolProtocolService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -512,6 +513,7 @@ async function execute(jobId) {
     await executeInner(jobId);
   } finally {
     clearInterval(heartbeat);
+    await toolProtocol.finishToolCall(jobId);
   }
 }
 
@@ -530,6 +532,12 @@ function pump() {
 }
 
 async function createJob({ userId, type, providerKey, model, input, priority = 0 }) {
+  try {
+    toolProtocol.validateEmployeeTask({ type, input: input || {} });
+  } catch (err) {
+    await toolProtocol.recordRejected({ userId, type, input: input || {}, err });
+    throw err;
+  }
   // 创建任务前先做出口校验：同意/外发范围有问题直接返回 428/403，不产生失败 job
   if (providerKey && !egress.isLocalProvider(providerKey) && egress.PURPOSES.includes(type)) {
     await egress.assertEgress(userId, {
@@ -546,6 +554,14 @@ async function createJob({ userId, type, providerKey, model, input, priority = 0
      VALUES (?, ?, ?, ?, ?, ?, 'queued', 0, ?)`,
     [jobId, userId, type, providerKey, model, normalizePriority(priority), JSON.stringify(input || {})]
   );
+  try {
+    await toolProtocol.recordRequest({
+      userId, type, jobId,
+      input: { ...(input || {}), providerKey, model }
+    });
+  } catch (err) {
+    console.warn('[JobRunner] tool call 记录失败:', err.message);
+  }
   enqueueJob(jobId, priority);
   setImmediate(pump);
   return jobId;

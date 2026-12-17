@@ -2248,3 +2248,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - flag EMPLOYEES；employeeService 5 类契约 + 工具/技能/任务类型校验；routes/employees；agentService 加 reviewer 默认；AgentsScreen 契约展示；Vite proxy。
 - 测试 stage-d-employee 11/11；C-05 20、stage-b 30；构建 17.94s；后端重启；API 实测 5 类 enabled=false。
+## 2026-12-17｜阶段 D 迭代 45：D-02 协议
+
+- migrate-d02 建 kbit_tool_calls；toolProtocolService（工具映射/白名单校验/请求拒绝收尾）；jobRunner createJob 校验+记录、execute finally 收尾；jobs 路由 403。
+- 测试 stage-d-protocol 7/7；D-01 11、C-05 20、stage-b 30、studio-tests 全过；后端重启。UI/独立 provider 白名单未做；D-03/04/05 待做。
