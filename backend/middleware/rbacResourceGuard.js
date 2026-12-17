@@ -63,7 +63,8 @@ async function resourceGuard(req, res, next) {
     const user = req.studioUser || await resolveCurrentUser(req);
     if (!user) return next();
     const method = String(req.method || 'GET').toUpperCase();
-    const roles = ['GET', 'HEAD'].includes(method) ? [] : ['owner', 'editor'];
+    const isCandidateReview = /^\/knowledge\/skill-candidates\/\d+\/review/.test(String(req.path || ''));
+    const roles = ['GET', 'HEAD'].includes(method) ? [] : isCandidateReview ? ['owner', 'reviewer'] : ['owner', 'editor'];
     await rbac.requireProjectRole(user.userId, projectId, roles);
     return next();
   } catch (err) {

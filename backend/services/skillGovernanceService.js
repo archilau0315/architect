@@ -244,14 +244,30 @@ async function listCandidates(userId, status = null) {
 }
 
 async function loadCandidate(userId, candidateId) {
-  const [rows] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? AND user_id = ? LIMIT 1', [candidateId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId])
+    : await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? AND user_id = ? LIMIT 1', [candidateId, userId]);
   if (!rows[0]) throw bad('SKILL_CANDIDATE_NOT_FOUND', '技能候选不存在或无权访问');
+  if (useRbac) {
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('SKILL_CANDIDATE_NOT_FOUND', '技能候选不存在或无权访问');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('SKILL_CANDIDATE_NOT_FOUND', '技能候选不存在或无权访问');
+  }
   return rows[0];
 }
 
 async function submitCandidate(userId, candidateId) {
-  await loadCandidate(userId, candidateId);
-  const [result] = await db.query("UPDATE kbit_skill_candidates SET status = 'in_review' WHERE id = ? AND user_id = ? AND status = 'draft'", [candidateId, userId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const row = await loadCandidate(userId, candidateId);
+  if (useRbac && row.project_id) {
+    const role = await rbac.getRole(userId, Number(row.project_id));
+    if (!['owner', 'editor'].includes(role) && String(row.user_id) !== String(userId)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 或候选创建人可以提交候选');
+  }
+  const [result] = useRbac
+    ? await db.query("UPDATE kbit_skill_candidates SET status = 'in_review' WHERE id = ? AND status = 'draft'", [candidateId])
+    : await db.query("UPDATE kbit_skill_candidates SET status = 'in_review' WHERE id = ? AND user_id = ? AND status = 'draft'", [candidateId, userId]);
   if (result.affectedRows === 0) throw bad('CANDIDATE_STATE_INVALID', '只有草稿候选可以提交审核');
   const [rows] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
   await audit(userId, 'skill_candidate.submitted', candidateId, `提交技能候选审核：${rows[0].name}`, {});
@@ -259,10 +275,25 @@ async function submitCandidate(userId, candidateId) {
 }
 
 async function reviewCandidate(userId, candidateId, { decision = 'approve', comment = '' } = {}) {
+  const useRbac = flags.isEnabled('RBAC');
   const row = await loadCandidate(userId, candidateId);
+  if (useRbac) {
+    if (!row.project_id) {
+      if (String(row.user_id) !== String(userId)) throw bad('SKILL_CANDIDATE_NOT_FOUND', '技能候选不存在或无权访问');
+    } else {
+      const role = await rbac.getRole(userId, Number(row.project_id));
+      if (!['owner', 'reviewer'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner 或 reviewer 可以审核技能候选');
+      if (String(row.user_id) === String(userId)) throw bad('SELF_REVIEW_FORBIDDEN', '候选创建人不能审核自己的候选');
+    }
+  }
   if (!['draft', 'in_review'].includes(row.status)) throw bad('CANDIDATE_STATE_INVALID', '当前候选状态不可审核');
   if (decision === 'reject') {
-    await db.query("UPDATE kbit_skill_candidates SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?", [userId, candidateId, userId]);
+    await db.query(
+      useRbac
+        ? "UPDATE kbit_skill_candidates SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE id = ?"
+        : "UPDATE kbit_skill_candidates SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?",
+      useRbac ? [userId, candidateId] : [userId, candidateId, userId]
+    );
     await audit(userId, 'skill_candidate.rejected', candidateId, `拒绝技能候选：${row.name}`, { comment: String(comment || '').slice(0, 500) });
     const [fresh] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
     return { candidate: mapCandidate(fresh[0]), skillId: null };
@@ -273,7 +304,7 @@ async function reviewCandidate(userId, candidateId, { decision = 'approve', comm
   }
   const content = parseJson(row.content_json, {});
   const skillService = require('./skillService');
-  const created = await skillService.createSkill(userId, {
+  const created = await skillService.createSkill(row.user_id || userId, {
     projectId: row.project_id || null,
     name: String(content.name || row.name || '').slice(0, 200),
     kind: content.kind,
@@ -287,7 +318,12 @@ async function reviewCandidate(userId, candidateId, { decision = 'approve', comm
     sourceRefs: parseJson(row.source_refs_json, []),
     status: 'draft'
   });
-  await db.query("UPDATE kbit_skill_candidates SET status = 'published', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?", [userId, candidateId, userId]);
+  await db.query(
+    useRbac
+      ? "UPDATE kbit_skill_candidates SET status = 'published', reviewed_by = ?, reviewed_at = NOW() WHERE id = ?"
+      : "UPDATE kbit_skill_candidates SET status = 'published', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?",
+    useRbac ? [userId, candidateId] : [userId, candidateId, userId]
+  );
   await audit(userId, 'skill_candidate.approved', candidateId, `技能候选转为草稿技能：${row.name}`, { skillId: created.id, comment: String(comment || '').slice(0, 500) });
   const [fresh] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
   return { candidate: mapCandidate(fresh[0]), skillId: created.id };

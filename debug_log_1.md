@@ -2409,3 +2409,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 94：startTaskRun 状态/上下文
 
 - taskRunService currentContext RBAC 项目上下文；startTaskRun/cancelTaskRun 的 item 更新按 id；测试 run-authorization 扩到 9/9（editor 失败同步 owner item 状态）；后端重启；provider key 与技能候选审核角色待做。
+## 2026-12-17｜RBAC 迭代 95：技能候选审核分离
+
+- loadCandidate RBAC；submit 候选 owner/editor/创建人；review owner/reviewer 且创建人禁自审；创建技能归属候选创建人；guard 候选 review 白名单 reviewer；测试 rbac-skill-candidate-review 7/7；后端重启；provider key 与 G1/G2/G3 自审策略待做。
