@@ -60,7 +60,7 @@ async function cleanup() {
     await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, output_json) VALUES (?, ?, 'image', 'agnes', 'agnes-image-2.5-flash', 'succeeded', 100, '{}', ?)", ['proj-image-job', USER, JSON.stringify({ images: [{ url: '/api/upload/studio/new.png' }] })]);
     await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, error_message) VALUES (?, ?, 'video', 'agnes', 'x', 'failed', 10, '{}', '上游失败')", ['proj-fail-job', USER]);
     await db.query("INSERT INTO kbit_jobs (job_id, user_id, type, provider_key, model, status, progress, input_json, output_json) VALUES (?, 'stageb-other-user', 'chat', 'openrouter', 'openrouter/free', 'succeeded', 100, '{}', ?)", ['proj-other-job', JSON.stringify({ text: '别人的文本' })]);
-    await db.query("INSERT INTO kbit_task_runs (user_id, project_id, task_id, run_no, status, job_id) VALUES (?, ?, ?, 1, 'running', ?)", [USER, projectId, i.insertId, 'proj-chat-job']);
+    const [runInsert] = await db.query("INSERT INTO kbit_task_runs (user_id, project_id, task_id, run_no, status, job_id, output_json) VALUES (?, ?, ?, 1, 'succeeded', ?, ?)", [USER, projectId, i.insertId, 'proj-chat-job', JSON.stringify({ text: '运行版本事实文本' })]);
     const [doc] = await db.query("INSERT INTO kbit_studio_documents (user_id, project_id, title, snapshot_json) VALUES (?, ?, 'B07 画布', ?)", [USER, projectId, JSON.stringify({ version: 2, editor: { document: { store: {} }, session: {} } })]);
 
     const snapshot = {
@@ -74,7 +74,8 @@ async function cleanup() {
             'shape:4': shape('shape:4', { kind: 'image', jobId: 'proj-image-job' }, 70, 80),
             'shape:5': shape('shape:5', { kind: 'video', jobId: 'proj-fail-job' }, 90, 100),
             'shape:6': { ...shape('shape:6', {}, 110, 120), meta: { studioRef: { type: 'task', id: String(i.insertId) } } },
-            'shape:7': { ...shape('shape:7', { kind: 'ppt' }, 130, 140), meta: { studioRef: { type: 'deliverable', id: String(dv.insertId) } } }
+            'shape:7': { ...shape('shape:7', { kind: 'ppt' }, 130, 140), meta: { studioRef: { type: 'deliverable', id: String(dv.insertId) } } },
+            'shape:8': { ...shape('shape:8', {}, 150, 160), meta: { studioRef: { type: 'task_run', id: String(runInsert.insertId) } } }
           }
         },
         session: {}
@@ -89,9 +90,10 @@ async function cleanup() {
     check('其他用户 job 不投影', store['shape:2'].props.status === 'running' && store['shape:2'].props.text === '旧文本');
     check('无 jobId 卡片保持原样', store['shape:3'].props.status === 'running');
     check('原快照未被原地修改', snapshot.editor.document.store['shape:1'].props.status === 'running');
-    check('仅统计可投影卡片', result.projected === 5, String(result.projected));
+    check('仅统计可投影卡片', result.projected === 6, String(result.projected));
     check('meta.studioRef task 投影', store['shape:6'].props.status === 'succeeded' && store['shape:6'].props.text === '任务事实文本' && store['shape:6'].x === 110);
     check('meta.studioRef deliverable 投影', store['shape:7'].props.status === 'succeeded' && store['shape:7'].props.fileUrl === '/api/upload/studio/final.pptx' && store['shape:7'].y === 140);
+    check('meta.studioRef task_run 投影（版本切换）', store['shape:8'].props.status === 'succeeded' && store['shape:8'].props.text === '运行版本事实文本' && store['shape:8'].x === 150);
 
     // B-07 画布命令：attach/detach 只改引用，不改布局/事实
     await db.query('UPDATE kbit_studio_documents SET snapshot_json = ? WHERE id = ?', [JSON.stringify(snapshot), doc.insertId]);
@@ -102,12 +104,14 @@ async function cleanup() {
     check('命令不改布局', savedStore['shape:3'].x === 50 && savedStore['shape:3'].y === 60 && savedStore['shape:3'].meta.studioRef.type === 'task');
     cmd = await projection.applyCommand(USER, projectId, { documentId: doc.insertId, command: 'detach_ref', shapeId: 'shape:3' });
     check('detach_ref 清除引用', cmd.ok === true && cmd.ref === null);
+    cmd = await projection.applyCommand(USER, projectId, { documentId: doc.insertId, command: 'attach_ref', shapeId: 'shape:3', refType: 'task_run', refId: runInsert.insertId });
+    check('attach_ref task_run 写入运行版本引用', cmd.ok === true && cmd.ref?.type === 'task_run' && cmd.ref?.id === String(runInsert.insertId));
     let badRef = false;
     try { await projection.applyCommand(USER, projectId, { documentId: doc.insertId, command: 'attach_ref', shapeId: 'shape:3', refType: 'task', refId: 999999999 }); } catch (err) { badRef = err.code === 'VALIDATION_FAILED'; }
     check('命令拒绝不属于项目的引用', badRef === true);
 
     const facts = await projection.getProjection(USER, projectId);
-    check('项目事实投影含任务与运行', facts.tasks.length === 1 && facts.tasks[0].stale === true && facts.tasks[0].jobId === 'proj-chat-job' && facts.taskRuns.length === 1);
+    check('项目事实投影含任务与运行', facts.tasks.length === 1 && facts.tasks[0].stale === true && facts.tasks[0].jobId === 'proj-chat-job' && facts.taskRuns.length === 1 && facts.taskRuns[0].taskTitle === '投影任务');
     check('删除画布卡片不影响后端事实', facts.tasks.some((t) => t.id === Number(i.insertId)) && facts.delivery.versions.some((v) => v.id === Number(dv.insertId)));
     let denied = false;
     try { await projection.getProjection('stageb-other-user', projectId); } catch (err) { denied = err.code === 'PROJECT_NOT_FOUND'; }

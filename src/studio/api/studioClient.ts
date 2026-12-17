@@ -910,7 +910,20 @@ export async function approveProjectG3(projectId: number, payload: { versionIds?
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;
-  taskRuns?: Array<Record<string, unknown>>;
+  taskRuns?: Array<{
+    id: number;
+    taskId: number;
+    runNo: number;
+    status: string;
+    provider?: string | null;
+    model?: string | null;
+    taskTitle?: string | null;
+    taskKind?: string | null;
+    errorCode?: string | null;
+    errorMessage?: string | null;
+    createdAt?: string;
+    finishedAt?: string | null;
+  }>;
   delivery?: { g3?: { approved: boolean; pendingDraftCount: number; finalCount: number }; versions?: DeliveryVersion[] } | null;
 }
 

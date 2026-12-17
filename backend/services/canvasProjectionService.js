@@ -31,6 +31,31 @@ async function projectSnapshot(userId, snapshot) {
     if (!props) continue;
     const ref = card.meta && card.meta.studioRef ? card.meta.studioRef : null;
 
+    if (ref && ref.type === 'task_run' && ref.id) {
+      let run = null;
+      try {
+        const [rows] = await db.query('SELECT id, status, output_json, error_message FROM kbit_task_runs WHERE id = ? AND user_id = ? LIMIT 1', [ref.id, userId]);
+        run = rows[0] || null;
+      } catch { run = null; }
+      if (!run) continue;
+      const output = parseJson(run.output_json, {});
+      if (run.status === 'succeeded') {
+        props.status = 'succeeded';
+        if (typeof output.text === 'string') props.text = output.text;
+        if (Array.isArray(output.images)) props.imagesJson = JSON.stringify(output.images);
+        if (Array.isArray(output.videos) && output.videos[0]?.url) props.videoUrl = output.videos[0].url;
+        if (Array.isArray(output.files) && output.files[0]?.url) props.fileUrl = output.files[0].url;
+        props.error = '';
+      } else if (['failed', 'cancelled', 'blocked'].includes(run.status)) {
+        props.status = 'failed';
+        props.error = String(run.error_message || '任务运行未成功').slice(0, 500);
+      } else {
+        props.status = 'running';
+      }
+      projected += 1;
+      continue;
+    }
+
     if (ref && ref.type === 'task' && ref.id) {
       let task = null;
       try {
@@ -94,8 +119,10 @@ async function getProjection(userId, projectId) {
     [projectId, userId, userId]
   );
   const [runs] = await db.query(
-    `SELECT id, task_id, run_no, status, provider, model, job_id, error_code, error_message, created_at, finished_at
-       FROM kbit_task_runs WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 50`,
+    `SELECT r.id, r.task_id, r.run_no, r.status, r.provider, r.model, r.job_id, r.error_code, r.error_message, r.created_at, r.finished_at,
+            i.title AS task_title, i.kind AS task_kind
+       FROM kbit_task_runs r LEFT JOIN kbit_brief_items i ON i.id = r.task_id AND i.user_id = r.user_id
+      WHERE r.user_id = ? AND r.project_id = ? ORDER BY r.id DESC LIMIT 50`,
     [userId, projectId]
   );
   let delivery = null;
@@ -109,6 +136,7 @@ async function getProjection(userId, projectId) {
     taskRuns: runs.map((row) => ({
       id: Number(row.id), taskId: Number(row.task_id), runNo: Number(row.run_no), status: row.status,
       provider: row.provider, model: row.model, jobId: row.job_id || null,
+      taskTitle: row.task_title || null, taskKind: row.task_kind || null,
       errorCode: row.error_code || null, errorMessage: row.error_message || null, createdAt: row.created_at, finishedAt: row.finished_at
     })),
     delivery: delivery ? {
@@ -135,7 +163,7 @@ async function applyCommand(userId, projectId, { documentId, command, shapeId, r
   if (!shape) throw fail('NOT_FOUND', '卡片不存在');
 
   if (command === 'attach_ref') {
-    if (!['job', 'task', 'deliverable'].includes(refType) || !refId) throw fail('VALIDATION_FAILED', '不支持的引用类型');
+    if (!['job', 'task', 'deliverable', 'task_run'].includes(refType) || !refId) throw fail('VALIDATION_FAILED', '不支持的引用类型');
     if (refType === 'task') {
       const [rows] = await db.query(
         `SELECT i.id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
@@ -146,6 +174,9 @@ async function applyCommand(userId, projectId, { documentId, command, shapeId, r
     } else if (refType === 'deliverable') {
       const [rows] = await db.query('SELECT id FROM kbit_deliverable_versions WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
       if (!rows[0]) throw fail('VALIDATION_FAILED', '交付版本不属于该项目');
+    } else if (refType === 'task_run') {
+      const [rows] = await db.query('SELECT id FROM kbit_task_runs WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
+      if (!rows[0]) throw fail('VALIDATION_FAILED', '任务运行不属于该项目');
     } else {
       const [rows] = await db.query('SELECT job_id FROM kbit_jobs WHERE job_id = ? AND user_id = ? LIMIT 1', [refId, userId]);
       if (!rows[0]) throw fail('VALIDATION_FAILED', '任务运行记录不存在');

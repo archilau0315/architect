@@ -37,7 +37,7 @@ export interface StudioCardData {
   jobId?: string;
   error?: string;
   /** B-07：卡片事实引用（写入 shape.meta.studioRef）与形状 ID */
-  ref?: { type: 'job' | 'task' | 'deliverable'; id: string } | null;
+  ref?: { type: 'job' | 'task' | 'deliverable' | 'task_run'; id: string } | null;
   shapeId?: string;
 }
 

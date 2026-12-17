@@ -51,7 +51,7 @@ const StudioShell: React.FC = () => {
     deleteSelected: () => boolean;
     rerunAllImages: () => Promise<number>;
     rerunFailedImages: () => Promise<number>;
-    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable' | 'task_run'; id: string } | null) => boolean;
   } | null>(null);
   const [batchRerun, setBatchRerun] = useState(false);
 

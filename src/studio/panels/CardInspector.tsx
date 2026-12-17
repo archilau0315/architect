@@ -31,15 +31,17 @@ const CardInspector: React.FC<{
   onRerun?: () => void;
   onDelete?: () => void;
   projectId?: number | null;
-  onAttachRef?: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+  onAttachRef?: (ref: { type: 'job' | 'task' | 'deliverable' | 'task_run'; id: string } | null) => boolean;
   onOpenSource?: (view: 'tasks' | 'deliverables') => void;
 }> = ({ card, onRerun, onDelete, projectId, onAttachRef, onOpenSource }) => {
   const { lang } = useStudioUi();
   const [notice, setNotice] = useState('');
   const [tasks, setTasks] = useState<Array<{ id: number; title: string; status: string; seq?: number }>>([]);
   const [versions, setVersions] = useState<DeliveryVersion[]>([]);
+  const [runs, setRuns] = useState<Array<{ id: number; taskId: number; runNo: number; status: string; taskTitle?: string | null }>>([]);
   const [taskPick, setTaskPick] = useState('');
   const [versionPick, setVersionPick] = useState('');
+  const [runPick, setRunPick] = useState('');
 
   useEffect(() => {
     if (!projectId || !card) return;
@@ -49,6 +51,7 @@ const CardInspector: React.FC<{
         if (!alive) return;
         setTasks((data.tasks || []).map((task) => ({ id: task.id, title: task.title, status: task.status, seq: task.seq })));
         setVersions(data.delivery?.versions || []);
+        setRuns((data.taskRuns || []).map((run) => ({ id: run.id, taskId: run.taskId, runNo: run.runNo, status: run.status, taskTitle: run.taskTitle })));
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -135,11 +138,11 @@ const CardInspector: React.FC<{
             <span className="kb-caption">
               当前引用：{card.ref ? `${card.ref.type} / ${card.ref.id}` : '无（卡片由提示词直接生成）'}
             </span>
-            {card.ref && (card.ref.type === 'task' || card.ref.type === 'deliverable') && onOpenSource && (
+            {card.ref && (card.ref.type === 'task' || card.ref.type === 'deliverable' || card.ref.type === 'task_run') && onOpenSource && (
               <button
                 className="kb-btn kb-btn--ghost kb-btn--sm"
                 style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
-                onClick={() => onOpenSource(card.ref!.type === 'task' ? 'tasks' : 'deliverables')}
+                onClick={() => onOpenSource(card.ref!.type === 'deliverable' ? 'deliverables' : 'tasks')}
               >
                 <ExternalLink size={12} /> 查看来源
               </button>
@@ -185,6 +188,31 @@ const CardInspector: React.FC<{
                     if (onAttachRef({ type: 'deliverable', id: versionPick })) {
                       setVersionPick('');
                       setNotice('已关联交付版本，保存后生效');
+                    }
+                  }}
+                >
+                  关联
+                </button>
+              </div>
+            )}
+            {runs.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={runPick} onChange={(e) => setRunPick(e.target.value)}>
+                  <option value="">关联运行版本…</option>
+                  {runs.map((run) => (
+                    <option key={run.id} value={run.id}>
+                      #{run.runNo} {run.taskTitle || `任务 ${run.taskId}`}（{run.status}）
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                  style={{ height: 26, padding: '0 8px' }}
+                  disabled={!runPick}
+                  onClick={() => {
+                    if (onAttachRef({ type: 'task_run', id: runPick })) {
+                      setRunPick('');
+                      setNotice('已关联运行版本，保存后生效');
                     }
                   }}
                 >

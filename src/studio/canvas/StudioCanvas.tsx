@@ -55,7 +55,7 @@ interface Props {
     deleteSelected: () => boolean;
     rerunAllImages: () => Promise<number>;
     rerunFailedImages: () => Promise<number>;
-    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => boolean;
+    attachSelectedRef: (ref: { type: 'job' | 'task' | 'deliverable' | 'task_run'; id: string } | null) => boolean;
   }) => void;
   /** 选中卡片变化时上报，供右侧检查器显示属性 */
   onSelectionChange?: (card: import('../cards/types').StudioCardData | null) => void;
@@ -247,7 +247,7 @@ const StudioCanvas: React.FC<Props> = ({
       return okCount;
     };
 
-    const attachSelectedRef = (ref: { type: 'job' | 'task' | 'deliverable'; id: string } | null) => {
+    const attachSelectedRef = (ref: { type: 'job' | 'task' | 'deliverable' | 'task_run'; id: string } | null) => {
       const editor = editorRef.current;
       if (!editor) return false;
       const shape = editor.getSelectedShapes().find((item) => item.type === 'studio-card');
