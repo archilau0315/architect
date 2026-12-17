@@ -5,6 +5,8 @@
  * - 通过功能开关 CANVAS_PROJECTION 启用，关闭时保持旧快照读取
  */
 const db = require('../db');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 const jobRunner = require('./jobRunner');
 const deliveryService = require('./deliveryService');
 
@@ -109,22 +111,45 @@ async function projectSnapshot(userId, snapshot) {
 }
 
 async function getProjection(userId, projectId) {
-  const [projects] = await db.query('SELECT id, name FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
-  if (!projects[0]) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND', details: undefined });
-  const [tasks] = await db.query(
-    `SELECT i.id, i.brief_id, i.seq, i.kind, i.title, i.status, i.stale, i.job_id, i.updated_at
-       FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
-      WHERE b.project_id = ? AND b.user_id = ? AND i.user_id = ?
-      ORDER BY i.id DESC LIMIT 100`,
-    [projectId, userId, userId]
-  );
-  const [runs] = await db.query(
-    `SELECT r.id, r.task_id, r.run_no, r.status, r.provider, r.model, r.job_id, r.error_code, r.error_message, r.created_at, r.finished_at,
-            i.title AS task_title, i.kind AS task_kind
-       FROM kbit_task_runs r LEFT JOIN kbit_brief_items i ON i.id = r.task_id AND i.user_id = r.user_id
-      WHERE r.user_id = ? AND r.project_id = ? ORDER BY r.id DESC LIMIT 50`,
-    [userId, projectId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const [projects] = await db.query('SELECT id, name FROM kbit_studio_projects WHERE id = ? LIMIT 1', [projectId]);
+    if (!projects[0]) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND', details: undefined });
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND', details: undefined });
+  } else {
+    const [projects] = await db.query('SELECT id, name FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
+    if (!projects[0]) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND', details: undefined });
+  }
+  const [tasks] = useRbac
+    ? await db.query(
+        `SELECT i.id, i.brief_id, i.seq, i.kind, i.title, i.status, i.stale, i.job_id, i.updated_at
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE b.project_id = ? ORDER BY i.id DESC LIMIT 100`,
+        [projectId]
+      )
+    : await db.query(
+        `SELECT i.id, i.brief_id, i.seq, i.kind, i.title, i.status, i.stale, i.job_id, i.updated_at
+           FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+          WHERE b.project_id = ? AND b.user_id = ? AND i.user_id = ?
+          ORDER BY i.id DESC LIMIT 100`,
+        [projectId, userId, userId]
+      );
+  const [runs] = useRbac
+    ? await db.query(
+        `SELECT r.id, r.task_id, r.run_no, r.status, r.provider, r.model, r.job_id, r.error_code, r.error_message, r.created_at, r.finished_at,
+                i.title AS task_title, i.kind AS task_kind
+           FROM kbit_task_runs r LEFT JOIN kbit_brief_items i ON i.id = r.task_id
+          WHERE r.project_id = ? ORDER BY r.id DESC LIMIT 50`,
+        [projectId]
+      )
+    : await db.query(
+        `SELECT r.id, r.task_id, r.run_no, r.status, r.provider, r.model, r.job_id, r.error_code, r.error_message, r.created_at, r.finished_at,
+                i.title AS task_title, i.kind AS task_kind
+           FROM kbit_task_runs r LEFT JOIN kbit_brief_items i ON i.id = r.task_id AND i.user_id = r.user_id
+          WHERE r.user_id = ? AND r.project_id = ? ORDER BY r.id DESC LIMIT 50`,
+        [userId, projectId]
+      );
   let delivery = null;
   try { delivery = await deliveryService.getDeliveryState(userId, projectId); } catch { delivery = null; }
   return {
@@ -149,12 +174,19 @@ async function getProjection(userId, projectId) {
 }
 
 async function applyCommand(userId, projectId, { documentId, command, shapeId, refType = null, refId = null } = {}) {
+  const useRbac = flags.isEnabled('RBAC');
   const fail = (code, message) => Object.assign(new Error(message), { code });
   if (!documentId || !shapeId || !['attach_ref', 'detach_ref', 'delete_card'].includes(command)) {
     throw fail('VALIDATION_FAILED', '缺少画布命令参数');
   }
-  const [docs] = await db.query('SELECT id, project_id, snapshot_json FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1', [documentId, userId]);
+  const [docs] = useRbac
+    ? await db.query('SELECT id, project_id, snapshot_json FROM kbit_studio_documents WHERE id = ? LIMIT 1', [documentId])
+    : await db.query('SELECT id, project_id, snapshot_json FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1', [documentId, userId]);
   if (!docs[0] || Number(docs[0].project_id) !== Number(projectId)) throw fail('NOT_FOUND', '画布不存在或不属于该项目');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!['owner', 'editor'].includes(role)) throw fail('RBAC_FORBIDDEN', '只有项目 owner/editor 可以修改画布');
+  }
   let snapshot;
   try { snapshot = JSON.parse(docs[0].snapshot_json); } catch { throw fail('VALIDATION_FAILED', '画布快照无法解析'); }
   const store = snapshot?.editor?.document?.store;
@@ -172,24 +204,39 @@ async function applyCommand(userId, projectId, { documentId, command, shapeId, r
         removedBindings += 1;
       }
     }
-    await db.query('UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?', [JSON.stringify(snapshot), documentId, userId]);
+    await db.query(
+      useRbac
+        ? 'UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ?'
+        : 'UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?',
+      useRbac ? [JSON.stringify(snapshot), documentId] : [JSON.stringify(snapshot), documentId, userId]
+    );
     return { ok: true, command, documentId: Number(documentId), shapeId, deleted: true, removedBindings };
   }
 
   if (command === 'attach_ref') {
     if (!['job', 'task', 'deliverable', 'task_run'].includes(refType) || !refId) throw fail('VALIDATION_FAILED', '不支持的引用类型');
     if (refType === 'task') {
-      const [rows] = await db.query(
-        `SELECT i.id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
-          WHERE i.id = ? AND i.user_id = ? AND b.user_id = ? AND b.project_id = ? LIMIT 1`,
-        [refId, userId, userId, projectId]
-      );
+      const [rows] = useRbac
+        ? await db.query(
+            `SELECT i.id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+              WHERE i.id = ? AND b.project_id = ? LIMIT 1`,
+            [refId, projectId]
+          )
+        : await db.query(
+            `SELECT i.id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id
+              WHERE i.id = ? AND i.user_id = ? AND b.user_id = ? AND b.project_id = ? LIMIT 1`,
+            [refId, userId, userId, projectId]
+          );
       if (!rows[0]) throw fail('VALIDATION_FAILED', '任务不属于该项目');
     } else if (refType === 'deliverable') {
-      const [rows] = await db.query('SELECT id FROM kbit_deliverable_versions WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
+      const [rows] = useRbac
+        ? await db.query('SELECT id FROM kbit_deliverable_versions WHERE id = ? AND project_id = ? LIMIT 1', [refId, projectId])
+        : await db.query('SELECT id FROM kbit_deliverable_versions WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
       if (!rows[0]) throw fail('VALIDATION_FAILED', '交付版本不属于该项目');
     } else if (refType === 'task_run') {
-      const [rows] = await db.query('SELECT id FROM kbit_task_runs WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
+      const [rows] = useRbac
+        ? await db.query('SELECT id FROM kbit_task_runs WHERE id = ? AND project_id = ? LIMIT 1', [refId, projectId])
+        : await db.query('SELECT id FROM kbit_task_runs WHERE id = ? AND user_id = ? AND project_id = ? LIMIT 1', [refId, userId, projectId]);
       if (!rows[0]) throw fail('VALIDATION_FAILED', '任务运行不属于该项目');
     } else {
       const [rows] = await db.query('SELECT job_id FROM kbit_jobs WHERE job_id = ? AND user_id = ? LIMIT 1', [refId, userId]);
@@ -204,7 +251,12 @@ async function applyCommand(userId, projectId, { documentId, command, shapeId, r
     }
   }
 
-  await db.query('UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?', [JSON.stringify(snapshot), documentId, userId]);
+  await db.query(
+      useRbac
+        ? 'UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ?'
+        : 'UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?',
+      useRbac ? [JSON.stringify(snapshot), documentId] : [JSON.stringify(snapshot), documentId, userId]
+    );
   return { ok: true, command, documentId: Number(documentId), shapeId, ref: shape.meta?.studioRef || null };
 }
 

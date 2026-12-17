@@ -2382,3 +2382,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 85：Canvas 文档成员可见性
 
 - studio routes documents list/read/save/delete RBAC（成员可见、owner/editor 写、viewer 403；非成员 404）；测试 rbac-canvas-member 9/9（Express 临时端口 HTTP）；后端重启；投影/命令与 start/directions/jobs 待做。
+## 2026-12-17｜RBAC 迭代 86：画布投影/命令
+
+- canvasProjectionService getProjection/applyCommand RBAC；viewer 可读投影但命令 403；editor 引用 owner 任务/交付/运行；job 引用仍按用户；测试 rbac-projection-member 7/7；后端重启。
