@@ -11,6 +11,7 @@ const router = express.Router();
 const { requireStudioUser } = require('../services/studioAuth');
 const knowledge = require('../services/knowledgeService');
 const governance = require('../services/skillGovernanceService');
+const flags = require('../services/featureFlags');
 const { allowedRoots } = require('../services/knowledgeImportService');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -137,6 +138,10 @@ router.get('/search', requireStudioUser, async (req, res) => {
   } catch (err) {
     handle(res, err, 'SEARCH_FAILED', '检索失败');
   }
+});
+
+router.get('/skill-governance', requireStudioUser, async (req, res) => {
+  res.json({ enabled: flags.isEnabled('SKILL_GOVERNANCE') });
 });
 
 router.post('/skills/extract', requireStudioUser, async (req, res) => {

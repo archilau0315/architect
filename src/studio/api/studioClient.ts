@@ -451,9 +451,78 @@ export async function createSkill(payload: {
 }
 
 export async function extractSkill(sourceId: number, projectId?: number | null) {
-  return request<{ skillId: number; draft: Record<string, unknown> }>('/api/knowledge/skills/extract', {
+  return request<{ skillId: number | null; candidateId?: number; draft: Record<string, unknown> }>('/api/knowledge/skills/extract', {
     method: 'POST',
     body: JSON.stringify({ sourceId, projectId: projectId || undefined })
+  });
+}
+
+export interface SkillVersion {
+  id: number;
+  skillId: number;
+  version: number;
+  skillType: string;
+  content: { name?: string; kind?: string; content?: string; rules?: unknown[]; procedure?: unknown[]; sourceRefs?: unknown[] };
+  sourceRefs: unknown[];
+  scope: Record<string, unknown>;
+  status: 'draft' | 'in_review' | 'published' | 'archived';
+  reviewId?: number | null;
+  createdAt?: string;
+  publishedAt?: string | null;
+}
+
+export interface SkillCandidate {
+  id: number;
+  projectId?: number | null;
+  name: string;
+  skillType: string;
+  content: { name?: string; kind?: string; content?: string } & Record<string, unknown>;
+  sourceRefs: unknown[];
+  scope: Record<string, unknown>;
+  status: 'draft' | 'in_review' | 'published' | 'rejected';
+  createdAt?: string;
+  reviewedAt?: string | null;
+}
+
+export async function fetchSkillGovernanceStatus() {
+  const data = await request<{ enabled: boolean }>('/api/knowledge/skill-governance');
+  return Boolean(data.enabled);
+}
+
+export async function fetchSkillVersions(skillId: number) {
+  const data = await request<{ versions: SkillVersion[] }>(`/api/knowledge/skills/${skillId}/versions`);
+  return data.versions || [];
+}
+
+export async function createSkillVersion(skillId: number, patch: { content?: string; name?: string } = {}) {
+  return request<SkillVersion>(`/api/knowledge/skills/${skillId}/versions`, { method: 'POST', body: JSON.stringify(patch) });
+}
+
+export async function approveSkillVersion(id: number, comment = '') {
+  return request<{ versionId: number; skillId: number; version: number; reviewId: number }>(`/api/knowledge/skill-versions/${id}/approve`, {
+    method: 'POST', body: JSON.stringify({ comment })
+  });
+}
+
+export async function rollbackSkillVersion(id: number, comment = '') {
+  return request<{ versionId: number; skillId: number; version: number; reviewId: number }>(`/api/knowledge/skill-versions/${id}/rollback`, {
+    method: 'POST', body: JSON.stringify({ comment })
+  });
+}
+
+export async function fetchSkillCandidates(status?: string | null) {
+  const suffix = status ? `?status=${encodeURIComponent(status)}` : '';
+  const data = await request<{ candidates: SkillCandidate[] }>(`/api/knowledge/skill-candidates${suffix}`);
+  return data.candidates || [];
+}
+
+export async function submitSkillCandidate(id: number) {
+  return request<SkillCandidate>(`/api/knowledge/skill-candidates/${id}/submit`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function reviewSkillCandidate(id: number, decision: 'approve' | 'reject', comment = '') {
+  return request<{ candidate: SkillCandidate; skillId: number | null }>(`/api/knowledge/skill-candidates/${id}/review`, {
+    method: 'POST', body: JSON.stringify({ decision, comment })
   });
 }
 

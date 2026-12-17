@@ -7,6 +7,7 @@ import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import ConsentDialog from '../panels/ConsentDialog';
+import SkillGovernancePanel from '../panels/SkillGovernancePanel';
 import {
   ConsentDetails,
   KnowledgeChunk,
@@ -21,6 +22,7 @@ import {
   deleteKnowledgeSource,
   deleteSkill,
   fetchKnowledgeSources,
+  fetchSkillGovernanceStatus,
   fetchSkills,
   getKnowledgeSource,
   ingestKnowledge,
@@ -56,6 +58,7 @@ const ROLE_OPTIONS = ['', 'strategist', 'visual', 'storyboard', 'layout', 'front
 const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [skills, setSkills] = useState<KnowledgeSkill[]>([]);
+  const [governanceEnabled, setGovernanceEnabled] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ source: KnowledgeSource; chunks: KnowledgeChunk[] } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,9 +82,12 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     setLoading(true);
     setError('');
     try {
-      const [list, skillList] = await Promise.all([fetchKnowledgeSources(projectId), fetchSkills()]);
+      const [list, skillList, govEnabled] = await Promise.all([
+        fetchKnowledgeSources(projectId), fetchSkills(), fetchSkillGovernanceStatus().catch(() => false)
+      ]);
       setSources(list);
       setSkills(skillList);
+      setGovernanceEnabled(govEnabled);
       if (list.length > 0 && (reset || activeId === null)) setActiveId(list[0].id);
       if (list.length === 0) setActiveId(null);
     } catch (err: any) {
@@ -468,7 +474,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                     {skill.status === 'draft' ? ' · 草稿' : ''}
                     {` · 使用 ${skill.usageCount || 0} / 通过 ${skill.passCount || 0}`}
                   </div>
-                  {skill.status === 'draft' && (
+                  {skill.status === 'draft' && !governanceEnabled && (
                     <button
                       className="kb-chip"
                       style={{ cursor: 'pointer', marginTop: 4, border: 0 }}
@@ -507,6 +513,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
               </div>
             ))}
           </Card>
+          {governanceEnabled && <SkillGovernancePanel skills={skills} onNotify={onNotify} onChanged={() => load()} />}
         </div>
       </div>
 

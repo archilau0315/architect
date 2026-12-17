@@ -2230,3 +2230,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - skillGovernanceService 新增 create/list/submit/reviewCandidate；抽取开关下写 candidate 返回 candidateId。
 - knowledge 路由 skill-candidates；新增 stage-c-skill-candidates-tests 8/8；C-03 11、C-02 6、C-01 13、stage-b 30、studio-tests 全过；后端重启。
 - UI 与 C-04/C-05 未开始。
+## 2026-12-17｜阶段 C 迭代 40：C-03 UI
+
+- 新增 SkillGovernancePanel（候选审核 + 版本/G4/回滚）；KnowledgeScreen 显示受治理开关控制，隐藏旧发布按钮；skill-governance 状态接口；client 类型/函数。
+- 构建 19.41s；候选测试 8/8、治理 11/11、stage-b 30/30；临时开开关浏览器确认面板渲染，随后恢复关闭重启。C-03 标记完成；C-04/C-05 待做。
