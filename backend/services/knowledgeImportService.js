@@ -12,6 +12,8 @@ const path = require('path');
 const db = require('../db');
 const knowledge = require('./knowledgeService');
 const { allowedRoots, assertAllowed } = require('./pathPolicy');
+const flags = require('./featureFlags');
+const sourceGrants = require('./sourceGrantService');
 
 const TEXT_EXT = new Set(['.md', '.markdown', '.txt', '.json', '.csv', '.html', '.htm']);
 const DOC_EXT = new Set(['.pdf', '.docx']);
@@ -87,21 +89,31 @@ async function upsertAsset(userId, sourceId, assetPath, caption) {
  * 执行一次导入。
  * onProgress({processed,total,imported,skipped,failed,imagesLinked,remaining,current})
  */
-async function ensureImageSource(userId, projectId, base) {
+async function ensureImageSource(userId, projectId, base, grantId = null) {
   const name = `图片 · ${path.basename(base) || '目录'}`.slice(0, 200);
   const [rows] = await db.query(
     "SELECT id FROM kbit_knowledge_sources WHERE user_id = ? AND (project_id <=> ?) AND name = ? AND kind = 'images' LIMIT 1",
     [userId, projectId, name]
   );
-  if (rows[0]) return rows[0].id;
+  if (rows[0]) {
+    if (grantId) await db.query('UPDATE kbit_knowledge_sources SET grant_id = COALESCE(grant_id, ?) WHERE id = ?', [grantId, rows[0].id]);
+    return rows[0].id;
+  }
   const [result] = await db.query(
-    "INSERT INTO kbit_knowledge_sources (user_id, project_id, name, kind, mime, size_bytes, status, chunk_count) VALUES (?, ?, ?, 'images', 'image/jpeg', 0, 'ready', 0)",
-    [userId, projectId, name]
+    "INSERT INTO kbit_knowledge_sources (user_id, project_id, grant_id, name, kind, mime, size_bytes, status, chunk_count) VALUES (?, ?, ?, ?, 'images', 'image/jpeg', 0, 'ready', 0)",
+    [userId, projectId, grantId || null, name]
   );
   return result.insertId;
 }
 async function runImport({ userId, projectId = null, root, limit = 300, onProgress }) {
   const base = assertAllowed(root);
+  let grantId = null;
+  let excludes = [];
+  if (flags.isEnabled('SOURCE_GRANTS')) {
+    const grant = await sourceGrants.requireActiveGrant(userId, projectId, base);
+    grantId = grant.id;
+    excludes = Array.isArray(grant.excludes) ? grant.excludes : [];
+  }
   const files = walk(base);
   const total = files.length;
   let processed = 0;
@@ -113,6 +125,17 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
   let imagesImported = 0;
 
   for (const file of files) {
+    if (excludes.length > 0) {
+      const relative = path.relative(base, file).replace(/\\/g, '/');
+      const excluded = excludes.some((pattern) => {
+        const p = String(pattern || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        return p && (relative === p || relative.startsWith(`${p}/`) || relative.includes(p));
+      });
+      if (excluded) {
+        skipped += 1;
+        continue;
+      }
+    }
     const ext = path.extname(file).toLowerCase();
     const isText = TEXT_EXT.has(ext);
     const isDoc = DOC_EXT.has(ext);
@@ -144,7 +167,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
         continue;
       }
       try {
-        const sourceId = await ensureImageSource(userId, projectId, base);
+        const sourceId = await ensureImageSource(userId, projectId, base, grantId);
         await upsertAsset(userId, sourceId, file, path.basename(file, ext));
         await upsertManifest(userId, file, 'image', stat.size, Math.round(stat.mtimeMs), sourceId, 'imported');
         imagesImported += 1;
@@ -177,6 +200,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
             result = await knowledge.ingestFile({
               userId,
               projectId,
+              grantId,
               buffer: fs.readFileSync(file),
               filename: path.basename(file),
               mime: ext === '.pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -185,6 +209,7 @@ async function runImport({ userId, projectId = null, root, limit = 300, onProgre
             result = await knowledge.ingestText({
               userId,
               projectId,
+              grantId,
               name: path.relative(base, file) || path.basename(file),
               kind: ext === '.md' || ext === '.markdown' ? 'note' : 'file',
               mime: ext === '.md' ? 'text/markdown' : 'text/plain',

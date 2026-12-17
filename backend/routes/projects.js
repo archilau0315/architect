@@ -19,6 +19,7 @@ const { listTemplates } = require('../services/templateService');
 const { buildProjectZip } = require('../services/projectExportService');
 const flags = require('../services/featureFlags');
 const delivery = require('../services/deliveryService');
+const sourceGrants = require('../services/sourceGrantService');
 
 const isLocalRequest = (req) => {
   const ip = String(req.ip || '');
@@ -49,6 +50,7 @@ function handle(res, err, code, fallback) {
     PATH_NOT_ALLOWED: [400, '该目录不在允许范围（IMPORT_ROOTS）内'],
     PATH_NOT_FOUND: [400, '目录不存在'],
     NO_ROOT_PATH: [400, '项目还没有设置目录'],
+    SOURCE_GRANT_REQUIRED: [403, '该目录尚未授权只读访问，请先创建目录授权'],
     PICK_TIMEOUT: [504, '选择文件夹超时'],
     PICK_FAILED: [500, '无法打开系统文件夹选择框'],
     UNSUPPORTED_PLATFORM: [501, '当前系统不支持系统文件夹选择']
@@ -223,6 +225,9 @@ router.post('/:id/import-docs', requireStudioUser, async (req, res) => {
       throw Object.assign(new Error('项目还没有设置目录'), { code: 'NO_ROOT_PATH' });
     }
     assertAllowed(project.rootPath);
+    if (flags.isEnabled('SOURCE_GRANTS')) {
+      await sourceGrants.requireActiveGrant(req.studioUser.userId, project.id, project.rootPath);
+    }
 
     const jobId = await jobRunner.createJob({
       userId: req.studioUser.userId,

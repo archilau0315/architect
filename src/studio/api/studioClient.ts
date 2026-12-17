@@ -907,6 +907,29 @@ export async function approveProjectG3(projectId: number, payload: { versionIds?
 
 // ---------- 项目 ----------
 
+export interface SourceGrant {
+  id: number;
+  projectId: number;
+  rootPath: string;
+  excludes: string[];
+  status: 'active' | 'revoked';
+  createdAt?: string;
+  revokedAt?: string | null;
+}
+
+export async function fetchSourceGrants(projectId: number) {
+  const data = await request<{ grants: SourceGrant[] }>(`/api/projects/${projectId}/source-grants`);
+  return data.grants || [];
+}
+
+export async function createSourceGrant(projectId: number, payload: { rootPath?: string; excludes?: string[] } = {}) {
+  return request<SourceGrant>(`/api/projects/${projectId}/source-grants`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function revokeSourceGrant(id: number) {
+  return request<SourceGrant>(`/api/source-grants/${id}/revoke`, { method: 'POST', body: JSON.stringify({}) });
+}
+
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;

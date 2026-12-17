@@ -11,6 +11,7 @@ import DesignBriefPanel from '../panels/DesignBriefPanel';
 import DirectionsPanel from '../panels/DirectionsPanel';
 import ConsentPanel from '../panels/ConsentPanel';
 import DeliveryPanel from '../panels/DeliveryPanel';
+import SourceGrantsPanel from '../panels/SourceGrantsPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -539,6 +540,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             <DesignBriefPanel projectId={detail.id} onNotify={onNotify} />
 
             <DirectionsPanel projectId={detail.id} onNotify={onNotify} />
+
+            <SourceGrantsPanel projectId={detail.id} rootPath={detail.rootPath} onNotify={onNotify} />
 
             <ConsentPanel projectId={detail.id} onNotify={onNotify} />
 

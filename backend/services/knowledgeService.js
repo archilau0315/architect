@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const skillService = require('./skillService');
+const flags = require('./featureFlags');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK_SIZE = 900;
@@ -84,7 +85,7 @@ async function extractText(buffer, filename) {
   return raw;
 }
 
-async function ingestFile({ userId, projectId = null, buffer, filename, mime = null }) {
+async function ingestFile({ userId, projectId = null, buffer, filename, mime = null, grantId = null }) {
   const ext = String(filename || '').toLowerCase().split('.').pop();
   const supported = ['pdf', 'docx', 'txt', 'md', 'markdown', 'html', 'htm', 'json', 'csv'];
   if (!supported.includes(ext)) {
@@ -103,10 +104,10 @@ async function ingestFile({ userId, projectId = null, buffer, filename, mime = n
     throw bad('EMPTY_DOCUMENT', '没有解析出文本，可能是扫描件或加密文件');
   }
 
-  return ingestText({ userId, projectId, name: filename, kind: 'file', mime, content: text });
+  return ingestText({ userId, projectId, name: filename, kind: 'file', mime, content: text, grantId });
 }
 
-async function ingestText({ userId, projectId = null, name, kind = 'file', mime = null, content }) {
+async function ingestText({ userId, projectId = null, name, kind = 'file', mime = null, content, grantId = null }) {
   const text = normalizeText(content);
   if (!text) throw bad('CONTENT_REQUIRED', '内容为空');
   const bytes = Buffer.byteLength(text, 'utf8');
@@ -118,13 +119,16 @@ async function ingestText({ userId, projectId = null, name, kind = 'file', mime 
     [userId, hash]
   );
   if (dup.length > 0) {
+    if (grantId) {
+      await db.query('UPDATE kbit_knowledge_sources SET grant_id = COALESCE(grant_id, ?) WHERE id = ?', [grantId, dup[0].id]);
+    }
     return { id: Number(dup[0].id), duplicate: true, chunkCount: null };
   }
 
   const [result] = await db.query(
-    `INSERT INTO kbit_knowledge_sources (user_id, project_id, name, kind, mime, size_bytes, content_hash, status, chunk_count)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'ready', 0)`,
-    [userId, projectId, String(name || '未命名').slice(0, 255), kind, mime, bytes, hash]
+    `INSERT INTO kbit_knowledge_sources (user_id, project_id, grant_id, name, kind, mime, size_bytes, content_hash, status, chunk_count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ready', 0)`,
+    [userId, projectId, grantId || null, String(name || '未命名').slice(0, 255), kind, mime, bytes, hash]
   );
   const sourceId = result.insertId;
 
@@ -143,13 +147,18 @@ async function ingestText({ userId, projectId = null, name, kind = 'file', mime 
 
 async function listSources(userId, projectId = null) {
   const params = [userId];
-  let sql = `SELECT id, name, kind, mime, size_bytes, status, error, chunk_count, created_at
-               FROM kbit_knowledge_sources WHERE user_id = ?`;
+  let sql = `SELECT s.id, s.name, s.kind, s.mime, s.size_bytes, s.status, s.error, s.chunk_count, s.created_at, s.grant_id, g.status AS grant_status
+               FROM kbit_knowledge_sources s
+               LEFT JOIN kbit_source_grants g ON g.id = s.grant_id
+              WHERE s.user_id = ?`;
+  if (flags.isEnabled('SOURCE_GRANTS')) {
+    sql += " AND (s.grant_id IS NULL OR g.status = 'active')";
+  }
   if (projectId) {
-    sql += ' AND project_id = ?';
+    sql += ' AND s.project_id = ?';
     params.push(projectId);
   }
-  sql += ' ORDER BY created_at DESC LIMIT 200';
+  sql += ' ORDER BY s.created_at DESC LIMIT 200';
   const [rows] = await db.query(sql, params);
   return rows.map((row) => ({
     id: Number(row.id),
@@ -160,7 +169,9 @@ async function listSources(userId, projectId = null) {
     status: row.status,
     error: row.error,
     chunkCount: Number(row.chunk_count) || 0,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    grantId: row.grant_id ? Number(row.grant_id) : null,
+    grantStatus: row.grant_status || null
   }));
 }
 
@@ -170,6 +181,10 @@ async function getSource(userId, sourceId) {
     [sourceId, userId]
   );
   if (rows.length === 0) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+  if (flags.isEnabled('SOURCE_GRANTS') && rows[0].grant_id) {
+    const [grantRows] = await db.query('SELECT status FROM kbit_source_grants WHERE id = ? LIMIT 1', [rows[0].grant_id]);
+    if (!grantRows[0] || grantRows[0].status !== 'active') throw bad('SOURCE_NOT_FOUND', '来源授权已撤销或不可用');
+  }
 
   const [chunks] = await db.query(
     'SELECT id, seq, content, tokens FROM kbit_knowledge_chunks WHERE source_id = ? ORDER BY seq ASC LIMIT 50',
@@ -237,8 +252,12 @@ async function search(userId, query, projectId = null) {
   let sql = `SELECT c.id, c.source_id, c.content, c.seq, s.name AS source_name
                FROM kbit_knowledge_chunks c
                JOIN kbit_knowledge_sources s ON s.id = c.source_id
+               LEFT JOIN kbit_source_grants g ON g.id = s.grant_id
               WHERE c.user_id = ? AND (${terms.map(() => 'c.content LIKE ?').join(' OR ')})`;
   terms.forEach((term) => params.push(`%${term.replace(/[%_]/g, '')}%`));
+  if (flags.isEnabled('SOURCE_GRANTS')) {
+    sql += " AND (s.grant_id IS NULL OR g.status = 'active')";
+  }
   if (projectId) {
     sql += ' AND s.project_id = ?';
     params.push(projectId);
