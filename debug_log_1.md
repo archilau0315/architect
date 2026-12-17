@@ -2294,3 +2294,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - briefService.updateItem 支持 agentId 校验/清空；客户 updateBriefItem；TasksScreen 任务项分派员工下拉（5 类契约 Agent）；浏览器验证 agent_id=7；临时项目 26 清理；构建 20.00s。
 - 剩余：G4 治理 UI 点击验证、多用户 RBAC。
+## 2026-12-17｜阶段 D 迭代 57：G4 技能治理 UI 验证
+
+- 临时开 SKILL_GOVERNANCE：候选提交/批准→草稿技能 id10 v1；选技能创建 v2 草稿；G4 审批发布→ v2 published/review 7/g4 approved；回滚 v1；数据清理、开关恢复关闭重启。
+- 多用户 RBAC 需单独立项（用户表无角色/组织）；文档更新。
