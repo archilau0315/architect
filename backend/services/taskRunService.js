@@ -189,7 +189,7 @@ async function nextRunNo(taskId) {
   return Number(rows[0].n);
 }
 
-async function startTaskRun(userId, taskId, { providerKey = null, model = null, idempotencyKey = null } = {}) {
+async function startTaskRun(userId, taskId, { providerKey = null, model = null, idempotencyKey = null, directionId = null } = {}) {
   const task = await loadTask(userId, taskId);
   if (idempotencyKey) {
     const [existing] = await db.query('SELECT * FROM kbit_task_runs WHERE user_id = ? AND task_id = ? AND idempotency_key = ? LIMIT 1', [userId, taskId, String(idempotencyKey).slice(0, 128)]);
@@ -198,7 +198,15 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
       return { run: mapRun(run), idempotent: true };
     }
   }
-  if (task.status === 'done') throw bad('VERSION_CONFLICT', '已完成任务不可重跑（如需修改请先标记待复核）');
+  let overrideDirectionId = null;
+  if (directionId) {
+    const [dirRows] = await db.query('SELECT id, project_id FROM kbit_directions WHERE id = ? AND user_id = ? LIMIT 1', [Number(directionId), userId]);
+    if (!dirRows[0] || Number(dirRows[0].project_id) !== Number(task.project_id)) {
+      throw bad('DIRECTION_NOT_FOUND', '方向不存在或不属于当前项目');
+    }
+    overrideDirectionId = Number(dirRows[0].id);
+  }
+  if (task.status === 'done' && !overrideDirectionId) throw bad('VERSION_CONFLICT', '已完成任务不可重跑（如需修改请先标记待复核）');
 
   if (flags.isEnabled('DESIGN_BRIEF') && task.project_id) {
     await designBrief.assertG1(userId, task.project_id);
@@ -207,6 +215,7 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
 
   const blockers = (await listDependencies(userId, taskId)).filter((dep) => dep.status !== 'done');
   const context = await currentContext(userId, task);
+  if (overrideDirectionId) context.directionId = overrideDirectionId;
   const inputSnapshot = {
     task: { id: Number(task.id), title: task.title, instruction: task.instruction, kind: task.kind, agentId: task.agent_id ? Number(task.agent_id) : null },
     projectId: task.project_id ? Number(task.project_id) : null,

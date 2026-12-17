@@ -2252,3 +2252,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - migrate-d02 建 kbit_tool_calls；toolProtocolService（工具映射/白名单校验/请求拒绝收尾）；jobRunner createJob 校验+记录、execute finally 收尾；jobs 路由 403。
 - 测试 stage-d-protocol 7/7；D-01 11、C-05 20、stage-b 30、studio-tests 全过；后端重启。UI/独立 provider 白名单未做；D-03/04/05 待做。
+## 2026-12-17｜阶段 D 迭代 46：D-03 分支/反馈后端
+
+- migrate-d03 加 kbit_task_feedback 与 brief_items.feedback_json；taskRunService 支持 directionId 校验与带方向重跑；feedbackService（add/list + 任务回写）；taskRuns 路由 feedback 与 directionId。
+- 测试 stage-d-branch 7/7；D-02 7、D-01 11、C-05 20、stage-b 30、studio-tests 全过；后端重启。
+- 画布反馈/UI、D-04/05 未完成。
