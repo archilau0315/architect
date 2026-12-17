@@ -173,6 +173,7 @@ app.use('/api/agnes', legacyEgressGuard, agnesRoutes);
 // 厂商注册表 / 用户密钥 / 统一任务 / 项目与画布快照
 app.use('/api/providers', require('./routes/providers'));
 app.use('/api/keys', require('./routes/keys'));
+app.use('/api', require('./middleware/rbacResourceGuard').resourceGuard);
 app.use('/api/jobs', require('./routes/jobs'));
 app.use('/api/studio', require('./routes/studio'));
 app.use('/api/knowledge', require('./routes/knowledge'));

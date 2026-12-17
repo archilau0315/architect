@@ -2358,3 +2358,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 77：E-05 验收
 
 - stage-e-pilot 13/13（真实 knowlage→标签→版本→装配/离线→指标/退役/复盘）；artifactService addLink 枚举校验；E 侧 47/47 + 回归通过；E-05 验收报告与 E-00 更新；后端重启。
+## 2026-12-17｜RBAC 迭代 78：资源守卫
+
+- rbacResourceGuard（/api 全局；briefs/directions/taskRuns/deliverables/knowledge/reports/artifacts；成员/viewer只读）；server 挂载；测试 rbac-resource-guard 16/16；后端重启；服务层成员可见性仍待改造。
