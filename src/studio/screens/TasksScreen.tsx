@@ -293,7 +293,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
           </>
         )}
       </div>
-      <TaskRunPanel taskId={item.id} tasks={items} onNotify={onNotify} />
+      <TaskRunPanel taskId={item.id} tasks={detail?.items || []} onNotify={onNotify} />
     </div>
   );
 

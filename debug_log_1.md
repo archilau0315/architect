@@ -2109,3 +2109,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 tools/stage-b-pilot-real-tests.mjs：真实导入 site.pdf+5 个 md（6 来源）、G1、3 方向/G2、TaskRun、真实 pollinations 图片（428 同意后重试）、真实 PPTX/HTML 文件、交付版本 manifest、G3 final，14/14（exit 0）。
 - 测试后清理：所有测试行计数为 0，生成文件删除；MySQL WSL 重启后执行。
 - 未做浏览器 E2E；PPTX AI 分页来源未单独核验；B-07 版本切换/旧外部调用仍未完成。
+## 2026-12-17｜阶段 B 迭代 16：浏览器 E2E 冒烟
+
+- 启动后端+Vite，浏览器验证项目页四面板、任务单页、TaskRunPanel 展开、画布检查器来源区（需先设置活动项目）。
+- 发现 TasksScreen.renderItem 未定义 items 崩溃，修复为 detail?.items || []；刷新后正常。构建通过。
+- 未触发 G1/G2/外发生成（已有真实服务级试点）；未改业务数据。
