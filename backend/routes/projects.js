@@ -20,6 +20,7 @@ const { buildProjectZip } = require('../services/projectExportService');
 const flags = require('../services/featureFlags');
 const delivery = require('../services/deliveryService');
 const sourceGrants = require('../services/sourceGrantService');
+const rbac = require('../services/rbacService');
 
 const isLocalRequest = (req) => {
   const ip = String(req.ip || '');
@@ -159,6 +160,25 @@ router.post('/open-folder', requireStudioUser, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     handle(res, err, 'OPEN_FOLDER_FAILED', '打开文件夹失败');
+  }
+});
+
+// RBAC-02：项目路由成员鉴权（开关关闭时跳过）
+router.use('/:id', requireStudioUser, async (req, res, next) => {
+  if (!flags.isEnabled('RBAC')) return next();
+  const projectId = Number(req.params.id);
+  if (!Number.isInteger(projectId)) return next();
+  let action = 'edit';
+  if (req.method === 'GET') action = 'view';
+  else if (req.method === 'DELETE') action = 'delete';
+  else if (String(req.path).endsWith('/export')) action = 'export';
+  const roles = action === 'view' ? [] : action === 'edit' ? ['owner', 'editor'] : ['owner'];
+  try {
+    await rbac.requireProjectRole(req.studioUser.userId, projectId, roles);
+    next();
+  } catch (err) {
+    if (err.code === 'PROJECT_NOT_FOUND') return res.status(404).json({ error: { code: 'RBAC_FORBIDDEN', message: '项目不存在或无权访问' } });
+    return res.status(403).json({ error: { code: err.code || 'RBAC_FORBIDDEN', message: err.message || '无权执行该操作' } });
   }
 });
 

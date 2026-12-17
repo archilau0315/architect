@@ -2304,3 +2304,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 59：RBAC-01
 
 - migrate-rbac01 建 kbit_project_members 并回填 owner；rbacService 角色/成员 CRUD/最后 owner 保护；routes/rbac；projects.create 自动 owner；测试 rbac-role 15/15；后端重启；RBAC-02~05 待做。
+## 2026-12-17｜RBAC 迭代 60：RBAC-02 项目访问
+
+- flag STUDIO_V2_RBAC；projects list/get 成员化；routes/projects 加 /:id 守卫（view/edit/delete/export）；rbac-access 7/7、role 15/15；后端重启；剩余资源鉴权与写服务。

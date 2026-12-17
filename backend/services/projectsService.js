@@ -3,6 +3,8 @@
  */
 const db = require('../db');
 const { getTemplate } = require('./templateService');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 const COUNT_FIELDS = `
   (SELECT COUNT(*) FROM kbit_briefs b WHERE b.user_id = p.user_id AND b.project_id = p.id) AS brief_count,
@@ -40,30 +42,39 @@ function mapProject(row, withDetail = false) {
 }
 
 async function list(userId) {
-  const [rows] = await db.query(
-    `SELECT p.*, ${COUNT_FIELDS}
-       FROM kbit_studio_projects p
-      WHERE p.user_id = ? AND p.status = 'active'
-      ORDER BY p.updated_at DESC
-      LIMIT 100`,
-    [userId]
-  );
+  const params = [];
+  let sql = `SELECT p.*, ${COUNT_FIELDS} FROM kbit_studio_projects p`;
+  if (flags.isEnabled('RBAC')) {
+    sql += ' JOIN kbit_project_members m ON m.project_id = p.id AND m.user_id = ?';
+    params.push(String(userId));
+    sql += " WHERE p.status = 'active'";
+  } else {
+    sql += " WHERE p.user_id = ? AND p.status = 'active'";
+    params.push(userId);
+  }
+  sql += ' ORDER BY p.updated_at DESC LIMIT 100';
+  const [rows] = await db.query(sql, params);
   return rows.map((row) => mapProject(row));
 }
 
 async function get(userId, projectId) {
-  const [rows] = await db.query(
-    `SELECT p.*, ${COUNT_FIELDS}
-       FROM kbit_studio_projects p
-      WHERE p.id = ? AND p.user_id = ? LIMIT 1`,
-    [projectId, userId]
-  );
+  let sql = `SELECT p.*, ${COUNT_FIELDS} FROM kbit_studio_projects p WHERE p.id = ?`;
+  const params = [projectId];
+  if (flags.isEnabled('RBAC')) {
+    sql += ' AND EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = p.id AND m.user_id = ?)';
+    params.push(String(userId));
+  } else {
+    sql += ' AND p.user_id = ?';
+    params.push(userId);
+  }
+  sql += ' LIMIT 1';
+  const [rows] = await db.query(sql, params);
   if (rows.length === 0) throw Object.assign(new Error('项目不存在或无权访问'), { code: 'PROJECT_NOT_FOUND' });
 
-  const [briefs] = await db.query(
-    'SELECT id, title, status, updated_at FROM kbit_briefs WHERE project_id = ? AND user_id = ? ORDER BY updated_at DESC LIMIT 6',
-    [projectId, userId]
-  );
+  const briefSql = flags.isEnabled('RBAC')
+    ? 'SELECT id, title, status, updated_at FROM kbit_briefs WHERE project_id = ? ORDER BY updated_at DESC LIMIT 6'
+    : 'SELECT id, title, status, updated_at FROM kbit_briefs WHERE project_id = ? AND user_id = ? ORDER BY updated_at DESC LIMIT 6';
+  const [briefs] = await db.query(briefSql, flags.isEnabled('RBAC') ? [projectId] : [projectId, userId]);
 
   const project = mapProject(rows[0], true);
   project.recentBriefs = briefs.map((row) => ({
