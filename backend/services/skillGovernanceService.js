@@ -160,4 +160,109 @@ async function rollbackVersion(userId, versionId, comment = '') {
   return approveVersion(userId, versionId, { comment, action: 'skill_version.rollback' });
 }
 
-module.exports = { recordInitialVersion, listVersions, createDraftVersion, approveVersion, rollbackVersion, skillType, snapshotOf };
+function mapCandidate(row) {
+  return {
+    id: Number(row.id),
+    projectId: row.project_id ? Number(row.project_id) : null,
+    name: row.name,
+    skillType: row.skill_type,
+    content: parseJson(row.content_json, {}),
+    sourceRefs: parseJson(row.source_refs_json, []),
+    scope: parseJson(row.scope_json, {}),
+    status: row.status,
+    createdAt: row.created_at,
+    reviewedBy: row.reviewed_by || null,
+    reviewedAt: row.reviewed_at || null
+  };
+}
+
+async function createCandidate(userId, payload = {}) {
+  const name = String(payload.name || '').trim().slice(0, 200);
+  const body = String(payload.content || '').trim();
+  if (!name) throw bad('NAME_REQUIRED', '候选技能名称不能为空');
+  if (!body) throw bad('CONTENT_REQUIRED', '候选技能内容不能为空');
+  const kind = ['style', 'checklist', 'template', 'fact'].includes(payload.kind) ? payload.kind : 'style';
+  const content = {
+    name,
+    kind,
+    content: body.slice(0, 20000),
+    triggerKind: payload.triggerKind || null,
+    roleKey: payload.roleKey || null,
+    rules: Array.isArray(payload.rules) ? payload.rules : [],
+    procedure: Array.isArray(payload.procedure) ? payload.procedure : [],
+    tools: Array.isArray(payload.tools) ? payload.tools : [],
+    examples: Array.isArray(payload.examples) ? payload.examples : []
+  };
+  const sourceRefs = Array.isArray(payload.sourceRefs) ? payload.sourceRefs : [];
+  const [result] = await db.query(
+    `INSERT INTO kbit_skill_candidates (user_id, project_id, name, skill_type, content_json, source_refs_json, scope_json, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')`,
+    [userId, payload.projectId || null, name, skillType(kind), JSON.stringify(content), JSON.stringify(sourceRefs), JSON.stringify({ projectId: payload.projectId || null, triggerKind: content.triggerKind, roleKey: content.roleKey })]
+  );
+  const [rows] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [result.insertId]);
+  await audit(userId, 'skill_candidate.created', result.insertId, `创建技能候选：${name}`, { projectId: payload.projectId || null });
+  return mapCandidate(rows[0]);
+}
+
+async function listCandidates(userId, status = null) {
+  const params = [userId];
+  let sql = 'SELECT * FROM kbit_skill_candidates WHERE user_id = ?';
+  if (status) {
+    sql += ' AND status = ?';
+    params.push(status);
+  }
+  sql += ' ORDER BY id DESC LIMIT 100';
+  const [rows] = await db.query(sql, params);
+  return rows.map(mapCandidate);
+}
+
+async function loadCandidate(userId, candidateId) {
+  const [rows] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? AND user_id = ? LIMIT 1', [candidateId, userId]);
+  if (!rows[0]) throw bad('SKILL_CANDIDATE_NOT_FOUND', '技能候选不存在或无权访问');
+  return rows[0];
+}
+
+async function submitCandidate(userId, candidateId) {
+  await loadCandidate(userId, candidateId);
+  const [result] = await db.query("UPDATE kbit_skill_candidates SET status = 'in_review' WHERE id = ? AND user_id = ? AND status = 'draft'", [candidateId, userId]);
+  if (result.affectedRows === 0) throw bad('CANDIDATE_STATE_INVALID', '只有草稿候选可以提交审核');
+  const [rows] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
+  await audit(userId, 'skill_candidate.submitted', candidateId, `提交技能候选审核：${rows[0].name}`, {});
+  return mapCandidate(rows[0]);
+}
+
+async function reviewCandidate(userId, candidateId, { decision = 'approve', comment = '' } = {}) {
+  const row = await loadCandidate(userId, candidateId);
+  if (!['draft', 'in_review'].includes(row.status)) throw bad('CANDIDATE_STATE_INVALID', '当前候选状态不可审核');
+  if (decision === 'reject') {
+    await db.query("UPDATE kbit_skill_candidates SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?", [userId, candidateId, userId]);
+    await audit(userId, 'skill_candidate.rejected', candidateId, `拒绝技能候选：${row.name}`, { comment: String(comment || '').slice(0, 500) });
+    const [fresh] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
+    return { candidate: mapCandidate(fresh[0]), skillId: null };
+  }
+  if (decision !== 'approve') throw bad('VALIDATION_FAILED', '未知的审核结论');
+  if (!require('./featureFlags').isEnabled('SKILL_GOVERNANCE')) {
+    throw bad('SKILL_GOVERNANCE_REQUIRED', '技能候选转正式技能需先开启 STUDIO_V2_SKILL_GOVERNANCE');
+  }
+  const content = parseJson(row.content_json, {});
+  const skillService = require('./skillService');
+  const created = await skillService.createSkill(userId, {
+    name: String(content.name || row.name || '').slice(0, 200),
+    kind: content.kind,
+    content: content.content,
+    triggerKind: content.triggerKind,
+    roleKey: content.roleKey,
+    rules: content.rules,
+    procedure: content.procedure,
+    tools: content.tools,
+    examples: content.examples,
+    sourceRefs: parseJson(row.source_refs_json, []),
+    status: 'draft'
+  });
+  await db.query("UPDATE kbit_skill_candidates SET status = 'published', reviewed_by = ?, reviewed_at = NOW() WHERE id = ? AND user_id = ?", [userId, candidateId, userId]);
+  await audit(userId, 'skill_candidate.approved', candidateId, `技能候选转为草稿技能：${row.name}`, { skillId: created.id, comment: String(comment || '').slice(0, 500) });
+  const [fresh] = await db.query('SELECT * FROM kbit_skill_candidates WHERE id = ? LIMIT 1', [candidateId]);
+  return { candidate: mapCandidate(fresh[0]), skillId: created.id };
+}
+
+module.exports = { recordInitialVersion, listVersions, createDraftVersion, approveVersion, rollbackVersion, skillType, snapshotOf, createCandidate, listCandidates, submitCandidate, reviewCandidate };

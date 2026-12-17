@@ -2225,3 +2225,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - flag SKILL_GOVERNANCE；新增 skillGovernanceService（recordInitialVersion/listVersions/createDraftVersion/approveVersion/rollbackVersion）；skillService create 草稿+版本，update 内容拦截、启停不涨版本。
 - knowledge 路由 versions/approve/rollback；新增 stage-c-skill-governance-tests 11/11；C-01 13、C-02 6、stage-b 30、studio-tests 全过；后端重启。
 - 候选审核与 UI 待补；C-04/C-05 未开始。
+## 2026-12-17｜阶段 C 迭代 39：C-03 候选技能
+
+- skillGovernanceService 新增 create/list/submit/reviewCandidate；抽取开关下写 candidate 返回 candidateId。
+- knowledge 路由 skill-candidates；新增 stage-c-skill-candidates-tests 8/8；C-03 11、C-02 6、C-01 13、stage-b 30、studio-tests 全过；后端重启。
+- UI 与 C-04/C-05 未开始。

@@ -8,6 +8,8 @@ const adapters = require('../providers');
 const { decrypt } = require('./keyVault');
 const skillService = require('./skillService');
 const egress = require('./egressGateway');
+const flags = require('./featureFlags');
+const governance = require('./skillGovernanceService');
 const crypto = require('crypto');
 
 function promptHash(text) {
@@ -120,7 +122,7 @@ async function extractSkillFromSource(userId, sourceId, projectId = null) {
   const triggerKind = TRIGGERS.includes(draft.triggerKind) ? draft.triggerKind : null;
   const roleKey = ROLES.includes(draft.roleKey) ? draft.roleKey : null;
 
-  const created = await skillService.createSkill(userId, {
+  const payload = {
     name: `候选 · ${name}`,
     kind: KINDS.includes(draft.kind) ? draft.kind : 'style',
     content,
@@ -131,8 +133,14 @@ async function extractSkillFromSource(userId, sourceId, projectId = null) {
     tools: Array.isArray(draft.tools) ? draft.tools.slice(0, 5) : [],
     sourceRefs: [{ type: 'source', id: Number(sourceId), name: sources[0].name }],
     status: 'draft'
-  });
+  };
 
+  if (flags.isEnabled('SKILL_GOVERNANCE')) {
+    const candidate = await governance.createCandidate(userId, { ...payload, projectId: projectContextId });
+    return { skillId: null, candidateId: candidate.id, draft: { name, kind: draft.kind, content, triggerKind, roleKey, rules } };
+  }
+
+  const created = await skillService.createSkill(userId, payload);
   return { skillId: created.id, draft: { name, kind: draft.kind, content, triggerKind, roleKey, rules } };
 }
 

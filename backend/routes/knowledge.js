@@ -31,6 +31,9 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     SKILL_NOT_FOUND: [404, '技能不存在或无权访问'],
     SKILL_VERSION_NOT_FOUND: [404, '技能版本不存在或无权访问'],
     SKILL_VERSION_REQUIRED: [409, '技能内容修改需先创建新版本并完成 G4 审核'],
+    SKILL_CANDIDATE_NOT_FOUND: [404, '技能候选不存在或无权访问'],
+    CANDIDATE_STATE_INVALID: [409, '技能候选当前状态不可操作'],
+    SKILL_GOVERNANCE_REQUIRED: [409, '技能候选转正式技能需先开启 STUDIO_V2_SKILL_GOVERNANCE'],
     ASSET_NOT_FOUND: [404, '图片不存在或无权访问'],
     ASSET_FORBIDDEN: [403, '图片不在允许目录内'],
     ASSET_MISSING: [404, '图片文件不存在'],
@@ -204,6 +207,26 @@ router.post('/skill-versions/:id/rollback', requireStudioUser, async (req, res) 
   try {
     res.json(await governance.rollbackVersion(req.studioUser.userId, Number(req.params.id), req.body?.comment || ''));
   } catch (err) { handle(res, err, 'SKILL_VERSION_ROLLBACK_FAILED', '技能版本回滚失败'); }
+});
+
+// C-03：技能候选审核
+router.get('/skill-candidates', requireStudioUser, async (req, res) => {
+  try {
+    res.json({ candidates: await governance.listCandidates(req.studioUser.userId, req.query.status || null) });
+  } catch (err) { handle(res, err, 'SKILL_CANDIDATE_LIST_FAILED', '技能候选加载失败'); }
+});
+router.post('/skill-candidates/:id/submit', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await governance.submitCandidate(req.studioUser.userId, Number(req.params.id)));
+  } catch (err) { handle(res, err, 'SKILL_CANDIDATE_SUBMIT_FAILED', '技能候选提交失败'); }
+});
+router.post('/skill-candidates/:id/review', requireStudioUser, async (req, res) => {
+  try {
+    res.json(await governance.reviewCandidate(req.studioUser.userId, Number(req.params.id), {
+      decision: req.body?.decision || 'approve',
+      comment: req.body?.comment || ''
+    }));
+  } catch (err) { handle(res, err, 'SKILL_CANDIDATE_REVIEW_FAILED', '技能候选审核失败'); }
 });
 
 router.use((err, req, res, next) => {
