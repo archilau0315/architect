@@ -22,6 +22,7 @@ function check(name, cond, detail = '') {
 
 const db = require('../backend/db');
 const projection = require('../backend/services/canvasProjectionService');
+const media = require('../backend/services/mediaService');
 const USER = 'stageb-projection-user';
 const JOBS = ['proj-chat-job', 'proj-image-job', 'proj-fail-job', 'proj-other-job'];
 
@@ -42,6 +43,8 @@ async function cleanup() {
   await db.query('DELETE FROM kbit_briefs WHERE user_id = ?', [USER]);
   await db.query('DELETE FROM kbit_studio_projects WHERE user_id = ?', [USER]);
   await db.query('DELETE FROM kbit_deliverable_versions WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_project_media WHERE user_id = ?', [USER]);
+  await db.query('DELETE FROM kbit_canvas_ignored WHERE user_id = ?', [USER]);
 }
 
 (async () => {
@@ -122,6 +125,16 @@ async function cleanup() {
     let denied = false;
     try { await projection.getProjection('stageb-other-user', projectId); } catch (err) { denied = err.code === 'PROJECT_NOT_FOUND'; }
     check('其他用户无法读取项目投影', denied === true);
+
+    // 忽略仅影响画布显示，媒体事实仍保留在项目素材库
+    const ignoredUrl = '/api/upload/studio/b07-ignore-test.jpg';
+    await db.query("INSERT INTO kbit_project_media (user_id, project_id, url, operation, prompt, provider) VALUES (?, ?, ?, 'text-to-image', 'ignored only on canvas', 'test')", [USER, projectId, ignoredUrl]);
+    const ignored = await media.ignoreMedia(USER, projectId, [ignoredUrl]);
+    check('忽略写入画布忽略清单', ignored.includes(ignoredUrl));
+    const [[mediaCount]] = await db.query('SELECT COUNT(*) AS n FROM kbit_project_media WHERE user_id = ? AND project_id = ? AND url = ?', [USER, projectId, ignoredUrl]);
+    check('忽略不删除项目媒体事实', Number(mediaCount.n) === 1);
+    const restored = await media.clearIgnoredMedia(USER, projectId);
+    check('恢复忽略后清单清空', Array.isArray(restored) && restored.length === 0);
 
     await db.query('DELETE FROM kbit_studio_documents WHERE id = ?', [doc.insertId]);
     await cleanup();
