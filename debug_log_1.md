@@ -2364,3 +2364,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 79：briefs 成员可见性
 
 - briefService list/get/create/updateItem/planBrief 支持 RBAC 成员；syncRunningItems 按 brief_id；测试 rbac-brief-member 7/7；守卫回归 16/16；后端重启；startItem/runAll/delete/direction 仍 owner 逻辑。
+## 2026-12-17｜RBAC 迭代 80：协同流程 e2e
+
+- rbac-collab-flow 8/8（editor 提交→reviewer 队列带提交人/审批→viewer 只读/拒审；非成员队列空）；briefService updateItem RBAC 禁止 editor 置 done、禁止已完成回退；回归 7/7；后端重启。

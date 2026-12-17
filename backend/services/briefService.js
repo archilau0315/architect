@@ -484,11 +484,13 @@ async function updateItem(userId, itemId, patch = {}) {
   const params = [];
 
   if (useRbac) {
-    const [ir] = await db.query('SELECT i.user_id, b.project_id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id WHERE i.id = ? LIMIT 1', [itemId]);
+    const [ir] = await db.query('SELECT i.user_id, i.status AS item_status, b.project_id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id WHERE i.id = ? LIMIT 1', [itemId]);
     if (!ir[0]) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
     if (ir[0].project_id) {
       const role = await rbac.getRole(userId, Number(ir[0].project_id));
       if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('无权修改该任务项'), { code: 'RBAC_FORBIDDEN' });
+      if (patch.status === 'done') throw Object.assign(new Error('任务完成需经项目审核'), { code: 'REVIEW_REQUIRED' });
+      if (ir[0].item_status === 'done' && typeof patch.status === 'string') throw Object.assign(new Error('已完成任务项不可回退状态'), { code: 'VERSION_CONFLICT' });
     } else if (String(ir[0].user_id) !== String(userId)) {
       throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
     }
