@@ -64,7 +64,7 @@ CREATE TABLE kbit_project_members (
 | RBAC-01 ✅ | 成员表与权限服务（2026-12-17 已实施） | 迁移、回填、成员 CRUD（owner）、角色校验 helper | 成员/角色 CRUD；至少保留 1 owner；越权 403 |
 | RBAC-02 🟡 | 项目资源鉴权（2026-12-17：开关、项目列表/读取成员化、项目路由守卫、项目 update/masterPlan 支持 editor 已实施；其他资源待接入） | projects/briefs/directions/tasks/deliveries/knowledge/canvas/jobs 接入 `assertProjectPermission` | editor 可编辑、reviewer 可审不可改、viewer 只读；开关关闭兼容 |
 | RBAC-03 ✅ | 审批人分离（2026-12-17：任务审核 + 项目技能 G4 审批已实施；非项目技能仍 owner-only） | 审核提交记录 author/submittedBy；approve/return 校验审批人不同；工作台过滤我可审的 | 自审被拒绝；reviewer 可审；owner 非提交人可审；审计记录 |
-| RBAC-04 🟡 | 成员与审核 UI（2026-12-17：项目成员面板邀请/角色下拉/移除、审核 UI 提交人/审批人显示已实施；浏览器验证邀请/移除；角色变更点击待补） | 项目成员面板（邀请/改角色/移除）、审核工作台显示提交人/审批人 | 浏览器验证成员邀请/角色变更/审批人分离 |
+| RBAC-04 ✅ | 成员与审核 UI（2026-12-17：项目成员面板邀请/角色下拉/移除、审核 UI 提交人/审批人显示已实施；浏览器验证邀请/移除/角色变更） | 项目成员面板（邀请/改角色/移除）、审核工作台显示提交人/审批人 | 浏览器验证成员邀请/角色变更/审批人分离 |
 | RBAC-05 🟡 | 验收（2026-12-17：双用户服务级试点 9/9；浏览器多用户登录/角色面板角色变更待补） | 双用户试点：owner 建项目→邀请 editor 与 reviewer→editor 提交→reviewer 审批→viewer 只读；越权测试 | 自动化 + 浏览器；退出/降级 owner 保护；审计齐全 |
 
 ## 6. 建议默认决策

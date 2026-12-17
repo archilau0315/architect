@@ -2322,3 +2322,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 65：G4 审批分离
 
 - createSkill 支持 projectId；approveVersion RBAC 按项目角色并禁止技能 owner 自审，非 owner 更新用 ownerId；knowledge 路由错误映射；测试 rbac-g4-separation 6/6；C-03 治理 11/11；后端重启。
+## 2026-12-17｜RBAC 迭代 66：角色变更 UI 验证
+
+- 成员角色下拉 aria-label 带 userId；项目 28 浏览器改角色 editor→reviewer DB 确认；清理/恢复开关；构建 18.07s；RBAC-04 ✅。

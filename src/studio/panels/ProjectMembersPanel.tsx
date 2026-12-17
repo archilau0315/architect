@@ -113,7 +113,7 @@ const ProjectMembersPanel: React.FC<{ projectId: number; onNotify?: (msg: string
           </div>
           <select
             className="kb-input"
-            aria-label="成员角色"
+            aria-label={`成员角色-${member.userId}`}
             style={{ height: 26, width: 100 }}
             value={member.role}
             disabled={busy}
