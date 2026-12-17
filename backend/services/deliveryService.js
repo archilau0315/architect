@@ -6,6 +6,8 @@
  * - 新草稿产生后 G3 自动失效，需重新确认
  */
 const db = require('../db');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 function bad(code, message, details) {
   return Object.assign(new Error(message), { code, details });
@@ -120,22 +122,41 @@ function mapVersion(row) {
 }
 
 async function loadLatestG3(userId, projectId) {
-  const [rows] = await db.query(
-    "SELECT * FROM kbit_reviews WHERE user_id = ? AND project_id = ? AND gate = 'g3' AND target_type = 'project_delivery' AND status = 'approved' ORDER BY id DESC LIMIT 1",
-    [userId, projectId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query(
+        "SELECT * FROM kbit_reviews WHERE project_id = ? AND gate = 'g3' AND target_type = 'project_delivery' AND status = 'approved' ORDER BY id DESC LIMIT 1",
+        [projectId]
+      )
+    : await db.query(
+        "SELECT * FROM kbit_reviews WHERE user_id = ? AND project_id = ? AND gate = 'g3' AND target_type = 'project_delivery' AND status = 'approved' ORDER BY id DESC LIMIT 1",
+        [userId, projectId]
+      );
   return rows[0] || null;
 }
 
 async function loadDraftVersions(userId, projectId) {
-  const [rows] = await db.query("SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? AND status = 'draft' ORDER BY id DESC", [userId, projectId]);
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query("SELECT * FROM kbit_deliverable_versions WHERE project_id = ? AND status = 'draft' ORDER BY id DESC", [projectId])
+    : await db.query("SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? AND status = 'draft' ORDER BY id DESC", [userId, projectId]);
   return rows;
 }
 
 async function getDeliveryState(userId, projectId) {
-  const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
-  if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
-  const [rows] = await db.query('SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 100', [userId, projectId]);
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? LIMIT 1', [projectId]);
+    if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  } else {
+    const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
+    if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  }
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_deliverable_versions WHERE project_id = ? ORDER BY id DESC LIMIT 100', [projectId])
+    : await db.query('SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? ORDER BY id DESC LIMIT 100', [userId, projectId]);
   const drafts = rows.filter((row) => row.status === 'draft');
   const review = await loadLatestG3(userId, projectId);
   return {
@@ -151,13 +172,24 @@ async function getDeliveryState(userId, projectId) {
 }
 
 async function approveG3(userId, projectId, { versionIds = null, comment = '' } = {}) {
-  const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
-  if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? LIMIT 1', [projectId]);
+    if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+    if (!['owner', 'reviewer'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner 或 reviewer 可以审批 G3');
+  } else {
+    const [projects] = await db.query('SELECT id FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
+    if (!projects[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  }
 
   let targets = null;
   if (Array.isArray(versionIds) && versionIds.length > 0) {
     const ids = versionIds.map((id) => Number(id)).filter((id) => Number.isFinite(id));
-    const [rows] = await db.query('SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? AND id IN (?)', [userId, projectId, ids]);
+    const [rows] = useRbac
+      ? await db.query('SELECT * FROM kbit_deliverable_versions WHERE project_id = ? AND id IN (?)', [projectId, ids])
+      : await db.query('SELECT * FROM kbit_deliverable_versions WHERE user_id = ? AND project_id = ? AND id IN (?)', [userId, projectId, ids]);
     if (rows.length !== ids.length) throw bad('VALIDATION_FAILED', '存在不属于该项目的交付版本');
     targets = rows.filter((row) => row.status === 'draft');
     if (targets.length === 0) throw bad('VERSION_CONFLICT', '所选版本均已是 final，无需再次 G3');
@@ -178,8 +210,10 @@ async function approveG3(userId, projectId, { versionIds = null, comment = '' } 
     );
     reviewId = review.insertId;
     await conn.query(
-      "UPDATE kbit_deliverable_versions SET status = 'final', review_id = ?, approved_by = ?, approved_at = NOW() WHERE user_id = ? AND project_id = ? AND id IN (?) AND status = 'draft'",
-      [reviewId, userId, userId, projectId, ids]
+      useRbac
+        ? "UPDATE kbit_deliverable_versions SET status = 'final', review_id = ?, approved_by = ?, approved_at = NOW() WHERE project_id = ? AND id IN (?) AND status = 'draft'"
+        : "UPDATE kbit_deliverable_versions SET status = 'final', review_id = ?, approved_by = ?, approved_at = NOW() WHERE user_id = ? AND project_id = ? AND id IN (?) AND status = 'draft'",
+      useRbac ? [reviewId, userId, projectId, ids] : [reviewId, userId, userId, projectId, ids]
     );
     await audit(userId, projectId, 'delivery.g3_approved', 'project_delivery', projectId, Math.max(...targets.map((row) => Number(row.version) || 1)), 'G3 通过，交付版本转 final', { reviewId: Number(reviewId), versions: ids, previousReviewId: currentReview ? Number(currentReview.id) : null, comment }, conn);
     await conn.commit();

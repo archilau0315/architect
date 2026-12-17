@@ -2373,3 +2373,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 82：浏览器 HTTP 协同链路
 
 - editor 建单/plan/提交→reviewer 队列（提交人）/审批→viewer 只读→outsider 403；修复 reviewQueue 路由 RBAC/SELF_REVIEW 映射 403；项目 34 清理；开关恢复关闭重启；RBAC-05 验收（浏览器会话 HTTP）。
+## 2026-12-17｜RBAC 迭代 83：Delivery 成员可见性
+
+- deliveryService getDeliveryState/loadLatestG3/loadDraftVersions/approveG3 支持 RBAC（G3 owner/reviewer）；测试 rbac-delivery-member 5/5；E05 回归 13/13；后端重启；自审与其余服务待做。
