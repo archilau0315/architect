@@ -2186,3 +2186,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 新增 backend/scripts/stageb-status.js（只读，--json）：开关/迁移/G1G2G3/队列/同意/旧版 API 模式。
 - 主库实测输出 5 迁移、17 草稿、1 项目待 G3、开关全关、legacy allowed。
 - 验收报告补运行方式；无业务代码变更。
+## 2026-12-17｜阶段 B 迭代 31：浏览器全流程尝试与两处修复
+
+- 发现 Vite 代理缺 design-briefs/directions/consents/tasks/task-runs，导致 G1 确认等 POST 404；补 vite.config.ts 后经代理 confirm 200。
+- 修复 deliverableService HTML 回退使用 textToHtml；新增 stage-b-html-deliverable-tests 3/3。
+- 临时项目 20、test001 Brief 已清理；flags 恢复关闭；构建 21.35s；html 3、delivery 18、stage-b 30、studio-tests 全过。
+- 浏览器 B-09 全流程仍未完成，需从 G1 继续。

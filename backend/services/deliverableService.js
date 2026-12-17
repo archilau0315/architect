@@ -249,7 +249,7 @@ async function createFromItem(userId, itemId, type, payload = {}) {
     const built = await buildPptx({ title, slides, filename, imagePath, images, videos });
     fileUrl = built.url;
   } else {
-    const html = payload.content || (/<html[\s>]/i.test(text) ? text : '');
+    const html = payload.content || (/<html[\s>]/i.test(text) ? text : (input.content || textToHtml(text, item.title)));
     const built = buildHtmlFile({ title, html, filename });
     fileUrl = built.url;
   }

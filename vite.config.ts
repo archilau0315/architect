@@ -99,6 +99,36 @@ export default defineConfig(({ mode }) => {
             timeout: 600000,
             proxyTimeout: 600000
           },
+          '/aitools/architect/api/design-briefs': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
+          '/aitools/architect/api/directions': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
+          '/aitools/architect/api/consents': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
+          '/aitools/architect/api/tasks': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
+          '/aitools/architect/api/task-runs': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
           '/aitools/architect/api/knowledge': {
             target: 'http://localhost:3001',
             changeOrigin: true,
