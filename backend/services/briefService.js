@@ -65,13 +65,13 @@ async function startItem(userId, itemId) {
   const useRbac = flags.isEnabled('RBAC');
   const rows = useRbac
     ? [await authorizeItemRun(userId, itemId)]
-    : await db.query(
+    : (await db.query(
         `SELECT i.*, b.title AS brief_title, b.raw_input, b.project_id, b.direction_status
            FROM kbit_brief_items i
            JOIN kbit_briefs b ON b.id = i.brief_id
           WHERE i.id = ? AND i.user_id = ? LIMIT 1`,
         [itemId, userId]
-      );
+      ))[0];
   if (rows.length === 0) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
   const item = rows[0];
   // B-02：DESIGN_BRIEF 开关打开时，G1 未确认不得执行任务
