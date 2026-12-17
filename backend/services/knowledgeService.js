@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const db = require('../db');
 const skillService = require('./skillService');
 const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK_SIZE = 900;
@@ -146,11 +147,12 @@ async function ingestText({ userId, projectId = null, name, kind = 'file', mime 
 }
 
 async function listSources(userId, projectId = null) {
-  const params = [userId];
+  const useRbac = flags.isEnabled('RBAC');
+  const params = useRbac ? [userId, userId] : [userId];
   let sql = `SELECT s.id, s.name, s.kind, s.mime, s.size_bytes, s.status, s.error, s.chunk_count, s.created_at, s.grant_id, g.status AS grant_status
                FROM kbit_knowledge_sources s
                LEFT JOIN kbit_source_grants g ON g.id = s.grant_id
-              WHERE s.user_id = ?`;
+              WHERE ${useRbac ? '(s.user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = s.project_id AND m.user_id = ?))' : 's.user_id = ?'}`;
   if (flags.isEnabled('SOURCE_GRANTS')) {
     sql += " AND (s.grant_id IS NULL OR g.status = 'active')";
   }
@@ -176,57 +178,47 @@ async function listSources(userId, projectId = null) {
 }
 
 async function getSource(userId, sourceId) {
-  const [rows] = await db.query(
-    'SELECT * FROM kbit_knowledge_sources WHERE id = ? AND user_id = ? LIMIT 1',
-    [sourceId, userId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_knowledge_sources WHERE id = ? LIMIT 1', [sourceId])
+    : await db.query('SELECT * FROM kbit_knowledge_sources WHERE id = ? AND user_id = ? LIMIT 1', [sourceId, userId]);
   if (rows.length === 0) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+  if (useRbac) {
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+  }
   if (flags.isEnabled('SOURCE_GRANTS') && rows[0].grant_id) {
     const [grantRows] = await db.query('SELECT status FROM kbit_source_grants WHERE id = ? LIMIT 1', [rows[0].grant_id]);
     if (!grantRows[0] || grantRows[0].status !== 'active') throw bad('SOURCE_NOT_FOUND', '来源授权已撤销或不可用');
   }
-
-  const [chunks] = await db.query(
-    'SELECT id, seq, content, tokens FROM kbit_knowledge_chunks WHERE source_id = ? ORDER BY seq ASC LIMIT 50',
-    [sourceId]
-  );
-
-  const [assets] = await db.query(
-    'SELECT id, name, mime, size_bytes, caption FROM kbit_knowledge_assets WHERE source_id = ? AND user_id = ? ORDER BY id ASC LIMIT 60',
-    [sourceId, userId]
-  );
-
+  const [chunks] = await db.query('SELECT id, seq, content, tokens FROM kbit_knowledge_chunks WHERE source_id = ? ORDER BY seq ASC LIMIT 50', [sourceId]);
+  const [assets] = useRbac
+    ? await db.query('SELECT id, name, mime, size_bytes, caption FROM kbit_knowledge_assets WHERE source_id = ? ORDER BY id ASC LIMIT 60', [sourceId])
+    : await db.query('SELECT id, name, mime, size_bytes, caption FROM kbit_knowledge_assets WHERE source_id = ? AND user_id = ? ORDER BY id ASC LIMIT 60', [sourceId, userId]);
   return {
-    source: {
-      id: Number(rows[0].id),
-      name: rows[0].name,
-      kind: rows[0].kind,
-      status: rows[0].status,
-      sizeBytes: Number(rows[0].size_bytes) || 0,
-      chunkCount: Number(rows[0].chunk_count) || 0,
-      createdAt: rows[0].created_at
-    },
-    chunks: chunks.map((row) => ({
-      id: Number(row.id),
-      seq: Number(row.seq),
-      content: row.content,
-      tokens: Number(row.tokens) || 0
-    })),
-    assets: assets.map((row) => ({
-      id: Number(row.id),
-      name: row.name,
-      mime: row.mime,
-      sizeBytes: Number(row.size_bytes) || 0,
-      caption: row.caption
-    }))
+    source: { id: Number(rows[0].id), name: rows[0].name, kind: rows[0].kind, status: rows[0].status, sizeBytes: Number(rows[0].size_bytes) || 0, chunkCount: Number(rows[0].chunk_count) || 0, createdAt: rows[0].created_at },
+    chunks: chunks.map((row) => ({ id: Number(row.id), seq: Number(row.seq), content: row.content, tokens: Number(row.tokens) || 0 })),
+    assets: assets.map((row) => ({ id: Number(row.id), name: row.name, mime: row.mime, sizeBytes: Number(row.size_bytes) || 0, caption: row.caption }))
   };
 }
 
 async function getAsset(userId, assetId) {
-  const [rows] = await db.query(
-    'SELECT id, user_id, path, name, mime, size_bytes FROM kbit_knowledge_assets WHERE id = ? AND user_id = ? LIMIT 1',
-    [assetId, userId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const [rows] = await db.query(
+      'SELECT a.id, a.user_id, a.path, a.name, a.mime, a.size_bytes, s.project_id FROM kbit_knowledge_assets a JOIN kbit_knowledge_sources s ON s.id = a.source_id WHERE a.id = ? LIMIT 1',
+      [assetId]
+    );
+    if (!rows[0]) throw bad('ASSET_NOT_FOUND', '图片不存在或无权访问');
+    if (rows[0].project_id) {
+      const role = await rbac.getRole(userId, Number(rows[0].project_id));
+      if (!role) throw bad('ASSET_NOT_FOUND', '图片不存在或无权访问');
+    } else if (String(rows[0].user_id) !== String(userId)) throw bad('ASSET_NOT_FOUND', '图片不存在或无权访问');
+    return rows[0];
+  }
+  const [rows] = await db.query('SELECT id, user_id, path, name, mime, size_bytes FROM kbit_knowledge_assets WHERE id = ? AND user_id = ? LIMIT 1', [assetId, userId]);
   if (rows.length === 0) throw bad('ASSET_NOT_FOUND', '图片不存在或无权访问');
   return rows[0];
 }
@@ -248,12 +240,17 @@ async function search(userId, query, projectId = null) {
 
   const tokens = q.split(/[\s,，、;；/]+/).map((t) => t.trim()).filter((t) => t.length >= 2).slice(0, 6);
   const terms = tokens.length > 0 ? tokens : [q];
-  const params = [userId];
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac && projectId) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
+  }
+  const params = useRbac ? [userId, userId] : [userId];
   let sql = `SELECT c.id, c.source_id, c.content, c.seq, s.name AS source_name
                FROM kbit_knowledge_chunks c
                JOIN kbit_knowledge_sources s ON s.id = c.source_id
                LEFT JOIN kbit_source_grants g ON g.id = s.grant_id
-              WHERE c.user_id = ? AND (${terms.map(() => 'c.content LIKE ?').join(' OR ')})`;
+              WHERE ${useRbac ? '(c.user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = s.project_id AND m.user_id = ?))' : 'c.user_id = ?'} AND (${terms.map(() => 'c.content LIKE ?').join(' OR ')})`;
   terms.forEach((term) => params.push(`%${term.replace(/[%_]/g, '')}%`));
   if (flags.isEnabled('SOURCE_GRANTS')) {
     sql += " AND (s.grant_id IS NULL OR g.status = 'active')";

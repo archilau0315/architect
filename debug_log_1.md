@@ -2376,3 +2376,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 83：Delivery 成员可见性
 
 - deliveryService getDeliveryState/loadLatestG3/loadDraftVersions/approveG3 支持 RBAC（G3 owner/reviewer）；测试 rbac-delivery-member 5/5；E05 回归 13/13；后端重启；自审与其余服务待做。
+## 2026-12-17｜RBAC 迭代 84：Knowledge 成员可见性
+
+- knowledgeService listSources/getSource/getAsset/search 项目成员分支；非成员/非成员检索拒绝；测试 rbac-knowledge-member 8/8；E05 回归 13/13；后端重启；技能共享与 directions/canvas/jobs 待做。
