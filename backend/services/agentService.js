@@ -45,8 +45,15 @@ const DEFAULTS = [
     role: '案例与先例',
     prompt: '你是研究员。查工作室资料库里的先例，给出可借鉴的做法与出处，不编造。',
     capabilities: ['chat', 'search']
+  },
+  {
+    key: 'reviewer',
+    name: '校核员',
+    role: '规则与交付校核',
+    prompt: '你是校核员。逐条核对任务书与设计条件，给出响应、偏差与待确认事项；不臆测缺项。',
+    capabilities: ['chat', 'search']
   }
- ];
+];
 
 async function ensureDefaults(userId) {
   const [rows] = await db.query('SELECT agent_key FROM kbit_agents WHERE user_id = ?', [userId]);

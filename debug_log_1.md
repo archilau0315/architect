@@ -2244,3 +2244,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 D 迭代 43：阶段 D 计划草案
 
 - 新增 D-00-阶段D计划草案.md（5 类员工、D-01~D-05、DoD、测试、默认决策、风险）；未改代码/数据库。
+## 2026-12-17｜阶段 D 迭代 44：D-01 员工契约
+
+- flag EMPLOYEES；employeeService 5 类契约 + 工具/技能/任务类型校验；routes/employees；agentService 加 reviewer 默认；AgentsScreen 契约展示；Vite proxy。
+- 测试 stage-d-employee 11/11；C-05 20、stage-b 30；构建 17.94s；后端重启；API 实测 5 类 enabled=false。

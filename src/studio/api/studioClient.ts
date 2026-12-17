@@ -560,6 +560,23 @@ export interface Agent {
   enabled: boolean;
 }
 
+export interface EmployeeContract {
+  key: string;
+  name: string;
+  agentKey: string;
+  roleKey: string;
+  description: string;
+  triggerKinds: string[];
+  allowedTools: string[];
+  allowedSkillRoles: string[];
+  canCallPeers: boolean;
+}
+
+export async function fetchEmployees() {
+  const data = await request<{ enabled: boolean; toolCatalog: string[]; employees: EmployeeContract[] }>('/api/employees');
+  return { enabled: Boolean(data.enabled), toolCatalog: data.toolCatalog || [], employees: data.employees || [] };
+}
+
 export interface BriefItem {
   id: number;
   seq: number;

@@ -6,10 +6,12 @@ import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
-import { Agent, createAgent, deleteAgent, fetchAgents, updateAgent } from '../api/studioClient';
+import { Agent, EmployeeContract, createAgent, deleteAgent, fetchAgents, fetchEmployees, updateAgent } from '../api/studioClient';
 
 const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [contracts, setContracts] = useState<EmployeeContract[]>([]);
+  const [employeesEnabled, setEmployeesEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
@@ -19,7 +21,13 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
     setLoading(true);
     setError('');
     try {
-      setAgents(await fetchAgents());
+      const [agentList, contractData] = await Promise.all([
+        fetchAgents(),
+        fetchEmployees().catch(() => ({ enabled: false, toolCatalog: [], employees: [] }))
+      ]);
+      setAgents(agentList);
+      setContracts(contractData.employees);
+      setEmployeesEnabled(contractData.enabled);
     } catch (err: any) {
       setError(err?.message || '员工加载失败');
     } finally {
@@ -117,6 +125,13 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
               {agent.capabilities.map((cap) => <Chip key={cap}>{cap}</Chip>)}
             </div>
+
+            {employeesEnabled && contracts.filter((c) => c.agentKey === agent.key).map((c) => (
+              <div key={c.key} style={{ marginTop: 8 }}>
+                <div className="kb-caption" style={{ lineHeight: 1.5 }}>阶段 D 契约：{c.description}</div>
+                <div className="kb-caption" style={{ marginTop: 4 }}>工具：{c.allowedTools.join('、')} · 技能：{c.allowedSkillRoles.join('、')}</div>
+              </div>
+            ))}
 
             <div style={{
               display: 'flex', alignItems: 'center', marginTop: 12, paddingTop: 10,
