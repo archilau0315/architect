@@ -22,6 +22,7 @@ const flags = require('./featureFlags');
 const designBrief = require('./designBriefService');
 const employeeService = require('./employeeService');
 const directionService = require('./directionService');
+const rbac = require('./rbacService');
 
 const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
@@ -196,8 +197,8 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
 /** 把执行中的任务项与任务表对齐：成功 → 待审核，失败 → 失败 */
 async function syncRunningItems(userId, briefId) {
   const [items] = await db.query(
-    "SELECT id, job_id FROM kbit_brief_items WHERE brief_id = ? AND user_id = ? AND status = 'running' AND job_id IS NOT NULL",
-    [briefId, userId]
+    "SELECT id, job_id FROM kbit_brief_items WHERE brief_id = ? AND status = 'running' AND job_id IS NOT NULL",
+    [briefId]
   );
 
   for (const item of items) {
@@ -226,6 +227,10 @@ async function createBrief(userId, payload = {}) {
   const title = String(payload.title || '').trim().slice(0, 200);
   if (!title) throw Object.assign(new Error('请填写任务单标题'), { code: 'TITLE_REQUIRED' });
 
+  if (payload.projectId && flags.isEnabled('RBAC')) {
+    const role = await rbac.getRole(userId, Number(payload.projectId));
+    if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('只有项目 owner/editor 可以创建任务单'), { code: 'RBAC_FORBIDDEN' });
+  }
   const deliverables = Array.isArray(payload.deliverables) && payload.deliverables.length
     ? payload.deliverables
     : ['pptx', 'html'];
@@ -247,17 +252,18 @@ async function createBrief(userId, payload = {}) {
 }
 
 async function listBriefs(userId) {
+  const useRbac = flags.isEnabled('RBAC');
   const [rows] = await db.query(
     `SELECT b.id, b.title, b.industry, b.status, b.deliverables_json, b.created_at,
             COUNT(i.id) AS item_count,
             SUM(CASE WHEN i.status = 'done' THEN 1 ELSE 0 END) AS done_count
        FROM kbit_briefs b
        LEFT JOIN kbit_brief_items i ON i.brief_id = b.id
-      WHERE b.user_id = ?
+      WHERE ${useRbac ? '(b.user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = b.project_id AND m.user_id = ?))' : 'b.user_id = ?'}
       GROUP BY b.id
       ORDER BY b.created_at DESC
       LIMIT 100`,
-    [userId]
+    useRbac ? [userId, userId] : [userId]
   );
   return rows.map((row) => ({
     id: Number(row.id),
@@ -272,14 +278,17 @@ async function listBriefs(userId) {
 }
 
 async function getBrief(userId, briefId) {
+  const useRbac = flags.isEnabled('RBAC');
   try {
     await syncRunningItems(userId, briefId);
   } catch {
     /* 同步失败不影响读取 */
   }
   const [rows] = await db.query(
-    'SELECT * FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1',
-    [briefId, userId]
+    useRbac
+      ? 'SELECT b.* FROM kbit_briefs b WHERE b.id = ? AND (b.user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = b.project_id AND m.user_id = ?)) LIMIT 1'
+      : 'SELECT * FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1',
+    useRbac ? [briefId, userId, userId] : [briefId, userId]
   );
   if (rows.length === 0) throw Object.assign(new Error('任务单不存在或无权访问'), { code: 'BRIEF_NOT_FOUND' });
 
@@ -287,9 +296,9 @@ async function getBrief(userId, briefId) {
     `SELECT i.*, a.name AS agent_name, a.role AS agent_role
        FROM kbit_brief_items i
        LEFT JOIN kbit_agents a ON a.id = i.agent_id
-      WHERE i.brief_id = ? AND i.user_id = ?
+      WHERE i.brief_id = ? ${useRbac ? '' : 'AND i.user_id = ?'}
       ORDER BY i.seq ASC`,
-    [briefId, userId]
+    useRbac ? [briefId] : [briefId, userId]
   );
 
   const brief = rows[0];
@@ -409,6 +418,7 @@ async function aiPlan(userId, brief, projectId = null) {
 
 /** 拆解：优先 AI，失败回落固定模板；已有任务项时直接返回 */
 async function planBrief(userId, briefId) {
+  const useRbac = flags.isEnabled('RBAC');
   const current = await getBrief(userId, briefId);
   if (current.items.length > 0) return { ...current, planSource: 'existing' };
 
@@ -417,11 +427,14 @@ async function planBrief(userId, briefId) {
 
 
 
-  const [briefRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ? AND user_id = ? LIMIT 1', [briefId, userId]);
+  const [briefRows] = await db.query('SELECT project_id FROM kbit_briefs WHERE id = ? LIMIT 1', [briefId]);
   const projectId = briefRows[0]?.project_id || null;
   let appliedTemplate = null;
   if (projectId) {
-    const [projectRows] = await db.query('SELECT template_key FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
+    const [projectRows] = await db.query(
+      useRbac ? 'SELECT template_key FROM kbit_studio_projects WHERE id = ? LIMIT 1' : 'SELECT template_key FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
+      useRbac ? [projectId] : [projectId, userId]
+    );
     appliedTemplate = getTemplate(projectRows[0]?.template_key);
   }
 
@@ -456,15 +469,30 @@ async function planBrief(userId, briefId) {
      VALUES ?`,
     [values]
   );
-  await db.query("UPDATE kbit_briefs SET status = 'planned' WHERE id = ? AND user_id = ?", [briefId, userId]);
+  await db.query(
+    useRbac ? "UPDATE kbit_briefs SET status = 'planned' WHERE id = ?" : "UPDATE kbit_briefs SET status = 'planned' WHERE id = ? AND user_id = ?",
+    useRbac ? [briefId] : [briefId, userId]
+  );
 
   const detail = await getBrief(userId, briefId);
   return { ...detail, planSource: source };
 }
 
 async function updateItem(userId, itemId, patch = {}) {
+  const useRbac = flags.isEnabled('RBAC');
   const fields = [];
   const params = [];
+
+  if (useRbac) {
+    const [ir] = await db.query('SELECT i.user_id, b.project_id FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id WHERE i.id = ? LIMIT 1', [itemId]);
+    if (!ir[0]) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
+    if (ir[0].project_id) {
+      const role = await rbac.getRole(userId, Number(ir[0].project_id));
+      if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('无权修改该任务项'), { code: 'RBAC_FORBIDDEN' });
+    } else if (String(ir[0].user_id) !== String(userId)) {
+      throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
+    }
+  }
 
   if (typeof patch.status === 'string') {
     const allowed = ['todo', 'running', 'review', 'done', 'failed'];
@@ -484,7 +512,14 @@ async function updateItem(userId, itemId, patch = {}) {
     } else {
       const agentId = Number(patch.agentId);
       if (!Number.isInteger(agentId) || agentId <= 0) throw Object.assign(new Error('员工不合法'), { code: 'INVALID_AGENT' });
-      const [agents] = await db.query('SELECT id FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [agentId, userId]);
+      let agents;
+      if (useRbac) {
+        const [ctx] = await db.query('SELECT b.project_id, p.user_id AS project_owner FROM kbit_brief_items i JOIN kbit_briefs b ON b.id = i.brief_id LEFT JOIN kbit_studio_projects p ON p.id = b.project_id WHERE i.id = ? LIMIT 1', [itemId]);
+        if (ctx[0]?.project_id) [agents] = await db.query('SELECT id FROM kbit_agents WHERE id = ? AND user_id IN (?, ?)', [agentId, userId, String(ctx[0].project_owner)]);
+        else [agents] = await db.query('SELECT id FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [agentId, userId]);
+      } else {
+        [agents] = await db.query('SELECT id FROM kbit_agents WHERE id = ? AND user_id = ? LIMIT 1', [agentId, userId]);
+      }
       if (!agents[0]) throw Object.assign(new Error('员工不存在或无权访问'), { code: 'AGENT_NOT_FOUND' });
       fields.push('agent_id = ?');
       params.push(agentId);
@@ -492,11 +527,17 @@ async function updateItem(userId, itemId, patch = {}) {
   }
   if (fields.length === 0) throw Object.assign(new Error('没有可更新的字段'), { code: 'NOTHING_TO_UPDATE' });
 
-  params.push(itemId, userId);
-  const [result] = await db.query(
-    `UPDATE kbit_brief_items SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
-    params
-  );
+  let result;
+  if (useRbac) {
+    params.push(itemId);
+    [result] = await db.query(`UPDATE kbit_brief_items SET ${fields.join(', ')} WHERE id = ?`, params);
+  } else {
+    params.push(itemId, userId);
+    [result] = await db.query(
+      `UPDATE kbit_brief_items SET ${fields.join(', ')} WHERE id = ? AND user_id = ?`,
+      params
+    );
+  }
   if (result.affectedRows === 0) throw Object.assign(new Error('任务项不存在或无权访问'), { code: 'ITEM_NOT_FOUND' });
 }
 
