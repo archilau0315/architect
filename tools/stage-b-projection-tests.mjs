@@ -75,7 +75,8 @@ async function cleanup() {
             'shape:5': shape('shape:5', { kind: 'video', jobId: 'proj-fail-job' }, 90, 100),
             'shape:6': { ...shape('shape:6', {}, 110, 120), meta: { studioRef: { type: 'task', id: String(i.insertId) } } },
             'shape:7': { ...shape('shape:7', { kind: 'ppt' }, 130, 140), meta: { studioRef: { type: 'deliverable', id: String(dv.insertId) } } },
-            'shape:8': { ...shape('shape:8', {}, 150, 160), meta: { studioRef: { type: 'task_run', id: String(runInsert.insertId) } } }
+            'shape:8': { ...shape('shape:8', {}, 150, 160), meta: { studioRef: { type: 'task_run', id: String(runInsert.insertId) } } },
+            'binding:b1': { id: 'binding:b1', typeName: 'binding', type: 'arrow', fromId: 'shape:3', toId: 'shape:1' }
           }
         },
         session: {}
@@ -109,6 +110,11 @@ async function cleanup() {
     let badRef = false;
     try { await projection.applyCommand(USER, projectId, { documentId: doc.insertId, command: 'attach_ref', shapeId: 'shape:3', refType: 'task', refId: 999999999 }); } catch (err) { badRef = err.code === 'VALIDATION_FAILED'; }
     check('命令拒绝不属于项目的引用', badRef === true);
+
+    cmd = await projection.applyCommand(USER, projectId, { documentId: doc.insertId, command: 'delete_card', shapeId: 'shape:3' });
+    const [[delDoc]] = await db.query('SELECT snapshot_json FROM kbit_studio_documents WHERE id = ?', [doc.insertId]);
+    const delStore = JSON.parse(delDoc.snapshot_json).editor.document.store;
+    check('delete_card 只删除卡片与连线（布局）', cmd.ok === true && cmd.deleted === true && cmd.removedBindings === 1 && !delStore['shape:3'] && !delStore['binding:b1'] && delStore['shape:1'].x === 10);
 
     const facts = await projection.getProjection(USER, projectId);
     check('项目事实投影含任务与运行', facts.tasks.length === 1 && facts.tasks[0].stale === true && facts.tasks[0].jobId === 'proj-chat-job' && facts.taskRuns.length === 1 && facts.taskRuns[0].taskTitle === '投影任务');

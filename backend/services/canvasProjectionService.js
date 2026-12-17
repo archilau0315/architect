@@ -150,7 +150,7 @@ async function getProjection(userId, projectId) {
 
 async function applyCommand(userId, projectId, { documentId, command, shapeId, refType = null, refId = null } = {}) {
   const fail = (code, message) => Object.assign(new Error(message), { code });
-  if (!documentId || !shapeId || !['attach_ref', 'detach_ref'].includes(command)) {
+  if (!documentId || !shapeId || !['attach_ref', 'detach_ref', 'delete_card'].includes(command)) {
     throw fail('VALIDATION_FAILED', '缺少画布命令参数');
   }
   const [docs] = await db.query('SELECT id, project_id, snapshot_json FROM kbit_studio_documents WHERE id = ? AND user_id = ? LIMIT 1', [documentId, userId]);
@@ -161,6 +161,20 @@ async function applyCommand(userId, projectId, { documentId, command, shapeId, r
   if (!store) throw fail('VALIDATION_FAILED', '画布快照缺少 store');
   const shape = Object.values(store).find((record) => record && record.id === shapeId && record.typeName === 'shape' && record.type === 'studio-card');
   if (!shape) throw fail('NOT_FOUND', '卡片不存在');
+
+  if (command === 'delete_card') {
+    const entry = Object.entries(store).find(([, record]) => record && record.id === shapeId);
+    if (entry) delete store[entry[0]];
+    let removedBindings = 0;
+    for (const [key, record] of Object.entries(store)) {
+      if (record && record.typeName === 'binding' && (record.fromId === shapeId || record.toId === shapeId)) {
+        delete store[key];
+        removedBindings += 1;
+      }
+    }
+    await db.query('UPDATE kbit_studio_documents SET snapshot_json = ?, version = version + 1 WHERE id = ? AND user_id = ?', [JSON.stringify(snapshot), documentId, userId]);
+    return { ok: true, command, documentId: Number(documentId), shapeId, deleted: true, removedBindings };
+  }
 
   if (command === 'attach_ref') {
     if (!['job', 'task', 'deliverable', 'task_run'].includes(refType) || !refId) throw fail('VALIDATION_FAILED', '不支持的引用类型');

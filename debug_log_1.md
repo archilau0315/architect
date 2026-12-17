@@ -2151,3 +2151,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 发现 tldraw updateShape meta 合并导致 delete 键不清除；改为 studioRef=null。复测浏览器清除生效，DB studioRef=null 且其他形状引用保留；已恢复 doc5 v5。
 - 构建 17.11s；stage-b 30、studio-tests 全过。
 - 未完成：删除/忽略语义、投影开关默认关闭、B-05、旧外部调用、浏览器 B-09。
+## 2026-12-17｜阶段 B 迭代 24：B-07 delete_card 命令
+
+- canvasProjectionService.applyCommand 支持 delete_card：删除卡片及其 binding，仅改画布快照，不改后端事实；保存并版本递增。
+- 测试 projection 20/20；stage-b 30、studio-tests 全过；后端重启。
+- 确认旧外部调用在旧版 API 路径（非 Studio 主流程），写入验收报告风险项。
