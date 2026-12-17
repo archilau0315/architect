@@ -55,7 +55,7 @@ const parseRulesInput = (text: string): Array<{ type: string; value: string | nu
 const TRIGGER_OPTIONS = ['', 'program', 'plan', 'outline', 'site', 'materials', 'slides', 'research', 'strategy', 'visual', 'page', 'review', 'drawings'];
 const ROLE_OPTIONS = ['', 'strategist', 'visual', 'storyboard', 'layout', 'frontend'];
 
-const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null }> = ({ onNotify, projectId }) => {
+const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null; focusSkillId?: number | null; focusNonce?: number }> = ({ onNotify, projectId, focusSkillId, focusNonce }) => {
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [skills, setSkills] = useState<KnowledgeSkill[]>([]);
   const [governanceEnabled, setGovernanceEnabled] = useState(false);
@@ -513,7 +513,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
               </div>
             ))}
           </Card>
-          {governanceEnabled && <SkillGovernancePanel skills={skills} onNotify={onNotify} onChanged={() => load()} />}
+          {governanceEnabled && <SkillGovernancePanel skills={skills} onNotify={onNotify} onChanged={() => load()} focusSkillId={focusSkillId} focusNonce={focusNonce} />}
         </div>
       </div>
 

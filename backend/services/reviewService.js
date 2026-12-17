@@ -24,7 +24,7 @@ async function listReviewQueue(userId, projectId = null) {
   const [tasks] = await db.query(taskSql, params);
 
   const reviewParams = [userId];
-  let reviewSql = "SELECT id, project_id, gate, target_type, target_id, target_version, status, comment, created_at, decided_at FROM kbit_reviews WHERE user_id = ? AND status IN ('pending','returned')";
+  let reviewSql = "SELECT r.id, r.project_id, r.gate, r.target_type, r.target_id, r.target_version, r.status, r.comment, r.created_at, r.decided_at, sv.skill_id FROM kbit_reviews r LEFT JOIN kbit_skill_versions sv ON r.target_type = 'skill_version' AND sv.id = r.target_id AND sv.user_id = r.user_id WHERE r.user_id = ? AND r.status IN ('pending','returned')";
   if (projectId) { reviewSql += ' AND project_id = ?'; reviewParams.push(projectId); }
   reviewSql += ' ORDER BY id DESC LIMIT 100';
   const [reviews] = await db.query(reviewSql, reviewParams);
@@ -37,7 +37,7 @@ async function listReviewQueue(userId, projectId = null) {
 
   return {
     tasks: tasks.map((row) => ({ id: Number(row.id), briefId: Number(row.brief_id), title: row.title, status: row.status, reviewStatus: row.review_status, kind: row.kind, projectId: Number(row.project_id), planTitle: row.plan_title })),
-    reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '' })),
+    reviews: reviews.map((row) => ({ id: Number(row.id), projectId: row.project_id ? Number(row.project_id) : null, gate: row.gate, targetType: row.target_type, targetId: Number(row.target_id), targetVersion: row.target_version ? Number(row.target_version) : null, status: row.status, comment: row.comment || '', skillId: row.skill_id ? Number(row.skill_id) : null })),
     draftDeliverables: drafts.map((row) => ({ id: Number(row.id), projectId: Number(row.project_id), title: row.title, formats: parseJson(row.formats_json, []), version: Number(row.version), fileUrl: row.file_url || null }))
   };
 }

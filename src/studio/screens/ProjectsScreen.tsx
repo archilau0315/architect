@@ -538,15 +538,21 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
               />
             </Card>
 
-            <DesignBriefPanel projectId={detail.id} onNotify={onNotify} />
+            <div id="design-brief-panel">
+              <DesignBriefPanel projectId={detail.id} onNotify={onNotify} />
+            </div>
 
-            <DirectionsPanel projectId={detail.id} onNotify={onNotify} />
+            <div id="directions-panel">
+              <DirectionsPanel projectId={detail.id} onNotify={onNotify} />
+            </div>
 
             <SourceGrantsPanel projectId={detail.id} rootPath={detail.rootPath} onNotify={onNotify} />
 
             <ConsentPanel projectId={detail.id} onNotify={onNotify} />
 
-            <DeliveryPanel projectId={detail.id} onNotify={onNotify} />
+            <div id="delivery-panel">
+              <DeliveryPanel projectId={detail.id} onNotify={onNotify} />
+            </div>
 
             <ReviewWorkbenchPanel projectId={detail.id} onNotify={onNotify} />
 

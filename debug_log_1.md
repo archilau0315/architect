@@ -2275,3 +2275,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 D 迭代 51：D-04 任务跳转
 
 - review queue 加 briefId；工作台“查看任务”发 studio:open-task；StudioApp 切任务页并传 focus；TasksScreen 自动选中任务单/滚动；浏览器验证通过；构建 17.42s；D-04 仍 🟡 审核记录来源跳转待补。
+## 2026-12-17｜阶段 D 迭代 52：审核记录来源跳转
+
+- reviewService 返回 skillId；ReviewWorkbenchPanel 查看来源（g1/g2/g3 滚动锚点、g4 open-skill）；ProjectsScreen 锚点；StudioApp open-skill；KnowledgeScreen/SkillGovernancePanel focusSkillId；构建 17.90s；D-04 ✅（点击验证待补）。

@@ -45,6 +45,7 @@ const StudioShell: React.FC = () => {
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
   const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [taskFocus, setTaskFocus] = useState<{ briefId?: number; taskId?: number; nonce: number } | null>(null);
+  const [skillFocus, setSkillFocus] = useState<{ skillId?: number; nonce: number } | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   useEffect(() => {
     const onOpenTask = (event: Event) => {
@@ -52,8 +53,17 @@ const StudioShell: React.FC = () => {
       setView('tasks');
       setTaskFocus({ briefId: detail.briefId, taskId: detail.taskId, nonce: Date.now() });
     };
+    const onOpenSkill = (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      setView('knowledge');
+      setSkillFocus({ skillId: detail.skillId, nonce: Date.now() });
+    };
     window.addEventListener('studio:open-task', onOpenTask);
-    return () => window.removeEventListener('studio:open-task', onOpenTask);
+    window.addEventListener('studio:open-skill', onOpenSkill);
+    return () => {
+      window.removeEventListener('studio:open-task', onOpenTask);
+      window.removeEventListener('studio:open-skill', onOpenSkill);
+    };
   }, []);
   const saveRef = useRef<(() => void | Promise<void>) | null>(null);
   const canvasActionsRef = useRef<{
@@ -457,7 +467,7 @@ const StudioShell: React.FC = () => {
           onNotify={setStatus}
         />
       ) : view === 'knowledge' ? (
-        <KnowledgeScreen projectId={activeProject?.id || null} onNotify={setStatus} />
+        <KnowledgeScreen projectId={activeProject?.id || null} onNotify={setStatus} focusSkillId={skillFocus?.skillId ?? null} focusNonce={skillFocus?.nonce} />
       ) : view === 'agents' ? (
         <AgentsScreen onNotify={setStatus} />
       ) : view === 'tasks' ? (

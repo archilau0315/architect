@@ -24,7 +24,7 @@ const versionTone: Record<string, 'neutral' | 'warn' | 'ok' | 'err'> = {
 const shortTime = (v?: string | null) => (v ? String(v).replace('T', ' ').slice(0, 16) : '-');
 
 /** C-03：技能版本（G4 审批/回滚）与候选审核 */
-const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg: string) => void; onChanged?: () => void }> = ({ skills, onNotify, onChanged }) => {
+const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg: string) => void; onChanged?: () => void; focusSkillId?: number | null; focusNonce?: number }> = ({ skills, onNotify, onChanged, focusSkillId, focusNonce }) => {
   const [candidates, setCandidates] = useState<SkillCandidate[]>([]);
   const [skillId, setSkillId] = useState<number | ''>('');
   const [versions, setVersions] = useState<SkillVersion[]>([]);
@@ -48,6 +48,16 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
   useEffect(() => {
     if (skillId === '' && skills.length > 0) setSkillId(skills[0].id);
   }, [skills, skillId]);
+  useEffect(() => {
+    if (focusSkillId && skills.some((skill) => skill.id === focusSkillId)) {
+      setSkillId(focusSkillId);
+      const timer = setTimeout(() => {
+        document.getElementById('skill-governance-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [focusNonce]);
   useEffect(() => { setDraftContent(activeSkill?.content || ''); }, [activeSkill?.id]);
 
   const submitCandidate = async (id: number) => {
@@ -95,7 +105,7 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
   };
 
   return (
-    <>
+    <div id="skill-governance-panel">
       <Card>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <span className="kb-label">技能候选审核</span>
@@ -160,7 +170,7 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
           </>
         )}
       </Card>
-    </>
+    </div>
   );
 };
 

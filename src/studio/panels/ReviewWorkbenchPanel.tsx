@@ -48,6 +48,15 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
     }
   };
 
+  const openReviewSource = (review: ReviewQueue['reviews'][number]) => {
+    if (review.gate === 'g4' || review.targetType === 'skill_version') {
+      window.dispatchEvent(new CustomEvent('studio:open-skill', { detail: { skillId: review.skillId } }));
+      return;
+    }
+    const targetId = review.gate === 'g1' ? 'design-brief-panel' : review.gate === 'g2' ? 'directions-panel' : 'delivery-panel';
+    document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const pendingTaskCount = queue?.tasks?.length || 0;
   const draftCount = queue?.draftDeliverables?.length || 0;
   const reviewCount = queue?.reviews?.length || 0;
@@ -120,6 +129,7 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
         <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
           <Chip tone={r.status === 'returned' ? 'warn' : 'neutral'} style={{ fontSize: 10 }}>{r.gate.toUpperCase()} · {r.status}</Chip>
           <span className="kb-caption">{r.targetType} #{r.targetId}{r.comment ? ` · ${r.comment}` : ''}</span>
+          <Button size="sm" variant="ghost" style={{ height: 24, marginLeft: 'auto' }} onClick={() => openReviewSource(r)}>查看来源</Button>
         </div>
       ))}
     </Card>
