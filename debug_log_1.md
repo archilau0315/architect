@@ -2388,3 +2388,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 87：Jobs 成员可见性
 
 - jobs routes list JSON_EXTRACT projectId 成员过滤；get/stream canReadJob；create projectId owner/editor；测试 rbac-jobs-member 6/6；后端重启；cancel/retry 仍 owner。
+## 2026-12-17｜RBAC 迭代 88：Directions 成员可见性
+
+- designBrief loadProject/getBriefState/isG1Approved RBAC；directionService listState/loadDirection/generate/select/isG2Approved RBAC（写 owner/editor、stale owner）；测试 rbac-direction-member 7/7；修复 select useRbac；后端重启；G1 写入与 startItem 待做。

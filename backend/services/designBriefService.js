@@ -6,6 +6,8 @@
  */
 const db = require('../db');
 const staleService = require('./staleService');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 const REQUIRED_FIELDS = [
   { key: 'totalArea', label: '总建筑面积', unit: '㎡' },
@@ -137,11 +139,15 @@ async function audit(userId, projectId, action, targetType, targetId, targetVers
 }
 
 async function loadProject(userId, projectId) {
-  const [rows] = await db.query(
-    'SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1',
-    [projectId, userId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? LIMIT 1', [projectId])
+    : await db.query('SELECT id, name, design_conditions, site_analysis, site_params FROM kbit_studio_projects WHERE id = ? AND user_id = ? LIMIT 1', [projectId, userId]);
   if (!rows[0]) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  }
   return rows[0];
 }
 
@@ -175,15 +181,18 @@ function mapBrief(row) {
 }
 
 async function getBriefState(userId, projectId) {
-  const [briefs] = await db.query(
-    'SELECT * FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1',
-    [userId, projectId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  }
+  const [briefs] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_briefs WHERE project_id = ? LIMIT 1', [projectId])
+    : await db.query('SELECT * FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? LIMIT 1', [userId, projectId]);
   if (!briefs[0]) return { brief: null, currentVersion: null, versions: [] };
-  const [versions] = await db.query(
-    'SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 20',
-    [briefs[0].id, userId]
-  );
+  const [versions] = useRbac
+    ? await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? ORDER BY version DESC LIMIT 20', [briefs[0].id])
+    : await db.query('SELECT * FROM kbit_design_brief_versions WHERE brief_id = ? AND user_id = ? ORDER BY version DESC LIMIT 20', [briefs[0].id, userId]);
   const mapped = versions.map(mapVersion);
   return {
     brief: mapBrief(briefs[0]),
@@ -337,10 +346,14 @@ async function reviseBrief(userId, briefId) {
 }
 
 async function isG1Approved(userId, projectId) {
-  const [rows] = await db.query(
-    "SELECT 1 FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? AND status IN ('confirmed','locked') LIMIT 1",
-    [userId, projectId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) return false;
+  }
+  const [rows] = useRbac
+    ? await db.query("SELECT 1 FROM kbit_design_briefs WHERE project_id = ? AND status IN ('confirmed','locked') LIMIT 1", [projectId])
+    : await db.query("SELECT 1 FROM kbit_design_briefs WHERE user_id = ? AND project_id = ? AND status IN ('confirmed','locked') LIMIT 1", [userId, projectId]);
   return rows.length > 0;
 }
 

@@ -8,6 +8,8 @@
 const db = require('../db');
 const designBrief = require('./designBriefService');
 const staleService = require('./staleService');
+const flags = require('./featureFlags');
+const rbac = require('./rbacService');
 
 function bad(code, message, details) {
   return Object.assign(new Error(message), { code, details });
@@ -143,12 +145,16 @@ function buildCandidates(version, fields) {
 }
 
 async function listState(userId, projectId) {
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!role) throw bad('PROJECT_NOT_FOUND', '项目不存在或无权访问');
+  }
   const brief = await designBrief.getBriefState(userId, projectId);
   const currentVersionId = brief.currentVersion ? Number(brief.currentVersion.id) : null;
-  const [rows] = await db.query(
-    `SELECT * FROM kbit_directions WHERE user_id = ? AND project_id = ? ORDER BY FIELD(status, 'approved', 'proposed', 'rejected', 'archived'), id ASC`,
-    [userId, projectId]
-  );
+  const [rows] = useRbac
+    ? await db.query(`SELECT * FROM kbit_directions WHERE project_id = ? ORDER BY FIELD(status, 'approved', 'proposed', 'rejected', 'archived'), id ASC`, [projectId])
+    : await db.query(`SELECT * FROM kbit_directions WHERE user_id = ? AND project_id = ? ORDER BY FIELD(status, 'approved', 'proposed', 'rejected', 'archived'), id ASC`, [userId, projectId]);
   const directions = rows.map(mapDirection);
   const approved = directions.find((item) => item.status === 'approved') || null;
   const g2Valid = Boolean(approved && currentVersionId && approved.briefVersionId === currentVersionId);
@@ -165,11 +171,15 @@ async function listState(userId, projectId) {
 }
 
 async function generateDirections(userId, projectId, { force = false } = {}) {
+  const useRbac = flags.isEnabled('RBAC');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(projectId));
+    if (!['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '只有项目 owner/editor 可以生成方向');
+  }
   const { version } = await currentBriefVersion(userId, projectId);
-  const [existing] = await db.query(
-    "SELECT id, brief_version_id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status IN ('proposed','approved')",
-    [userId, projectId]
-  );
+  const [existing] = useRbac
+    ? await db.query("SELECT id, brief_version_id FROM kbit_directions WHERE project_id = ? AND status IN ('proposed','approved')", [projectId])
+    : await db.query("SELECT id, brief_version_id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status IN ('proposed','approved')", [userId, projectId]);
   const sameVersion = existing.filter((row) => Number(row.brief_version_id) === Number(version.id));
   if (!force && existing.length > 0 && sameVersion.length === existing.length) {
     return listState(userId, projectId);
@@ -178,8 +188,10 @@ async function generateDirections(userId, projectId, { force = false } = {}) {
   const candidates = buildCandidates(version, version.content?.fields || {});
   if (existing.length > 0) {
     await db.query(
-      "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW() WHERE user_id = ? AND project_id = ? AND status IN ('proposed','approved')",
-      [userId, userId, projectId]
+      useRbac
+        ? "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW() WHERE project_id = ? AND status IN ('proposed','approved')"
+        : "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW() WHERE user_id = ? AND project_id = ? AND status IN ('proposed','approved')",
+      useRbac ? [userId, projectId] : [userId, userId, projectId]
     );
     await staleService.markProjectTasksStale(userId, projectId, 'directions_regenerated');
   }
@@ -193,14 +205,23 @@ async function generateDirections(userId, projectId, { force = false } = {}) {
   return listState(userId, projectId);
 }
 
-async function loadDirection(userId, directionId) {
-  const [rows] = await db.query('SELECT * FROM kbit_directions WHERE id = ? AND user_id = ? LIMIT 1', [directionId, userId]);
+async function loadDirection(userId, directionId, requireWrite = false) {
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query('SELECT * FROM kbit_directions WHERE id = ? LIMIT 1', [directionId])
+    : await db.query('SELECT * FROM kbit_directions WHERE id = ? AND user_id = ? LIMIT 1', [directionId, userId]);
   if (!rows[0]) throw bad('NOT_FOUND', '方向不存在或无权访问');
+  if (useRbac) {
+    const role = await rbac.getRole(userId, Number(rows[0].project_id));
+    if (!role) throw bad('NOT_FOUND', '方向不存在或无权访问');
+    if (requireWrite && !['owner', 'editor'].includes(role)) throw bad('RBAC_FORBIDDEN', '无权修改该方向');
+  }
   return rows[0];
 }
 
 async function selectDirection(userId, directionId, { comment = '' } = {}) {
-  const direction = await loadDirection(userId, directionId);
+  const useRbac = flags.isEnabled('RBAC');
+  const direction = await loadDirection(userId, directionId, true);
   const { version } = await currentBriefVersion(userId, direction.project_id);
   if (Number(direction.brief_version_id) !== Number(version.id)) {
     throw bad('VERSION_CONFLICT', '该方向基于旧版 Brief，请按最新 Brief 重新生成方向');
@@ -210,13 +231,20 @@ async function selectDirection(userId, directionId, { comment = '' } = {}) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [ratified] = await conn.query("SELECT * FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status = 'approved' AND id <> ? FOR UPDATE", [userId, direction.project_id, direction.id]);
+    const [ratified] = useRbac
+      ? await conn.query("SELECT * FROM kbit_directions WHERE project_id = ? AND status = 'approved' AND id <> ? FOR UPDATE", [direction.project_id, direction.id])
+      : await conn.query("SELECT * FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status = 'approved' AND id <> ? FOR UPDATE", [userId, direction.project_id, direction.id]);
     if (direction.status === 'approved' && ratified.length === 0) {
       await conn.rollback();
       return listState(userId, direction.project_id);
     }
     if (ratified.length > 0) {
-      await conn.query("UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW(), superseded_by = ? WHERE user_id = ? AND project_id = ? AND status = 'approved' AND id <> ?", [userId, direction.id, userId, direction.project_id, direction.id]);
+      await conn.query(
+        useRbac
+          ? "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW(), superseded_by = ? WHERE project_id = ? AND status = 'approved' AND id <> ?"
+          : "UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW(), superseded_by = ? WHERE user_id = ? AND project_id = ? AND status = 'approved' AND id <> ?",
+        useRbac ? [userId, direction.id, direction.project_id, direction.id] : [userId, direction.id, userId, direction.project_id, direction.id]
+      );
     }
     await conn.query("UPDATE kbit_directions SET status = 'approved', decided_by = ?, decided_at = NOW(), superseded_by = NULL WHERE id = ?", [userId, direction.id]);
     const [review] = await conn.query(
@@ -225,7 +253,7 @@ async function selectDirection(userId, directionId, { comment = '' } = {}) {
     );
     await audit(userId, direction.project_id, 'direction.selected_g2', direction.id, `G2 选定方向：${direction.title}`, { reviewId: Number(review.insertId), briefVersionId: Number(version.id), superseded: ratified.map(label) }, conn);
     await conn.commit();
-    if (ratified.length > 0) await staleService.markProjectTasksStale(userId, direction.project_id, 'direction_reselected');
+    if (ratified.length > 0) await staleService.markProjectTasksStale(direction.user_id || userId, direction.project_id, 'direction_reselected');
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -236,7 +264,7 @@ async function selectDirection(userId, directionId, { comment = '' } = {}) {
 }
 
 async function rejectDirection(userId, directionId) {
-  const direction = await loadDirection(userId, directionId);
+  const direction = await loadDirection(userId, directionId, true);
   if (direction.status === 'approved') throw bad('VERSION_CONFLICT', '已选定的方向不可直接否决，请改选其他方向');
   if (direction.status !== 'proposed') throw bad('VERSION_CONFLICT', '只有候选方向可以否决');
   await db.query("UPDATE kbit_directions SET status = 'rejected', decided_by = ?, decided_at = NOW() WHERE id = ?", [userId, direction.id]);
@@ -245,7 +273,7 @@ async function rejectDirection(userId, directionId) {
 }
 
 async function archiveDirection(userId, directionId) {
-  const direction = await loadDirection(userId, directionId);
+  const direction = await loadDirection(userId, directionId, true);
   if (direction.status === 'approved') throw bad('VERSION_CONFLICT', '已选定方向请通过改选其他方向归档');
   await db.query("UPDATE kbit_directions SET status = 'archived', decided_by = ?, decided_at = NOW() WHERE id = ?", [userId, direction.id]);
   await audit(userId, direction.project_id, 'direction.archived', direction.id, `归档方向：${direction.title}`);
@@ -253,12 +281,12 @@ async function archiveDirection(userId, directionId) {
 }
 
 async function isG2Approved(userId, projectId) {
+  const useRbac = flags.isEnabled('RBAC');
   const brief = await designBrief.getBriefState(userId, projectId);
   if (!brief.currentVersion || brief.currentVersion.status !== 'confirmed') return false;
-  const [rows] = await db.query(
-    "SELECT id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status = 'approved' AND brief_version_id = ? LIMIT 1",
-    [userId, projectId, brief.currentVersion.id]
-  );
+  const [rows] = useRbac
+    ? await db.query("SELECT id FROM kbit_directions WHERE project_id = ? AND status = 'approved' AND brief_version_id = ? LIMIT 1", [projectId, brief.currentVersion.id])
+    : await db.query("SELECT id FROM kbit_directions WHERE user_id = ? AND project_id = ? AND status = 'approved' AND brief_version_id = ? LIMIT 1", [userId, projectId, brief.currentVersion.id]);
   return rows.length > 0;
 }
 
