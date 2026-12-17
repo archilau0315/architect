@@ -2140,3 +2140,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 临时任务运行(1) + 备份 doc5；浏览器检查器第三下拉选择运行版本并关联 → UI task_run/1，DB version 4→6 meta.studioRef 落库。
 - 开 CANVAS_PROJECTION：GET doc5 projectedCards=1、卡片 succeeded 且 text=B07 运行版本 E2E 文本；浏览器无错误。清理：删除临时运行、恢复 doc5 v4、关开关重启。
 - 未改业务代码；未完成交付版本关联/清除/跳转浏览器验证、删除忽略语义、B-05、旧外部调用、浏览器 B-09。
+## 2026-12-17｜阶段 B 迭代 22：交付版本关联/来源跳转浏览器验证与保存竞态修复
+
+- 浏览器：关联交付版本 17 → 查看来源跳转交付物页，成功。
+- 发现 attachSelectedRef 延迟 400ms 保存在立即切视图时丢引用；改为立即保存后复测 DB meta.studioRef=deliverable/17 保存成功。
+- 回归 stage-b 30、studio-tests 全过；构建 17.00s；已恢复 doc5 备份（version 5）。
+- 未做：清除引用浏览器实测、删除/忽略语义、B-05、旧外部调用、浏览器 B-09。

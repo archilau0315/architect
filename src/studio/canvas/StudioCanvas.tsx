@@ -256,7 +256,8 @@ const StudioCanvas: React.FC<Props> = ({
       if (ref) meta.studioRef = { type: ref.type, id: String(ref.id) };
       else delete meta.studioRef;
       editor.updateShape({ id: shape.id, type: 'studio-card', meta } as any);
-      setTimeout(() => saveRef.current?.(), 400);
+      // 立即保存，避免用户关联后立刻切走导致 meta 引用未落库
+      void saveRef.current?.();
       return true;
     };
 
