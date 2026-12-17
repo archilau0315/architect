@@ -128,7 +128,9 @@ async function addLink(userId, versionId, { refType = 'task_run', refId = null, 
   const [rows] = await db.query('SELECT id FROM kbit_artifact_versions WHERE id = ? AND user_id = ? LIMIT 1', [versionId, userId]);
   if (!rows[0]) throw bad('ARTIFACT_VERSION_NOT_FOUND', '产物版本不存在或无权访问');
   if (!refType || !refId) throw bad('VALIDATION_FAILED', '缺少引用类型或引用 ID');
-  const [r] = await db.query('INSERT INTO kbit_artifact_links (user_id, artifact_version_id, ref_type, ref_id, note) VALUES (?, ?, ?, ?, ?)', [userId, versionId, String(refType).slice(0, 32), Number(refId), String(note || '').slice(0, 500)]);
+  const REF_TYPES = ['source_chunk', 'source_asset', 'skill_version', 'direction', 'task_run', 'design_brief_version'];
+  if (!REF_TYPES.includes(String(refType))) throw bad('VALIDATION_FAILED', '不支持的来源引用类型');
+  const [r] = await db.query('INSERT INTO kbit_artifact_links (user_id, artifact_version_id, ref_type, ref_id, note) VALUES (?, ?, ?, ?, ?)', [userId, versionId, String(refType), Number(refId), String(note || '').slice(0, 500)]);
   return { id: Number(r.insertId), versionId: Number(versionId), refType, refId: Number(refId), note: String(note || '') };
 }
 

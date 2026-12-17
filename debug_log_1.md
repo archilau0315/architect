@@ -2355,3 +2355,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 76：E-04 UI
 
 - client metrics/retire/restore/retro API；SkillGovernancePanel 技能效果与退役卡；ReportsPanel 复盘按钮；项目 33 浏览器验证 retro 候选生成与指标面板；清理/开关恢复；构建 18.15s；E-04 ✅。
+## 2026-12-17｜阶段 E 迭代 77：E-05 验收
+
+- stage-e-pilot 13/13（真实 knowlage→标签→版本→装配/离线→指标/退役/复盘）；artifactService addLink 枚举校验；E 侧 47/47 + 回归通过；E-05 验收报告与 E-00 更新；后端重启。
