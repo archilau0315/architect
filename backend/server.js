@@ -190,6 +190,7 @@ app.use('/api', require('./routes/delivery'));
 app.use('/api', require('./routes/sourceGrants'));
 app.use('/api/employees', require('./routes/employees'));
 app.use('/api/asset-tags', require('./routes/assetTags'));
+app.use('/api/artifacts', require('./routes/artifacts'));
 app.use('/api/quality', require('./routes/quality'));
 app.use('/api/review-queue', require('./routes/reviewQueue'));
 app.use('/api', require('./routes/rbac'));

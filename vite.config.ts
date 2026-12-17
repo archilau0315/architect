@@ -153,6 +153,12 @@ export default defineConfig(({ mode }) => {
             rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
             timeout: 60000
           },
+          '/aitools/architect/api/artifacts': {
+            target: 'http://localhost:3001',
+            changeOrigin: true,
+            rewrite: (path) => path.replace(/^\/aitools\/architect/, ''),
+            timeout: 60000
+          },
           '/aitools/architect/api/tasks': {
             target: 'http://localhost:3001',
             changeOrigin: true,

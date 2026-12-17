@@ -2337,3 +2337,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 E 迭代 70：E-01 标签 UI
 
 - client 标签函数/类型；StyleTagsPanel（选素材/加标签/许可/删除/检索）；Vite /api/asset-tags；项目页挂载；浏览器验证添加/检索/删除；构建 17.88s。
+## 2026-12-17｜阶段 E 迭代 71：E-02 素材版本后端
+
+- artifactService（media 回填/list/get/create/addVersion/adoptVersion/addLink）；routes/artifacts；Vite proxy；测试 stage-e-assets 9/9；后端重启；版本 UI 待做。
