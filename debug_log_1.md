@@ -2397,3 +2397,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜RBAC 迭代 90：Jobs 取消/重试
 
 - jobRunner canManageJob（owner 或项目 owner/editor）；cancel/retry 权限；jobs 测试扩到 10/10；后端重启；重试费用仍归 job owner；startItem/runAll/技能共享待做。
+## 2026-12-17｜RBAC 迭代 91：项目技能共享
+
+- skillService listSkills RBAC 含项目成员；任务匹配/应用生效；指标按 skill_id 汇总；编辑仍 owner；测试 rbac-skill-share 7/7；后端重启；startItem/runAll/版本与候选成员可见待做。

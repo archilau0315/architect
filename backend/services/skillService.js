@@ -5,6 +5,7 @@
 const db = require('../db');
 const flags = require('./featureFlags');
 const governance = require('./skillGovernanceService');
+const rbac = require('./rbacService');
 
 const KINDS = ['style', 'checklist', 'template', 'fact'];
 
@@ -45,10 +46,13 @@ function parseSkill(row) {
 }
 
 async function listSkills(userId) {
-  const [rows] = await db.query(
-    'SELECT * FROM kbit_knowledge_skills WHERE user_id = ? ORDER BY updated_at DESC',
-    [userId]
-  );
+  const useRbac = flags.isEnabled('RBAC');
+  const [rows] = useRbac
+    ? await db.query(
+        'SELECT * FROM kbit_knowledge_skills WHERE user_id = ? OR EXISTS (SELECT 1 FROM kbit_project_members m WHERE m.project_id = kbit_knowledge_skills.project_id AND m.user_id = ?) ORDER BY updated_at DESC',
+        [userId, userId]
+      )
+    : await db.query('SELECT * FROM kbit_knowledge_skills WHERE user_id = ? ORDER BY updated_at DESC', [userId]);
   return rows.map(parseSkill);
 }
 
