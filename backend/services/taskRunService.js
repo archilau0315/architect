@@ -121,6 +121,9 @@ async function syncRun(row) {
   let job;
   try { job = await jobRunner.getJob(row.job_id); } catch { return row; }
   if (!job) return row;
+  if (job.provider_key || job.model) {
+    await db.query('UPDATE kbit_task_runs SET provider = COALESCE(?, provider), model = COALESCE(?, model) WHERE id = ?', [job.provider_key || null, job.model || null, row.id]);
+  }
 
   if (job.status === 'succeeded') {
     const output = parseJson(job.output_json, {});
@@ -299,7 +302,12 @@ async function startTaskRun(userId, taskId, { providerKey = null, model = null, 
   try {
     const result = await briefService.startItem(userId, taskId);
     if (result && result.jobId) {
-      await db.query("UPDATE kbit_task_runs SET job_id = ?, status = 'running', started_at = NOW() WHERE id = ?", [result.jobId, runId]);
+      let job = null;
+      try { job = await jobRunner.getJob(result.jobId); } catch { job = null; }
+      await db.query(
+        "UPDATE kbit_task_runs SET job_id = ?, status = 'running', started_at = NOW(), provider = COALESCE(?, provider), model = COALESCE(?, model) WHERE id = ?",
+        [result.jobId, job?.provider_key || null, job?.model || null, runId]
+      );
     } else {
       const [itemRows] = await db.query('SELECT output_json, status FROM kbit_brief_items WHERE id = ?', [taskId]);
       await db.query(

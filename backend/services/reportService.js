@@ -53,10 +53,22 @@ async function buildContent(userId, projectId) {
       WHERE b.project_id = ? AND b.user_id = ? ORDER BY i.id DESC LIMIT 100`,
     [projectId, userId]
   );
-  const taskText = tasks.length === 0 ? '尚无任务项' : tasks.map((t) => {
-    const out = parseJson(t.output_json, {})?.text || '';
-    return `- [${t.kind}] ${t.title}（${t.status}）${out ? `：${String(out).replace(/\s+/g, ' ').slice(0, 200)}` : ''}`;
-  }).join('\n');
+  const uniqueTasks = [];
+  const seenTaskKeys = new Set();
+  for (const t of tasks) {
+    const key = `${t.kind}:${t.title}`;
+    if (seenTaskKeys.has(key)) continue;
+    seenTaskKeys.add(key);
+    uniqueTasks.push(t);
+  }
+  const statusCounts = uniqueTasks.reduce((acc, t) => { const k = t.status || 'unknown'; acc[k] = (acc[k] || 0) + 1; return acc; }, {});
+  const taskText = uniqueTasks.length === 0 ? '尚无任务项' : [
+    `共 ${uniqueTasks.length} 项（原始 ${tasks.length}，按类型+标题去重保留最新）｜${Object.entries(statusCounts).map(([k, v]) => `${k} ${v}`).join(' · ')}`,
+    ...uniqueTasks.map((t) => {
+      const out = parseJson(t.output_json, {})?.text || '';
+      return `- [${t.kind}] ${t.title}（${t.status}）${out ? `：${String(out).replace(/\s+/g, ' ').slice(0, 200)}` : ''}`;
+    })
+  ].join('\n');
 
   const [deliverables] = await db.query(
     'SELECT id, title, formats_json, version, status, file_url FROM kbit_deliverable_versions WHERE project_id = ? AND user_id = ? ORDER BY id DESC LIMIT 100',

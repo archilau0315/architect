@@ -57,6 +57,7 @@ async function cleanup() {
     await db.query("INSERT INTO kbit_directions (user_id, project_id, title, summary, payload_json, status) VALUES (?, ?, '方向A', '概念方向', '{}', 'approved')", [USER, projectId]);
     const [plan] = await db.query("INSERT INTO kbit_briefs (user_id, project_id, title, direction_status) VALUES (?, ?, 'E03 任务单', 'approved')", [USER, projectId]);
     await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status, output_json) VALUES (?, ?, 1, 'review', '校核任务', '校核', 'done', 'passed', ?)", [plan.insertId, USER, JSON.stringify({ text: '任务书响应：满足；偏差：无；待确认：层高' })]);
+    await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status, output_json) VALUES (?, ?, 2, 'review', '校核任务', '校核', 'done', 'passed', ?)", [plan.insertId, USER, JSON.stringify({ text: '去重保留最新输出' })]);
     const deliverableFile = `e03-deliverable-${Date.now()}.html`;
     fs.writeFileSync(path.join(STUDIO_DIR, deliverableFile), '<html><body>E03 deliverable</body></html>');
     files.push(path.join(STUDIO_DIR, deliverableFile));
@@ -73,6 +74,8 @@ async function cleanup() {
     const keys = v1.content.sections.map((s) => s.key);
     check('章节包含 Brief/方向/任务/交付/素材/来源', ['brief', 'directions', 'tasks', 'deliverables', 'assets', 'sources'].every((k) => keys.includes(k)));
     check('装配内容包含 Brief 面积与来源许可', v1.content.sections.find((s) => s.key === 'brief').content.includes('480') && v1.content.licenses.length === 1);
+    const tasksSection = v1.content.sections.find((s) => s.key === 'tasks').content;
+    check('汇报任务章节按类型+标题去重并保留最新输出', tasksSection.includes('按类型+标题去重') && (tasksSection.match(/\[review\] 校核任务/g) || []).length === 1 && tasksSection.includes('去重保留最新输出'));
 
     const v2 = await reports.updateSection(USER, v1.id, { section: 'tasks', content: '【人工修改】任务章节已复核' });
     check('局部修改生成新版本', v2.version === 2 && v2.id !== v1.id && v2.content.sections.find((s) => s.key === 'tasks').content.includes('人工修改'));

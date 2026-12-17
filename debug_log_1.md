@@ -2427,3 +2427,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 100：模板任务默认模型
 
 - startItem 模板 KINDS 有模型→chat，无模型/STUDIO_TEMPLATE_TASKS_LOCAL=true→本地；回归 f01-startitem-input 6/6；Lindfield research task456 run8 openrouter/free 9.1s/2180 tokens，汇报v3；F-01 报告更新。
+## 2026-12-17｜阶段 F 迭代 101：run 元数据与汇报去重
+
+- taskRunService startTaskRun/syncRun 回填 provider/model；主库回填3条；回归 f01-taskrun-metadata 3/3；reportService tasks 去重+摘要；stage-e-report 11/11；Lindfield 汇报v4（47→18条）；试点报告更新；后端重启。

@@ -71,7 +71,7 @@
 
 1. 由用户查看汇报 v2 与复盘候选（草稿），决定是否发布技能候选；
 2. ~~决策模板任务是否默认调用真实模型~~ → 用户已选 1：模板任务默认调用真实模型，已实施并验证（见第 6 节）；
-3. 修复小项：task_run 回填 provider/model、汇报任务章节去重/摘要；
+3. ~~修复小项：task_run 回填 provider/model、汇报任务章节去重/摘要~~ → 已完成，见第 7 节；
 4. 后续 F-01 扩展试点（G1→G2→真实模型→审核→G3→见面包→候选）已具备链路；CAD/BIM/三维/几何分析按用户决定继续暂缓。
 
 ## 6. 模板任务默认模型化（后续验证，2026-12-17）
@@ -91,3 +91,22 @@
   - 汇报 v3 HTML：http://localhost:3001/api/upload/studio/report-18-v3-1797494690305.html
   - 汇报 v3 离线包：http://localhost:3001/api/upload/studio/report-18-v3-offline-1797494690338.zip
 - 说明：run 记录的 provider/model 仍为空，实际 provider/model/usage 在 job 记录中（后续待回填）。
+
+## 7. 后续小项修复（2026-12-17 继续迭代）
+
+### 7.1 task_run provider/model 回填
+
+- `taskRunService.startTaskRun`：创建 job 后读取 job 的 provider_key/model，写入 run 的 provider/model
+- `taskRunService.syncRun`：同步 job 状态时用 COALESCE 补齐 run 的 provider/model
+- 历史数据回填：对主库 task_runs 关联 kbit_jobs 回填 3 条（run 7/8/4 等）；run 7/8 现在直接显示 `openrouter / openrouter/free`
+- 回归：新增 `tools/f01-taskrun-metadata-tests.mjs` **3/3 通过**（stub startItem + 测试库）
+
+### 7.2 汇报任务章节去重/摘要
+
+- `reportService` 任务章节按 `kind + title` 去重保留最新一条，并增加状态摘要头
+- 回归：`tools/stage-e-report-tests.mjs` 扩到 **11/11 通过**（重复任务只保留最新输出）
+- Lindfield 汇报 v4 验证：
+  - tasks 章节从原始 47 条去重为 18 条（done 4 · todo 14）
+  - v3 → v4 比较：tasks 章节 changed
+  - 汇报 v4 HTML：http://localhost:3001/api/upload/studio/report-18-v4-1797494864813.html
+  - 汇报 v4 离线包：http://localhost:3001/api/upload/studio/report-18-v4-offline-1797494864858.zip
