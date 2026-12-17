@@ -174,6 +174,8 @@ async function applyKnowledge(job, input) {
     if (!context.text) return input;
     return {
       ...input,
+      knowledgeCitations: context.citations || [],
+      knowledgeSkills: context.skills || [],
       messages: [
         { role: 'system', content: `以下是该用户的知识与技能，生成时必须遵守：\n${context.text}` },
         ...messages
@@ -381,7 +383,12 @@ async function executeInner(jobId) {
       if (input.useKnowledge) {
         chatText = guardMoney(chatText, JSON.stringify(input.messages || [])).text;
       }
-      output = { text: chatText, finishReason: result.finishReason };
+      output = {
+        text: chatText,
+        finishReason: result.finishReason,
+        citations: Array.isArray(input.knowledgeCitations) ? input.knowledgeCitations : [],
+        skills: Array.isArray(input.knowledgeSkills) ? input.knowledgeSkills : []
+      };
       usage = result.usage || null;
     } else if (job.type === 'image') {
       const result = await runImage(job, input, provider, apiKey);

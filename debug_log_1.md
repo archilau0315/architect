@@ -2215,3 +2215,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - sourceGrantService/routes；import-docs gating；knowledgeImportService excludes+grantId；knowledgeService ingest grantId、检索/列表/详情过滤；审计。
 - 前端 SourceGrantsPanel + client + Vite proxy；测试 stage-c-grant 13/13；构建 20.66s；stage-b 30、studio-tests 全过；浏览器确认面板渲染。
 - C-02/C-03 未开始；开关关闭保持旧行为。
+## 2026-12-17｜阶段 C 迭代 37：C-02 引用定位
+
+- search 结果加 citation；buildContext 加 citations/skills/reason 与来源标记；jobRunner applyKnowledge 带 citations/skills，chat output 写入；KnowledgeScreen 查看来源按钮；client 类型。
+- 测试 stage-c-citation 6/6；grant 13/13；stage-b 30；studio-tests 全过；构建 20.15s；后端重启。
+- C-03/C-04/C-05 未开始。

@@ -280,7 +280,8 @@ async function search(userId, query, projectId = null) {
         sourceName: row.source_name,
         seq: Number(row.seq),
         content,
-        score: hits + titleHit
+        score: hits + titleHit,
+        citation: { sourceId: Number(row.source_id), sourceName: row.source_name, chunkId: Number(row.id), seq: Number(row.seq) }
       };
     })
     .filter((item) => item.score > 0)
@@ -387,12 +388,25 @@ async function buildContext(userId, query, { limit = 4, kind = null, roleKey = n
   if (hits.length > 0) {
     parts.push('【资料片段】');
     hits.forEach((hit) => {
-      parts.push(`- [${hit.sourceName}] ${String(hit.content).replace(/\s+/g, ' ').slice(0, 500)}`);
+      parts.push(`- [${hit.sourceName} #${Number(hit.seq) + 1}] ${String(hit.content).replace(/\s+/g, ' ').slice(0, 500)}`);
     });
   }
 
   const text = parts.join('\n').slice(0, 4000);
-  return { text, skillCount: skills.length, hitCount: hits.length };
+  const citations = hits.map((hit) => ({
+    sourceId: hit.sourceId,
+    sourceName: hit.sourceName,
+    chunkId: hit.id,
+    seq: hit.seq,
+    score: hit.score
+  }));
+  const skillRefs = skills.slice(0, 6).map((skill) => {
+    let reason = '通用已发布技能';
+    if (skill.triggerKind && skill.triggerKind === kind) reason = `任务类型 ${kind}`;
+    else if (skill.roleKey && roleKey && skill.roleKey === roleKey) reason = `角色 ${roleKey}`;
+    return { id: skill.id, name: skill.name, version: skill.version || 1, reason };
+  });
+  return { text, skillCount: skills.length, hitCount: hits.length, citations, skills: skillRefs };
 }
 
 module.exports = {

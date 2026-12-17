@@ -363,6 +363,7 @@ export interface KnowledgeSearchHit {
   seq: number;
   content: string;
   score: number;
+  citation?: { sourceId: number; sourceName: string; chunkId: number; seq: number };
 }
 
 export interface KnowledgeSkill {

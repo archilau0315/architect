@@ -362,7 +362,16 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                 <div style={{ display: 'grid', gap: 8 }}>
                   {hits.map((hit) => (
                     <div key={hit.id} style={{ padding: 10, borderRadius: 8, background: 'var(--kb-surface-2)' }}>
-                      <div className="kb-caption" style={{ marginBottom: 4 }}>{hit.sourceName} · 片段 {hit.seq + 1}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        <span className="kb-caption">来源 {hit.sourceName} · 片段 {hit.seq + 1}</span>
+                        <button
+                          className="kb-btn kb-btn--ghost kb-btn--sm"
+                          style={{ height: 24, padding: '0 8px', marginLeft: 'auto' }}
+                          onClick={() => { setActiveId(hit.sourceId); setHits(null); }}
+                        >
+                          查看来源
+                        </button>
+                      </div>
                       <div className="kb-body" style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--kb-text-2)' }}>
                         {hit.content.slice(0, 220)}{hit.content.length > 220 ? '…' : ''}
                       </div>
