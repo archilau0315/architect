@@ -2197,3 +2197,7 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 临时项目 21 实测 G1→G2→同意弹窗+真实 pollinations 出图→任务→PPTX/HTML→G3；DB 同意1/图片调用1/G3 approved/2 final。
 - 修复 G1→G2 自动刷新：DesignBriefPanel 发 studio:brief-updated，DirectionsPanel 监听重载；浏览器复测通过。
 - 清理项目 21 行与文件、移除 flags 重启；构建 19.14s；stage-b 30、studio-tests 全过；报告 B-09 标为完成。
+## 2026-12-17｜阶段 B 迭代 33：生产开关演练
+
+- 临时全开 DESIGN_BRIEF/EGRESS_GATEWAY/DELIVERY_VERSIONS/CANVAS_PROJECTION 重启：/api/jobs 428、/api/analyze/image 403、/api/projects/18/export 409（17 草稿）、projection 200、document projectedCards=0；恢复关闭并重启。
+- 验收报告记录演练结果；无代码变更。
