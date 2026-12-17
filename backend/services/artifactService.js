@@ -14,6 +14,11 @@ function parseJson(value, fallback) {
   if (typeof value === 'object') return value;
   try { return JSON.parse(value); } catch { return fallback; }
 }
+function decodeEntities(value) {
+  return String(value == null ? '' : value)
+    .replace(/&#x2F;|&#47;/g, '/').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
 function mediaKind(operation) {
   const op = String(operation || '').toLowerCase();
   if (op.includes('video')) return 'video';
@@ -83,12 +88,12 @@ async function getArtifact(userId, artifactId) {
 }
 
 async function createArtifact(userId, { projectId = null, kind = 'image', title = '', fileUrl = null, prompt = '', provider = null, model = null, params = {}, metadata = {}, taskRunId = null, directionId = null } = {}) {
-  const safeTitle = String(title || '').trim().slice(0, 200);
+  const safeTitle = decodeEntities(title).trim().slice(0, 200);
   if (!safeTitle) throw bad('VALIDATION_FAILED', '产物标题不能为空');
   const [a] = await db.query('INSERT INTO kbit_artifacts (user_id, project_id, kind, title, current_version) VALUES (?, ?, ?, ?, 1)', [userId, projectId, String(kind || 'image'), safeTitle]);
   const [v] = await db.query(
     "INSERT INTO kbit_artifact_versions (artifact_id, user_id, project_id, version, task_run_id, direction_id, file_url, prompt, provider, model, params_json, metadata_json, adopted, created_by) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
-    [a.insertId, userId, projectId, taskRunId, directionId, fileUrl, String(prompt || '').slice(0, 2000), provider, model, JSON.stringify(params || {}), JSON.stringify(metadata || {}), userId]
+    [a.insertId, userId, projectId, taskRunId, directionId, decodeEntities(fileUrl) || null, decodeEntities(prompt).slice(0, 2000), decodeEntities(provider) || null, decodeEntities(model) || null, JSON.stringify(params || {}), JSON.stringify(metadata || {}), userId]
   );
   return getArtifact(userId, a.insertId);
 }
@@ -100,7 +105,7 @@ async function addVersion(userId, artifactId, { fileUrl = null, prompt = '', pro
   const next = Math.max(Number(rows[0].current_version) || 1, Number(vrows[0]?.v) || 0) + 1;
   const [insert] = await db.query(
     "INSERT INTO kbit_artifact_versions (artifact_id, user_id, project_id, version, task_run_id, direction_id, file_url, prompt, provider, model, params_json, metadata_json, adopted, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [artifactId, userId, rows[0].project_id || null, next, taskRunId, directionId, fileUrl, String(prompt || '').slice(0, 2000), provider, model, JSON.stringify(params || {}), JSON.stringify(metadata || {}), adopt ? 1 : 0, userId]
+    [artifactId, userId, rows[0].project_id || null, next, taskRunId, directionId, decodeEntities(fileUrl) || null, decodeEntities(prompt).slice(0, 2000), decodeEntities(provider) || null, decodeEntities(model) || null, JSON.stringify(params || {}), JSON.stringify(metadata || {}), adopt ? 1 : 0, userId]
   );
   if (adopt) {
     await db.query('UPDATE kbit_artifact_versions SET adopted = 0 WHERE artifact_id = ? AND user_id = ? AND id <> ?', [artifactId, userId, insert.insertId]);

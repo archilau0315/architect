@@ -1157,6 +1157,53 @@ export async function removeAssetTag(id: number) {
   return request<{ ok: boolean }>(`/api/asset-tags/${id}`, { method: 'DELETE' });
 }
 
+export interface ArtifactVersion {
+  id: number;
+  artifactId: number;
+  version: number;
+  taskRunId?: number | null;
+  directionId?: number | null;
+  fileUrl?: string | null;
+  prompt?: string;
+  provider?: string | null;
+  model?: string | null;
+  adopted?: boolean;
+  createdAt?: string;
+  links?: Array<{ id: number; refType: string; refId: number; note?: string }>;
+}
+
+export interface Artifact {
+  id: number;
+  projectId?: number | null;
+  kind: string;
+  title: string;
+  currentVersion: number;
+  versionCount?: number;
+  versions: ArtifactVersion[];
+}
+
+export async function fetchArtifacts(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  const data = await request<{ artifacts: Artifact[] }>(`/api/artifacts${suffix}`);
+  return data.artifacts || [];
+}
+
+export async function fetchArtifact(id: number) {
+  return request<Artifact>(`/api/artifacts/${id}`);
+}
+
+export async function addArtifactVersion(id: number, payload: { fileUrl?: string | null; prompt?: string; provider?: string | null; model?: string | null; adopt?: boolean }) {
+  return request<ArtifactVersion>(`/api/artifacts/${id}/versions`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export async function adoptArtifactVersion(versionId: number) {
+  return request<Artifact>(`/api/artifacts/versions/${versionId}/adopt`, { method: 'POST', body: JSON.stringify({}) });
+}
+
+export async function addArtifactLink(versionId: number, payload: { refType: string; refId: number; note?: string }) {
+  return request(`/api/artifacts/versions/${versionId}/links`, { method: 'POST', body: JSON.stringify(payload) });
+}
+
 export interface CanvasProjection {
   projectId: number;
   tasks: Array<{ id: number; briefId: number; seq?: number; kind?: string; title: string; status: string; stale?: boolean; jobId?: string | null }>;

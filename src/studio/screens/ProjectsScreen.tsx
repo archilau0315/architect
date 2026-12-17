@@ -15,6 +15,7 @@ import SourceGrantsPanel from '../panels/SourceGrantsPanel';
 import ReviewWorkbenchPanel from '../panels/ReviewWorkbenchPanel';
 import ProjectMembersPanel from '../panels/ProjectMembersPanel';
 import StyleTagsPanel from '../panels/StyleTagsPanel';
+import ArtifactsPanel from '../panels/ArtifactsPanel';
 import { ScreenHeader } from './ScreenHeader';
 import {
   Project,
@@ -561,6 +562,8 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
             <ReviewWorkbenchPanel projectId={detail.id} onNotify={onNotify} />
 
             <StyleTagsPanel projectId={detail.id} onNotify={onNotify} />
+
+            <ArtifactsPanel projectId={detail.id} onNotify={onNotify} />
 
             {detail.recentBriefs && detail.recentBriefs.length > 0 && (
               <Card>
