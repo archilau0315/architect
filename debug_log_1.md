@@ -2166,3 +2166,8 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - jobRunner：执行包装器 15s 心跳；checkJobTimeouts 按类型硬超时（JOB_TIMEOUT）并防后续成功覆盖；retry 清超时标记；watchdog 60s unref。
 - 测试新增 stage-b-timeout-tests 4/4；回归 stage-b 30、task 20、queue 6、studio-tests 全过；后端重启。
 - B-05 仍未做优先级/持久队列/断点续跑。
+## 2026-12-17｜阶段 B 迭代 27：旧版外部 API 统一保护
+
+- 新增 legacyEgressGuard：EGRESS_GATEWAY 开启时旧 API 统一 403 EGRESS_BLOCKED；关闭保持旧行为；挂载到 ph8*、gateway、agnes、search、analyze 等。
+- 测试 stage-b-legacy-egress 3/3；E2E 开 flag 各旧路径 403、关 flag 可达；stage-b 30、studio-tests 全过；后端重启。
+- 验收报告 B-06 标为完成（开关启用）；剩余 B-05、浏览器 B-09。

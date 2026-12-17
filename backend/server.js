@@ -18,6 +18,7 @@ const ph8TokenService = require('./services/ph8TokenService');
 const mailService = require('./services/mailService');
 const cacheService = require('./services/cacheService');
 const { logger, requestLogger, errorLogger, getLogFiles, readLogFile } = require('./services/loggerService');
+const { legacyEgressGuard } = require('./middleware/legacyEgressGuard');
 
 // 导入控制器
 const authController = require('./controllers/authController');
@@ -128,45 +129,45 @@ app.use('/api/plan', planRoutes);
 app.use('/api/ph8', ph8BalanceRoutes);
 // P1-A 视频任务查询路由必须先于通用 /api/ph8 路由，避免 /videos/:id 抢占路径
 const videoTaskRoutes = require('./routes/videoTasks');
-app.use('/api/ph8/video-tasks', videoTaskRoutes);
-app.use('/api/ph8-openai/video-tasks', videoTaskRoutes);
+app.use('/api/ph8/video-tasks', legacyEgressGuard, videoTaskRoutes);
+app.use('/api/ph8-openai/video-tasks', legacyEgressGuard, videoTaskRoutes);
 // P1-B 项目/分镜/资产路由同样必须先于通用 /api/ph8 加载
 const videoProjectRoutes = require('./routes/videoProjects');
 const videoAssetRoutes = require('./routes/videoAssets');
-app.use('/api/ph8/video-projects', videoProjectRoutes);
-app.use('/api/ph8-openai/video-projects', videoProjectRoutes);
-app.use('/api/ph8/video-assets', videoAssetRoutes);
-app.use('/api/ph8-openai/video-assets', videoAssetRoutes);
+app.use('/api/ph8/video-projects', legacyEgressGuard, videoProjectRoutes);
+app.use('/api/ph8-openai/video-projects', legacyEgressGuard, videoProjectRoutes);
+app.use('/api/ph8/video-assets', legacyEgressGuard, videoAssetRoutes);
+app.use('/api/ph8-openai/video-assets', legacyEgressGuard, videoAssetRoutes);
 // 收费视频模型付费门槛：非充值用户一律拒绝（魔法学校试用视频不受影响）
 const videoPaidOnly = require('./middleware/videoPaidOnly');
-app.use('/api/ph8/openai/v1', videoPaidOnly);
-app.use('/api/ph8', videoPaidOnly);
-app.use('/api/ph8-openai', videoPaidOnly);
+app.use('/api/ph8/openai/v1', legacyEgressGuard, videoPaidOnly);
+app.use('/api/ph8', legacyEgressGuard, videoPaidOnly);
+app.use('/api/ph8-openai', legacyEgressGuard, videoPaidOnly);
 
 // [修复] /api/ph8/openai/v1 专用挂载必须在通用 /api/ph8 之前，
 // 确保 images/generations 等专用路由优先命中，而不是被通配符 /* 拦截
-app.use('/api/ph8/openai/v1', ph8Routes);
-app.use('/api/ph8', ph8Routes);
+app.use('/api/ph8/openai/v1', legacyEgressGuard, ph8Routes);
+app.use('/api/ph8', legacyEgressGuard, ph8Routes);
 // [修复] 前端视频轮询请求可能使用以下路径格式：
 // 格式: /api/ph8-openai/* (旧版前端代码或 vite.config.ts 代理配置)
-app.use('/api/ph8-openai', ph8Routes);
+app.use('/api/ph8-openai', legacyEgressGuard, ph8Routes);
 
 // 通用网关路由（支持多网关）
 // 新格式: /api/gateway/:gatewayKey/*
 // 示例: /api/gateway/ph8/chat/completions
-app.use('/api/gateway', gatewayRoutes);
+app.use('/api/gateway', legacyEgressGuard, gatewayRoutes);
 app.use('/api/upload', uploadRoutes);
 
 // 搜索路由
 const searchRoutes = require('./routes/search');
-app.use('/api/search', searchRoutes);
+app.use('/api/search', legacyEgressGuard, searchRoutes);
 
 // 图像分析路由
 const analyzeRoutes = require('./routes/analyze');
-app.use('/api/analyze', analyzeRoutes);
+app.use('/api/analyze', legacyEgressGuard, analyzeRoutes);
 
 // Agnes 学习试用通道（功能开关默认关闭）
-app.use('/api/agnes', agnesRoutes);
+app.use('/api/agnes', legacyEgressGuard, agnesRoutes);
 
 // ==================== Studio 数字工作室（纯 BYOK，P0） ====================
 // 厂商注册表 / 用户密钥 / 统一任务 / 项目与画布快照
