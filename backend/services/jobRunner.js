@@ -26,8 +26,20 @@ const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'knowledge_imp
 
 const queue = [];
 const listeners = new Map(); // jobId -> Set<res>
-const cancels = new Set(); // jobId 已被用户取消
+const cancels = new Set(); // jobId 已被用户取消或超时
+const timeouts = new Set(); // jobId 被 watchdog 判定超时（便于区分 cancelled/failed）
 let running = 0;
+
+// B-05：按任务类型的最大运行时长（可用 JOB_TIMEOUT_MS 覆盖；心跳仅用于监控，不延长硬超时）
+const JOB_TIMEOUTS = {
+  chat: 10 * 60 * 1000,
+  image: 10 * 60 * 1000,
+  video: 45 * 60 * 1000,
+  ppt: 5 * 60 * 1000,
+  html: 5 * 60 * 1000,
+  knowledge_import: 30 * 60 * 1000
+};
+const DEFAULT_JOB_TIMEOUT_MS = 10 * 60 * 1000;
 
 function parseJson(value, fallback = null) {
   if (!value) return fallback;
@@ -204,9 +216,10 @@ function jobScopeSummary(type, input, model) {
   };
 }
 
-async function execute(jobId) {
+async function executeInner(jobId) {
   const job = await getJob(jobId);
   if (!job || job.status !== 'queued') return;
+  timeouts.delete(jobId);
   const startedAt = Date.now();
   let modelCallId = null;
 
@@ -263,6 +276,11 @@ async function execute(jobId) {
         }
       });
 
+      if (cancels.has(jobId) || timeouts.has(jobId)) {
+        cancels.delete(jobId);
+        timeouts.delete(jobId);
+        return;
+      }
       await updateJob(jobId, {
         status: 'succeeded',
         progress: 100,
@@ -279,6 +297,11 @@ async function execute(jobId) {
       emit(jobId, 'progress', { jobId, status: 'running', progress: 50 });
       await updateJob(jobId, { progress: 50 });
       const result = job.type === 'ppt' ? await runPpt(job, input) : await runHtml(job, input);
+      if (cancels.has(jobId) || timeouts.has(jobId)) {
+        cancels.delete(jobId);
+        timeouts.delete(jobId);
+        return;
+      }
       await updateJob(jobId, {
         status: 'succeeded',
         progress: 100,
@@ -359,7 +382,13 @@ async function execute(jobId) {
     }
 
     if (cancels.has(jobId)) {
+      const wasTimeout = timeouts.has(jobId);
       cancels.delete(jobId);
+      timeouts.delete(jobId);
+      if (wasTimeout) {
+        await egress.finishModelCall(modelCallId, { status: 'failed', errorCode: 'JOB_TIMEOUT', errorMessage: '任务运行超时，已终止' });
+        return;
+      }
       throw Object.assign(new Error('任务已取消'), { code: 'CANCELLED' });
     }
 
@@ -390,8 +419,18 @@ async function execute(jobId) {
     emit(jobId, 'done', { jobId, status: 'succeeded', progress: 100, output });
   } catch (err) {
     const code = err.code || 'JOB_FAILED';
+    const timedOut = timeouts.has(jobId);
     if (modelCallId) {
-      await egress.finishModelCall(modelCallId, { status: 'failed', errorCode: code, errorMessage: err.message });
+      await egress.finishModelCall(modelCallId, {
+        status: 'failed',
+        errorCode: timedOut ? 'JOB_TIMEOUT' : code,
+        errorMessage: timedOut ? '任务运行超时，已终止' : err.message
+      });
+    }
+    if (timedOut) {
+      timeouts.delete(jobId);
+      cancels.delete(jobId);
+      return;
     }
 
     if (code === 'CANCELLED' || cancels.has(jobId)) {
@@ -441,6 +480,19 @@ async function execute(jobId) {
     }
 
     emit(jobId, 'failed', { jobId, status: 'failed', error: { code, message } });
+  }
+}
+
+/** 包装执行：运行期间每 15 秒写心跳（监控/排障用；硬超时按 started_at 计算） */
+async function execute(jobId) {
+  const heartbeat = setInterval(() => {
+    db.query("UPDATE kbit_jobs SET heartbeat_at = NOW() WHERE job_id = ? AND status = 'running'", [jobId]).catch(() => {});
+  }, 15000);
+  if (heartbeat.unref) heartbeat.unref();
+  try {
+    await executeInner(jobId);
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 
@@ -517,6 +569,7 @@ async function retryJob(jobId, userId) {
   if (Number(job.attempts || 0) >= MAX_ATTEMPTS) return { ok: false, reason: 'MAX_ATTEMPTS' };
 
   cancels.delete(jobId);
+  timeouts.delete(jobId);
   await updateJob(jobId, {
     status: 'queued',
     progress: 0,
@@ -559,6 +612,40 @@ async function recoverInterruptedJobs() {
   }
 }
 
+/** B-05 watchdog：按 started_at 的硬超时判定；不依赖心跳是否更新 */
+async function checkJobTimeouts(now = Date.now()) {
+  const [rows] = await db.query("SELECT job_id, user_id, type, started_at FROM kbit_jobs WHERE status = 'running'");
+  let timedOut = 0;
+  for (const job of rows) {
+    if (!job.started_at) continue;
+    const limit = Number(process.env.JOB_TIMEOUT_MS) > 0
+      ? Number(process.env.JOB_TIMEOUT_MS)
+      : (JOB_TIMEOUTS[job.type] || DEFAULT_JOB_TIMEOUT_MS);
+    if (now - new Date(job.started_at).getTime() <= limit) continue;
+    timeouts.add(job.job_id);
+    cancels.add(job.job_id);
+    try {
+      await updateJob(job.job_id, {
+        status: 'failed',
+        error_code: 'JOB_TIMEOUT',
+        error_message: '任务运行超时，已终止',
+        finished_at: new Date()
+      });
+      emit(job.job_id, 'failed', { jobId: job.job_id, status: 'failed', error: { code: 'JOB_TIMEOUT', message: '任务运行超时，已终止' } });
+      timedOut += 1;
+    } catch {
+      timeouts.delete(job.job_id);
+      cancels.delete(job.job_id);
+    }
+  }
+  return timedOut;
+}
+
+const timeoutWatchdog = setInterval(() => {
+  checkJobTimeouts().catch(() => {});
+}, 60000);
+if (timeoutWatchdog.unref) timeoutWatchdog.unref();
+
 module.exports = {
   createJob,
   getJob,
@@ -567,5 +654,6 @@ module.exports = {
   subscribe,
   emit,
   recoverInterruptedJobs,
+  checkJobTimeouts,
   SUPPORTED_TYPES
 };

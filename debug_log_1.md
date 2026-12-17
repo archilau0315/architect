@@ -2160,3 +2160,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 - projection 测试新增忽略媒体（只写忽略清单、媒体事实保留、恢复清空）→ 23/23。
 - 验收报告 B-07 更新为完成（开关启用），高优先缺口改为 B-05/旧版 API 外部调用/浏览器 B-09；结论同步。仅测试与文档。
+## 2026-12-17｜阶段 B 迭代 26：B-05 心跳与硬超时 watchdog
+
+- migrate-b05：kbit_jobs.heartbeat_at + 索引（测试/主库）。
+- jobRunner：执行包装器 15s 心跳；checkJobTimeouts 按类型硬超时（JOB_TIMEOUT）并防后续成功覆盖；retry 清超时标记；watchdog 60s unref。
+- 测试新增 stage-b-timeout-tests 4/4；回归 stage-b 30、task 20、queue 6、studio-tests 全过；后端重启。
+- B-05 仍未做优先级/持久队列/断点续跑。
