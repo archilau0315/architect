@@ -59,6 +59,7 @@ const DesignBriefPanel: React.FC<{ projectId: number; onNotify?: (msg: string) =
     try {
       const next = await action();
       applyState(next);
+      window.dispatchEvent(new CustomEvent('studio:brief-updated'));
       onNotify?.(done);
     } catch (err: any) {
       onNotify?.(err?.message || '操作失败');

@@ -26,7 +26,14 @@ const DirectionsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) =>
       .then((data) => alive && setState(data))
       .catch((err) => onNotify?.(err?.message || '方向加载失败'))
       .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
+    const onBriefUpdated = () => {
+      fetchDirections(projectId).then((data) => alive && setState(data)).catch(() => {});
+    };
+    window.addEventListener('studio:brief-updated', onBriefUpdated);
+    return () => {
+      alive = false;
+      window.removeEventListener('studio:brief-updated', onBriefUpdated);
+    };
   }, [projectId]);
 
   const run = async (action: () => Promise<DirectionsState>, done: string) => {
