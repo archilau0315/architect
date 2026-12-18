@@ -199,7 +199,8 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
   }
 
   if (KINDS.has(item.kind)) {
-    const localTemplates = String(process.env.STUDIO_TEMPLATE_TASKS_LOCAL || '').toLowerCase() === 'true';
+    const structuredLocal = ['program', 'site', 'drawings', 'budget'].includes(item.kind);
+    const localTemplates = String(process.env.STUDIO_TEMPLATE_TASKS_LOCAL || '').toLowerCase() === 'true' || structuredLocal;
     if (!target || localTemplates) {
       const text = buildGeneratedText(item.kind, { total, project, item, params });
       return saveReview(text, item.kind, agent?.key || null);

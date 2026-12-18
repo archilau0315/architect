@@ -2460,3 +2460,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-18｜阶段 F 迭代 111：F-01A-05 完整试点
 
 - batch 跑完 13 待办（11 成功/2 失败；重试 site 成功；materials 3 次 provider terminated → 本地回退）；18 任务全部审核通过；重建 7 交付，G3 review12 通过；交付包36文件；图文汇报v11（12图/4图纸/7交付，离线24文件）；指标校核发现 LLM program 705㎡/缺分层与 site 缺尺寸 → fail/missing；F-01A 试点报告；后端正常。
+## 2026-12-18｜阶段 F 迭代 112：结构化任务本地回退 + 最终 v12
+
+- program/site/drawings/budget 本地确定性；f01-startitem-input 7/7；Lindfield 重跑4项、审核、7交付重建、G3 review13、交付包37；指标 pass11/warn2/missing1/fail0；最终图文 v12 HTML/ZIP 24；报告更新；后端正常。

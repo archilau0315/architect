@@ -66,6 +66,12 @@ async function cleanup() {
     const templateMsg = (captured?.input?.messages || []).find((m) => m.role === 'user')?.content;
     check('模板任务默认走真实模型（有模型时创建 chat job）', captured?.type === 'chat' && templateMsg === '请输出研究结论。');
 
+    const [programItem] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 4, 'program', '结构化本地任务', '请输出面积表。', 'todo', 'none')", [briefId, USER]);
+    captured = null;
+    await briefs.startItem(USER, programItem.insertId);
+    const [programRow] = await db.query('SELECT status, output_json FROM kbit_brief_items WHERE id = ?', [programItem.insertId]);
+    check('结构化任务（program）保留本地确定性生成', captured === null && programRow[0].status === 'review' && String(programRow[0].output_json || '').includes('面积分配'));
+
     targetToReturn = null;
     const [fallbackItem] = await db.query("INSERT INTO kbit_brief_items (brief_id, user_id, seq, kind, title, instruction, status, review_status) VALUES (?, ?, 3, 'research', '模板本地兜底任务', '请输出研究结论。', 'todo', 'none')", [briefId, USER]);
     captured = null;

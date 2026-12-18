@@ -63,3 +63,20 @@
 3. 外部图片本地化；
 4. 任务页批量执行 UI（F-01A-01 UI）；
 5. 如指标校核 fail，G3 前应要求处理或明确忽略。
+
+## 4. 结构化任务回退与最终结果（2026-12-18 继续）
+
+- 修复：模板任务默认真实模型后，`program` / `site` / `drawings` / `budget` 改为本地确定性生成（其余叙事类模板任务仍走真实模型；仍支持 `STUDIO_TEMPLATE_TASKS_LOCAL=true` 全局本地）
+- 回归：`f01-startitem-input-tests` 扩到 **7/7**（新增结构化 program 保留本地的断言）
+- Lindfield 重跑 4 个结构化任务（本地回退成功），审核通过；重建全部 7 个交付，0 错误；重新 G3（review id=13）
+- 最终状态：
+  - brief 47 全部任务 done / review passed
+  - 交付：7 final，24 superseded（历史版本保留）
+  - 项目交付包（37 文件）：http://localhost:3001/api/upload/studio/project-18-package-1797561637248.zip
+  - 最终图文汇报 v12（id=14）「F-01A Lindfield 完整方案图文汇报（终版）」：
+    - HTML：http://localhost:3001/api/upload/studio/report-18-v12-1797561637279.html
+    - 离线包：http://localhost:3001/api/upload/studio/report-18-v12-offline-1797561637322.zip（24 文件）
+    - 图片 12、图纸 4、交付 7
+  - 指标校核：**pass 11 · warn 2 · missing 1 · fail 0**（total 14）
+    - 仅剩：车位数量待补（Brief/核对段缺失）、退界为建议值
+- 结论：Lindfield 完整概念方案图文产出与 7 个重建交付可用；剩余为数据补全（车位数量/规范退界）与历史数据保留
