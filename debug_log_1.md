@@ -2457,3 +2457,6 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-17｜阶段 F 迭代 110：F-01A-04 图文汇报
 
 - reportService images/drawings、交付卡片、画廊、offline 资产/HTML URL 重写；测试 stage-e-report 13/13；Lindfield v9（10 图片+4 图纸+7 交付，离线22文件，v9 HTML）后端重启；外部 Agnes 图片未本地化。
+## 2026-12-18｜阶段 F 迭代 111：F-01A-05 完整试点
+
+- batch 跑完 13 待办（11 成功/2 失败；重试 site 成功；materials 3 次 provider terminated → 本地回退）；18 任务全部审核通过；重建 7 交付，G3 review12 通过；交付包36文件；图文汇报v11（12图/4图纸/7交付，离线24文件）；指标校核发现 LLM program 705㎡/缺分层与 site 缺尺寸 → fail/missing；F-01A 试点报告；后端正常。
