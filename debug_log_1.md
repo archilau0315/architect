@@ -1,5 +1,13 @@
 # 调试日志
 
+## 2026-12-21｜默认入口回退到经典版
+
+- 模块：`index.tsx`
+- 变更：默认路由由 Studio 改回经典版；数字工作室改为 `#/studio`（或 `?studio=1`）手动进入，`#/classic` 仍可直接访问经典版。
+- 说明：此前 Gemini 玻璃风格外观已被后续「UI-1 统一应用壳」等提交覆盖，本次不回退 `src/studio` 代码，避免误删后续新增的项目/知识库/任务等 8000+ 行功能。
+- 验证：`npm run build` 通过（index 1,072.99 kB、StudioApp 2,665.95 kB，30.12s）。
+- 备注：未上传服务器、未迁移数据库、未重启 PM2、未重载 Nginx。
+
 ## 2026-12-09｜Studio 改为 Gemini 深色玻璃风格
 
 - 模块：`src/studio/ui/theme.tsx`、`src/studio/ui/studio.css`（新增）、`src/studio/StudioApp.tsx`、`src/studio/canvas/StudioCanvas.tsx`、`src/studio/cards/CardBody.tsx`、`src/studio/cards/StudioCardShape.tsx`、`src/studio/panels/ModelMarketPanel.tsx`
