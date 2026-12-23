@@ -2521,3 +2521,21 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 
 
 
+
+## 2026-12-23｜视觉规则阶段 2：skin.css 去写死色值
+
+- 目标：把 `src/styles/skin.css` 里 112 处写死色值全部换成令牌，文件内 0 个 `#`。
+- `src/ui/tokens.css`：
+  - 新增「旧界面调色板梯度」段：`--kb-white/--kb-black`、中性梯度 `--kb-n-50…950`、强调梯度 `--kb-a-300/400/600/700` 与 `--kb-accent-light`、`--kb-violet-400/500/600`、`--kb-ok-light/strong`、`--kb-warn-light`、`--kb-err-light`、`--kb-shadow-ink`；浅色写基础段、暗色写暗色段。数值与旧 skin.css 完全一致，因此旧界面零色差。
+  - 暗色选择器补 `html.dark:not([data-theme="light"])`：`index.html` 首屏只有 class="dark"（App 挂载前没有 data-theme），旧组件也靠这个类判暗色；`:not([data-theme="light"])` 避免 `#/kit` 预览页只改 data-theme 时被暗色覆盖。
+- `src/styles/skin.css`：整文件重写为纯映射层，不再分亮/暗两套色值。
+  - Tailwind `--color-*` 全部写成 `var(--kb-*)`（slate/gray→n 梯度，indigo/blue→强调色阶，purple→violet，emerald/amber/yellow/rose/red→ok/warn/err 深浅档）。
+  - 旧变量 `--theme-*`、`--bg-*`、`--text-*`、`--border-*`、`--s-warn`、`--s-on-accent` 全部指向语义令牌；带透明度处改 `color-mix(in srgb, var(--kb-accent|--kb-text) X%, transparent)`；发光阴影收敛为 `var(--kb-e1)`；字体改 `var(--kb-font)`。
+  - 删掉从未被引用的 `--theme-primary-rgb`（全仓 0 处 `var(--theme-primary-rgb)`）。
+  - 亮色只保留 3 行差异：`--text-tertiary` 用 `--kb-text-4`（保持原来的 #7c838c 对比度）、光环 30%、发光 18%。
+  - 顺带修正：亮色下 `--color-red-400/500` 以前继承了暗色的浅粉，现与 rose 同步。
+  - 圆角 `--radius-*` 不是颜色，保持原值不动。
+- `index.tsx`：显式 `import './src/ui/tokens.css'`（排在 index.css 之后、skin.css 之前），保证令牌层在经典版首屏一定存在，不只依赖 Studio 的懒加载 chunk。
+- `design/visual-rules.md`：现状表与迁移表标记阶段 2 完成，新增 2.6「兼容梯度」说明梯度令牌的临时定位与阶段 4 删除计划。
+- 验证：`npm run build` 通过（index CSS 335KB，已确认 `--kb-n-400` 与 `--color-slate-400: var(--kb-n-400)` 同时在主包）；浏览器实测经典版暗色 body `rgb(14,15,17)`、文字 `rgb(233,236,239)`，与改造前一致，无空白或透明。
+- 备注：阶段 2 后色值只存在于 `src/ui/tokens.css`；阶段 4 清掉旧 Tailwind 类后可整段删除兼容梯度。

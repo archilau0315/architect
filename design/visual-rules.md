@@ -11,12 +11,12 @@
 
 | 来源 Source | 位置 Path | 规模 Size | 状态 Status |
 | --- | --- | --- | --- |
-| 基础令牌 Base tokens | `src/ui/tokens.css` | `--kb-*` 约 44 个 | 唯一来源 / single source of truth |
+| 基础令牌 Base tokens | `src/ui/tokens.css` | `--kb-*` 约 68 个（含兼容梯度） | 唯一来源 / single source of truth |
 | Studio 令牌 Studio tokens | `src/studio/ui/tokens.css` | `--s-*` 全部为别名 | 已归一（阶段 1 完成）/ aliased |
-| 皮肤样式 Skin | `src/styles/skin.css` | 112 处写死色值 | 待清理（阶段 2）/ pending |
+| 皮肤样式 Skin | `src/styles/skin.css` | 只做 `var()` 映射，0 写死色值 | 已归一（阶段 2 完成）/ mapped |
 
-规则第一条：**只认 `--kb-*`**，`--s-*` 已改为别名，`skin.css` 里的色值在阶段 2 换成令牌。
-Rule #1: `--kb-*` is the only source of truth; `--s-*` is already an alias; hardcoded colors in `skin.css` are cleared in phase 2.
+规则第一条：**只认 `--kb-*`**，`--s-*` 是别名，`skin.css` 只做映射，任何文件都不再出现写死色值。
+Rule #1: `--kb-*` is the only source of truth; `--s-*` is an alias and `skin.css` only maps — no hardcoded colors anywhere.
 
 ---
 
@@ -91,6 +91,20 @@ Rule #1: `--kb-*` is the only source of truth; `--s-*` is already an alias; hard
   Dark is not inverted: foreground surfaces get lighter; accent switches to its light value.
 - 每个新组件必须同时给出亮/暗两套取值，只做一个视同未完成。
   Every component ships both themes; one-only counts as unfinished.
+- 暗色同时认 `html.dark` 与 `data-theme="dark"`，首屏与旧组件不会错色。
+  Dark matches both `html.dark` and `data-theme="dark"`, so first paint and legacy pages never fall back to light values.
+
+### 2.6 兼容梯度 / Legacy ramp
+
+旧组件里还有大量 `text-slate-400`、`bg-white`、`text-rose-400` 这类 Tailwind 类，没法直接换成语义令牌。
+Old components still use Tailwind steps like `text-slate-400` or `bg-rose-400`; they cannot take semantic tokens directly.
+
+- 这些色值集中在 `src/ui/tokens.css` 的「旧界面调色板梯度」段：`--kb-n-50…950`、`--kb-a-300…700`、`--kb-violet-*`、`--kb-ok-light/strong` 等。
+  They all live in the legacy ramp section of `src/ui/tokens.css`.
+- `src/styles/skin.css` 只写 `--color-slate-400: var(--kb-n-400)` 这类一行映射，不再写任何色值。
+  `skin.css` only maps, e.g. `--color-slate-400: var(--kb-n-400)`.
+- 新代码禁止引用梯度令牌；阶段 4 清完旧类后，这一段整段删除。
+  New code must not reference the ramp; the whole section is deleted in phase 4.
 
 ---
 
@@ -274,7 +288,7 @@ Rule #1: `--kb-*` is the only source of truth; `--s-*` is already an alias; hard
 | 阶段 | 做什么 | 验收 |
 | --- | --- | --- |
 | 1 ✅ | `--s-*` 改为 `--kb-*` 别名，Studio 视觉零变化 | 亮/暗截图与改造前一致（已完成） |
-| 2 | `skin.css` 的 112 处写死色值替换为令牌 | 文件内不再出现 `#` 色值 |
+| 2 ✅ | `skin.css` 的 112 处写死色值替换为令牌 | 文件内 0 个 `#`；色值只在 `tokens.css`（已完成） |
 | 3 | 清理 `text-[13px]`、`text-[11.5px]` 等临时字号到六级 | grep 无 13px/11.5px |
 | 4 | 统一按钮/输入/卡片到原语，删除重复样式 | 组件清单见第 6 节 |
 | 5 | 回归 Studio、经典版、工具页三处 | 第 13 节清单全过 |

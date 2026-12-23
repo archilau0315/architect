@@ -7,6 +7,8 @@ import { Provider } from 'react-redux';
 import './src/styles/global.css';
 import { store } from './src/store';
 import './index.css';
+// 令牌层：全站唯一色值来源，skin.css 的映射目标，必须早于皮肤层全局加载
+import './src/ui/tokens.css';
 // v4 皮肤层：统一调色板，必须排在 index.css 之后，保证覆盖生效
 import './src/styles/skin.css';
 import ErrorBoundary from './src/ui/ErrorBoundary';

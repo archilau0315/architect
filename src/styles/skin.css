@@ -1,95 +1,98 @@
 /*
- * 旧界面皮肤层（v4）
+ * 旧界面皮肤层（v5 · 只做映射，不写色值）
  *
- * 目的：不逐行改 35 个组件，把 Tailwind v4 的调色板变量与旧主题变量统一到
- * Studio 的深色专业工具风：中性表面 + 单一强调蓝。
+ * 目的：不逐行改 35 个组件，把 Tailwind v4 的调色板变量与旧主题变量
+ * 统一指向 Studio 的深色专业工具风：中性表面 + 单一强调蓝。
  *
  * 原理：Tailwind v4 的 text-white/60、bg-slate-900 等都编译成
  * var(--color-*) + color-mix，覆盖变量即可整体换色；
  * 旧组件里 var(--theme-primary)、var(--bg-secondary) 等也在这里重映射。
  *
+ * 色值一律来自 src/ui/tokens.css：亮暗由 --kb-* 自己切换，本文件不再分两套色值。
  * 放在 index.css 之后加载，保证覆盖生效。
  */
 
-:root,
-html.dark {
-  /* ---- Tailwind 调色板重映射 ---- */
-  --color-white: #e9ecef;
-  --color-black: #0b0c0e;
+:root {
+  /* ---- Tailwind 调色板 → 令牌梯度 ---- */
+  --color-white: var(--kb-white);
+  --color-black: var(--kb-black);
 
-  --color-slate-50: #f6f8fb;
-  --color-slate-100: #e9edf2;
-  --color-slate-200: #d3d8de;
-  --color-slate-300: #b4bac1;
-  --color-slate-400: #8a9199;
-  --color-slate-500: #5f6670;
-  --color-slate-600: #474e57;
-  --color-slate-700: #333941;
-  --color-slate-800: #22262b;
-  --color-slate-900: #16181b;
-  --color-slate-950: #0e0f11;
+  --color-slate-50: var(--kb-n-50);
+  --color-slate-100: var(--kb-n-100);
+  --color-slate-200: var(--kb-n-200);
+  --color-slate-300: var(--kb-n-300);
+  --color-slate-400: var(--kb-n-400);
+  --color-slate-500: var(--kb-n-500);
+  --color-slate-600: var(--kb-n-600);
+  --color-slate-700: var(--kb-n-700);
+  --color-slate-800: var(--kb-n-800);
+  --color-slate-900: var(--kb-n-900);
+  --color-slate-950: var(--kb-n-950);
 
-  --color-gray-50: #f6f8fb;
-  --color-gray-100: #e9edf2;
-  --color-gray-200: #d3d8de;
-  --color-gray-300: #b4bac1;
-  --color-gray-400: #8a9199;
-  --color-gray-500: #5f6670;
-  --color-gray-600: #474e57;
-  --color-gray-700: #333941;
-  --color-gray-800: #22262b;
-  --color-gray-900: #16181b;
-  --color-gray-950: #0e0f11;
+  --color-gray-50: var(--kb-n-50);
+  --color-gray-100: var(--kb-n-100);
+  --color-gray-200: var(--kb-n-200);
+  --color-gray-300: var(--kb-n-300);
+  --color-gray-400: var(--kb-n-400);
+  --color-gray-500: var(--kb-n-500);
+  --color-gray-600: var(--kb-n-600);
+  --color-gray-700: var(--kb-n-700);
+  --color-gray-800: var(--kb-n-800);
+  --color-gray-900: var(--kb-n-900);
+  --color-gray-950: var(--kb-n-950);
 
-  /* 强调色：暗色下用浅蓝，亮色下由下面的 light 段覆盖 */
-  --color-indigo-300: #b7cdfb;
-  --color-indigo-400: #9dbdf9;
-  --color-indigo-500: #8ab4f8;
-  --color-indigo-600: #6a95da;
-  --color-indigo-700: #4d76b8;
-  --color-blue-400: #9dbdf9;
-  --color-blue-500: #8ab4f8;
-  --color-blue-600: #6a95da;
-  --color-purple-400: #b3a8e8;
-  --color-purple-500: #9a8bd8;
-  --color-purple-600: #7f6fbd;
+  /* 强调色：只有 --kb-accent 一个主色，其余是同色阶的深浅档 */
+  --color-indigo-300: var(--kb-a-300);
+  --color-indigo-400: var(--kb-a-400);
+  --color-indigo-500: var(--kb-accent);
+  --color-indigo-600: var(--kb-a-600);
+  --color-indigo-700: var(--kb-a-700);
+  --color-blue-400: var(--kb-a-400);
+  --color-blue-500: var(--kb-accent);
+  --color-blue-600: var(--kb-a-600);
 
-  --color-emerald-400: #7fd39a;
-  --color-emerald-500: #63c384;
-  --color-emerald-600: #3f9a5f;
-  --color-amber-400: #f0c877;
-  --color-amber-500: #e8b45f;
-  --color-yellow-400: #f0c877;
-  --color-rose-400: #efa49c;
-  --color-rose-500: #e98b82;
-  --color-red-400: #efa49c;
-  --color-red-500: #e98b82;
+  /* 紫 / 绿 / 黄 / 红只表达状态，取状态令牌的深浅两档 */
+  --color-purple-400: var(--kb-violet-400);
+  --color-purple-500: var(--kb-violet-500);
+  --color-purple-600: var(--kb-violet-600);
+
+  --color-emerald-400: var(--kb-ok-light);
+  --color-emerald-500: var(--kb-ok);
+  --color-emerald-600: var(--kb-ok-strong);
+  --color-amber-400: var(--kb-warn-light);
+  --color-amber-500: var(--kb-warn);
+  --color-yellow-400: var(--kb-warn-light);
+  --color-rose-400: var(--kb-err-light);
+  --color-rose-500: var(--kb-err);
+  --color-red-400: var(--kb-err-light);
+  --color-red-500: var(--kb-err);
 
   /* ---- 旧主题变量（CSS 变量写法） ---- */
-  --theme-primary: #8ab4f8;
-  --theme-primary-light: #a9c8fb;
-  --theme-primary-dark: #6a95da;
-  --theme-primary-rgb: 138, 180, 248;
-  --theme-accent: #63c384;
-  --theme-accent-light: #7fd39a;
-  --theme-gradient-from: #8ab4f8;
-  --theme-gradient-to: #8ab4f8;
-  --theme-shadow: rgba(0, 0, 0, 0.45);
-  --theme-ring: rgba(138, 180, 248, 0.35);
-  --glow-color: rgba(138, 180, 248, 0.25);
+  --theme-primary: var(--kb-accent);
+  --theme-primary-light: var(--kb-accent-light);
+  --theme-primary-dark: var(--kb-a-600);
+  --theme-accent: var(--kb-ok);
+  --theme-accent-light: var(--kb-ok-light);
+  --theme-gradient-from: var(--kb-accent);
+  --theme-gradient-to: var(--kb-accent);
+  --theme-shadow: var(--kb-shadow-ink);
+  --theme-ring: color-mix(in srgb, var(--kb-accent) 35%, transparent);
+  --glow-color: color-mix(in srgb, var(--kb-accent) 25%, transparent);
 
-  --bg-primary: #0e0f11;
-  --bg-secondary: #15171a;
-  --bg-tertiary: #1c1f23;
-  --bg-card: #15171a;
-  --text-primary: #e9ecef;
-  --text-secondary: #b4bac1;
-  --text-tertiary: #8a9199;
-  --border-color: #272b31;
-  --border-hover: #3a4048;
-  --s-on-accent: #0a1220;
-  --s-warn: #e8b45f;
+  /* ---- 旧语义变量 ---- */
+  --bg-primary: var(--kb-bg);
+  --bg-secondary: var(--kb-surface);
+  --bg-tertiary: var(--kb-surface-2);
+  --bg-card: var(--kb-surface);
+  --text-primary: var(--kb-text);
+  --text-secondary: var(--kb-text-2);
+  --text-tertiary: var(--kb-text-3);
+  --border-color: var(--kb-line);
+  --border-hover: var(--kb-line-strong);
+  --s-on-accent: var(--kb-on-accent);
+  --s-warn: var(--kb-warn);
 
+  /* 圆角不是颜色，保持旧界面现状 */
   --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -97,64 +100,11 @@ html.dark {
   --radius-2xl: 24px;
 }
 
-/* 亮色：同一套语义，换成浅底深字 */
+/* 亮色只有两处取值不同：三级文字沿用原来浅一档的灰，光环与发光弱一些 */
 html[data-theme="light"] {
-  --color-white: #ffffff;
-  --color-black: #14161a;
-
-  --color-slate-50: #ffffff;
-  --color-slate-100: #f4f6fa;
-  --color-slate-200: #e6ebf2;
-  --color-slate-300: #d3dae3;
-  --color-slate-400: #9aa3ae;
-  --color-slate-500: #6b737d;
-  --color-slate-600: #4d545d;
-  --color-slate-700: #363c44;
-  --color-slate-800: #23272c;
-  --color-slate-900: #16191c;
-  --color-slate-950: #0e1013;
-
-  --color-indigo-300: #7ea6f5;
-  --color-indigo-400: #4f86e8;
-  --color-indigo-500: #0b57d0;
-  --color-indigo-600: #0842a0;
-  --color-indigo-700: #06337c;
-  --color-blue-400: #4f86e8;
-  --color-blue-500: #0b57d0;
-  --color-blue-600: #0842a0;
-  --color-purple-400: #7a6cc4;
-  --color-purple-500: #5f52ad;
-  --color-purple-600: #4a3f8c;
-
-  --color-emerald-400: #2f9e5b;
-  --color-emerald-500: #177a3a;
-  --color-emerald-600: #0f612c;
-  --color-amber-400: #b8720a;
-  --color-amber-500: #9a5b00;
-  --color-yellow-400: #b8720a;
-  --color-rose-400: #c0392f;
-  --color-rose-500: #b3261e;
-
-  --theme-primary: #0b57d0;
-  --theme-primary-light: #4f86e8;
-  --theme-primary-dark: #0842a0;
-  --theme-primary-rgb: 11, 87, 208;
-  --theme-gradient-from: #0b57d0;
-  --theme-gradient-to: #0b57d0;
-  --theme-ring: rgba(11, 87, 208, 0.3);
-  --glow-color: rgba(11, 87, 208, 0.18);
-
-  --bg-primary: #f6f8fb;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #f1f4f8;
-  --bg-card: #ffffff;
-  --text-primary: #16181b;
-  --text-secondary: #454b53;
-  --text-tertiary: #7c838c;
-  --border-color: #e2e7ee;
-  --border-hover: #c8d1dc;
-  --s-on-accent: #ffffff;
-  --s-warn: #9a5b00;
+  --text-tertiary: var(--kb-text-4);
+  --theme-ring: color-mix(in srgb, var(--kb-accent) 30%, transparent);
+  --glow-color: color-mix(in srgb, var(--kb-accent) 18%, transparent);
 }
 
 /* ---- 基底：字体、底色、滚动条 ---- */
@@ -162,7 +112,7 @@ html,
 body {
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-family: "Inter", "Roboto", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--kb-font);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -190,32 +140,32 @@ input::placeholder {
 /* ---- 亮色下旧组件的白色透明度写法统一翻成深色 ---- */
 html[data-theme="light"] [class*="text-white/9"],
 html[data-theme="light"] [class*="text-white/8"] {
-  color: rgba(16, 24, 40, 0.92) !important;
+  color: color-mix(in srgb, var(--kb-text) 92%, transparent) !important;
 }
 html[data-theme="light"] [class*="text-white/7"],
 html[data-theme="light"] [class*="text-white/6"] {
-  color: rgba(16, 24, 40, 0.74) !important;
+  color: color-mix(in srgb, var(--kb-text) 74%, transparent) !important;
 }
 html[data-theme="light"] [class*="text-white/5"],
 html[data-theme="light"] [class*="text-white/4"],
 html[data-theme="light"] [class*="text-white/3"],
 html[data-theme="light"] [class*="text-white/2"] {
-  color: rgba(16, 24, 40, 0.52) !important;
+  color: color-mix(in srgb, var(--kb-text) 52%, transparent) !important;
 }
 html[data-theme="light"] [class*="bg-white/[0.0"],
 html[data-theme="light"] [class*="bg-white/5"],
 html[data-theme="light"] [class*="bg-white/6"] {
-  background-color: rgba(16, 24, 40, 0.04) !important;
+  background-color: color-mix(in srgb, var(--kb-text) 4%, transparent) !important;
 }
 html[data-theme="light"] [class*="bg-white/[0.1"],
 html[data-theme="light"] [class*="bg-white/10"] {
-  background-color: rgba(16, 24, 40, 0.07) !important;
+  background-color: color-mix(in srgb, var(--kb-text) 7%, transparent) !important;
 }
 html[data-theme="light"] [class*="border-white"] {
-  border-color: rgba(16, 24, 40, 0.1) !important;
+  border-color: color-mix(in srgb, var(--kb-text) 10%, transparent) !important;
 }
 html[data-theme="light"] [class*="placeholder-white"]::placeholder {
-  color: rgba(16, 24, 40, 0.38) !important;
+  color: color-mix(in srgb, var(--kb-text) 38%, transparent) !important;
 }
 
 /* 旧版渐变标题字压成纯色 */
@@ -232,8 +182,8 @@ button[class*="bg-gradient"],
 a[class*="bg-gradient"],
 .btn-gradient {
   background-image: none !important;
-  background-color: var(--theme-primary) !important;
-  color: var(--s-on-accent, #0a1220) !important;
+  background-color: var(--kb-accent) !important;
+  color: var(--kb-on-accent) !important;
   box-shadow: none !important;
 }
 
@@ -241,7 +191,7 @@ a[class*="bg-gradient"],
 [class*="shadow-indigo-"],
 [class*="shadow-purple-"],
 [class*="shadow-[0_0"] {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: var(--kb-e1) !important;
 }
 
 /* 统一提示条：信息 / 警告，替代各页面散落的 amber 小块 */
