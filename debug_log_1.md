@@ -1,5 +1,16 @@
 # 调试日志
 
+## 2026-12-23｜视觉统一 4b：登录 / 重置页输入框收敛到 TextField
+
+- 模块：`components/InputField.tsx`、`src/ui/TextField.tsx`、`src/ui/tokens.css`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`
+- 变更：
+  1. `TextField` 新增 `trailing`（右侧插槽）与 `inputClassName`；带插槽时用 `.kb-input-wrap` 包一层定位容器。
+  2. `tokens.css` 新增 `.kb-input--trailing` / `.kb-input__trailing` / `.kb-input__toggle` / `.kb-input__status` 一组右侧插槽样式；暗色选择器补 `[data-kb-theme="dark"]`，供不跟随主题的深色浮层使用。
+  3. `InputField` 内部改为渲染 `TextField`，对外 14 个 props 一个不变；密码显隐、成功勾、失败叉改走 `trailing`，颜色取 `--kb-ok` / `--kb-err`；`isFocused` 保留在接口里但不再参与计算（聚焦态统一交给 `.kb-input:focus`）。
+  4. 注册/登录页与密码重置页根节点加 `data-kb-theme="dark"`，保证这两个固定深色浮层里的输入框不会在浅色主题下变成白底。
+- 验证：`npm run build` 通过（16.29s）；本地 dev 浏览器实测注册表单 4 项全 PASS（三个输入框且标签在上、深底细边框、眼睛图标切换明文/密文、邮箱格式错误提示变红）。
+- 备注：按约定本批**不动**这两页的渐变按钮（用户选择“只换输入框，按钮暂留”）；输入框高度由约 56px 收敛到 36px，属统一预期；未上传服务器、未重启 PM2。
+
 ## 2026-12-21｜默认入口回退到经典版
 
 - 模块：`index.tsx`

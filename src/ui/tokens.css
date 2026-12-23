@@ -53,7 +53,9 @@
  */
 :root[data-theme="dark"],
 html.dark:not([data-theme="light"]),
-.kb-root[data-theme="dark"] {
+.kb-root[data-theme="dark"],
+/* 固定深色容器：登录 / 重置这类不跟随用户主题的浮层，只覆盖语义令牌 */
+[data-kb-theme="dark"] {
   --kb-bg: #0e0f11;
   --kb-surface: #15171a;
   --kb-surface-2: #1c1f23;
@@ -259,6 +261,22 @@ html.dark:not([data-theme="light"]) {
 .kb-input::placeholder { color: var(--kb-text-3); }
 .kb-input:focus { border-color: var(--kb-accent); box-shadow: 0 0 0 3px var(--kb-accent-soft); }
 .kb-input--error { border-color: var(--kb-err); }
+
+/* 右侧插槽：密码显隐、校验图标 */
+.kb-input-wrap { position: relative; display: block; }
+.kb-input--trailing { padding-right: 34px; }
+.kb-input__trailing {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center;
+}
+.kb-input__toggle {
+  width: 24px; height: 24px; display: grid; place-items: center;
+  border: 0; border-radius: 6px; background: none; cursor: pointer;
+  color: var(--kb-text-3);
+  transition: color var(--kb-motion), background var(--kb-motion);
+}
+.kb-input__toggle:hover { color: var(--kb-text); background: var(--kb-surface-2); }
+.kb-input__status { display: flex; padding-right: 4px; }
 
 /* ---------- Tabs ---------- */
 .kb-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--kb-line); }

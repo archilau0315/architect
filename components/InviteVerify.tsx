@@ -209,7 +209,10 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+    <div
+      data-kb-theme="dark"
+      className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900"
+    >
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
