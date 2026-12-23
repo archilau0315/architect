@@ -146,7 +146,7 @@ function controlOf(strength) {
 }
 
 /** 参考资产 → 投递计划。结构图优先直传，超出模型能力的转文字约束 */
-function referencePlanOf(references, protocol, warnings) {
+function referencePlanOf(references, protocol, warnings, inlineLimit) {
   const list = Array.isArray(references) ? references : [];
   const items = [];
 
@@ -170,9 +170,13 @@ function referencePlanOf(references, protocol, warnings) {
     });
   });
 
-  const limit = Object.prototype.hasOwnProperty.call(INLINE_LIMIT, String(protocol || ''))
-    ? INLINE_LIMIT[String(protocol)]
-    : FALLBACK_INLINE_LIMIT;
+  // 优先用能力矩阵给的真实张数；-1 或未传时按协议约定兜底
+  const limit =
+    Number.isFinite(inlineLimit) && inlineLimit >= 0
+      ? Math.floor(inlineLimit)
+      : Object.prototype.hasOwnProperty.call(INLINE_LIMIT, String(protocol || ''))
+        ? INLINE_LIMIT[String(protocol)]
+        : FALLBACK_INLINE_LIMIT;
 
   // 结构优先，其次构图/主体/风格/材质/环境；同角色保持用户原始顺序
   const ordered = items
@@ -202,7 +206,7 @@ function referenceSection(plan) {
 
 /**
  * 编译入口
- * @param {object} input {prompt, note, brief, skills, style, references, controlStrength, protocol}
+ * @param {object} input {prompt, note, brief, skills, style, references, controlStrength, protocol, inlineLimit}
  * @returns {{system:string, prompt:string, negative:string, referencePlan:Array, trace:object}}
  */
 function compile(input) {
@@ -213,7 +217,7 @@ function compile(input) {
   if (!fields[0].text) throw bad('PROMPT_REQUIRED', '用户诉求不能为空');
 
   const control = controlOf(source.controlStrength);
-  const plan = referencePlanOf(source.references, source.protocol, warnings);
+  const plan = referencePlanOf(source.references, source.protocol, warnings, source.inlineLimit);
 
   const sections = fields.filter((field) => field.text).map((field) => `【${field.label}】\n${field.text}`);
   sections.push(`【控制强度】${control.value}/100 · ${control.label}\n${control.directives.join('\n')}`);

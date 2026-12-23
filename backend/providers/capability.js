@@ -1,0 +1,87 @@
+/**
+ * 能力矩阵读取器（改造方案 E2.1 后端侧）
+ *
+ * 与前端 `config/capability.matrix.ts` 共读同一个 JSON，禁止在别处再写一份模型能力。
+ * 查不到模型时返回 null，调用方保持原行为（不阻断自定义厂商）。
+ */
+const matrix = require('../../config/capability.matrix.json');
+
+const MODELS = Array.isArray(matrix.models) ? matrix.models : [];
+const PROTOCOLS = matrix.protocols || {};
+
+function getCapability(provider, model) {
+  const providerKey = String(provider || '').trim();
+  const modelId = String(model || '').trim();
+  if (!providerKey || !modelId) return null;
+
+  const raw = MODELS.find((item) => item.provider === providerKey && item.model === modelId);
+  if (!raw) return null;
+
+  const fallback = (PROTOCOLS[providerKey] && PROTOCOLS[providerKey].image) || (PROTOCOLS.unknown && PROTOCOLS.unknown.image) || {};
+  const merged = { ...fallback, ...(raw.image || {}) };
+
+  return {
+    provider: raw.provider,
+    model: raw.model,
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
+    image: raw.image
+      ? {
+          multiRef: Number(merged.multiRef) || 0,
+          mask: Boolean(merged.mask),
+          controlAxis: Boolean(merged.controlAxis),
+          sizes: merged.sizes || null,
+          aspectRatios: merged.aspectRatios || null,
+          maxN: merged.maxN == null ? null : Number(merged.maxN),
+          maxResolution: merged.maxResolution || null
+        }
+      : null,
+    video: raw.video
+      ? {
+          modes: raw.video.modes || ['text'],
+          seconds: raw.video.seconds || null,
+          aspectRatios: raw.video.aspectRatios || null,
+          maxResolution: raw.video.maxResolution || null
+        }
+      : null,
+    notes: raw.notes || null
+  };
+}
+
+/** 参考图直传张数；-1 = 矩阵无信息，调用方维持现状 */
+function referenceLimit(provider, model) {
+  const capability = getCapability(provider, model);
+  return capability && capability.image ? capability.image.multiRef : -1;
+}
+
+/** 把图像请求参数收进模型真实支持范围，只返回需要覆盖的字段 */
+function clampImageRequest(provider, model, request) {
+  const input = request || {};
+  const capability = getCapability(provider, model);
+  const image = capability && capability.image;
+  if (!image) return { patch: {}, adjustments: [] };
+
+  const patch = {};
+  const adjustments = [];
+
+  const n = Number(input.n);
+  if (image.maxN != null && Number.isFinite(n) && n > image.maxN) {
+    patch.n = image.maxN;
+    adjustments.push(`单次最多 ${image.maxN} 张，已调整`);
+  }
+
+  const size = String(input.size || '').trim();
+  if (size && image.sizes && image.sizes.length > 0 && !image.sizes.includes(size)) {
+    patch.size = image.sizes[0];
+    adjustments.push(`该模型不支持 ${size}，已改用 ${image.sizes[0]}`);
+  }
+
+  const ratio = String(input.aspectRatio || '').trim();
+  if (ratio && image.aspectRatios && image.aspectRatios.length > 0 && !image.aspectRatios.includes(ratio)) {
+    patch.aspectRatio = image.aspectRatios[0];
+    adjustments.push(`该模型不支持画幅 ${ratio}，已改用 ${image.aspectRatios[0]}`);
+  }
+
+  return { patch, adjustments };
+}
+
+module.exports = { MATRIX_VERSION: matrix.version, getCapability, referenceLimit, clampImageRequest };

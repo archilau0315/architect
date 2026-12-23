@@ -40,6 +40,7 @@ const { guardMoney } = require('./factGuardService');
 const { JobQueue } = require('./jobQueue');
 const toolProtocol = require('./toolProtocolService');
 const promptCompiler = require('./promptCompiler');
+const capabilityMatrix = require('../providers/capability');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -134,6 +135,10 @@ async function runImage(job, input, provider, apiKey) {
   let prompt = input.prompt;
   let imageUrl = input.imageUrl;
 
+  // 能力矩阵：把参数收进模型真实支持的范围，换模型不再报错或出废图
+  const capability = capabilityMatrix.getCapability(provider.key, job.model);
+  const limits = capabilityMatrix.clampImageRequest(provider.key, job.model, input);
+
   if (shouldCompile(input)) {
     compiled = promptCompiler.compile({
       prompt,
@@ -143,7 +148,8 @@ async function runImage(job, input, provider, apiKey) {
       style: input.style,
       references: input.references,
       controlStrength: input.controlStrength,
-      protocol: provider.protocol
+      protocol: provider.protocol,
+      inlineLimit: capability && capability.image ? capability.image.multiRef : undefined
     });
     prompt = compiled.prompt;
     if (!imageUrl) {
@@ -155,9 +161,9 @@ async function runImage(job, input, provider, apiKey) {
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt,
-    size: input.size,
-    n: input.n,
-    aspectRatio: input.aspectRatio,
+    size: limits.patch.size != null ? limits.patch.size : input.size,
+    n: limits.patch.n != null ? limits.patch.n : input.n,
+    aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
     imageUrl
   });
   // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
@@ -170,7 +176,8 @@ async function runImage(job, input, provider, apiKey) {
   return {
     images,
     usage: result.usage || null,
-    compile: compiled ? promptCompiler.toStorable(compiled) : null
+    compile: compiled ? promptCompiler.toStorable(compiled) : null,
+    adjustments: limits.adjustments
   };
 }
 
@@ -516,6 +523,7 @@ async function executeInner(jobId) {
       output = { images: result.images };
       // 编译结果随成果落库：这张图当时用了什么提示词、参考资产与控制强度，可回溯
       if (result.compile) output.compile = result.compile;
+      if (result.adjustments && result.adjustments.length > 0) output.adjustments = result.adjustments;
       usage = result.usage || null;
     } else {
       const result = await runVideo(job, input, provider, apiKey);

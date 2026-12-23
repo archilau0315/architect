@@ -1,0 +1,186 @@
+{
+  "version": "capability.matrix@1",
+  "updatedAt": "2026-12-23",
+  "_note": "能力矩阵：前端 config/capability.matrix.ts 与后端 backend/providers/capability.js 共读本文件，禁止在别处再写一份模型能力。multiRef 只填「当前适配器真正能传的张数」，上游理论能力写在 notes 里，不虚报。controlAxis 表示支持 0-100 控制强度语义，实际由 promptCompiler 翻译，不依赖上游参数。未在 models 里声明的模型返回 null，调用方维持现状，避免误伤自定义厂商模型。",
+  "protocols": {
+    "openai": { "image": { "multiRef": 1, "mask": false, "controlAxis": true } },
+    "agnes": { "image": { "multiRef": 1, "mask": false, "controlAxis": true } },
+    "google": { "image": { "multiRef": 0, "mask": false, "controlAxis": true } },
+    "anthropic": { "image": { "multiRef": 0, "mask": false, "controlAxis": true } },
+    "unknown": { "image": { "multiRef": 0, "mask": false, "controlAxis": true } }
+  },
+  "models": [
+    {
+      "provider": "agnes",
+      "model": "agnes-image-2.5-flash",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 1,
+        "mask": false,
+        "sizes": ["1024x1024", "1024x768", "768x1024"],
+        "aspectRatios": null,
+        "maxN": null,
+        "maxResolution": null
+      },
+      "notes": "试用通道：单张参考图走 images 数组，无蒙版"
+    },
+    {
+      "provider": "agnes",
+      "model": "agnes-image-2.1-flash",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 1,
+        "mask": false,
+        "sizes": ["1024x1024", "1024x768", "768x1024"],
+        "aspectRatios": null,
+        "maxN": null,
+        "maxResolution": null
+      },
+      "notes": "同上，旧版试用模型"
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-image-1",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 1,
+        "mask": false,
+        "sizes": ["1024x1024", "1536x1024", "1024x1536", "auto"],
+        "aspectRatios": null,
+        "maxN": null,
+        "maxResolution": null
+      },
+      "notes": "上游支持多图输入与蒙版，当前适配器只接线单图、未传 mask（留给 E3）"
+    },
+    {
+      "provider": "openai",
+      "model": "dall-e-3",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 0,
+        "mask": false,
+        "sizes": ["1024x1024", "1792x1024", "1024x1792"],
+        "aspectRatios": null,
+        "maxN": 1,
+        "maxResolution": null
+      },
+      "notes": "不支持图生图与蒙版；单次固定 1 张"
+    },
+    {
+      "provider": "google",
+      "model": "imagen-3.0-generate-002",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 0,
+        "mask": false,
+        "sizes": null,
+        "aspectRatios": ["1:1", "3:4", "4:3", "9:16", "16:9"],
+        "maxN": 4,
+        "maxResolution": "1K"
+      },
+      "notes": "画幅由 aspectRatio 决定，不接尺寸字符串；不支持图生图"
+    },
+    {
+      "provider": "zhipu",
+      "model": "cogview-3-flash",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 0,
+        "mask": false,
+        "sizes": null,
+        "aspectRatios": null,
+        "maxN": null,
+        "maxResolution": null
+      },
+      "notes": "尺寸与张数以上游实际返回为准，矩阵不写死"
+    },
+    {
+      "provider": "siliconflow",
+      "model": "stabilityai/stable-diffusion-3-5-large",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 0,
+        "mask": false,
+        "sizes": null,
+        "aspectRatios": null,
+        "maxN": null,
+        "maxResolution": null
+      },
+      "notes": "OpenAI 兼容网关，图生图接口可用性取决于网关，未实测前按不支持参考图处理"
+    },
+    {
+      "provider": "google",
+      "model": "gemini-3.1-flash-image-preview",
+      "tasks": ["image"],
+      "image": {
+        "multiRef": 0,
+        "mask": false,
+        "sizes": null,
+        "aspectRatios": ["1:1", "3:4", "4:3", "9:16", "16:9"],
+        "maxN": null,
+        "maxResolution": "2K"
+      },
+      "notes": "主站付费通道（KbitAi-Image 别名）；google 协议适配器暂不支持图生图"
+    },
+    {
+      "provider": "agnes",
+      "model": "agnes-video-2.5-flash",
+      "tasks": ["video"],
+      "video": {
+        "modes": ["text", "keyframe"],
+        "seconds": [4, 5],
+        "aspectRatios": ["16:9", "9:16", "1:1", "4:3", "3:4"],
+        "maxResolution": "720P"
+      },
+      "notes": "首尾帧模式必须传图、且忽略 aspectRatio（见 MAGIC_SCHOOL_VIDEO_KEYFRAME_RULE）"
+    },
+    {
+      "provider": "openai",
+      "model": "sora-2",
+      "tasks": ["video"],
+      "video": {
+        "modes": ["text"],
+        "seconds": null,
+        "aspectRatios": null,
+        "maxResolution": null
+      },
+      "notes": "时长与画幅以上游为准，未实测前不写死"
+    },
+    {
+      "provider": "openai",
+      "model": "sora-2-pro",
+      "tasks": ["video"],
+      "video": {
+        "modes": ["text"],
+        "seconds": null,
+        "aspectRatios": null,
+        "maxResolution": null
+      },
+      "notes": "同上"
+    },
+    {
+      "provider": "google",
+      "model": "veo-3.0-generate-preview",
+      "tasks": ["video"],
+      "video": {
+        "modes": ["text"],
+        "seconds": null,
+        "aspectRatios": null,
+        "maxResolution": null
+      },
+      "notes": "以上游为准"
+    },
+    {
+      "provider": "google",
+      "model": "veo-2.0-generate-001",
+      "tasks": ["video"],
+      "video": {
+        "modes": ["text"],
+        "seconds": null,
+        "aspectRatios": null,
+        "maxResolution": null
+      },
+      "notes": "以上游为准"
+    }
+  ]
+}
