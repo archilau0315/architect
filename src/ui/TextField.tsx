@@ -18,7 +18,7 @@ export const TextField: React.FC<TextFieldProps> = ({
     {label && <span className="kb-field__label">{label}</span>}
     <input {...rest} className={`kb-input${error ? ' kb-input--error' : ''}`} />
     {error ? (
-      <span className="kb-field__hint" style={{ color: 'var(--kb-err)' }}>{error}</span>
+      <span className="kb-field__hint kb-field__hint--error">{error}</span>
     ) : (
       hint && <span className="kb-field__hint">{hint}</span>
     )}

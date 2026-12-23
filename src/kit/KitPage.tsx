@@ -17,6 +17,13 @@ import Segmented from '../ui/Segmented';
 import ListRow from '../ui/ListRow';
 import Sheet from '../ui/Sheet';
 import Dialog from '../ui/Dialog';
+import Panel from '../ui/Panel';
+import Select from '../ui/Select';
+import Textarea from '../ui/Textarea';
+import Loading from '../ui/Loading';
+import EmptyState from '../ui/EmptyState';
+import ErrorState from '../ui/ErrorState';
+import Table, { Th, Td } from '../ui/Table';
 import '../ui/tokens.css';
 
 const Section: React.FC<{ title: string; desc?: string; children: React.ReactNode }> = ({ title, desc, children }) => (
@@ -264,6 +271,77 @@ const KitPage: React.FC = () => {
               <div style={{ height: 120, borderRadius: 8, background: 'var(--kb-surface-2)', marginTop: 12 }} />
             </Card>
           </div>
+        </Section>
+
+        <Section title="下拉与多行" desc="和输入框同一套标签、说明与错误位">
+          <Card>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <Select label="模型能力" defaultValue="image">
+                <option value="image">图像生成</option>
+                <option value="video">视频生成</option>
+                <option value="edit">局部重绘</option>
+              </Select>
+              <Select label="输出比例" defaultValue="16:9" hint="影响交付物默认画幅">
+                <option value="16:9">16:9 横版</option>
+                <option value="4:3">4:3 画册</option>
+                <option value="1:1">1:1 方图</option>
+              </Select>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <Textarea label="画面描述" rows={3} placeholder="例如：清晨的湖面，薄雾，远山" hint="越具体，结果越稳定" />
+            </div>
+          </Card>
+        </Section>
+
+        <Section title="面板与表格" desc="面板头固定 56，表格行高 44">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <Panel
+              title="交付物"
+              actions={<Chip tone="accent">3 个</Chip>}
+              footer={<><Button size="sm" variant="tonal">导出</Button><Button size="sm" variant="ghost">刷新</Button></>}
+              style={{ height: 240 }}
+            >
+              <div style={{ display: 'grid', gap: 8 }}>
+                <div className="kb-body">主视觉 · 方案 A</div>
+                <div className="kb-caption">静物棚拍 · 2048×2048</div>
+                <div className="kb-body">主视觉 · 方案 B</div>
+                <div className="kb-caption">暖调侧光 · 2048×2048</div>
+                <div className="kb-body">空间效果 · 方案 C</div>
+                <div className="kb-caption">黄昏外景 · 2048×2048</div>
+              </div>
+            </Panel>
+            <Panel title="用量" flush>
+              <Table compact>
+                <thead>
+                  <tr><Th>模型</Th><Th num>张数</Th><Th num>积分</Th></tr>
+                </thead>
+                <tbody>
+                  <tr><Td>图像 · 标准</Td><Td num>128</Td><Td num>256</Td></tr>
+                  <tr><Td>图像 · 高清</Td><Td num>42</Td><Td num>168</Td></tr>
+                  <tr><Td>视频 · 5s</Td><Td num>6</Td><Td num>90</Td></tr>
+                </tbody>
+              </Table>
+            </Panel>
+          </div>
+        </Section>
+
+        <Section title="状态" desc="加载、空、错误三种停顿统一用原语">
+          <Card>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+              <Loading label="正在生成 2 张图片" />
+              <EmptyState
+                icon={<ImageIcon size={20} />}
+                title="还没有交付物"
+                description="生成完成后会自动归档到这里"
+                action={<Button size="sm" variant="tonal">新建任务</Button>}
+              />
+              <ErrorState
+                title="生成失败"
+                message="模型返回超时，请稍后重试"
+                action={<Button size="sm" variant="ghost">重试</Button>}
+              />
+            </div>
+          </Card>
         </Section>
 
         <Section title="浮层" desc="右侧抽屉用于检查器，居中弹窗用于确认">

@@ -18,7 +18,7 @@ export const ListRow: React.FC<ListRowProps> = ({
 }) => (
   <button {...rest} className={`kb-row${active ? ' kb-row--active' : ''} ${className}`}>
     {icon}
-    <span className="kb-body" style={{ fontSize: 13 }}>{title}</span>
+    <span className="kb-body">{title}</span>
     {meta && <span className="kb-row__meta">{meta}</span>}
   </button>
 );

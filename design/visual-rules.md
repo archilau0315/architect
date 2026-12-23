@@ -168,6 +168,27 @@ Old components still use Tailwind steps like `text-slate-400` or `bg-rose-400`; 
 
 ## 6. 组件规范 / Components
 
+> 落点：原语全部在 `src/ui/`，样式只写在 `src/ui/tokens.css`。新页面引用原语，不再手写按钮/卡片/输入框类。
+> Where: primitives live in `src/ui/`, styles only in `tokens.css`. New pages use primitives, never hand-rolled button/card/input classes.
+
+| 规范 / Spec | 原语 / Primitive | 文件 / File |
+|---|---|---|
+| 6.1 按钮 | `Button` | `src/ui/Button.tsx` |
+| 6.1 图标按钮 | `IconButton` | `src/ui/IconButton.tsx` |
+| 6.2 单行输入 | `TextField` | `src/ui/TextField.tsx` |
+| 6.2 下拉 | `Select` | `src/ui/Select.tsx` |
+| 6.2 多行输入 | `Textarea` | `src/ui/Textarea.tsx` |
+| 6.3 卡片 | `Card` | `src/ui/Card.tsx` |
+| 6.3 面板（头 56 + 独立滚动） | `Panel` | `src/ui/Panel.tsx` |
+| 6.4 胶囊 / 状态点 | `Chip` | `src/ui/Chip.tsx` |
+| 6.5 加载 | `Loading` | `src/ui/Loading.tsx` |
+| 6.5 空状态 | `EmptyState` | `src/ui/EmptyState.tsx` |
+| 6.5 错误提示 | `ErrorState` | `src/ui/ErrorState.tsx` |
+| 6.6 列表行 | `ListRow` | `src/ui/ListRow.tsx` |
+| 6.6 表格 | `Table` + `Th` + `Td` | `src/ui/Table.tsx` |
+| 浮层 | `Dialog` / `Sheet` | `src/ui/Dialog.tsx`、`Sheet.tsx` |
+| 分段 / 页签 | `Segmented` / `Tabs` | `src/ui/Segmented.tsx`、`Tabs.tsx` |
+
 ### 6.1 按钮 / Buttons
 - 四种语义：`primary`（主操作）、`tonal`（次主操作）、`ghost`（工具栏/取消）、`danger`（删除/失败重试）。
   Four intents: primary, tonal, ghost, danger.
@@ -294,7 +315,7 @@ Old components still use Tailwind steps like `text-slate-400` or `bg-rose-400`; 
 | 1 ✅ | `--s-*` 改为 `--kb-*` 别名，Studio 视觉零变化 | 亮/暗截图与改造前一致（已完成） |
 | 2 ✅ | `skin.css` 的 112 处写死色值替换为令牌 | 文件内 0 个 `#`；色值只在 `tokens.css`（已完成） |
 | 3 ✅ | 清理 `text-[13px]`、`text-[11.5px]` 等临时字号到固定档位 | 全仓 0 处 `text-[Npx]`；只剩 10/11/12/14/16/20/28 七档（已完成） |
-| 4 | 统一按钮/输入/卡片到原语，删除重复样式 | 组件清单见第 6 节 |
+| 4 | 统一按钮/输入/卡片到原语，删除重复样式 | 组件清单见第 6 节；**4a 原语补齐已完成（Select/Textarea/Panel/Loading/EmptyState/ErrorState/Table），待逐页替换** |
 | 5 | 回归 Studio、经典版、工具页三处 | 第 13 节清单全过 |
 
 每一步单独提交，可回滚；阶段 1 不改任何视觉，只有代码层归一。

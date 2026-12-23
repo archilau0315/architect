@@ -248,6 +248,7 @@ html.dark:not([data-theme="light"]) {
 .kb-field { display: grid; gap: 6px; }
 .kb-field__label { font-size: 12px; font-weight: 500; color: var(--kb-text-2); }
 .kb-field__hint { font-size: 11px; color: var(--kb-text-3); }
+.kb-field__hint--error { color: var(--kb-err); }
 .kb-input {
   height: 36px; padding: 0 10px; border-radius: var(--kb-r1);
   border: 1px solid var(--kb-line); background: var(--kb-surface);
@@ -336,6 +337,86 @@ html.dark:not([data-theme="light"]) {
 @keyframes kb-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes kb-pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @keyframes kb-slide { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ---------- 面板：头部 56 + 独立滚动内容 ---------- */
+.kb-panel {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--kb-surface); border: 1px solid var(--kb-line);
+  border-radius: var(--kb-r2); overflow: hidden;
+}
+.kb-panel__head {
+  display: flex; align-items: center; gap: 8px;
+  height: 56px; padding: 0 16px; flex: 0 0 auto;
+  border-bottom: 1px solid var(--kb-line);
+}
+.kb-panel__title { font-size: 14px; font-weight: 600; color: var(--kb-text); }
+.kb-panel__actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.kb-panel__body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.kb-panel__body--pad { padding: 16px; }
+.kb-panel__foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 16px; flex: 0 0 auto;
+  border-top: 1px solid var(--kb-line);
+}
+
+/* ---------- 表格：行高 44，表头 12/500，数字等宽 ---------- */
+.kb-table__wrap { overflow: auto; border: 1px solid var(--kb-line); border-radius: var(--kb-r2); }
+.kb-table { width: 100%; border-collapse: collapse; font-family: inherit; }
+.kb-table th {
+  height: 36px; padding: 0 12px; text-align: left; white-space: nowrap;
+  font-size: 12px; font-weight: 500; color: var(--kb-text-3);
+  border-bottom: 1px solid var(--kb-line);
+}
+.kb-table td {
+  height: 44px; padding: 0 12px; font-size: 12px; color: var(--kb-text);
+  border-bottom: 1px solid var(--kb-line);
+}
+.kb-table tbody tr:last-child td { border-bottom: 0; }
+.kb-table tbody tr:hover { background: var(--kb-surface-2); }
+.kb-table--compact td { height: 34px; }
+/* 数字列右对齐 + 等宽，刷新时数字不跳 */
+.kb-table .kb-num { text-align: right; }
+
+/* ---------- 空状态 / 加载 / 错误 ---------- */
+.kb-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 32px 16px; text-align: center;
+}
+.kb-empty__icon { display: flex; color: var(--kb-text-4); }
+.kb-empty__title { font-size: 14px; font-weight: 500; color: var(--kb-text-2); }
+.kb-empty__desc { font-size: 12px; line-height: 1.6; color: var(--kb-text-3); max-width: 42ch; }
+.kb-empty__action { margin-top: 8px; }
+
+.kb-loading {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 24px; font-size: 12px; color: var(--kb-text-3);
+}
+.kb-loading--inline { padding: 0; }
+
+.kb-error {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--kb-err) 35%, transparent);
+  border-radius: var(--kb-r2);
+  background: color-mix(in srgb, var(--kb-err) 8%, transparent);
+}
+.kb-error__icon { display: flex; color: var(--kb-err); flex: 0 0 auto; }
+.kb-error__title { font-size: 12px; font-weight: 600; color: var(--kb-err); }
+.kb-error__desc { font-size: 11px; line-height: 1.6; color: var(--kb-text-2); word-break: break-word; }
+.kb-error__action { margin-left: auto; flex: 0 0 auto; }
+
+/* ---------- 多行文本 / 下拉 ---------- */
+.kb-textarea {
+  height: auto; min-height: 72px; padding: 8px 10px;
+  line-height: 20px; resize: vertical;
+}
+.kb-select-wrap { position: relative; }
+.kb-select { appearance: none; padding-right: 28px; cursor: pointer; }
+.kb-select__caret {
+  position: absolute; right: 10px; top: 50%; width: 0; height: 0;
+  margin-top: -2px; pointer-events: none;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-top: 5px solid var(--kb-text-3);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .kb-scrim, .kb-dialog, .kb-sheet, .kb-spinner { animation-duration: 1ms !important; }

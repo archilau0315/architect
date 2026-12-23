@@ -2550,3 +2550,18 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 未动：`style={{ fontSize: `${n}px` }}` 这类运行时字号（图片/视频预览可调缩放，属于功能而非样式）；圆角与间距不在本阶段。
 - 验证：全仓 `text-[Npx]` 残留 0；无 `kb-fs-*` 与 Tailwind 标准字号类同元素冲突；`npm run build` 通过；浏览器实测登录页 0 个横向溢出元素，标签 12px、标题正常。
 - 备注：`components/ConversationView.tsx`、`components/UnifiedInput.tsx` 存在其他未提交改动，本次字号替换已写入这两个文件但未随本提交入库。
+
+## 2026-12-23｜视觉规则阶段 4a：补齐缺失原语
+
+- 盘点结论：第 6 节六条里，按钮/输入/卡片/Chip 原语齐全，缺下拉、多行、面板、加载、空状态、错误态、表格；全仓裸 <button> 472、<input> 90、<select> 45、<textarea> 20，说明后续替换空间很大。
+- 新增 7 个原语（均 import './tokens.css'，只拼类名，不写色值）：
+  - `Select`：原生 select 包装，标签/说明/错误位与 TextField 一致，箭头用 CSS 三角随主题变色。
+  - `Textarea`：沿用输入框令牌，min-height 72、可纵向拖拽。
+  - `Panel`：头部 56 固定 + 内容独立滚动 + 底部操作条，flush 时内容区不加内边距给表格用。
+  - `Table` + `Th` + `Td`：行高 44（compact 34）、表头 12/500、num 列右对齐并等宽。
+  - `Loading` / `EmptyState` / `ErrorState`：三种停顿态统一，错误块用错误色描边、正文保持中性色。
+- `src/ui/tokens.css` 新增对应样式：`.kb-panel*`、`.kb-table*`、`.kb-empty*`、`.kb-loading*`、`.kb-error*`、`.kb-textarea`、`.kb-select*`、`.kb-field__hint--error`，全部走 --kb-* 令牌。
+- 顺手统一：`TextField` 的错误提示改用 `.kb-field__hint--error`（原来内联 style）；`ListRow` 标题去掉内联 13px，回到 `.kb-body` 的 14px（阶段 3 漏网的内联字号）。
+- `src/kit/KitPage.tsx`：新增「下拉与多行」「面板与表格」「状态」三节，作为新原语的可视验收页。
+- 验证：`npm run build` 通过；浏览器实测 #/kit 三节正常渲染、select 有箭头、textarea 全宽、三列状态无裁剪、控制台无报错。首次验证发现数字列左对齐，已补 `.kb-table .kb-num { text-align: right }` 并复测通过。
+- 备注：本批只加原语与预览，未改任何业务页面的视觉；下一步按页面分批把裸元素换原语。
