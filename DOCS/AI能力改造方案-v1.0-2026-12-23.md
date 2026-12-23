@@ -203,7 +203,7 @@
 
 ---
 
-## 7. 改造方案：六个工程
+## 7. 改造方案：八个工程
 
 ### E1 · 参考资产层（Reference Asset）
 
@@ -393,6 +393,98 @@ export interface ModelCapability {
 
 ---
 
+### E7 · 知识与技能全链路
+
+> **边界**：E7 管「规矩和资料」——AI 要知道什么、必须遵守什么。**不涉及谁来做**（那是 E8）。
+
+**目标**：让技能和资料真正进入**每一次生成**，而不只是聊天。
+
+#### E7.1 解除类型闸门
+
+现状是 [jobRunner.js:206](file:///e:/works/Aidev/Kbitai%E7%BB%9D%E5%AF%B9%E5%AE%89%E5%85%A8/kbitai_com_cn/aitools/Architect/backend/services/jobRunner.js#L204-L206) 一行判断：非 `chat` 直接返回，导致前端在图像任务里传的 `useKnowledge: true` 被静默丢弃。
+
+改为 `chat / image / video / ppt / html` 全部注入。但**不能原样塞**——出图 prompt 过长会稀释主体描述，必须分路。
+
+#### E7.2 分路注入策略（关键）
+
+| 任务类型 | 注入位置 | 长度上限 | 取哪些内容 |
+|---|---|---|---|
+| chat | system | 4000 字 | 技能 + 资料片段（维持现状） |
+| image | prompt 前置（风格 / 材质段） | 800 字 | 只取 `style` + `fact`，**丢弃 `checklist`** |
+| video | prompt 前置（镜头 / 节奏段） | 600 字 | 只取 `style` |
+| ppt | 大纲阶段的 system | 2000 字 | `template` + `style` |
+
+#### E7.3 知识三级转化
+
+| 级别 | 形态 | 怎么来 | 存哪 |
+|---|---|---|---|
+| L1 资料 | 原始片段 | 用户上传 PDF / 图片 / 网页 | `kbit_knowledge_chunks`（已有） |
+| L2 事实 | `kind='fact'` | 从资料抽取的硬事实（"退界 5m""常用石材 X"） | skills 表 |
+| L3 技能 | `style` / `checklist` / `template` | 多条事实归纳出的做法 | skills 表 + `rules` |
+
+- 出口接现有 `skillExtractionService`（134 行）与 `skillGovernanceService`（353 行）。
+- **铁律：AI 只提案，人来确认，不自动发布。** 技能会注入之后所有项目，错一条污染一大片。
+
+#### E7.4 触发器语义固定（新增 `image`）
+
+| trigger_kind | 触发点 | 用哪类技能 |
+|---|---|---|
+| brief | 读任务书 | fact |
+| program / site | 排面积、做场地分析 | checklist |
+| plan | 写设计说明 | template |
+| outline / slides / page | 排大纲、排版 | style + template |
+| review | 交付前校核 | checklist |
+| **image（新增）** | **出图前** | **style + fact** |
+
+#### E7.5 两个调用时机
+
+- **事前**：技能 `content` → Prompt 编译器（E2.3）→ 进 system / prompt
+- **事后**：技能 `rules` → `applySkills` 校验 → 不通过退回（已有，但当前只用在 brief）
+- 两次都写 `kbit_skill_runs`（表已存在）
+
+**验收**：同一条技能（如「公司版式与配色指南」）在 chat 与 image 任务里都出现在请求中；出图请求记录含 `skills: [...]`；任务详情能看到技能命中 / 未命中。
+
+**行数预算**：`jobRunner.js` 改动 ≤60 行，`knowledgeService` 分路注入 ≤150 行，转化服务扩展 ≤200 行。
+
+---
+
+### E8 · 数字员工角色化
+
+> **边界**：E8 管「谁来做」——岗位、模型、哪几条规矩归他。**依赖 E7**：技能注入不到生成任务时，`role_key` 绑了也是空转。
+
+**目标**：把"通讯录"变成"员工"。
+
+#### E8.1 换岗（新增 8 个建筑角色）
+
+| 角色 | 职责 | 技能 trigger | 默认能力 |
+|---|---|---|---|
+| 项目协调员 coordinator | 阶段推进、资料清单 | brief | chat |
+| 资料研究员 researcher | 任务书 / 规范抽取 | brief | chat + knowledge |
+| 场地分析员 site | 场地、朝向、退界 | site | chat + image |
+| 案例研究员 precedent | 公司案例检索 | plan | chat + search |
+| 概念设计员 concept | 方向与策略 | plan | chat + image |
+| 视觉设计员 visual | 出图与风格控制 | image | image |
+| 校核员 reviewer | 任务书响应、规则校核 | review | chat |
+| 汇报编辑员 editor | 大纲与排版 | slides / page | chat + ppt |
+
+**迁移策略**：现有 7 个默认角色**保留不动**（用户可能已在用），新增 8 个建筑角色，用 `agent_key` 区分，用户自行停用不需要的。不删用户数据。
+
+#### E8.2 员工接进生成链路
+
+- 任务入参新增 `agentId`
+- 解析顺序：`agent.system_prompt` 作 system 基底 → `agent.role_key` 筛技能 → `agent.model_pref` 作默认模型（用户可覆盖）
+- 画布卡片与任务单显示"由谁执行"，责任可追溯
+
+#### E8.3 限数量
+
+默认 8 个，自定义上限 12 个。**不做员工自主互相调用**——员工只是每个阶段的"人格 + 规则包"，编排交给已有的固定阶段流程。
+
+**验收**：任务单指派「视觉设计员」→ 出图请求的 system 含其 prompt，且技能按 `roleKey` 过滤；换成「概念设计员」，技能集合随之变化。
+
+**行数预算**：`agentService` 扩展 ≤120 行，角色种子数据 ≤150 行，前端选择器 ≤80 行。
+
+---
+
 ## 8. 分期路线与验收
 
 ### P0 · 补齐入场券（建议先做这一批）
@@ -403,18 +495,20 @@ export interface ModelCapability {
 | E1 | 参考资产最小闭环（建资产、打角色、4 张参考） | 行业基线第 1 条，缺了用户第一眼就觉得落后 |
 | E3 | 真蒙版（含"不支持就拒绝"的降级） | 专业用户最容易一眼看穿的点 |
 | 清理 | `architect/` 移出 tsconfig；删 3 个无引用文件 | 极低成本，避免后续改错文件 |
+| E7 | 知识与技能全链路（解除 chat 限制、分路注入、L1→L3 转化） | 技能只对聊天生效，用户一用就发现；且是 E8 的前置 |
 
-**P0 验收口径**：一条命令跑通——上传 2 张参考（1 结构 1 风格）→ 设 controlStrength=30 → 生成 → 结果保留结构、带风格；对结果做蒙版局部重绘，蒙版外像素差 = 0；全过程任务记录含 `asset_id`、`role`、编译后的 prompt。
+**P0 验收口径**：一条命令跑通——上传 2 张参考（1 结构 1 风格）→ 设 controlStrength=30 → 生成 → 结果保留结构、带风格；对结果做蒙版局部重绘，蒙版外像素差 = 0；全过程任务记录含 `asset_id`、`role`、编译后的 prompt。另加一条：同一技能在 chat 与 image 任务的请求体中**都**出现。
 
 ### P1 · 做得像专业工具
 
 | 工程 | 内容 |
 |---|---|
+| E8 | 数字员工角色化（新增 8 个建筑岗、接入生成链路、技能白名单） |
 | E4 | 变体树 + 对比卡 + 视觉差异度 |
 | E5 | 方案册模板（含溯源角标） |
 | G7 | 经典版与 Studio 出图链路收敛（经典版结果可进画布） |
 
-**P1 验收口径**：一个真实项目从设计条件到方案册 PPTX 全流程不手工排版；任意成果图可点开溯源。
+**P1 验收口径**：一个真实项目从设计条件到方案册 PPTX 全流程不手工排版；任意成果图可点开溯源；任务单指派不同角色后，生成请求里的 system 与技能集合随之变化。
 
 ### P2 · 建立壁垒
 
@@ -438,6 +532,7 @@ export interface ModelCapability {
 | 不重构现有 UI 版式 | 项目规则 UI 保护；本方案只"启用/禁用已有控件"和"新增卡片 kind" |
 | 不做团队实时协作 | 既有决议：本地单机优先，账号/远程协作后置 |
 | 不追平 13 家的全部能力 | 只做 6 条共识基线 + 2 个空白点，其余列为观察 |
+| 不做员工自主互相调用（多 agent 编排） | 用户记不住谁干什么；固定阶段流程 + 角色规则包更可控 |
 | 不一次性清理 3896 行硬编码中文 | 风险大于收益；改为"改哪清哪" |
 
 ---
@@ -452,6 +547,8 @@ export interface ModelCapability {
 | Prompt 编译器变成"黑盒" | 用户不知道为什么出这个图 | 强制输出可读的编译结果，UI 可展开查看；E5 溯源依赖它 |
 | 双轨收敛触碰经典版 | 破坏现有商业功能 | 收敛只做"结果可进画布"，不改经典版交互；分两步灰度 |
 | 结构债清理误伤 | 构建/类型检查异常 | `architect/` 只移出 `include`，先不删；删除文件单独一个提交，便于回滚 |
+| E7 放宽注入闸门后所有任务行为改变 | 回归面大，历史提示词效果漂移 | 分路注入各自设字数上限；出图只取 style+fact；用编译后 prompt 快照做前后对比 |
+| E8 换默认角色让人认不出 | 老用户找不到原来的员工 | 现有 7 个角色保留不删，只新增 8 个建筑岗，用户自行停用 |
 | 方案册页数/字体在服务器环境不一致 | PPTX 排版错乱 | 复用现有 pptxgenjs 模板约束（≤30 页），不引入新字体依赖 |
 
 ---
@@ -535,7 +632,7 @@ Three judgments:
 
 **Structural debt (P0 cleanup, cheap):** `architect/` untracked but inside `tsconfig` `include` (double type-checking, easy mis-edits); `i18n/locales.ts` at 1858 lines (must split, >800 limit); a second i18n module in `src/studio/ui/i18n.ts`; 3 unreferenced files (`ImageGenerator.tsx` 1141 lines, `BetaApplicationBanner.tsx`, `ApiTokenPanel.tsx`); unused Redux slices; no CI.
 
-## Six Workstreams
+## Eight Workstreams
 
 | ID | Workstream | Core deliverable | Budget |
 |---|---|---|---|
@@ -545,6 +642,8 @@ Three judgments:
 | E4 | Variant tree & compare | `variant_group_id` + `parent_asset_id`, `compare` card kind (2-4 side by side), "visual difference" metric (explicitly not geometric accuracy) | backend ≤200, card ≤250 |
 | E5 | Delivery loop | Deck template: cover → brief → **compare page (auto-layout)** → per-direction → metrics → **provenance appendix**; PPTX + single-file HTML | split `studioExport/` into ≤300-line modules |
 | E6 | Design language library | `design_language` table (materials/tectonics, palette, expression habits, code constraints + negative list); inheritable at company and project level | service ≤350, panel ≤300 |
+| E7 | Knowledge & skills pipeline | Remove the `type === 'chat'` gate; **per-task injection budgets** (chat 4000 / image 800 style+fact / video 600 / ppt 2000 chars); L1 chunk → L2 fact → L3 skill with human approval only | jobRunner ≤60, knowledge ≤150, extraction ≤200 |
+| E8 | Agent role-casting | 8 architecture roles (coordinator / researcher / site / precedent / concept / visual / reviewer / editor); `agentId` enters the job; `system_prompt` + `role_key` actually used; custom limit 12. **Depends on E7** — otherwise `role_key` binds nothing | agentService ≤120, seeds ≤150, selector ≤80 |
 
 ## Phasing
 
