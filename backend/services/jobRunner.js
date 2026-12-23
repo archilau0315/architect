@@ -13,7 +13,7 @@ const providerRegistry = require('./providerRegistry');
 const adapters = require('../providers');
 const { fetchBinary } = require('../providers/http');
 const { saveBase64, saveBuffer } = require('./studioAssets');
-const { buildPptx, buildHtmlFile } = require('./studioExport');
+const { buildPptx, buildHtmlFile, buildDeck } = require('./studioExport');
 const { mergeClips } = require('./videoConcat');
 const flags = require('./featureFlags');
 const rbac = require('./rbacService');
@@ -217,6 +217,31 @@ async function runVideo(job, input, provider, apiKey) {
 }
 
 async function runPpt(job, input) {
+  // E5：给了 deck 就出方案册（封面→条件→对比→方向→指标→溯源），老 slides 走原逻辑
+  if (input.deck && typeof input.deck === 'object') {
+    const deck = await buildDeck({
+      deck: { ...input.deck, title: input.deck.title || input.title },
+      userId: job.user_id,
+      filename: `${job.job_id}.pptx`,
+      htmlFilename: `${job.job_id}.html`
+    });
+    return {
+      files: [
+        { url: deck.url, kind: 'pptx' },
+        { url: deck.htmlUrl, kind: 'html' }
+      ],
+      slideCount: deck.slideCount,
+      deck: {
+        templateKey: deck.templateKey,
+        templateName: deck.templateName,
+        bodyPages: deck.bodyPages,
+        tracePages: deck.tracePages,
+        pageCount: deck.pageCount,
+        note: deck.note
+      }
+    };
+  }
+
   if (!Array.isArray(input.slides) || input.slides.length === 0) {
     throw Object.assign(new Error('缺少幻灯片大纲'), { code: 'SLIDES_REQUIRED' });
   }

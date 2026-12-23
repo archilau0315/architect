@@ -1,10 +1,9 @@
 /**
- * Studio 导出服务（P1）
- * - PPTX：pptxgenjs 纯 JS 生成，无需 Office
- * - HTML：单文件内联输出，便于直接交付
+ * 旧版导出（原 studioExport.js，行为保持不变）
+ * 只服务 input.slides / input.html 的老调用方；新方案册走 buildDeck。
  */
 const fs = require('fs');
-const { saveBuffer, saveText } = require('./studioAssets');
+const { saveBuffer, saveText } = require('../studioAssets');
 
 const MAX_SLIDES = 30;
 

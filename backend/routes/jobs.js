@@ -101,8 +101,8 @@ router.post('/', requireStudioUser, async (req, res) => {
   if (type === 'knowledge_import' && !String(input.path || '').trim()) {
     return fail(res, 400, 'PATH_REQUIRED', '请填写要导入的目录');
   }
-  if (type === 'ppt' && !Array.isArray(input.slides)) {
-    return fail(res, 400, 'SLIDES_REQUIRED', '幻灯片大纲不能为空');
+  if (type === 'ppt' && !Array.isArray(input.slides) && !(input.deck && typeof input.deck === 'object')) {
+    return fail(res, 400, 'SLIDES_REQUIRED', '幻灯片大纲或方案册数据不能为空');
   }
   if (type === 'html' && !String(input.content || input.html || '').trim()) {
     return fail(res, 400, 'CONTENT_REQUIRED', 'HTML 内容不能为空');
