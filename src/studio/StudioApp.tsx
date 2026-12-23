@@ -48,6 +48,23 @@ const StudioShell: React.FC = () => {
   const [taskFocus, setTaskFocus] = useState<{ briefId?: number; taskId?: number; nonce: number } | null>(null);
   const [skillFocus, setSkillFocus] = useState<{ skillId?: number; nonce: number } | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const [railExpanded, setRailExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('studio-rail-expanded') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleRail = () =>
+    setRailExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('studio-rail-expanded', next ? '1' : '0');
+      } catch {
+        /* 记不住也不影响展开 */
+      }
+      return next;
+    });
   useEffect(() => {
     const onOpenTask = (event: Event) => {
       const detail = (event as CustomEvent).detail || {};
@@ -323,6 +340,8 @@ const StudioShell: React.FC = () => {
       nav={nav}
       activeNav={view === 'canvas' ? (showMarket ? 'market' : 'canvas') : view}
       railFooter={railFooter}
+      railExpanded={railExpanded}
+      onToggleRail={toggleRail}
       title={viewTitle}
       subtitle={
         view === 'canvas' ? (

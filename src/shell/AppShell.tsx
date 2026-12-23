@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, X } from 'lucide-react';
 import './shell.css';
 import '../ui/tokens.css';
 
@@ -16,6 +16,9 @@ export interface AppShellProps {
   nav: ShellNavItem[];
   activeNav: string;
   railFooter?: React.ReactNode;
+  /** 左侧导航是否展开成带文字的列表 */
+  railExpanded?: boolean;
+  onToggleRail?: () => void;
   brandLabel?: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -41,6 +44,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   nav,
   activeNav,
   railFooter,
+  railExpanded,
+  onToggleRail,
   brandLabel = 'K',
   title,
   subtitle,
@@ -56,12 +61,24 @@ export const AppShell: React.FC<AppShellProps> = ({
   children
 }) => (
   <div
-    className={`app-shell kb-root ${className}`}
+    className={`app-shell kb-root${railExpanded ? ' app-shell--rail-expanded' : ''} ${className}`}
     data-theme={theme}
     style={{ background: 'var(--kb-bg)' }}
   >
     <aside className="app-rail" aria-label="主导航">
       <div className="app-rail__brand">{brandLabel}</div>
+      {onToggleRail && (
+        <button
+          className="app-rail__item app-rail__item--toggle"
+          onClick={onToggleRail}
+          title={railExpanded ? '收起导航' : '展开导航'}
+          aria-label={railExpanded ? '收起导航' : '展开导航'}
+          aria-expanded={Boolean(railExpanded)}
+        >
+          {railExpanded ? <ChevronsLeft size={16} /> : <ChevronsRight size={16} />}
+          <span className="app-rail__label">收起导航</span>
+        </button>
+      )}
       {nav.map((item) => (
         <button
           key={item.id}
@@ -72,6 +89,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           className={`app-rail__item${activeNav === item.id ? ' app-rail__item--active' : ''}`}
         >
           {item.icon}
+          <span className="app-rail__label">{item.label}</span>
           {item.badge}
         </button>
       ))}

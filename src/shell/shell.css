@@ -74,6 +74,30 @@
   border: 1px solid var(--kb-line);
 }
 
+/* 导航展开/收起：默认仍是 64 图标栏 */
+.app-rail { transition: width .16s ease; }
+.app-rail__label { display: none; white-space: nowrap; font-size: 12px; }
+.app-rail__item--toggle { opacity: .75; }
+.app-rail__item--toggle:hover { opacity: 1; }
+.app-shell--rail-expanded .app-rail {
+  width: 196px;
+  align-items: stretch;
+  padding: 12px 8px;
+}
+.app-shell--rail-expanded .app-rail__brand { margin-left: 6px; }
+.app-shell--rail-expanded .app-rail__avatar { align-self: flex-start; margin-left: 6px; }
+.app-shell--rail-expanded .app-rail__item {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+}
+.app-shell--rail-expanded .app-rail__label { display: inline; }
+.app-shell--rail-expanded .app-rail__item--active::before { left: -8px; top: 10px; }
+
 /* 可选左侧栏（会话树等） */
 .app-sidebar {
   width: 240px;
