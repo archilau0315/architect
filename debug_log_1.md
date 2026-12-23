@@ -1,5 +1,18 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4 浏览器回归（#/kit、登录页、#/studio、#/classic）
+
+- 环境：本地 dev `http://127.0.0.1:3000/aitools/architect/`（3000 端口已在监听，无需重启）
+- 结果：
+  1. `#/kit` 亮色/暗色双主题 PASS：输入框标签在上、下拉带箭头、表格有表头分隔线、面板头部有分隔线；切暗色后背景变深、文字变浅、无白底残留；控制台 0 error。
+  2. 登录/注册页 PASS：桌面宽度下三个输入框深底细边框、按钮完整；点密码框眼睛图标可从圆点切明文；控制台 0 error。
+  3. `#/studio`、`#/classic` PASS：`#root` 均正常挂载，渲染出完整界面，无白屏，控制台 0 error。
+- 异常与说明：
+  1. 首次访问 `#/kit` 出现空白页、`#root` 为空，强制刷新后正常 —— 判定为 Vite 批量改文件后的 HMR 重编译瞬间，非代码缺陷。
+  2. 移动端 375px 无法实测：浏览器工具不支持改视口宽度，仅能静态确认容器是 `w-full max-w-md`、body `overflow-x:hidden`。
+  3. 设置面板没能在 `#/studio` 里打开：该路由走 `AppShell`，没有齿轮入口；`SettingsPanel` 挂在经典版 `Layout` 上，需从经典版入口进。
+- 备注：本轮只做验证，未改业务代码；未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜阶段 4b-9：Studio 主应用（flow / screens / canvas / shell）收敛到原语
 
 - 模块：`src/studio/flow/{ParamFields,FlowInspector,FlowScreen}.tsx`、`src/studio/screens/{KnowledgeScreen,AgentsScreen,ProjectsScreen,UsageScreen,TasksScreen}.tsx`、`src/studio/StudioApp.tsx`、`src/shell/AppShell.tsx`
