@@ -22,7 +22,17 @@ function parseJson(value, fallback) {
   }
 }
 
-/** 任务 → 溯源档案（模型/参数/参考资产/技能/提示词） */
+/** 设计语言溯源：只留名称与继承链，防止把整份规则塞进档案 */
+function normalizeDesignLanguage(value) {
+  if (!value || typeof value !== 'object' || !value.name) return null;
+  const chain = (Array.isArray(value.chain) ? value.chain : [])
+    .slice(0, 3)
+    .map((item) => ({ name: String((item && item.name) || '').slice(0, 60) }))
+    .filter((item) => item.name);
+  return { name: String(value.name).slice(0, 60), chain };
+}
+
+/** 任务 → 溯源档案（模型/参数/参考资产/技能/设计语言/提示词） */
 function traceFromRow(row) {
   const input = parseJson(row.input_json, {});
   const output = parseJson(row.output_json, {});
@@ -44,6 +54,7 @@ function traceFromRow(row) {
       .filter(Boolean)
       .slice(0, 8),
     masked: Boolean(output && output.masked),
+    designLanguage: normalizeDesignLanguage(output && output.designLanguage),
     size: input.size || input.aspectRatio || ''
   };
 }
@@ -59,6 +70,7 @@ function normalizeTrace(trace) {
     controlStrength: item.controlStrength != null ? Number(item.controlStrength) : null,
     references: Array.isArray(item.references) ? item.references.slice(0, 6) : [],
     skills: Array.isArray(item.skills) ? item.skills.slice(0, 8) : [],
+    designLanguage: normalizeDesignLanguage(item.designLanguage),
     masked: Boolean(item.masked),
     size: String(item.size || '')
   };

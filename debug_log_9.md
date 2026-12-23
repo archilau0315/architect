@@ -34,3 +34,17 @@
   3. 本地无后端与数据库，未做浏览器实操验证；上云执行 `database/p2_design_language.sql` 后面板才真正有数据，未执行时面板显示「新库需先执行 SQL」提示，不影响其它功能。
   4. 标签沿用知识库页现有中文写法（该页无 i18n 双轨），未新增独立翻译层。
 
+## 2026-12-23｜E6 收尾：生成侧自动生效 + 成果溯源
+
+- 模块：`src/studio/canvas/cardJobs.ts`、`backend/services/jobRunner.js`、`backend/services/studioExport/deckSource.js`、`backend/services/studioExport/trace.js`、`backend/scripts/check-design-language.js`、`.trae/rules/ArchitectRule.md`
+- 变更简述：
+  1. **画布出图真的用上设计语言**：之前面板只能建、能预览，出图没人传参，注入永远不触发。现在 `cardJobs.ts` 的 image 任务在带 `projectId` 时传 `useDesignLanguage: true`，后端按「项目级语言 → 公司级语言」自动解析并拼进【风格与设计语言】；没建语言的项目走原路径，提示词一字不变。
+  2. **成果溯源补上语言**：`runImage` 结果多带 `designLanguage`（名称/来源/继承链/验收条数）；`deckSource.traceFromRow` 归一只留名称与继承链（不把整份规则塞进档案）；方案册与 HTML 汇报的溯源附录多一行「设计语言：X（继承：公司 → 项目）」。
+  3. **规则更新**：按用户 2026-12-23 新规则，`.trae/rules/ArchitectRule.md` 的「UI 保护：严禁修改 UI」改为「UI 可修改，改动前说明范围，遵循最小化原则」；同步写入项目记忆 Hard Constraints。
+- 备注：
+  1. 自检扩到 50 条，新增 4 条溯源/接线断言；`check-design-language` 与 `check-deck` 均全通过。
+  2. `tsc --noEmit` 仍 11 条既有旧副本报错，`npm run build` 18.55s 成功。
+  3. 设计语言注入只做出图；视频仍是纯 prompt，需要时按同一函数加一个分支即可。
+  4. 面板里「≤300 行」是我起草方案文档时定的预算（doc 第 429 行），不是用户规则；用户已放行 UI 改造，后续面板若超 300 行只按「≤500 优先、>800 必须拆」执行。
+
+

@@ -189,6 +189,7 @@ async function runImage(job, input, provider, apiKey) {
     images,
     usage: result.usage || null,
     compile: compiled ? promptCompiler.toStorable(compiled) : null,
+    designLanguage: input.designLanguage || null,
     adjustments: limits.adjustments,
     masked: Boolean(input.mask)
   };

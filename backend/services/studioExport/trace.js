@@ -21,6 +21,10 @@ function traceLines(trace) {
     lines.push(`参考资产：${trace.references.map((item) => `${item.role || '参考'}·${item.label || item.delivery || ''}`).join('；')}`);
   }
   if (trace.skills.length > 0) lines.push(`技能：${trace.skills.join('、')}`);
+  if (trace.designLanguage && trace.designLanguage.name) {
+    const chain = Array.isArray(trace.designLanguage.chain) ? trace.designLanguage.chain.map((item) => item.name).filter(Boolean) : [];
+    lines.push(`设计语言：${trace.designLanguage.name}${chain.length > 1 ? `（继承：${chain.join(' → ')}）` : ''}`);
+  }
   if (trace.prompt) lines.push(`提示词：${String(trace.prompt).replace(/\s+/g, ' ').slice(0, PROMPT_LIMIT)}`);
   return lines;
 }

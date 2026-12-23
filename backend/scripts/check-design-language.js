@@ -147,6 +147,15 @@ check('验收环节接上设计语言清单', briefSrc.includes('designLanguageS
 
 const serverSrc = read('server.js');
 check('接口已挂载 /api/design-languages', serverSrc.includes("'/api/design-languages'"), '');
+
+// 成果溯源：出图结果记下用了哪套语言，方案册附录能读出来
+const traceSrc = read('services/studioExport/trace.js');
+check('溯源附录输出设计语言', traceSrc.includes('设计语言：${trace.designLanguage.name}'), '');
+const deckSrc = read('services/studioExport/deckSource.js');
+check('溯源档案归一设计语言', deckSrc.includes('normalizeDesignLanguage(output && output.designLanguage)'), '');
+check('出图结果携带设计语言', runnerSrc.includes('designLanguage: input.designLanguage || null'), '');
+const cardSrc = fs.readFileSync(path.join(root, '..', 'src', 'studio', 'canvas', 'cardJobs.ts'), 'utf8');
+check('画布出图跟随项目设计语言', cardSrc.includes('useDesignLanguage: projectId ? true : undefined'), '');
 check('接口文件存在且导出 router', fs.existsSync(path.join(root, 'routes/designLanguage.js'))
   && read('routes/designLanguage.js').includes('module.exports = router'), '');
 
