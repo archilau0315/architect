@@ -64,7 +64,7 @@ export const TaskDock: React.FC<TaskDockProps> = ({
       {expanded && (
         <div id="video-task-dock-list" className="max-h-[240px] overflow-y-auto custom-scrollbar border-b border-[var(--vw-border)]">
           {tasks.length === 0 && (
-            <p className="px-3 py-3 text-[10px] text-white/30 text-center">暂无任务 / No tasks</p>
+            <p className="px-3 py-3 kb-fs-10 text-white/30 text-center">暂无任务 / No tasks</p>
           )}
           {tasks.map((task) => (
             <div
@@ -74,10 +74,10 @@ export const TaskDock: React.FC<TaskDockProps> = ({
               }`}
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[10px] text-white/70">
+                <p className="truncate kb-fs-10 text-white/70">
                   {task.prompt?.slice(0, 40) || `任务 ${task.taskId.slice(0, 8)}…`}
                 </p>
-                <p className="text-[9px] text-white/25">
+                <p className="kb-fs-10 text-white/25">
                   <span className={statusClass(task)}>{statusText(task)}</span>
                   {isUnfinishedStatus(task.status) && typeof task.progress === 'number' ? ` · ${task.progress}%` : ''}
                 </p>
@@ -112,7 +112,7 @@ export const TaskDock: React.FC<TaskDockProps> = ({
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
         aria-controls="video-task-dock-list"
-        className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] text-white/60 hover:text-white/85"
+        className="w-full flex items-center gap-2 px-3 py-1.5 kb-fs-10 text-white/60 hover:text-white/85"
       >
         <span className={`w-1.5 h-1.5 rounded-full ${summary.running > 0 ? 'bg-blue-400 animate-pulse' : 'bg-white/25'}`} />
         <span className="font-semibold">任务坞 / Tasks</span>

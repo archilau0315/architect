@@ -628,7 +628,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   }, [pollExportJob, addTrackedJobs]);
 
   const tabClass = (active: boolean) =>
-    `px-3 h-7 rounded-full text-[11px] font-medium transition-colors ${
+    `px-3 h-7 rounded-full kb-fs-11 font-medium transition-colors ${
       active
         ? 'bg-[var(--kb-surface)] text-[var(--kb-text)] shadow-[var(--kb-e1)]'
         : 'text-[var(--kb-text-3)] hover:text-[var(--kb-text)]'
@@ -654,7 +654,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
   );
 
   const inspectorTabClass = (active: boolean) =>
-    `flex-1 px-1 py-1.5 rounded-lg text-[10px] font-semibold transition-colors ${
+    `flex-1 px-1 py-1.5 rounded-lg kb-fs-10 font-semibold transition-colors ${
       active ? 'bg-white/[0.08] text-white/85' : 'text-white/35 hover:text-white/65'
     }`;
 
@@ -704,8 +704,8 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
           />
         ) : (
           <div className="px-1 py-8 text-center space-y-1">
-            <p className="text-[11px] text-white/35">生成视图底部已内置任务列表</p>
-            <p className="text-[10px] text-white/20">切到画布后，任务坞可恢复视频到播放器</p>
+            <p className="kb-fs-11 text-white/35">生成视图底部已内置任务列表</p>
+            <p className="kb-fs-10 text-white/20">切到画布后，任务坞可恢复视频到播放器</p>
           </div>
         )
       )}
@@ -750,9 +750,9 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
 
         <div className="ml-auto flex items-center gap-2 min-w-0">
           {viewHint ? (
-            <span className="text-[10px] text-amber-300/90 hidden sm:inline truncate">{viewHint}</span>
+            <span className="kb-fs-10 text-amber-300/90 hidden sm:inline truncate">{viewHint}</span>
           ) : centerView === 'canvas' ? (
-            <span className="text-[10px] text-[var(--vw-text-3)] hidden sm:inline truncate">
+            <span className="kb-fs-10 text-[var(--vw-text-3)] hidden sm:inline truncate">
               拖动节点排布，双击载入生成面板
             </span>
           ) : null}
@@ -865,7 +865,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
       {/* 导出进度条：后台任务进行时浮在底部，不阻塞画布操作 */}
       {exportJob && (
         <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-[120] vw-panel rounded-xl px-4 py-2.5 w-[min(92vw,380px)] space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-white/80">
+          <div className="flex items-center justify-between kb-fs-11 text-white/80">
             <span>
               {exportJob.status === 'failed'
                 ? '导出失败 / Export failed'
@@ -882,7 +882,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] text-white/40 truncate">
+            <p className="kb-fs-10 text-white/40 truncate">
               {exportFinished
                 ? (exportJob.error || (exportJob.status === 'cancelled' ? '任务已取消 / Cancelled' : '未知错误 / Unknown error'))
                 : `${STAGE_LABEL[exportJob.stage] || '处理中 / Working'} · ${exportJob.done}/${exportJob.total} 段${exportEta ? ` · ${exportEta}` : ''}`}
@@ -893,14 +893,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
                   <button
                     type="button"
                     onClick={handleRetryExport}
-                    className="px-2 py-0.5 rounded-md text-[10px] bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
+                    className="px-2 py-0.5 rounded-md kb-fs-10 bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
                   >
                     重试 / Retry
                   </button>
                   <button
                     type="button"
                     onClick={handleDismissExport}
-                    className="px-2 py-0.5 rounded-md text-[10px] bg-white/10 text-white/60 hover:bg-white/20"
+                    className="px-2 py-0.5 rounded-md kb-fs-10 bg-white/10 text-white/60 hover:bg-white/20"
                   >
                     关闭 / Close
                   </button>
@@ -909,7 +909,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
                 <button
                   type="button"
                   onClick={handleCancelExport}
-                  className="px-2 py-0.5 rounded-md text-[10px] bg-white/10 text-white/60 hover:bg-white/20"
+                  className="px-2 py-0.5 rounded-md kb-fs-10 bg-white/10 text-white/60 hover:bg-white/20"
                 >
                   取消 / Cancel
                 </button>
@@ -917,7 +917,7 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             </div>
           </div>
           {extraJobCount > 0 && (
-            <div className="flex items-center justify-between text-[10px] text-white/35">
+            <div className="flex items-center justify-between kb-fs-10 text-white/35">
               <span>另有 {extraJobCount} 个任务进行中 / {extraJobCount} more running</span>
               <button
                 type="button"

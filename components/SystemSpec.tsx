@@ -46,13 +46,13 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-theme/10 border border-theme/20">
             <span className="w-1.5 h-1.5 rounded-full bg-theme animate-pulse" />
-            <span className="text-[10px] font-black text-theme uppercase tracking-widest">System Constitution v1.21</span>
+            <span className="kb-fs-10 font-black text-theme uppercase tracking-widest">System Constitution v1.21</span>
           </div>
           <h1 className="text-4xl font-black text-slate-900 dark:text-white italic">系统指令技术规范</h1>
           <p className="text-slate-500 text-sm">部署版本: {versionHistory[0]?.version} | 开发者专属管控面板</p>
         </div>
         <div className="flex gap-4">
-          <button onClick={() => { setIsEditing(!isEditing); setEditPresets({ ...currentPresets }); }} className={`px-8 py-4 rounded-[2rem] text-[11px] font-black uppercase tracking-widest transition-all shadow-xl ${isEditing ? 'bg-rose-500 text-white shadow-rose-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}>
+          <button onClick={() => { setIsEditing(!isEditing); setEditPresets({ ...currentPresets }); }} className={`px-8 py-4 rounded-[2rem] kb-fs-11 font-black uppercase tracking-widest transition-all shadow-xl ${isEditing ? 'bg-rose-500 text-white shadow-rose-500/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}`}>
             {isEditing ? '退出编辑' : '进入配置模式'}
           </button>
         </div>
@@ -60,17 +60,17 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         <div className="lg:col-span-4 space-y-6">
-          <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-widest pl-4 border-l-2 border-theme">版本审计日志</h3>
+          <h3 className="kb-fs-11 font-black text-slate-400 uppercase tracking-widest pl-4 border-l-2 border-theme">版本审计日志</h3>
           <div className="space-y-3 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
             {versionHistory.map((v, i) => (
               <div key={i} className={`p-5 rounded-3xl border transition-all ${activeVersion?.version === v.version ? 'bg-theme border-theme text-white shadow-xl' : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800'}`}>
                 <div className="flex justify-between items-center mb-2">
                   <span className="font-mono font-black text-lg">{v.version}</span>
-                  <span className="text-[9px] opacity-60 font-bold">{new Date(v.timestamp).toLocaleDateString()}</span>
+                  <span className="kb-fs-10 opacity-60 font-bold">{new Date(v.timestamp).toLocaleDateString()}</span>
                 </div>
-                <p className="text-[11px] leading-relaxed mb-4 opacity-80">{v.description}</p>
+                <p className="kb-fs-11 leading-relaxed mb-4 opacity-80">{v.description}</p>
                 {activeVersion?.version !== v.version && (
-                  <button onClick={() => onRollback(v)} className="w-full py-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">回滚至此版本</button>
+                  <button onClick={() => onRollback(v)} className="w-full py-2.5 bg-white/10 hover:bg-white/20 rounded-xl kb-fs-10 font-black uppercase tracking-widest transition-all">回滚至此版本</button>
                 )}
               </div>
             ))}
@@ -84,7 +84,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
               <div className="grid gap-8">
                 {Object.keys(editPresets).map(key => (
                   <div key={key} className="space-y-3">
-                    <label className="text-[10px] font-black text-theme-light uppercase tracking-widest ml-1">{key} MODULE</label>
+                    <label className="kb-fs-10 font-black text-theme-light uppercase tracking-widest ml-1">{key} MODULE</label>
                     <textarea 
                       value={(editPresets as any)[key]} 
                       onChange={(e) => setEditPresets({...editPresets, [key]: e.target.value})}
@@ -101,7 +101,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                   placeholder="请输入变更说明摘要..."
                   className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-6 py-4 text-sm"
                  />
-                 <button onClick={handleSave} className="w-full py-5 bg-theme text-white rounded-2xl font-black text-[12px] uppercase tracking-widest shadow-xl hover:bg-theme-light transition-all active:scale-95">提交核心指令并更新内核</button>
+                 <button onClick={handleSave} className="w-full py-5 bg-theme text-white rounded-2xl font-black kb-fs-12 uppercase tracking-widest shadow-xl hover:bg-theme-light transition-all active:scale-95">提交核心指令并更新内核</button>
               </div>
             </div>
           ) : (
@@ -115,9 +115,9 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                    { id: 'CREATIVE_CONSULTANT', title: '四、 首席顾问咨询规范' }
                  ].map(sec => (
                    <div key={sec.id} className="space-y-5">
-                      <h4 className="text-[12px] font-black text-theme dark:text-theme-light uppercase tracking-widest">{sec.title}</h4>
+                      <h4 className="kb-fs-12 font-black text-theme dark:text-theme-light uppercase tracking-widest">{sec.title}</h4>
                       <div className="bg-white/40 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 rounded-[2rem] p-8 shadow-inner">
-                        <p className="text-[13px] leading-relaxed font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap italic">
+                        <p className="kb-fs-14 leading-relaxed font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap italic">
                           {(activeVersion?.presets || currentPresets)[sec.id]}
                         </p>
                       </div>
@@ -139,7 +139,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
             </div>
             <button 
               onClick={() => onModelsChange([...models, { id: 'custom-'+Date.now(), name: '', modelId: '', isOfficial: false, baseUrl: '' }])} 
-              className="px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-full text-[11px] font-black uppercase tracking-widest hover:bg-slate-800 dark:hover:bg-slate-100 transition-all"
+              className="px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-full kb-fs-11 font-black uppercase tracking-widest hover:bg-slate-800 dark:hover:bg-slate-100 transition-all"
             >
               + 新增模型
             </button>
@@ -176,7 +176,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Model ID</label>
+                      <label className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">Model ID</label>
                       <input 
                         value={m.modelId} 
                         onChange={(e) => { const n = [...models]; n[models.indexOf(m)].modelId = e.target.value; onModelsChange(n); }} 
@@ -185,7 +185,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Base URL</label>
+                      <label className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">Base URL</label>
                       <input 
                         value={m.baseUrl || ''} 
                         onChange={(e) => { const n = [...models]; n[models.indexOf(m)].baseUrl = e.target.value; onModelsChange(n); }} 

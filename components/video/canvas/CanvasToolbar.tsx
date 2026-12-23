@@ -24,17 +24,17 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
   playableCount = 0, busyAction = null, onPlaySequence, onExportSequence
 }) => {
   const busy = busyAction !== null;
-  const actionClass = 'vw-tool-btn h-6 px-2 flex items-center gap-1 rounded-md text-[10px] text-white/45 hover:text-white/85 hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed';
+  const actionClass = 'vw-tool-btn h-6 px-2 flex items-center gap-1 rounded-md kb-fs-10 text-white/45 hover:text-white/85 hover:bg-white/[0.06] disabled:opacity-35 disabled:cursor-not-allowed';
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.06] bg-[var(--vw-bg-panel)]">
       <div className="flex items-center gap-2 min-w-0">
         <LayoutGrid size={12} className="text-white/35" />
-        <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">画布 / Canvas</span>
-        <span className="text-[10px] text-white/25">{sceneCount} 个分镜</span>
-        {selectedCount > 1 && <span className="text-[10px] text-blue-300/80">已选 {selectedCount}</span>}
+        <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">画布 / Canvas</span>
+        <span className="kb-fs-10 text-white/25">{sceneCount} 个分镜</span>
+        {selectedCount > 1 && <span className="kb-fs-10 text-blue-300/80">已选 {selectedCount}</span>}
         <span aria-live="polite">
-          {saveState === 'saving' && <span className="text-[10px] text-white/30">保存中…</span>}
-          {saveState === 'error' && <span className="text-[10px] text-red-400/80">坐标保存失败</span>}
+          {saveState === 'saving' && <span className="kb-fs-10 text-white/30">保存中…</span>}
+          {saveState === 'error' && <span className="kb-fs-10 text-red-400/80">坐标保存失败</span>}
         </span>
       </div>
       <div className="flex items-center gap-0.5 shrink-0">
@@ -66,7 +66,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         <button type="button" onClick={onZoomOut} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="缩小" aria-label="缩小画布">
           <ZoomOut size={12} />
         </button>
-        <span className="w-9 text-center text-[10px] text-white/40 font-mono">{Math.round(scale * 100)}%</span>
+        <span className="w-9 text-center kb-fs-10 text-white/40 font-mono">{Math.round(scale * 100)}%</span>
         <button type="button" onClick={onZoomIn} className="vw-tool-btn w-6 h-6 flex items-center justify-center rounded-md text-white/35 hover:text-white/75 hover:bg-white/[0.06]" title="放大" aria-label="放大画布">
           <ZoomIn size={12} />
         </button>

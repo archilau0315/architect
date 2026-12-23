@@ -97,9 +97,9 @@ const FlowNodeCard: React.FC<Props> = ({
         className="flex cursor-grab items-center gap-2 px-3 py-2 active:cursor-grabbing"
         onPointerDown={onDragStart}
       >
-        <span className="text-[11.5px] font-semibold tracking-wide s-text">{def.title[lang]}</span>
+        <span className="kb-fs-11 font-semibold tracking-wide s-text">{def.title[lang]}</span>
         <span
-          className="ml-auto rounded-full px-1.5 py-[1px] text-[9.5px] font-medium"
+          className="ml-auto rounded-full px-1.5 py-[1px] kb-fs-10 font-medium"
           style={{
             color: statusColor(node.status),
             background: `color-mix(in srgb, ${statusColor(node.status)} 14%, transparent)`
@@ -108,7 +108,7 @@ const FlowNodeCard: React.FC<Props> = ({
           {STATUS_LABEL[node.status][lang]}
         </span>
         <button
-          className="grid h-5 w-5 place-items-center rounded-full text-[13px] leading-none s-text-4 hover:s-text"
+          className="grid h-5 w-5 place-items-center rounded-full kb-fs-14 leading-none s-text-4 hover:s-text"
           title={lang === 'zh' ? '删除节点' : 'Delete node'}
           onClick={(event) => {
             event.stopPropagation();
@@ -143,7 +143,7 @@ const FlowNodeCard: React.FC<Props> = ({
                 }}
               />
             </button>
-            <span className="whitespace-nowrap text-[10px] s-text-4">{port.label[lang]}</span>
+            <span className="whitespace-nowrap kb-fs-10 s-text-4">{port.label[lang]}</span>
           </div>
         ))}
 
@@ -164,7 +164,7 @@ const FlowNodeCard: React.FC<Props> = ({
       </div>
 
       <div className="px-3" style={{ paddingTop: 2, paddingBottom: 2 }}>
-        <div className="truncate text-[12px] font-medium s-text" title={node.title}>
+        <div className="truncate kb-fs-12 font-medium s-text" title={node.title}>
           {node.title}
         </div>
       </div>
@@ -175,18 +175,18 @@ const FlowNodeCard: React.FC<Props> = ({
         </div>
       )}
 
-      <div className="px-3 pt-1.5 text-[10.5px] leading-relaxed s-text-3" style={{ minHeight: 30 }}>
+      <div className="px-3 pt-1.5 kb-fs-10 leading-relaxed s-text-3" style={{ minHeight: 30 }}>
         {summaryOf(node, lang)}
       </div>
 
       {node.error && (
-        <div className="mx-3 mb-2 rounded-[6px] px-2 py-1 text-[10px] s-danger"
+        <div className="mx-3 mb-2 rounded-[6px] px-2 py-1 kb-fs-10 s-danger"
           style={{ background: 'color-mix(in srgb, var(--s-err) 10%, transparent)' }}>
           {node.error}
         </div>
       )}
 
-      <footer className="flex items-center justify-between px-3 pb-2 pt-1 text-[9.5px] s-text-4">
+      <footer className="flex items-center justify-between px-3 pb-2 pt-1 kb-fs-10 s-text-4">
         <span>v{node.version}</span>
         <span>{DATA_LABEL[def.output][lang]}</span>
       </footer>

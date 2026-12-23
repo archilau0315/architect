@@ -26,10 +26,10 @@ export const VideoWorkbenchHeader: React.FC<VideoWorkbenchHeaderProps> = ({ onBa
         )}
         <div className="space-y-0.5">
           <h3 className="text-xl font-semibold text-white/90">动态漫游导演 <span className="text-white/30 font-normal text-base">Motion Director</span></h3>
-          <p className="text-[10px] font-medium text-white/25 uppercase tracking-widest">Sequence-Based Spatial Walkthrough Engine</p>
+          <p className="kb-fs-10 font-medium text-white/25 uppercase tracking-widest">Sequence-Based Spatial Walkthrough Engine</p>
         </div>
       </div>
-      <button onClick={onReset} className="min-h-[36px] px-4 rounded-lg bg-white/[0.04] border border-white/[0.06] text-[11px] font-medium text-white/40 hover:text-white/70 hover:bg-white/8 transition-all active:scale-95">重置导播台</button>
+      <button onClick={onReset} className="min-h-[36px] px-4 rounded-lg bg-white/[0.04] border border-white/[0.06] kb-fs-11 font-medium text-white/40 hover:text-white/70 hover:bg-white/8 transition-all active:scale-95">重置导播台</button>
     </div>
   );
 };

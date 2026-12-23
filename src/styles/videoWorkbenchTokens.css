@@ -18,8 +18,8 @@
   --vw-shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 
-/* 10px 标签提到 11px，工作台里的小字不再“糊成一片” */
-.video-workbench [class*="text-[10px]"] {
+/* 10px 标签提到 11px，工作台里的小字不再“糊成一片”（阶段 3 后按字号档位匹配） */
+.video-workbench .kb-fs-10 {
   font-size: 11px;
   line-height: 1.5;
 }

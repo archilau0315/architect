@@ -210,7 +210,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
               <p className="text-xs text-white/30 font-mono">{loggedInUser.email}</p>
             </div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-500/10 rounded-full border border-blue-500/20">
-              <span className="text-[10px] font-medium text-blue-400 uppercase tracking-widest">
+              <span className="kb-fs-10 font-medium text-blue-400 uppercase tracking-widest">
                 {getTierLabel(loggedInUser.tier || userTier)}
               </span>
               <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
@@ -220,62 +220,62 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {(loggedInUser.tier || userTier) === 'beta' ? (
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
                 <p className="text-xl font-semibold text-blue-400">{(points.total_points || ((points.bonus || 0) + (points.purchased || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">赠送+购买</p>
+                  <p className="kb-fs-10 text-white/20">赠送+购买</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
                 <p className="text-xl font-semibold text-purple-400">{(points.total_balance || (points.total_points || Math.max(0, (points.bonus || 0) + (points.purchased || 0) - (points.totalConsumed || 0)))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">总积分-已消耗</p>
+                  <p className="kb-fs-10 text-white/20">总积分-已消耗</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
                 <p className="text-xl font-semibold text-amber-400">{(points.daily_balance || points.daily_remaining || Math.max(0, (points.daily_quota || 200) - (points.daily_used || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
+                  <p className="kb-fs-10 text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
                 <p className="text-xl font-semibold text-rose-400">{(points.daily_used || 0).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">当日已消耗</p>
+                  <p className="kb-fs-10 text-white/20">当日已消耗</p>
                 </div>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
                 <p className="text-xl font-semibold text-blue-400">{(points.total_points || ((points.bonus || 0) + (points.purchased || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">赠送+购买</p>
+                  <p className="kb-fs-10 text-white/20">赠送+购买</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
                 <p className="text-xl font-semibold text-purple-400">{(points.total_balance || (points.total_points || Math.max(0, (points.bonus || 0) + (points.purchased || 0) - (points.totalConsumed || 0)))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">总积分-已消耗</p>
+                  <p className="kb-fs-10 text-white/20">总积分-已消耗</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
                 <p className="text-xl font-semibold text-amber-400">{(points.daily_balance || points.daily_remaining || Math.max(0, (points.daily_quota || 200) - (points.daily_used || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
+                  <p className="kb-fs-10 text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
                 </div>
               </div>
               <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
-                <p className="text-[9px] font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
+                <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
                 <p className="text-xl font-semibold text-rose-400">{(points.daily_used || 0).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
-                  <p className="text-[8px] text-white/20">当日已消耗</p>
+                  <p className="kb-fs-10 text-white/20">当日已消耗</p>
                 </div>
               </div>
             </div>
@@ -302,7 +302,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </button>
           </div>
 
-          <p className="text-center text-[10px] text-white/20">
+          <p className="text-center kb-fs-10 text-white/20">
             注册即可免费试用魔法学校模型，充值后升级为正式用户
           </p>
         </div>
@@ -319,13 +319,13 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <div className="flex bg-white/[0.04] p-1 rounded-xl border border-white/[0.06]">
         <button
           onClick={() => setAuthType('email')}
-          className={`flex-1 py-2 text-[11px] font-medium rounded-lg transition-all ${authType === 'email' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-white/50 hover:text-white/80'}`}
+          className={`flex-1 py-2 kb-fs-11 font-medium rounded-lg transition-all ${authType === 'email' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-white/50 hover:text-white/80'}`}
         >
           邮箱验证
         </button>
         <button
           onClick={() => setAuthType('mobile')}
-          className={`flex-1 py-2 text-[11px] font-medium rounded-lg transition-all ${authType === 'mobile' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-white/50 hover:text-white/80'}`}
+          className={`flex-1 py-2 kb-fs-11 font-medium rounded-lg transition-all ${authType === 'mobile' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'text-white/50 hover:text-white/80'}`}
         >
           手机快捷
         </button>
@@ -335,32 +335,32 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         {authType === 'email' ? (
           <>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">Email Address</label>
+              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Email Address</label>
               <input type="email" placeholder="name@kbit-ai.com" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">Security Key</label>
+              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Security Key</label>
               <input type="password" placeholder="••••••••" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all" />
             </div>
             {!isLoginView && (
               <div className="space-y-1.5">
-                <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">邀请码（可选）</label>
+                <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">邀请码（可选）</label>
                 <input type="text" placeholder="促销活动邀请码" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono uppercase tracking-wider" />
-                <p className="text-[9px] text-white/50 ml-1">普通注册无需邀请码；促销活动填写后可领取额外福利</p>
+                <p className="kb-fs-10 text-white/50 ml-1">普通注册无需邀请码；促销活动填写后可领取额外福利</p>
               </div>
             )}
           </>
         ) : (
           <>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">Mobile Number</label>
+              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Mobile Number</label>
               <input type="tel" placeholder="+86 1XX XXXX XXXX" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-medium text-white/60 uppercase tracking-widest ml-1">Verification Code</label>
+              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Verification Code</label>
               <div className="flex gap-2">
                 <input type="text" placeholder="6-digit code" className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono text-center tracking-[0.5em]" />
-                <button className="px-4 bg-white/[0.04] border border-white/[0.08] text-[11px] font-medium text-white/60 rounded-xl hover:bg-white/8 hover:text-white/80 transition-all whitespace-nowrap">获取验证码</button>
+                <button className="px-4 bg-white/[0.04] border border-white/[0.08] kb-fs-11 font-medium text-white/60 rounded-xl hover:bg-white/8 hover:text-white/80 transition-all whitespace-nowrap">获取验证码</button>
               </div>
             </div>
           </>
@@ -369,7 +369,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         {!isLoginView && (
           <div className="flex items-center gap-3 px-1">
             <input type="checkbox" id="agree" className="w-4 h-4 rounded accent-blue-500" />
-            <label htmlFor="agree" className="text-[11px] text-white/60">我已阅读并同意《隐私政策》与《用户服务协议》</label>
+            <label htmlFor="agree" className="kb-fs-11 text-white/60">我已阅读并同意《隐私政策》与《用户服务协议》</label>
           </div>
         )}
       </div>
@@ -381,7 +381,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <div className="pt-6 border-t border-white/[0.06] space-y-4">
         <div className="flex items-center justify-center gap-4">
           <div className="h-px flex-1 bg-white/[0.06]" />
-          <span className="text-[9px] font-medium text-white/50 uppercase tracking-[0.3em]">第三方快捷登录</span>
+          <span className="kb-fs-10 font-medium text-white/50 uppercase tracking-[0.3em]">第三方快捷登录</span>
           <div className="h-px flex-1 bg-white/[0.06]" />
         </div>
         <div className="flex justify-center gap-6">
@@ -395,7 +395,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       </div>
 
       <div className="text-center">
-        <button onClick={() => setIsLoginView(!isLoginView)} className="text-[11px] font-medium text-white/50 hover:text-white/80 transition-all">
+        <button onClick={() => setIsLoginView(!isLoginView)} className="kb-fs-11 font-medium text-white/50 hover:text-white/80 transition-all">
           {isLoginView ? '没有账号？立即加入' : '已有账号？返回登录'}
         </button>
       </div>
@@ -510,18 +510,18 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </button>
           <div>
             <h3 className="text-lg font-semibold text-white/90">资产结算中心</h3>
-            <p className="text-[10px] font-medium text-white/30 uppercase tracking-[0.2em]">Checkout & Asset Verification</p>
+            <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-[0.2em]">Checkout & Asset Verification</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
           <div className="space-y-8">
             <div className="bg-white/[0.03] border border-white/[0.06] p-6 rounded-xl space-y-4">
-              <h4 className="text-[11px] font-medium text-white/30 uppercase tracking-widest">订单明细 / Order Details</h4>
+              <h4 className="kb-fs-11 font-medium text-white/30 uppercase tracking-widest">订单明细 / Order Details</h4>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-white/40">用户身份:</span>
-                  <span className="text-[10px] font-medium text-blue-400 border border-blue-500/30 bg-blue-500/10 px-3 py-1 rounded-lg uppercase">
+                  <span className="kb-fs-10 font-medium text-blue-400 border border-blue-500/30 bg-blue-500/10 px-3 py-1 rounded-lg uppercase">
                     {userType === 'individual' ? '个人用户 / Individual' : '企业用户 / Enterprise'}
                   </span>
                 </div>
@@ -532,7 +532,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {!isTopup && (
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-white/40">计费周期:</span>
-                    <span className="text-[10px] font-medium bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1 rounded-lg uppercase">
+                    <span className="kb-fs-10 font-medium bg-blue-500/20 text-blue-400 border border-blue-500/30 px-3 py-1 rounded-lg uppercase">
                       {billingCycle === 'monthly' ? '月付' : billingCycle === 'quarterly' ? '季付' : '年付'}
                     </span>
                   </div>
@@ -552,7 +552,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   </svg>
                   <span className="text-sm font-medium text-green-400">支付成功！积分已到账</span>
                 </div>
-                <p className="text-[11px] text-white/40">订单号: {paymentOrderNo}</p>
+                <p className="kb-fs-11 text-white/40">订单号: {paymentOrderNo}</p>
                 <button
                   onClick={handleBackFromCheckout}
                   className="mt-2 w-full px-4 py-2 bg-green-500/20 text-green-400 rounded-lg text-xs font-medium hover:bg-green-500/30 transition-all"
@@ -594,10 +594,10 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   )}
                 </div>
                 <div className="text-center space-y-2">
-                  <p className="text-[11px] font-medium uppercase tracking-widest text-white/30">
+                  <p className="kb-fs-11 font-medium uppercase tracking-widest text-white/30">
                     使用{paymentMethod === 'wechat' ? '微信' : '支付宝'}扫码支付
                   </p>
-                  <p className="text-[10px] text-white/20">请支付 <span className="text-blue-400 font-semibold">{itemPrice}</span></p>
+                  <p className="kb-fs-10 text-white/20">请支付 <span className="text-blue-400 font-semibold">{itemPrice}</span></p>
                 </div>
                 {paymentSimulated ? (
                   !paymentUserConfirmed ? (
@@ -617,9 +617,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                         </svg>
-                        <span className="text-[11px]">等待管理员确认收款...</span>
+                        <span className="kb-fs-11">等待管理员确认收款...</span>
                       </div>
-                      <p className="text-[9px] text-white/15 text-center">管理员确认收款后积分将自动到账</p>
+                      <p className="kb-fs-10 text-white/15 text-center">管理员确认收款后积分将自动到账</p>
                     </div>
                   )
                 ) : (
@@ -628,7 +628,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
-                    <span className="text-[11px]">等待支付确认中...</span>
+                    <span className="kb-fs-11">等待支付确认中...</span>
                   </div>
                 )}
               </>
@@ -659,7 +659,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   {paymentSubmitting ? '创建订单中...' : `确认支付 ${itemPrice}`}
                 </button>
 
-                <p className="text-[9px] text-white/15 text-center">点击后将生成支付二维码，扫码完成支付后积分自动到账</p>
+                <p className="kb-fs-10 text-white/15 text-center">点击后将生成支付二维码，扫码完成支付后积分自动到账</p>
               </>
             )}
           </div>
@@ -713,7 +713,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
               {currentTier.icon}
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">当前账户等级</p>
+              <p className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">当前账户等级</p>
               <h4 className={`text-xl font-black italic ${currentTier.color}`}>{currentTier.name}</h4>
             </div>
           </div>
@@ -721,25 +721,25 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="bg-slate-50 dark:bg-slate-950/40 p-8 rounded-[2.5rem] border border-slate-200 dark:border-white/5 flex flex-col justify-center md:col-span-2">
             <div className="flex justify-between items-end">
               <div className="space-y-1">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">可用积分余额 / Points Balance</p>
+                <p className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">可用积分余额 / Points Balance</p>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-black text-theme">{points.total_balance ?? Math.max(0, (points.bonus || 0) + (points.purchased || 0) - (points.totalConsumed || 0))}</span>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Points</span>
+                  <span className="kb-fs-10 font-bold text-slate-400 uppercase">Points</span>
                 </div>
               </div>
               <div className="flex gap-4 text-right">
                 <div className="space-y-0.5">
-                  <p className="text-[9px] font-black text-slate-400 uppercase">赠送积分</p>
+                  <p className="kb-fs-10 font-black text-slate-400 uppercase">赠送积分</p>
                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">{points.bonus || 0}</p>
                 </div>
                 <div className="w-px h-8 bg-slate-200 dark:bg-slate-800" />
                 <div className="space-y-0.5">
-                  <p className="text-[9px] font-black text-slate-400 uppercase">购买积分</p>
+                  <p className="kb-fs-10 font-black text-slate-400 uppercase">购买积分</p>
                   <p className="text-xs font-bold text-theme">{points.purchased}</p>
                 </div>
                 <div className="w-px h-8 bg-slate-200 dark:bg-slate-800" />
                 <div className="space-y-0.5">
-                  <p className="text-[9px] font-black text-slate-400 uppercase">已消耗</p>
+                  <p className="kb-fs-10 font-black text-slate-400 uppercase">已消耗</p>
                   <p className="text-xs font-bold text-rose-500">{points.totalConsumed || 0}</p>
                 </div>
               </div>
@@ -750,7 +750,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <div className="space-y-6">
           <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">订阅方案选择 / Subscription Plans</span>
+            <span className="kb-fs-10 font-black text-slate-400 uppercase tracking-[0.3em]">订阅方案选择 / Subscription Plans</span>
             <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
           </div>
 
@@ -769,7 +769,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 }`}
               >
                 <div className="flex justify-between items-start mb-6">
-                  <span className="px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest bg-white text-theme">{plan.badge}</span>
+                  <span className="px-3 py-1 rounded-full kb-fs-10 font-black uppercase tracking-widest bg-white text-theme">{plan.badge}</span>
                 </div>
                 <h4 className="text-lg font-black italic mb-2">{plan.name}</h4>
                 <div className="flex items-baseline gap-1 mb-8">
@@ -778,7 +778,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </div>
                 <ul className="space-y-4 mb-10 flex-1">
                   {plan.features.map(f => (
-                    <li key={f} className="flex items-start gap-3 text-[11px] font-medium leading-tight">
+                    <li key={f} className="flex items-start gap-3 kb-fs-11 font-medium leading-tight">
                       <svg className="w-3.5 h-3.5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
                       {f}
                     </li>
@@ -786,7 +786,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </ul>
                 <button 
                   onClick={() => { setSelectedPlan(plan); setIsCheckout(true); }}
-                  className="w-full py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 bg-white text-theme hover:bg-slate-50"
+                  className="w-full py-4 rounded-2xl kb-fs-10 font-black uppercase tracking-widest transition-all active:scale-95 bg-white text-theme hover:bg-slate-50"
                 >
                   立即订阅
                 </button>
@@ -798,7 +798,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <div className="space-y-6">
           <div className="flex items-center gap-4">
             <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">积分加油包 / Top-up Points</span>
+            <span className="kb-fs-10 font-black text-slate-400 uppercase tracking-[0.3em]">积分加油包 / Top-up Points</span>
             <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
           </div>
 
@@ -811,7 +811,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
               >
                 <div className="text-left">
                   <h5 className="text-xl font-black text-slate-900 dark:text-white italic">+{opt.amount} <span className="text-xs font-bold text-slate-400 uppercase not-italic">Points</span></h5>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">永久有效 / Never Expires</p>
+                  <p className="kb-fs-10 font-bold text-slate-400 uppercase tracking-widest">永久有效 / Never Expires</p>
                 </div>
                 <div className="px-6 py-2 bg-slate-100 dark:bg-slate-800 group-hover:bg-theme group-hover:text-white rounded-xl text-sm font-black transition-all">
                   {opt.price}
@@ -822,7 +822,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {/* Custom Top-up */}
             <div className="p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] flex items-center justify-between hover:border-theme transition-all">
               <div className="text-left flex-1 mr-4">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">自定义金额 / Custom Amount</p>
+                <p className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest mb-1">自定义金额 / Custom Amount</p>
                 <div className="flex items-center gap-2">
                   <span className="text-xl font-black text-slate-900 dark:text-white">¥</span>
                   <input 
@@ -834,7 +834,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   />
                 </div>
                 {customTopup && (
-                  <p className="text-[10px] font-bold text-theme-light uppercase mt-2">预计获得: {parseInt(customTopup) * 100 || 0} Points</p>
+                  <p className="kb-fs-10 font-bold text-theme-light uppercase mt-2">预计获得: {parseInt(customTopup) * 100 || 0} Points</p>
                 )}
               </div>
               <button 
@@ -845,7 +845,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   handleTopupClick(amount, price);
                   setCustomTopup('');
                 }}
-                className="px-6 py-4 bg-theme text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-theme-light transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-theme"
+                className="px-6 py-4 bg-theme text-white rounded-xl kb-fs-10 font-black uppercase tracking-widest hover:bg-theme-light transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-theme"
               >
                 充值
               </button>
@@ -905,11 +905,11 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <circle cx="12" cy="12" r="3" strokeWidth={2} />
                 </svg>
              </div>
-             <h2 className="text-[15px] font-semibold tracking-tight" style={{ 
+             <h2 className="kb-fs-16 font-semibold tracking-tight" style={{ 
                color: 'var(--text-primary)'
              }}>{t.settings.title} <span style={{ 
                color: 'var(--text-tertiary)'
-             }} className="font-normal text-[12px]">{t.settings.subtitle}</span></h2>
+             }} className="font-normal kb-fs-12">{t.settings.subtitle}</span></h2>
           </div>
           <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/[0.06]" style={{ color: 'var(--text-tertiary)' }}>
              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
@@ -927,7 +927,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
               { id: 'system',    label: '核心指令', icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg>, hidden: !isSystemVisible }
             ].filter(tabItem => !tabItem.hidden).map(tab => (
               <button key={tab.id} onClick={() => { setActiveTab(tab.id as any); setIsCheckout(false); }}
-                className="flex items-center gap-2.5 h-9 px-3 rounded-[9px] text-[12.5px] font-medium transition-colors hover:bg-white/[0.06]"
+                className="flex items-center gap-2.5 h-9 px-3 rounded-[9px] kb-fs-12 font-medium transition-colors hover:bg-white/[0.06]"
                 style={activeTab === tab.id
                   ? { color: 'var(--theme-primary)', backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, transparent)' }
                   : { color: 'var(--text-secondary)' }}>
@@ -941,8 +941,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {activeTab === 'prefs' && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-[15px] font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.title}</h3>
-                  <p className="text-[10px] uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.subtitle}</p>
+                  <h3 className="kb-fs-16 font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.title}</h3>
+                  <p className="kb-fs-10 uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.subtitle}</p>
                 </div>
 
                 {/* 主题效果演示区 */}
@@ -952,8 +952,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 }}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-[13px] font-medium" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.themePreview}</h4>
-                      <p className="text-[10px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themePreviewDesc}</p>
+                      <h4 className="kb-fs-14 font-medium" style={{ color: 'var(--text-primary)' }}>{t.settings.preferences.themePreview}</h4>
+                      <p className="kb-fs-10 mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themePreviewDesc}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="w-9 h-9 rounded-[8px]" style={{ backgroundColor: 'var(--theme-primary)' }}></div>
@@ -961,10 +961,10 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button className="h-9 px-3.5 rounded-[8px] text-[12px] font-medium transition-opacity hover:opacity-90" style={{ backgroundColor: 'var(--theme-primary)', color: 'var(--s-on-accent, #fff)' }}>
+                    <button className="h-9 px-3.5 rounded-[8px] kb-fs-12 font-medium transition-opacity hover:opacity-90" style={{ backgroundColor: 'var(--theme-primary)', color: 'var(--s-on-accent, #fff)' }}>
                       {t.buttons.themeButton}
                     </button>
-                    <button className="h-9 px-3.5 rounded-[8px] border text-[12px] font-medium transition-colors" style={{ borderColor: 'var(--theme-primary)', color: 'var(--theme-primary)' }}>
+                    <button className="h-9 px-3.5 rounded-[8px] border kb-fs-12 font-medium transition-colors" style={{ borderColor: 'var(--theme-primary)', color: 'var(--theme-primary)' }}>
                       {t.buttons.borderButton}
                     </button>
                   </div>
@@ -976,8 +976,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {/* 主题风格 */}
                 <div className="space-y-4">
                   <div>
-                    <label className="text-[10px] font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.theme}</label>
-                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themeDesc}</p>
+                    <label className="kb-fs-10 font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.theme}</label>
+                    <p className="kb-fs-10 mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.themeDesc}</p>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {[
@@ -999,8 +999,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             backgroundColor: 'transparent'
                           }}
                         >
-                          <span className="text-[20px] leading-none">{theme.icon}</span>
-                          <span className="text-[11px] font-medium"
+                          <span className="kb-fs-20 leading-none">{theme.icon}</span>
+                          <span className="kb-fs-11 font-medium"
                             style={{ color: active ? 'var(--theme-primary)' : 'var(--text-secondary)' }}>
                             {theme.name}
                           </span>
@@ -1017,8 +1017,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 {/* 字号调整 */}
                 <div className="space-y-3">
                   <div>
-                    <label className="text-[10px] font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.fontSize}</label>
-                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.fontSizeDesc}</p>
+                    <label className="kb-fs-10 font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.fontSize}</label>
+                    <p className="kb-fs-10 mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.fontSizeDesc}</p>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {[
@@ -1044,21 +1044,21 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       >
                         <p className="text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>{size.name}</p>
                         <p className="mb-1" style={{ fontSize: size.size, color: 'var(--text-secondary)' }}>{size.demo}</p>
-                        <p className="text-[9px]" style={{ color: 'var(--text-tertiary)' }}>{size.size}</p>
+                        <p className="kb-fs-10" style={{ color: 'var(--text-tertiary)' }}>{size.size}</p>
                       </button>
                     ))}
                   </div>
                   <div className="notice notice--warn">
                     <svg className="w-3.5 h-3.5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <p className="text-[12px]">{t.settings.preferences.fontSizeTip}</p>
+                    <p className="kb-fs-12">{t.settings.preferences.fontSizeTip}</p>
                   </div>
                 </div>
 
                 {/* 语言选择 */}
                 <div className="space-y-3">
                   <div>
-                    <label className="text-[10px] font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.language}</label>
-                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.languageDesc}</p>
+                    <label className="kb-fs-10 font-medium uppercase tracking-widest" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.language}</label>
+                    <p className="kb-fs-10 mt-1" style={{ color: 'var(--text-tertiary)' }}>{t.settings.preferences.languageDesc}</p>
                   </div>
                   {(() => {
                     const langs = [
@@ -1164,7 +1164,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     { label: '缓存策略', value: 'LRU-OPTIMIZED' }
                   ].map(stat => (
                     <div key={stat.label} className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-xl space-y-1">
-                      <p className="text-[9px] font-medium text-white/30 uppercase tracking-widest">{stat.label}</p>
+                      <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">{stat.label}</p>
                       <p className="text-xs font-medium text-white/70">{stat.value}</p>
                     </div>
                   ))}
@@ -1174,7 +1174,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <div className="flex items-center justify-between gap-4">
                     <div className="space-y-0.5 min-w-0">
                       <h4 className="text-sm font-medium text-white/80">开发者模式</h4>
-                      <p className="text-[10px] text-white/30 uppercase tracking-widest">
+                      <p className="kb-fs-10 text-white/30 uppercase tracking-widest">
                         {isDeveloperMode ? '已开启开发者权限（无限）' : '当前为普通模式'}
                       </p>
                     </div>
@@ -1188,7 +1188,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   {showAuthInput && !isDeveloperMode && (
                     <div className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-xl space-y-3 animate-in slide-in-from-top-2 duration-300">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-medium text-white/30 uppercase tracking-widest">请输入授权口令</span>
+                        <span className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">请输入授权口令</span>
                         <button onClick={() => setShowAuthInput(false)} className="text-white/30 hover:text-white/60 transition-colors">
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                         </button>
@@ -1224,7 +1224,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                               setShowAuthInput(false); 
                             }
                           }}
-                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl text-[10px] font-medium hover:bg-blue-500 transition-all"
+                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl kb-fs-10 font-medium hover:bg-blue-500 transition-all"
                         >
                           确认
                         </button>
@@ -1234,7 +1234,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
                   {isDeveloperMode && (
                     <div className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-xl animate-in fade-in">
-                      <div className="flex items-center gap-2 text-[11px] text-blue-400 font-medium">
+                      <div className="flex items-center gap-2 kb-fs-11 text-blue-400 font-medium">
                         <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" /></svg>
                         开发者模式已开启：无限权限。
                       </div>
@@ -1245,7 +1245,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     <div className="flex items-center justify-between gap-4">
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-sm font-medium text-white/80">第三方网关分流 {isDeveloperMode ? '' : '(需开发者权限)'}</h4>
-                        <p className="text-[10px] text-white/30 uppercase tracking-widest">
+                        <p className="kb-fs-10 text-white/30 uppercase tracking-widest">
                           {useThirdPartyGateway ? '已开启商业矩阵 + 第三方网关' : '已开启开发模式 + 官方通道'}
                         </p>
                       </div>
@@ -1259,7 +1259,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     <div className="flex items-center justify-between gap-4">
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-sm font-medium text-white/80">显示开发监控窗口</h4>
-                        <p className="text-[10px] text-white/30 uppercase tracking-widest">
+                        <p className="kb-fs-10 text-white/30 uppercase tracking-widest">
                           {showTokenMonitor ? '已开启实时 Token 流量监控' : '已关闭开发监控窗口'}
                         </p>
                       </div>
@@ -1274,7 +1274,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       <div className="flex items-center justify-between">
                         <div className="space-y-1">
                           <h4 className="text-sm font-black italic">用量统计与限流</h4>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                          <p className="kb-fs-10 text-slate-400 font-bold uppercase tracking-widest">
                             从后端获取实时用量数据，                          </p>
                         </div>
                         <button 
@@ -1288,7 +1288,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                               window.alert('❌ 后端连接失败\n\n请确保：\n1. 后端服务已启动\n2. 数据库已配置\n3. 网络连接正常');
                             }
                           }}
-                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl text-[10px] font-medium hover:bg-blue-500 transition-all"
+                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl kb-fs-10 font-medium hover:bg-blue-500 transition-all"
                         >
                           测试后端
                         </button>

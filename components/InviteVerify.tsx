@@ -276,7 +276,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
                 <button
                   type="button"
                   onClick={() => setShowPasswordReset(true)}
-                  className="text-[10px] transition-colors text-right w-full text-indigo-400 hover:text-indigo-300"
+                  className="kb-fs-10 transition-colors text-right w-full text-indigo-400 hover:text-indigo-300"
                 >
                   忘记密码？
                 </button>
@@ -372,8 +372,8 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
                 {form.password && (
                   <div className="space-y-1.5 px-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-medium text-white/50 uppercase tracking-widest">密码强度</span>
-                      <span className={`text-[10px] font-medium ${
+                      <span className="kb-fs-10 font-medium text-white/50 uppercase tracking-widest">密码强度</span>
+                      <span className={`kb-fs-10 font-medium ${
                         passwordStrength === 1 ? 'text-red-400' :
                         passwordStrength === 2 ? 'text-amber-400' :
                         passwordStrength === 3 ? 'text-green-400' : 'text-slate-500'

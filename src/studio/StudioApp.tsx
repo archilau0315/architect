@@ -415,7 +415,7 @@ const StudioShell: React.FC = () => {
             onOpenSource={(target) => setView(target)}
           />
           ) : loading ? (
-            <div className={`text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+            <div className={`kb-fs-12 ${p.textTertiary}`}>{t('loadingStudio')}</div>
           ) : (
             <ModelMarketPanel
               providers={providers}
@@ -486,7 +486,7 @@ const StudioShell: React.FC = () => {
                 onSelectionChange={handleSelectionChange}
               />
             ) : (
-              <div className={`px-1 text-[12px] ${p.textTertiary}`}>{t('loadingStudio')}</div>
+              <div className={`px-1 kb-fs-12 ${p.textTertiary}`}>{t('loadingStudio')}</div>
             )}
           </div>
         </div>

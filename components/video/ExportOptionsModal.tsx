@@ -89,7 +89,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export const optionClass = (active: boolean) =>
-  `px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${
+  `px-2 py-1.5 rounded-lg kb-fs-11 font-semibold border transition-all ${
     active
       ? 'bg-blue-500/20 text-blue-200 border-blue-400/40'
       : 'bg-white/[0.04] text-white/60 border-white/10 hover:bg-white/[0.08]'
@@ -285,8 +285,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
     >
       <div className="vw-panel w-full max-w-md max-h-[86vh] overflow-y-auto custom-scrollbar rounded-2xl p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-[13px] font-semibold text-white/90">{historyOnly ? '导出记录 / Export history' : '导出设置 / Export options'}</p>
-          <span className="text-[10px] text-white/40 shrink-0">
+          <p className="kb-fs-14 font-semibold text-white/90">{historyOnly ? '导出记录 / Export history' : '导出设置 / Export options'}</p>
+          <span className="kb-fs-10 text-white/40 shrink-0">
             {usage ? `今日剩余 ${usage.remaining}/${usage.limit} 次` : '配额读取中…'}
           </span>
         </div>
@@ -294,7 +294,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         <div className={historyOnly ? 'hidden' : 'space-y-3'}>
         {/* 分辨率 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">分辨率 / Resolution</p>
+          <p className="kb-fs-10 text-white/40">分辨率 / Resolution</p>
           <div className="flex flex-wrap gap-1.5">
             {RESOLUTIONS.map((item) => {
               const disabled = item.value === '1080p' && !can1080p;
@@ -316,7 +316,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
         {/* 画面比例 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">画面比例 / Aspect</p>
+          <p className="kb-fs-10 text-white/40">画面比例 / Aspect</p>
           <div className="flex flex-wrap gap-1.5">
             {ASPECTS.map((item) => (
               <button
@@ -334,7 +334,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
         {/* 码率 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">码率 / Bitrate</p>
+          <p className="kb-fs-10 text-white/40">码率 / Bitrate</p>
           <div className="flex flex-wrap gap-1.5">
             {BITRATES.map((item) => (
               <button
@@ -351,7 +351,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
         {/* 转场（默认无，兼容现有成片） */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">转场 / Transition</p>
+          <p className="kb-fs-10 text-white/40">转场 / Transition</p>
           <div className="flex flex-wrap gap-1.5">
             {TRANSITIONS.map((item) => (
               <button
@@ -370,8 +370,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 字幕（可选，SRT 烧录） */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] text-white/40">字幕 / Subtitles</p>
-            <span className="text-[9px] text-white/30 shrink-0">srt · ≤512KB</span>
+            <p className="kb-fs-10 text-white/40">字幕 / Subtitles</p>
+            <span className="kb-fs-10 text-white/30 shrink-0">srt · ≤512KB</span>
           </div>
           <div className="flex items-center gap-2">
             <label
@@ -389,22 +389,22 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </label>
             {subtitle ? (
               <>
-                <span className="text-[10px] text-white/60 truncate flex-1" title={subtitle.name}>{subtitle.name}</span>
+                <span className="kb-fs-10 text-white/60 truncate flex-1" title={subtitle.name}>{subtitle.name}</span>
                 <button
                   type="button"
                   onClick={() => { setSubtitle(null); setSubtitleHint(null); }}
-                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                  className="shrink-0 kb-fs-10 text-white/40 hover:text-white/70 px-1.5 py-0.5"
                 >
                   移除 / Remove
                 </button>
               </>
             ) : (
-              <span className="text-[10px] text-white/30">不添加 / None</span>
+              <span className="kb-fs-10 text-white/30">不添加 / None</span>
             )}
           </div>
-          {subtitleHint && <p className="text-[10px] text-amber-300/90 break-words">{subtitleHint}</p>}
+          {subtitleHint && <p className="kb-fs-10 text-amber-300/90 break-words">{subtitleHint}</p>}
           {subtitle && (
-            <p className="text-[9px] leading-relaxed text-white/30">
+            <p className="kb-fs-10 leading-relaxed text-white/30">
               底部居中白字黑边，时间轴按成片自动对齐 / Burned in bottom-center with outline.
             </p>
           )}
@@ -413,8 +413,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 背景音乐（可选，仅支持本人上传） */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] text-white/40">背景音乐 / Background music</p>
-            <span className="text-[9px] text-white/30 shrink-0">mp3 / m4a / wav · ≤20MB</span>
+            <p className="kb-fs-10 text-white/40">背景音乐 / Background music</p>
+            <span className="kb-fs-10 text-white/30 shrink-0">mp3 / m4a / wav · ≤20MB</span>
           </div>
           <div className="flex items-center gap-2">
             <label
@@ -432,22 +432,22 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </label>
             {bgm ? (
               <>
-                <span className="text-[10px] text-white/60 truncate flex-1" title={bgm.name}>{bgm.name}</span>
+                <span className="kb-fs-10 text-white/60 truncate flex-1" title={bgm.name}>{bgm.name}</span>
                 <button
                   type="button"
                   onClick={() => { setBgm(null); setBgmHint(null); }}
-                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                  className="shrink-0 kb-fs-10 text-white/40 hover:text-white/70 px-1.5 py-0.5"
                 >
                   移除 / Remove
                 </button>
               </>
             ) : (
-              <span className="text-[10px] text-white/30">不添加 / None</span>
+              <span className="kb-fs-10 text-white/30">不添加 / None</span>
             )}
           </div>
           {bgm && (
             <div className="flex items-center gap-2">
-              <span className="text-[9px] text-white/40 shrink-0">音量 / Volume</span>
+              <span className="kb-fs-10 text-white/40 shrink-0">音量 / Volume</span>
               <input
                 type="range"
                 min={10}
@@ -457,12 +457,12 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                 onChange={(event) => setBgmVolume(Number(event.target.value))}
                 className="flex-1 accent-blue-400"
               />
-              <span className="text-[9px] text-white/50 w-8 text-right">{bgmVolume}%</span>
+              <span className="kb-fs-10 text-white/50 w-8 text-right">{bgmVolume}%</span>
             </div>
           )}
-          {bgmHint && <p className="text-[10px] text-amber-300/90 break-words">{bgmHint}</p>}
+          {bgmHint && <p className="kb-fs-10 text-amber-300/90 break-words">{bgmHint}</p>}
           {bgm && (
-            <p className="text-[9px] leading-relaxed text-white/30">
+            <p className="kb-fs-10 leading-relaxed text-white/30">
               原声保留，结尾自动淡出；请确保拥有该音乐的使用权 / Original audio kept, fades out at the end.
             </p>
           )}
@@ -471,8 +471,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 封面（可选，默认取成片首帧） */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] text-white/40">封面 / Cover</p>
-            <span className="text-[9px] text-white/30 shrink-0">jpg / png / webp · ≤5MB</span>
+            <p className="kb-fs-10 text-white/40">封面 / Cover</p>
+            <span className="kb-fs-10 text-white/30 shrink-0">jpg / png / webp · ≤5MB</span>
           </div>
           <div className="flex items-center gap-2">
             <label
@@ -490,22 +490,22 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             </label>
             {cover ? (
               <>
-                <span className="text-[10px] text-white/60 truncate flex-1" title={cover.name}>{cover.name}</span>
+                <span className="kb-fs-10 text-white/60 truncate flex-1" title={cover.name}>{cover.name}</span>
                 <button
                   type="button"
                   onClick={() => { setCover(null); setCoverHint(null); }}
-                  className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                  className="shrink-0 kb-fs-10 text-white/40 hover:text-white/70 px-1.5 py-0.5"
                 >
                   恢复默认 / Reset
                 </button>
               </>
             ) : (
-              <span className="text-[10px] text-white/30">自动首帧 / First frame</span>
+              <span className="kb-fs-10 text-white/30">自动首帧 / First frame</span>
             )}
           </div>
-          {coverHint && <p className="text-[10px] text-amber-300/90 break-words">{coverHint}</p>}
+          {coverHint && <p className="kb-fs-10 text-amber-300/90 break-words">{coverHint}</p>}
           {cover && (
-            <p className="text-[9px] leading-relaxed text-white/30">
+            <p className="kb-fs-10 leading-relaxed text-white/30">
               图片等比缩放至宽 1280 以内 / Image scales to max width 1280.
             </p>
           )}
@@ -514,8 +514,8 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
         {/* 片头片尾（可选，用户上传，自动统一规格后拼接） */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] text-white/40">片头片尾 / Intro &amp; Outro</p>
-            <span className="text-[9px] text-white/30 shrink-0">mp4 · ≤30MB · ≤15s</span>
+            <p className="kb-fs-10 text-white/40">片头片尾 / Intro &amp; Outro</p>
+            <span className="kb-fs-10 text-white/30 shrink-0">mp4 · ≤30MB · ≤15s</span>
           </div>
           <div className="space-y-1.5">
             {([
@@ -540,7 +540,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                     onChange={(event) => { void handlePickEdge(kind, event); }}
                   />
                 </label>
-                <span className="text-[10px] text-white/50 truncate flex-1" title={value?.name || ''}>
+                <span className="kb-fs-10 text-white/50 truncate flex-1" title={value?.name || ''}>
                   {value ? value.name : '不添加 / None'}
                 </span>
                 {value && (
@@ -551,7 +551,7 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                       else setOutro(null);
                       setEdgeHint(null);
                     }}
-                    className="shrink-0 text-[10px] text-white/40 hover:text-white/70 px-1.5 py-0.5"
+                    className="shrink-0 kb-fs-10 text-white/40 hover:text-white/70 px-1.5 py-0.5"
                   >
                     移除 / Remove
                   </button>
@@ -576,15 +576,15 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               type="button"
               onClick={() => setEdgeTemplateOpen(true)}
               disabled={Boolean(edgeUploading)}
-              className="w-full px-2 py-1.5 rounded-lg text-[10px] font-semibold text-white/50 bg-white/[0.03] border border-dashed border-white/10 hover:text-blue-300 hover:border-blue-400/30 transition-all disabled:opacity-40"
+              className="w-full px-2 py-1.5 rounded-lg kb-fs-10 font-semibold text-white/50 bg-white/[0.03] border border-dashed border-white/10 hover:text-blue-300 hover:border-blue-400/30 transition-all disabled:opacity-40"
             >
               ✦ 用模板生成片头/片尾 / Use a template
             </button>
           )}
-          {edgeHint && <p className="text-[10px] text-amber-300/90 break-words">{edgeHint}</p>}
+          {edgeHint && <p className="kb-fs-10 text-amber-300/90 break-words">{edgeHint}</p>}
         </div>
 
-        <p className="text-[10px] leading-relaxed text-white/40">
+        <p className="kb-fs-10 leading-relaxed text-white/40">
           共 {clipCount} 段，帧率 30fps。{canNoWatermark ? '请选择本次导出版本。' : '当前账号导出将自动添加水印。'}
           <br />
           {clipCount} clips at 30fps. {canNoWatermark ? 'Choose the version to export.' : 'Watermark will be added automatically.'}
@@ -597,21 +597,21 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               type="button"
               onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
               disabled={uploading}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
+              className="px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
               带水印
               <br />
-              <span className="text-[9px] font-normal text-white/40">With watermark</span>
+              <span className="kb-fs-10 font-normal text-white/40">With watermark</span>
             </button>
             <button
               type="button"
               onClick={() => onConfirm({ watermark: false, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
               disabled={uploading}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
+              className="px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
               无水印
               <br />
-              <span className="text-[9px] font-normal text-blue-200/60">No watermark</span>
+              <span className="kb-fs-10 font-normal text-blue-200/60">No watermark</span>
             </button>
           </div>
         ) : (
@@ -619,11 +619,11 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             type="button"
             onClick={() => onConfirm({ watermark: true, spec, bgm: bgmPayload, subtitle: subtitlePayload, cover: coverPayload, intro: introPayload, outro: outroPayload })}
             disabled={uploading}
-            className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
+            className="w-full px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >
             开始导出（含水印）
             <br />
-            <span className="text-[9px] font-normal text-blue-200/60">Start export (with watermark)</span>
+            <span className="kb-fs-10 font-normal text-blue-200/60">Start export (with watermark)</span>
           </button>
         )}
 
@@ -631,22 +631,22 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
 
         {/* 最近导出记录 */}
         <div className="space-y-1.5 pt-1 border-t border-white/10">
-          <p className="text-[10px] text-white/40">最近导出 / Recent exports</p>
+          <p className="kb-fs-10 text-white/40">最近导出 / Recent exports</p>
           {stats && (stats.successRateExcludingSource ?? stats.successRate) !== null && (
-            <p className="text-[10px] text-emerald-300/70">
+            <p className="kb-fs-10 text-emerald-300/70">
               近 {stats.windowDays} 天成功率 {stats.successRateExcludingSource ?? stats.successRate}% · 平均{' '}
               {Math.max(1, Math.round(stats.avgDurationMs / 1000))}s
               {stats.sourceFailed > 0 ? ` · 源文件失效 ${stats.sourceFailed} 次` : ''}
             </p>
           )}
           {loadingHistory ? (
-            <p className="text-[10px] text-white/30">加载中… / Loading…</p>
+            <p className="kb-fs-10 text-white/30">加载中… / Loading…</p>
           ) : history.length === 0 ? (
-            <p className="text-[10px] text-white/30">暂无记录 / No records yet</p>
+            <p className="kb-fs-10 text-white/30">暂无记录 / No records yet</p>
           ) : (
             <ul className="space-y-1">
               {history.map((item) => (
-                <li key={item.jobId} className="flex items-center gap-2 text-[10px] text-white/60">
+                <li key={item.jobId} className="flex items-center gap-2 kb-fs-10 text-white/60">
                   <span className="truncate flex-1">
                     {item.resolution || '720p'} · {item.aspect || '16:9'} · {(item.total || 0)} 段 ·{' '}
                     {STATUS_LABEL[item.status] || item.status}
@@ -687,13 +687,13 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               ))}
             </ul>
           )}
-          {hint && <p className="text-[10px] text-amber-300/90 break-words">{hint}</p>}
+          {hint && <p className="kb-fs-10 text-amber-300/90 break-words">{hint}</p>}
         </div>
 
         <button
           type="button"
           onClick={onCancel}
-          className="w-full px-3 py-1.5 rounded-lg text-[10px] text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
+          className="w-full px-3 py-1.5 rounded-lg kb-fs-10 text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
         >
           取消 / Cancel
         </button>

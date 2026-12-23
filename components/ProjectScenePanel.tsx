@@ -182,7 +182,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
   return (
     <div className="bg-white/[0.03] rounded-2xl border border-white/[0.06] p-3 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">项目 / Projects</span>
+        <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">项目 / Projects</span>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
@@ -211,13 +211,13 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
             onChange={(e) => setNewProjectName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleCreateProject(); }}
             placeholder="项目名称 / Name"
-            className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
           />
           <button
             type="button"
             onClick={handleCreateProject}
             disabled={busy || !newProjectName.trim()}
-            className="shrink-0 px-2 py-1.5 rounded-lg text-[10px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40"
+            className="shrink-0 px-2 py-1.5 rounded-lg kb-fs-10 font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40"
           >
             建
           </button>
@@ -228,7 +228,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
         <select
           value={projectId ?? ''}
           onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)}
-          className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 outline-none focus:border-blue-500/40"
+          className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 outline-none focus:border-blue-500/40"
         >
           {projects.length === 0 && <option value="">暂无项目 / No projects</option>}
           {projects.map((p) => (
@@ -248,7 +248,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">分镜 / Scenes</span>
+        <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">分镜 / Scenes</span>
         <button
           type="button"
           onClick={handleCreateScene}
@@ -265,7 +265,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
           <div className="py-6 flex items-center justify-center text-white/25"><Loader2 size={14} className="animate-spin" /></div>
         )}
         {!loading && scenes.length === 0 && (
-          <div className="py-6 text-center text-[10px] text-white/25 leading-relaxed">
+          <div className="py-6 text-center kb-fs-10 text-white/25 leading-relaxed">
             暂无分镜<br />No scenes yet
           </div>
         )}
@@ -282,7 +282,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
               }`}
             >
               <Film size={12} className={active ? 'text-blue-400' : 'text-white/25'} />
-              <span className={`flex-1 min-w-0 truncate text-[11px] ${active ? 'text-white/90' : 'text-white/60'}`}>
+              <span className={`flex-1 min-w-0 truncate kb-fs-11 ${active ? 'text-white/90' : 'text-white/60'}`}>
                 {scene.title || `镜头 ${index + 1}`}
               </span>
               <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -327,7 +327,7 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
         })}
       </div>
 
-      {error && <p className="text-[10px] text-amber-400/60 leading-relaxed">{error}</p>}
+      {error && <p className="kb-fs-10 text-amber-400/60 leading-relaxed">{error}</p>}
 
       <AIDirectorDialog
         open={showDirector}

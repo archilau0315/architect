@@ -92,14 +92,14 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
             )}
             {/* 非付费用户：显示"升级解锁无水印"提示 */}
             {!isDeveloper && videoUrl && (
-              <div className="absolute top-3 left-3 px-2.5 py-1 bg-black/70 backdrop-blur-sm rounded-md text-[10px] text-white/60 font-medium pointer-events-none select-none flex items-center gap-1">
+              <div className="absolute top-3 left-3 px-2.5 py-1 bg-black/70 backdrop-blur-sm rounded-md kb-fs-10 text-white/60 font-medium pointer-events-none select-none flex items-center gap-1">
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                 预览版本 · 升级解锁高清原片
               </div>
             )}
           </div>
           <div className="flex items-center justify-between w-full">
-            <div className="text-[9px] font-black uppercase tracking-widest text-blue-400">
+            <div className="kb-fs-10 font-black uppercase tracking-widest text-blue-400">
               {t.tabs.video} {t.buttons.generate}
             </div>
             <div className="flex items-center gap-3">
@@ -107,7 +107,7 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
               <button
                 onClick={onUndo}
                 disabled={!previousVideoUrl}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-[12px] font-semibold transition-all active:scale-95 ${previousVideoUrl ? 'bg-white/[0.08] border border-white/15 text-white/60 hover:bg-white/15 hover:text-white/80' : 'bg-white/[0.03] border border-white/[0.06] text-white/20 cursor-not-allowed'}`}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg kb-fs-12 font-semibold transition-all active:scale-95 ${previousVideoUrl ? 'bg-white/[0.08] border border-white/15 text-white/60 hover:bg-white/15 hover:text-white/80' : 'bg-white/[0.03] border border-white/[0.06] text-white/20 cursor-not-allowed'}`}
                 title="回退上一版本"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -118,7 +118,7 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
               <button
                 onClick={onGenerate}
                 disabled={isGenerating}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-[12px] font-semibold transition-all active:scale-95 ${isGenerating ? 'bg-white/8 text-white/40 cursor-not-allowed border border-white/10' : 'bg-gradient-to-r from-blue-500/30 to-cyan-500/30 border border-blue-500/40 text-blue-300 hover:from-blue-500/40 hover:to-cyan-500/40 hover:text-blue-200'}`}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg kb-fs-12 font-semibold transition-all active:scale-95 ${isGenerating ? 'bg-white/8 text-white/40 cursor-not-allowed border border-white/10' : 'bg-gradient-to-r from-blue-500/30 to-cyan-500/30 border border-blue-500/40 text-blue-300 hover:from-blue-500/40 hover:to-cyan-500/40 hover:text-blue-200'}`}
               >
                 <svg className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -127,7 +127,7 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
               </button>
               <button
                 onClick={(e) => onDownload(e, false)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-[12px] font-semibold border border-white/20 text-white/70 hover:bg-white/10 hover:text-white hover:border-white/30 transition-all active:scale-95"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-lg kb-fs-12 font-semibold border border-white/20 text-white/70 hover:bg-white/10 hover:text-white hover:border-white/30 transition-all active:scale-95"
                 title="带水印下载"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -138,7 +138,7 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
               <button
                 onClick={(e) => onDownload(e, true)}
                 disabled={!isDeveloper}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-[12px] font-semibold transition-all active:scale-95 ${isDeveloper ? 'border border-emerald-500/50 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300' : 'border border-white/10 bg-white/5 text-white/40 cursor-not-allowed'}`}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-lg kb-fs-12 font-semibold transition-all active:scale-95 ${isDeveloper ? 'border border-emerald-500/50 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-300' : 'border border-white/10 bg-white/5 text-white/40 cursor-not-allowed'}`}
                 title={isDeveloper ? '无水印下载' : '升级 PRO/PLUS 解锁无水印下载'}
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -149,7 +149,7 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
             </div>
           </div>
           {isWatermarkProcessing && (
-            <div className="text-white/40 text-[10px]">
+            <div className="text-white/40 kb-fs-10">
               {t.parameters.upscaling.replace('{size}', 'WM')}
             </div>
           )}

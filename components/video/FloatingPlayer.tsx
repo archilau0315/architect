@@ -91,9 +91,9 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, playlist, 
             }}
           >
             <Play size={10} className="text-blue-300 shrink-0" />
-            <span className="text-[10px] text-white/60 truncate flex-1">{title}</span>
+            <span className="kb-fs-10 text-white/60 truncate flex-1">{title}</span>
             {total > 1 && (
-              <span className="text-[9px] font-mono text-blue-300/80 shrink-0" aria-label="连播进度">
+              <span className="kb-fs-10 font-mono text-blue-300/80 shrink-0" aria-label="连播进度">
                 {index + 1}/{total}
               </span>
             )}
@@ -124,7 +124,7 @@ export const FloatingPlayer: React.FC<FloatingPlayerProps> = ({ task, playlist, 
           aria-label="视频剧场模式 / Theater"
         >
           <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
-            <span className="text-[11px] text-white/60 truncate">
+            <span className="kb-fs-11 text-white/60 truncate">
               {total > 1 ? `${index + 1}/${total} · ` : ''}{title}
             </span>
             <div className="flex items-center gap-1">

@@ -81,7 +81,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
         </button>
 
         <div className="text-center mb-8">
-          <span className="inline-block px-4 py-1.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full text-[10px] font-black text-white uppercase tracking-widest mb-4">
+          <span className="inline-block px-4 py-1.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full kb-fs-10 font-black text-white uppercase tracking-widest mb-4">
             内测申请
           </span>
           <h2 className="text-2xl font-black text-white italic">
@@ -134,7 +134,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                   姓名 <span className="text-red-400">*</span>
                 </label>
                 <input 
@@ -147,7 +147,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                   邮箱 <span className="text-red-400">*</span>
                 </label>
                 <input 
@@ -163,7 +163,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                   电话
                 </label>
                 <input 
@@ -175,7 +175,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                   公司/机构
                 </label>
                 <input 
@@ -189,7 +189,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+              <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                 使用场景 <span className="text-red-400">*</span>
               </label>
               <select 
@@ -209,7 +209,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+              <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                 AI 使用经验
               </label>
               <select 
@@ -241,7 +241,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
               {isSubmitting ? '提交中...' : '提交申请'}
             </button>
 
-            <p className="text-center text-[10px] text-slate-500">
+            <p className="text-center kb-fs-10 text-slate-500">
               提交即表示同意我们的 
               <button
                 type="button"

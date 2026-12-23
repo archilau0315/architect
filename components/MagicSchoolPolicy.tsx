@@ -108,7 +108,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
   return (
     <>
       <div
-        className="mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[10px]"
+        className="mt-1.5 flex items-center justify-between gap-2 rounded-lg px-2 py-1 kb-fs-10"
         style={{ color: 'var(--text-secondary)', background: 'color-mix(in srgb, #a855f7 10%, transparent)' }}
       >
         <span className="truncate">{quotaText}</span>
@@ -142,8 +142,8 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-[15px] font-bold" style={{ color: 'var(--text-primary)' }}>{t.title}</h3>
-                <p className="text-[10px] tracking-wide mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t.subtitle}</p>
+                <h3 className="kb-fs-16 font-bold" style={{ color: 'var(--text-primary)' }}>{t.title}</h3>
+                <p className="kb-fs-10 tracking-wide mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t.subtitle}</p>
               </div>
               <button
                 type="button"
@@ -163,7 +163,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
                 border: '1px solid color-mix(in srgb, #a855f7 28%, var(--border-color))'
               }}
             >
-              <span className="text-[11px] font-semibold" style={{ color: accent }}>{quotaText}</span>
+              <span className="kb-fs-11 font-semibold" style={{ color: accent }}>{quotaText}</span>
               <button
                 type="button"
                 onClick={load}
@@ -177,7 +177,7 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
 
             <ul className="mt-3 space-y-2">
               {items.map(([label, detail]) => (
-                <li key={label} className="flex gap-2 text-[11px] leading-relaxed">
+                <li key={label} className="flex gap-2 kb-fs-11 leading-relaxed">
                   <span
                     className="mt-[3px] w-1 h-1 rounded-full shrink-0"
                     style={{ background: accent }}

@@ -123,8 +123,12 @@ Old components still use Tailwind steps like `text-slate-400` or `bg-rose-400`; 
 
 - 字重只用 400 / 500 / 600；禁止 700 以上与斜体。
   Weights: 400/500/600 only; no 700+, no italics.
-- 字号禁止自定义像素值（含 Tailwind 的 `text-[13px]` 之类）；现有 13px 表达统一归到 12 或 14。
-  No ad-hoc pixel sizes (including `text-[13px]`); existing 13px maps to 12 or 14.
+- 字号禁止自定义像素值（含 Tailwind 的 `text-[13px]` 之类）。落档规则固定：8/9/9.5/10/10.5→10，11/11.5→11，12/12.5→12，13/13.5/14→14，15/16→16，20→20。
+  No ad-hoc pixel sizes; fixed folding rules: 8–10.5→10, 11–11.5→11, 12–12.5→12, 13–14→14, 15–16→16, 20→20.
+- 10px 是密集面板的微缩档（表格、角标、快捷键提示），只在放不下时使用，正文与说明不得低于 11。
+  10px is the compact step for dense tables and badges only; body and meta text never go below 11.
+- 落地类为 `.kb-fs-10/11/12/14/16/20/28`：**只设 font-size**，行高、字重、颜色沿用组件原有类，避免统一字号时连带改布局。
+  The utility classes `.kb-fs-*` set font-size only; line-height, weight and color stay with the component, so folding sizes never shifts layout.
 - 数字用 `.kb-num`（等宽数字），表格与用量数字必须启用。
   Numbers use `.kb-num` (tabular); required in tables and usage metrics.
 - 中英混排：中文与英文/数字之间保留自然空格，不在代码里插空格，由排版留白解决。
@@ -289,7 +293,7 @@ Old components still use Tailwind steps like `text-slate-400` or `bg-rose-400`; 
 | --- | --- | --- |
 | 1 ✅ | `--s-*` 改为 `--kb-*` 别名，Studio 视觉零变化 | 亮/暗截图与改造前一致（已完成） |
 | 2 ✅ | `skin.css` 的 112 处写死色值替换为令牌 | 文件内 0 个 `#`；色值只在 `tokens.css`（已完成） |
-| 3 | 清理 `text-[13px]`、`text-[11.5px]` 等临时字号到六级 | grep 无 13px/11.5px |
+| 3 ✅ | 清理 `text-[13px]`、`text-[11.5px]` 等临时字号到固定档位 | 全仓 0 处 `text-[Npx]`；只剩 10/11/12/14/16/20/28 七档（已完成） |
 | 4 | 统一按钮/输入/卡片到原语，删除重复样式 | 组件清单见第 6 节 |
 | 5 | 回归 Studio、经典版、工具页三处 | 第 13 节清单全过 |
 
@@ -301,7 +305,7 @@ Each step is a separate, revertible commit; step 1 changes no pixels.
 ## 13. 验收清单 / Checklist
 
 - [ ] 只使用 `--kb-*` 令牌，无写死色值 / only `--kb-*`, no hardcoded colors
-- [ ] 字号在六级内，字重 400/500/600 / type within six levels
+- [ ] 字号只取 10/11/12/14/16/20/28，字重 400/500/600 / sizes limited to the seven steps, weights 400/500/600
 - [ ] 间距为 4 的倍数，圆角为 8/12/16/999 / spacing multiples of 4
 - [ ] 亮/暗双主题均验证 / both themes verified
 - [ ] 主按钮每屏 ≤ 1 个 / ≤1 primary per view

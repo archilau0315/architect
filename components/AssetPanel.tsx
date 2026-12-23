@@ -152,7 +152,7 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
   return (
     <div className="bg-white/[0.03] rounded-2xl border border-white/[0.06] p-3 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">资产 / Assets</span>
+        <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">资产 / Assets</span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -196,19 +196,19 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="资产名称 / Name"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
           />
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="图片地址 / Image URL"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
           />
           <button
             type="button"
             onClick={handleRegister}
             disabled={busy || !name.trim() || !url.trim()}
-            className="w-full py-1.5 rounded-lg text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40"
+            className="w-full py-1.5 rounded-lg kb-fs-10 font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40"
           >
             登记 / Register
           </button>
@@ -216,18 +216,18 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
       )}
 
       {!sceneId && (
-        <p className="text-[10px] text-white/25 leading-relaxed py-1">
+        <p className="kb-fs-10 text-white/25 leading-relaxed py-1">
           先选择一个分镜，才能关联资产<br />Select a scene to link assets
         </p>
       )}
 
       {sceneId && sceneAssets.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[9px] text-white/30 uppercase tracking-widest">已关联 / Linked</p>
+          <p className="kb-fs-10 text-white/30 uppercase tracking-widest">已关联 / Linked</p>
           {sceneAssets.map((asset) => (
             <div key={`linked-${asset.assetId}`} className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-500/8 border border-emerald-500/20">
               <Link2 size={11} className="text-emerald-400/80 shrink-0" />
-              <span className="flex-1 min-w-0 truncate text-[11px] text-white/70">{asset.name}</span>
+              <span className="flex-1 min-w-0 truncate kb-fs-11 text-white/70">{asset.name}</span>
               <button
                 type="button"
                 onClick={() => handleUnlink(asset.assetId)}
@@ -246,7 +246,7 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
           <div className="py-6 flex items-center justify-center text-white/25"><Loader2 size={14} className="animate-spin" /></div>
         )}
         {!loading && assets.length === 0 && (
-          <div className="py-6 text-center text-[10px] text-white/25 leading-relaxed">
+          <div className="py-6 text-center kb-fs-10 text-white/25 leading-relaxed">
             资产库为空<br />No assets yet
           </div>
         )}
@@ -259,7 +259,7 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
                   <img src={asset.storageRef} alt="" className="w-full h-full object-cover" loading="lazy" />
                 )}
               </span>
-              <span className="flex-1 min-w-0 truncate text-[11px] text-white/60">{asset.name}</span>
+              <span className="flex-1 min-w-0 truncate kb-fs-11 text-white/60">{asset.name}</span>
               {sceneId && (
                 <button
                   type="button"
@@ -283,7 +283,7 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
         })}
       </div>
 
-      {error && <p className="text-[10px] text-amber-400/60 leading-relaxed">{error}</p>}
+      {error && <p className="kb-fs-10 text-amber-400/60 leading-relaxed">{error}</p>}
     </div>
   );
 };

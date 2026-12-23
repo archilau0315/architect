@@ -78,7 +78,7 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
         ) : (
           <Film size={20} className="text-white/20" />
         )}
-        <span className={`absolute left-2 top-2 px-1.5 py-0.5 rounded-md border text-[9px] font-semibold ${meta.cls}`}>
+        <span className={`absolute left-2 top-2 px-1.5 py-0.5 rounded-md border kb-fs-10 font-semibold ${meta.cls}`}>
           {meta.label}
         </span>
         <div className={`absolute right-1.5 top-1.5 flex items-center gap-1 transition-opacity ${density === 'overview' ? 'hidden' : 'opacity-0 group-hover:opacity-100'}`}>
@@ -103,16 +103,16 @@ export const SceneNode: React.FC<SceneNodeProps> = memo(({
 
       <div className="px-2.5 py-2 space-y-1">
         <div className="flex items-center gap-1.5">
-          <span className="shrink-0 text-[9px] text-white/30 font-mono">{String(index + 1).padStart(2, '0')}</span>
-          <span className="flex-1 min-w-0 truncate text-[11px] font-medium text-white/80">
+          <span className="shrink-0 kb-fs-10 text-white/30 font-mono">{String(index + 1).padStart(2, '0')}</span>
+          <span className="flex-1 min-w-0 truncate kb-fs-11 font-medium text-white/80">
             {scene.title || `镜头 ${index + 1}`}
           </span>
         </div>
         {density === 'detail' && scene.prompt && (
-          <p className="truncate text-[9px] text-white/40">{scene.prompt}</p>
+          <p className="truncate kb-fs-10 text-white/40">{scene.prompt}</p>
         )}
         {density !== 'overview' && (
-          <div className="flex items-center justify-between text-[9px] text-white/35">
+          <div className="flex items-center justify-between kb-fs-10 text-white/35">
             <span className="truncate max-w-[140px]">{scene.model || '默认模型 / Default'}</span>
             <span className="flex items-center gap-0.5 shrink-0">
               <Coins size={9} />

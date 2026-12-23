@@ -77,11 +77,11 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
           onClick={() => setExpanded(v => !v)}
           className="flex items-center gap-2.5 text-left group"
         >
-          <span className="text-[11px] font-semibold text-white/60 tracking-wide group-hover:text-white/80 transition-colors">
+          <span className="kb-fs-11 font-semibold text-white/60 tracking-wide group-hover:text-white/80 transition-colors">
             生成任务 / Tasks
           </span>
           {unfinishedCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-blue-500/20 text-blue-300 border border-blue-500/30">
+            <span className="px-1.5 py-0.5 rounded-full kb-fs-10 font-mono bg-blue-500/20 text-blue-300 border border-blue-500/30">
               {unfinishedCount}
             </span>
           )}
@@ -103,7 +103,7 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
       {expanded && (
         <div className="border-t border-white/[0.06] p-3 space-y-2 max-h-[320px] overflow-y-auto">
           {tasks.length === 0 ? (
-            <div className="py-6 text-center text-[11px] text-white/25">
+            <div className="py-6 text-center kb-fs-11 text-white/25">
               {loading ? '正在加载任务... / Loading...' : '暂无任务 / No tasks yet'}
             </div>
           ) : (
@@ -121,19 +121,19 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
                       : 'bg-white/[0.02] border-white/[0.05]'
                   }`}
                 >
-                  <span className={`shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-medium border ${meta.cls}`}>
+                  <span className={`shrink-0 mt-0.5 px-2 py-0.5 rounded-md kb-fs-10 font-medium border ${meta.cls}`}>
                     {meta.label}
                   </span>
                   {linked && (
-                    <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded-md text-[9px] font-medium border bg-blue-500/12 text-blue-300 border-blue-500/30">
+                    <span className="shrink-0 mt-0.5 px-2 py-0.5 rounded-md kb-fs-10 font-medium border bg-blue-500/12 text-blue-300 border-blue-500/30">
                       当前分镜 / This scene
                     </span>
                   )}
                   <div className="flex-1 min-w-0 space-y-1">
-                    <p className="text-[12px] text-white/70 truncate" title={task.prompt || ''}>
+                    <p className="kb-fs-12 text-white/70 truncate" title={task.prompt || ''}>
                       {task.prompt || '未填写提示词 / No prompt'}
                     </p>
-                    <p className="text-[10px] text-white/30 truncate">
+                    <p className="kb-fs-10 text-white/30 truncate">
                       {task.model || 'unknown'}
                       {formatTime(task.createdAt) ? ` · ${formatTime(task.createdAt)}` : ''}
                       {task.chargedCost && task.chargedCost > 0 ? ` · ${task.chargedCost} 积分` : ''}
@@ -147,7 +147,7 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
                       </div>
                     )}
                     {task.status === 'failed' && task.errorMessage && (
-                      <p className="text-[10px] text-red-400/70 truncate" title={task.errorMessage}>
+                      <p className="kb-fs-10 text-red-400/70 truncate" title={task.errorMessage}>
                         {task.errorMessage}
                       </p>
                     )}
@@ -156,7 +156,7 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
                     <button
                       type="button"
                       onClick={(e) => handleRestore(e, task)}
-                      className="shrink-0 mt-0.5 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all active:scale-95"
+                      className="shrink-0 mt-0.5 flex items-center gap-1 px-2.5 py-1 rounded-lg kb-fs-10 font-semibold text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all active:scale-95"
                     >
                       <RotateCcw size={11} />
                       恢复 / Restore
@@ -178,7 +178,7 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
             })
           )}
           {error && (
-            <p className="pt-1 text-center text-[10px] text-amber-400/60">
+            <p className="pt-1 text-center kb-fs-10 text-amber-400/60">
               任务列表暂不可用（{error}）/ Tasks unavailable
             </p>
           )}

@@ -18,8 +18,8 @@ interface Props {
 }
 
 const fieldClass =
-  's-input w-full rounded-[8px] border px-2.5 py-1.5 text-[12.5px] outline-none disabled:opacity-50';
-const labelClass = 'mb-1 block text-[11px] font-medium';
+  's-input w-full rounded-[8px] border px-2.5 py-1.5 kb-fs-12 outline-none disabled:opacity-50';
+const labelClass = 'mb-1 block kb-fs-11 font-medium';
 
 const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject, assetError, onChange, disabled }) => {
   const set = (key: string, value: FlowValue) => onChange({ [key]: value });
@@ -50,7 +50,7 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
 
         if (param.kind === 'bool') {
           return (
-            <label key={param.key} className="flex items-center gap-2 text-[12px]">
+            <label key={param.key} className="flex items-center gap-2 kb-fs-12">
               <input
                 type="checkbox"
                 className="s-check"
@@ -102,9 +102,9 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
                   </option>
                 ))}
               </select>
-              {param.hint && <span className="mt-1 block text-[10.5px] s-text-4">{param.hint[lang]}</span>}
+              {param.hint && <span className="mt-1 block kb-fs-10 s-text-4">{param.hint[lang]}</span>}
               {list.length === 0 && (
-                <span className="mt-1 block text-[10.5px] s-text-4">
+                <span className="mt-1 block kb-fs-10 s-text-4">
                   {!hasProject
                     ? lang === 'zh'
                       ? '还没打开项目：先在左侧选择一个项目，素材才会出现在这里'

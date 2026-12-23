@@ -141,7 +141,7 @@ const TreeNode: React.FC<{
         </span>
 
         <EditableLabel value={SYS_TODAY.has(node.name) ? t.sidebar.todayConversations : SYS_NEWCHAT.has(node.name) ? t.main.newChat : node.name} onChange={v => onRename(node.id, v)}
-          className="flex-1 text-[11px] truncate leading-none" />
+          className="flex-1 kb-fs-11 truncate leading-none" />
 
         {/* action buttons */}
         {hover && (

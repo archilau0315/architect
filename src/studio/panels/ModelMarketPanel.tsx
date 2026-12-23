@@ -162,21 +162,21 @@ const ModelMarketPanel: React.FC<Props> = ({
                       provider.keyStatus?.configured ? 's-status-ok' : 's-status-run opacity-50'
                     }`}
                   />
-                  <span className="truncate text-[11.5px] font-medium">{provider.name}</span>
+                  <span className="truncate kb-fs-11 font-medium">{provider.name}</span>
                 </span>
-                <span className={`mt-0.5 pl-3 text-[10px] ${p.textTertiary}`}>
+                <span className={`mt-0.5 pl-3 kb-fs-10 ${p.textTertiary}`}>
                   {t('modelsCount', { n: provider.models.length })}
                 </span>
               </button>
             );
           })}
         </div>
-        {providers.length === 0 && <div className={`mt-2 text-[11.5px] ${p.textTertiary}`}>{t('noProviders')}</div>}
+        {providers.length === 0 && <div className={`mt-2 kb-fs-11 ${p.textTertiary}`}>{t('noProviders')}</div>}
       </div>
 
       <button
         onClick={() => setShowCustom((prev) => !prev)}
-        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-dashed text-[11.5px] transition-colors ${p.outline} ${p.textTertiary} ${p.hover}`}
+        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-dashed kb-fs-11 transition-colors ${p.outline} ${p.textTertiary} ${p.hover}`}
       >
         <Plus size={13} />
         {showCustom ? t('cancel') : t('customProvider')}
@@ -188,24 +188,24 @@ const ModelMarketPanel: React.FC<Props> = ({
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
             placeholder={t('providerName')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
           />
           <input
             value={customBaseUrl}
             onChange={(e) => setCustomBaseUrl(e.target.value)}
             placeholder={t('baseUrl')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
           />
           <input
             value={customModels}
             onChange={(e) => setCustomModels(e.target.value)}
             placeholder={t('modelIds')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
+            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className={`text-[10.5px] ${p.textTertiary}`}>{t('capabilities')}</span>
+            <span className={`kb-fs-10 ${p.textTertiary}`}>{t('capabilities')}</span>
             {CAPABILITIES.map((cap) => (
-              <label key={cap} className={`flex items-center gap-1 text-[11px] ${p.textSecondary}`}>
+              <label key={cap} className={`flex items-center gap-1 kb-fs-11 ${p.textSecondary}`}>
                 <input
                   type="checkbox"
                   checked={customCaps.includes(cap)}
@@ -219,7 +219,7 @@ const ModelMarketPanel: React.FC<Props> = ({
           <button
             onClick={handleCreateCustom}
             disabled={busy !== null}
-            className={`h-9 w-full rounded-full text-[12px] font-medium ${p.primaryButton}`}
+            className={`h-9 w-full rounded-full kb-fs-12 font-medium ${p.primaryButton}`}
           >
             {busy === 'custom' ? t('creating') : t('createProvider')}
           </button>
@@ -234,8 +234,8 @@ const ModelMarketPanel: React.FC<Props> = ({
         <div className={`shrink-0 rounded-[12px] border p-3 ${p.outline}`}>
           <div className="mb-2 flex items-center gap-2">
             <KeyRound size={13} className={p.textTertiary} />
-            <span className={`truncate text-[12px] font-medium ${p.text}`}>{current.name}</span>
-            <span className={`ml-auto shrink-0 text-[10.5px] ${current.keyStatus?.configured ? 's-text-3' : p.textTertiary}`}>
+            <span className={`truncate kb-fs-12 font-medium ${p.text}`}>{current.name}</span>
+            <span className={`ml-auto shrink-0 kb-fs-10 ${current.keyStatus?.configured ? 's-text-3' : p.textTertiary}`}>
               {current.keyStatus?.configured ? current.keyStatus.hint || t('keyConfigured') : t('keyMissing')}
             </span>
           </div>
@@ -246,18 +246,18 @@ const ModelMarketPanel: React.FC<Props> = ({
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
               placeholder={t('keyPlaceholder')}
-              className={`h-9 min-w-0 flex-1 rounded-[9px] border px-2.5 text-[12px] ${p.input}`}
+              className={`h-9 min-w-0 flex-1 rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
             />
             <button
               onClick={handleSave}
               disabled={busy !== null}
-              className={`h-9 shrink-0 rounded-[9px] px-3 text-[11.5px] font-medium ${p.primaryButton}`}
+              className={`h-9 shrink-0 rounded-[9px] px-3 kb-fs-11 font-medium ${p.primaryButton}`}
             >
               {busy === 'save' ? '…' : t('saveKey')}
             </button>
           </div>
 
-          <div className="mt-2 flex items-center gap-3 text-[11px]">
+          <div className="mt-2 flex items-center gap-3 kb-fs-11">
             <button
               onClick={handleTest}
               disabled={busy !== null || !current.keyStatus?.configured}
@@ -283,7 +283,7 @@ const ModelMarketPanel: React.FC<Props> = ({
           </div>
 
           {message && (
-            <div className={`mt-2 text-[11px] ${message.type === 'ok' ? 's-status-ok-text' : p.danger}`}>
+            <div className={`mt-2 kb-fs-11 ${message.type === 'ok' ? 's-status-ok-text' : p.danger}`}>
               {message.text}
             </div>
           )}
@@ -304,14 +304,14 @@ const ModelMarketPanel: React.FC<Props> = ({
                 }`}
               >
                 <span className="flex items-center gap-1.5">
-                  <span className="truncate text-[12px]">{model.label}</span>
+                  <span className="truncate kb-fs-12">{model.label}</span>
                   {active && <Check size={12} className="ml-auto shrink-0" />}
                 </span>
                 <span className="mt-1 flex flex-wrap gap-1">
                   {model.capabilities.map((cap) => (
                     <span
                       key={cap}
-                      className={`rounded-full px-1.5 py-[1px] text-[9.5px] ${
+                      className={`rounded-full px-1.5 py-[1px] kb-fs-10 ${
                         active ? 's-chip-active' : `${p.container} ${p.textTertiary}`
                       }`}
                     >
@@ -327,7 +327,7 @@ const ModelMarketPanel: React.FC<Props> = ({
 
       <ApiTokenPanel />
 
-      <div className={`shrink-0 text-[10px] leading-relaxed ${p.textTertiary}`}>{t('byokHint')}</div>
+      <div className={`shrink-0 kb-fs-10 leading-relaxed ${p.textTertiary}`}>{t('byokHint')}</div>
     </div>
   );
 };

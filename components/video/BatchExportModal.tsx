@@ -132,12 +132,12 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
       <div className="vw-panel w-full max-w-md max-h-[86vh] overflow-y-auto custom-scrollbar rounded-2xl p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[13px] font-semibold text-white/90">批量导出 / Batch export</p>
-            <p className="text-[10px] text-white/35 mt-0.5">
+            <p className="kb-fs-14 font-semibold text-white/90">批量导出 / Batch export</p>
+            <p className="kb-fs-10 text-white/35 mt-0.5">
               每个项目生成一条成片，最多 {MAX_PROJECTS} 个 / One video per project, up to {MAX_PROJECTS}
             </p>
           </div>
-          <span className="text-[10px] text-white/40 shrink-0">
+          <span className="kb-fs-10 text-white/40 shrink-0">
             {usage ? `今日剩余 ${usage.remaining}/${usage.limit} 次` : '配额读取中…'}
           </span>
         </div>
@@ -147,7 +147,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
             <div className="py-6 flex items-center justify-center text-white/25"><Loader2 size={14} className="animate-spin" /></div>
           )}
           {!loading && rows.length === 0 && (
-            <p className="py-6 text-center text-[10px] text-white/25">暂无项目 / No projects</p>
+            <p className="py-6 text-center kb-fs-10 text-white/25">暂无项目 / No projects</p>
           )}
           {!loading && rows.map((row) => {
             const enabled = row.exportable >= 2;
@@ -165,10 +165,10 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
                 <span className={`w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center ${
                   active ? 'bg-blue-500 border-blue-400' : 'border-white/25'
                 }`}>
-                  {active && <span className="text-[8px] font-bold text-white leading-none">✓</span>}
+                  {active && <span className="kb-fs-10 font-bold text-white leading-none">✓</span>}
                 </span>
-                <span className="flex-1 min-w-0 truncate text-[11px] text-white/75">{row.project.name}</span>
-                <span className="shrink-0 text-[9px] text-white/35">
+                <span className="flex-1 min-w-0 truncate kb-fs-11 text-white/75">{row.project.name}</span>
+                <span className="shrink-0 kb-fs-10 text-white/35">
                   {enabled ? `可导出 ${row.exportable} 段` : `仅 ${row.exportable} 段 · 需 ≥2`}
                 </span>
               </button>
@@ -178,7 +178,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
 
         {/* 分辨率 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">分辨率 / Resolution</p>
+          <p className="kb-fs-10 text-white/40">分辨率 / Resolution</p>
           <div className="flex flex-wrap gap-1.5">
             {RESOLUTIONS.map((item) => {
               const disabled = item.value === '1080p' && !canNoWatermark;
@@ -200,7 +200,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
 
         {/* 画面比例 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">画面比例 / Aspect</p>
+          <p className="kb-fs-10 text-white/40">画面比例 / Aspect</p>
           <div className="flex flex-wrap gap-1.5">
             {ASPECTS.map((item) => (
               <button
@@ -218,7 +218,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
 
         {/* 码率 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">码率 / Bitrate</p>
+          <p className="kb-fs-10 text-white/40">码率 / Bitrate</p>
           <div className="flex flex-wrap gap-1.5">
             {BITRATES.map((item) => (
               <button
@@ -235,7 +235,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
 
         {/* 转场 */}
         <div className="space-y-1.5">
-          <p className="text-[10px] text-white/40">转场 / Transition</p>
+          <p className="kb-fs-10 text-white/40">转场 / Transition</p>
           <div className="flex flex-wrap gap-1.5">
             {TRANSITIONS.map((item) => (
               <button
@@ -251,7 +251,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
           </div>
         </div>
 
-        <p className="text-[10px] leading-relaxed text-white/40">
+        <p className="kb-fs-10 leading-relaxed text-white/40">
           已选 {selected.size} 个项目。批量导出仅应用规格，不含音乐/字幕/封面/片头尾。
           <br />
           {selected.size} selected. Specs only — no music, subtitles, cover or intro/outro.
@@ -263,21 +263,21 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
               type="button"
               onClick={() => { void handleSubmit(true); }}
               disabled={disableSubmit}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
+              className="px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-white/[0.06] text-white/80 hover:bg-white/[0.1] border border-white/10 disabled:opacity-40"
             >
               {submitting ? '提交中…' : '带水印'}
               <br />
-              <span className="text-[9px] font-normal text-white/40">{submitting ? 'Submitting' : 'With watermark'}</span>
+              <span className="kb-fs-10 font-normal text-white/40">{submitting ? 'Submitting' : 'With watermark'}</span>
             </button>
             <button
               type="button"
               onClick={() => { void handleSubmit(false); }}
               disabled={disableSubmit}
-              className="px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
+              className="px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
             >
               {submitting ? '提交中…' : '无水印'}
               <br />
-              <span className="text-[9px] font-normal text-blue-200/60">{submitting ? 'Submitting' : 'No watermark'}</span>
+              <span className="kb-fs-10 font-normal text-blue-200/60">{submitting ? 'Submitting' : 'No watermark'}</span>
             </button>
           </div>
         ) : (
@@ -285,21 +285,21 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
             type="button"
             onClick={() => { void handleSubmit(true); }}
             disabled={disableSubmit}
-            className="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
+            className="w-full px-3 py-2 rounded-xl kb-fs-11 font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
           >
             {submitting ? '提交中… / Submitting' : '开始导出（含水印）'}
             <br />
-            <span className="text-[9px] font-normal text-blue-200/60">Start export (with watermark)</span>
+            <span className="kb-fs-10 font-normal text-blue-200/60">Start export (with watermark)</span>
           </button>
         )}
 
-        {hint && <p className="text-[10px] text-amber-300/90 break-words">{hint}</p>}
+        {hint && <p className="kb-fs-10 text-amber-300/90 break-words">{hint}</p>}
 
         <button
           type="button"
           onClick={onClose}
           disabled={submitting}
-          className="w-full px-3 py-1.5 rounded-lg text-[10px] text-white/40 hover:text-white/70 hover:bg-white/[0.06] disabled:opacity-40"
+          className="w-full px-3 py-1.5 rounded-lg kb-fs-10 text-white/40 hover:text-white/70 hover:bg-white/[0.06] disabled:opacity-40"
         >
           取消 / Cancel
         </button>

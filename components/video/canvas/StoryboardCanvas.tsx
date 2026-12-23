@@ -616,25 +616,25 @@ export const StoryboardCanvas: React.FC<StoryboardCanvasProps> = ({
 
         {!loading && !projectId && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
-            <span className="text-[11px] text-white/35">请先在左侧选择或新建项目</span>
-            <span className="text-[10px] text-white/20">Select or create a project first</span>
+            <span className="kb-fs-11 text-white/35">请先在左侧选择或新建项目</span>
+            <span className="kb-fs-10 text-white/20">Select or create a project first</span>
           </div>
         )}
 
         {!loading && projectId && scenes.length === 0 && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center">
-            <span className="text-[11px] text-white/35">当前项目还没有分镜</span>
-            <span className="text-[10px] text-white/20">No scenes in this project yet</span>
+            <span className="kb-fs-11 text-white/35">当前项目还没有分镜</span>
+            <span className="kb-fs-10 text-white/20">No scenes in this project yet</span>
           </div>
         )}
 
         {error && (
-          <div className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md bg-red-500/10 border border-red-500/20 text-[10px] text-red-400/90">
+          <div className="absolute bottom-2 left-2 right-2 px-2 py-1 rounded-md bg-red-500/10 border border-red-500/20 kb-fs-10 text-red-400/90">
             {error}
           </div>
         )}
 
-        <div className="pointer-events-none absolute bottom-2 right-2 text-[9px] text-white/30 text-right hidden sm:block">
+        <div className="pointer-events-none absolute bottom-2 right-2 kb-fs-10 text-white/30 text-right hidden sm:block">
           空格/中键拖拽平移 · Ctrl+滚轮缩放 · 拖拽框选 · 0 适配 · 双击载入
           <br />
           Space/Middle drag · Ctrl+Wheel zoom · Drag to select · 0 Fit

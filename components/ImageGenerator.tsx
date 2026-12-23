@@ -684,7 +684,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
   const SlotFrame = ({ title, badge, values, onUpload, onRemove, single = false, showBrush = false, subtitle = "", locked = false, onToggleLock, lockedIndices = [], onUpscale, originalSizes = [] }: any) => (
     <div className={`flex-1 min-h-[260px] rounded-[2rem] border ${(locked || lockedIndices.length > 0) ? `border-${themeColor}-500 ring-2 ring-${themeColor}-500/20 shadow-xl` : 'border-slate-200 dark:border-slate-800'} bg-white/40 dark:bg-slate-900/20 glass-card flex flex-col overflow-hidden transition-all hover:shadow-2xl`}>
        <div className="px-5 py-3 flex items-center justify-between border-b border-slate-100 dark:border-white/5 bg-white/60 dark:bg-slate-900/60">
-          <div className="flex flex-col"><span className="text-[11px] font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest italic">{title}</span><span className="text-[8px] font-bold text-slate-500 dark:text-slate-400 uppercase">{badge}</span></div>
+          <div className="flex flex-col"><span className="kb-fs-11 font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest italic">{title}</span><span className="kb-fs-10 font-bold text-slate-500 dark:text-slate-400 uppercase">{badge}</span></div>
           <button onClick={onUpload} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 transition-colors"><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg></button>
        </div>
        <div className="flex-1 relative p-4">
@@ -695,7 +695,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                  return (
                    <div key={i} className={`relative group rounded-xl overflow-hidden border border-slate-100 dark:border-white/5 ${single ? 'w-full h-full' : 'aspect-square shadow-sm'} ${isThisImageLocked ? `ring-2 ring-${themeColor}-500` : ''}`}>
                      <img src={v} className={`w-full h-full object-cover ${isDeveloper ? '' : 'select-none'}`} style={{ pointerEvents: isDeveloper ? 'auto' : 'none' }} onContextMenu={(e) => { if (!isDeveloper) e.preventDefault(); }} />
-                     {originalSizes[i] && (() => { const { label, next, color } = getResolutionLabel(originalSizes[i].width, originalSizes[i].height); return (<div className={`absolute top-2 left-2 px-1.5 py-0.5 bg-black/60 backdrop-blur-sm rounded-md text-[9px] font-black pointer-events-none ${color}`}>{label}{next ? ` → ${next}` : ' MAX'}</div>); })()}
+                     {originalSizes[i] && (() => { const { label, next, color } = getResolutionLabel(originalSizes[i].width, originalSizes[i].height); return (<div className={`absolute top-2 left-2 px-1.5 py-0.5 bg-black/60 backdrop-blur-sm rounded-md kb-fs-10 font-black pointer-events-none ${color}`}>{label}{next ? ` → ${next}` : ' MAX'}</div>); })()}
                      <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center gap-3">
                         <div className="flex items-center gap-2">
                           {onToggleLock && (
@@ -706,7 +706,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                           {onUpscale && (<button onClick={(e) => { e.stopPropagation(); onUpscale(i); }} className="w-9 h-9 flex items-center justify-center bg-white/20 backdrop-blur-md text-white rounded-xl border border-white/20 shadow-md hover:bg-theme transition-all"><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0m4 0h-4m2 2v-4" /></svg></button>)}
                           {(showBrush && (isCompositeMode || i === 0)) && (<button onClick={(e) => { e.stopPropagation(); openMarkingMode(isCompositeMode ? (title.includes('A') ? 'A' : 'B') : 'INPAINT'); }} className="w-9 h-9 flex items-center justify-center bg-theme text-white rounded-xl border border-theme-light shadow-md hover:bg-theme-dark transition-colors"><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button>)}
                         </div>
-                        <button onClick={() => onRemove(i)} className="px-4 py-1.5 bg-rose-600/90 text-white rounded-lg text-[9px] font-black uppercase tracking-tighter shadow-md hover:bg-rose-700 transition-colors">移除资产</button>
+                        <button onClick={() => onRemove(i)} className="px-4 py-1.5 bg-rose-600/90 text-white rounded-lg kb-fs-10 font-black uppercase tracking-tighter shadow-md hover:bg-rose-700 transition-colors">移除资产</button>
                      </div>
                      {isThisImageLocked && <div className={`absolute top-2 right-2 w-2 h-2 bg-${themeColor}-500 rounded-full shadow-lg animate-pulse`} />}
                    </div>
@@ -714,7 +714,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                })}
              </div>
           ) : (
-             <div className="h-full flex flex-col items-center justify-center text-center opacity-20"><button onClick={onUpload} className="text-[10px] font-black uppercase tracking-widest italic">Asset Empty</button>{subtitle && <p className="text-[8px] mt-2 uppercase italic">{subtitle}</p>}</div>
+             <div className="h-full flex flex-col items-center justify-center text-center opacity-20"><button onClick={onUpload} className="kb-fs-10 font-black uppercase tracking-widest italic">Asset Empty</button>{subtitle && <p className="kb-fs-10 mt-2 uppercase italic">{subtitle}</p>}</div>
           )}
        </div>
     </div>
@@ -724,25 +724,25 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
     <div className="space-y-10 animate-in fade-in duration-700 pb-20">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card flex flex-col justify-center min-h-[90px]">
-          <div className="flex justify-between items-center mb-3"><p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">画布比例 / Ratio</p> {(lockSource || lockedIndices.length > 0) && <span className={`text-[8px] bg-${themeColor}-500/10 text-${themeColor}-500 px-1.5 py-0.5 rounded-full font-black uppercase border border-${themeColor}-500/20 animate-pulse`}>视角锁定中</span>}</div>
+          <div className="flex justify-between items-center mb-3"><p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">画布比例 / Ratio</p> {(lockSource || lockedIndices.length > 0) && <span className={`kb-fs-10 bg-${themeColor}-500/10 text-${themeColor}-500 px-1.5 py-0.5 rounded-full font-black uppercase border border-${themeColor}-500/20 animate-pulse`}>视角锁定中</span>}</div>
           <div className="flex flex-col gap-2">
              <div className="flex items-center gap-1">
-                {["1:1", "16:9", "4:3", "3:4", "CUSTOM"].map(r => (<button key={r} disabled={lockSource !== null || lockedIndices.length > 0} onClick={() => { setActivePreset(r); if (r !== 'CUSTOM') { const [w, h] = r.split(':').map(Number); setCustomRatioW(w); setCustomRatioH(h); } }} className={`flex-1 py-2 text-[9px] font-black rounded-lg transition-all ${activePreset === r ? `bg-${themeColor}-600 text-white shadow-lg` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}>{r}</button>))}
+                {["1:1", "16:9", "4:3", "3:4", "CUSTOM"].map(r => (<button key={r} disabled={lockSource !== null || lockedIndices.length > 0} onClick={() => { setActivePreset(r); if (r !== 'CUSTOM') { const [w, h] = r.split(':').map(Number); setCustomRatioW(w); setCustomRatioH(h); } }} className={`flex-1 py-2 kb-fs-10 font-black rounded-lg transition-all ${activePreset === r ? `bg-${themeColor}-600 text-white shadow-lg` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}>{r}</button>))}
              </div>
              {(activePreset === 'CUSTOM' || lockSource !== null || lockedIndices.length > 0) && (
                <div className="flex flex-col gap-1">
                  <div className="flex items-center gap-2">
-                    <div className="flex-1 flex items-center bg-slate-100 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-white/5 overflow-hidden"><span className="pl-2 text-[8px] font-black text-slate-500 dark:text-slate-400">W</span><input type="number" disabled={lockSource !== null || lockedIndices.length > 0} value={customRatioW} onChange={(e) => setCustomRatioW(parseInt(e.target.value) || 1)} className="w-full bg-transparent p-1 text-[10px] font-mono text-center outline-none text-slate-700 dark:text-slate-300" /></div>
+                    <div className="flex-1 flex items-center bg-slate-100 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-white/5 overflow-hidden"><span className="pl-2 kb-fs-10 font-black text-slate-500 dark:text-slate-400">W</span><input type="number" disabled={lockSource !== null || lockedIndices.length > 0} value={customRatioW} onChange={(e) => setCustomRatioW(parseInt(e.target.value) || 1)} className="w-full bg-transparent p-1 kb-fs-10 font-mono text-center outline-none text-slate-700 dark:text-slate-300" /></div>
                     <span className="text-slate-300 font-black">:</span>
-                    <div className="flex-1 flex items-center bg-slate-100 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-white/5 overflow-hidden"><span className="pl-2 text-[8px] font-black text-slate-500 dark:text-slate-400">H</span><input type="number" disabled={lockSource !== null || lockedIndices.length > 0} value={customRatioH} onChange={(e) => setCustomRatioH(parseInt(e.target.value) || 1)} className="w-full bg-transparent p-1 text-[10px] font-mono text-center outline-none text-slate-700 dark:text-slate-300" /></div>
+                    <div className="flex-1 flex items-center bg-slate-100 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-white/5 overflow-hidden"><span className="pl-2 kb-fs-10 font-black text-slate-500 dark:text-slate-400">H</span><input type="number" disabled={lockSource !== null || lockedIndices.length > 0} value={customRatioH} onChange={(e) => setCustomRatioH(parseInt(e.target.value) || 1)} className="w-full bg-transparent p-1 kb-fs-10 font-mono text-center outline-none text-slate-700 dark:text-slate-300" /></div>
                  </div>
-                 {(lockSource !== null || lockedIndices.length > 0) && (() => { const g = gcd(customRatioW, customRatioH); return <span className={`text-[8px] font-black text-${themeColor}-500 text-center`}>底图比例 {customRatioW/g}:{customRatioH/g}</span>; })()}
+                 {(lockSource !== null || lockedIndices.length > 0) && (() => { const g = gcd(customRatioW, customRatioH); return <span className={`kb-fs-10 font-black text-${themeColor}-500 text-center`}>底图比例 {customRatioW/g}:{customRatioH/g}</span>; })()}
                </div>
              )}
           </div>
         </div>
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card">
-          <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">解算精度 / Resolution</p>
+          <p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">解算精度 / Resolution</p>
           <div className="flex gap-2">
             {["1K", "2K", "4K"].map(s => {
               const isLocked = (userTier === 'free' || userTier === 'beta') && s !== '1K';
@@ -751,7 +751,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                   key={s} 
                   disabled={isLocked}
                   onClick={() => setConfig({...config, imageSize: s as any})} 
-                  className={`flex-1 py-2 text-[11px] font-black rounded-xl transition-all ${isLocked ? 'opacity-30 cursor-not-allowed' : ''} ${config.imageSize === s ? `bg-${themeColor}-600 text-white shadow-md` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}
+                  className={`flex-1 py-2 kb-fs-11 font-black rounded-xl transition-all ${isLocked ? 'opacity-30 cursor-not-allowed' : ''} ${config.imageSize === s ? `bg-${themeColor}-600 text-white shadow-md` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}
                 >
                   {s}
                 </button>
@@ -760,7 +760,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
           </div>
         </div>
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card">
-          <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">解算引擎 / Engine Tier</p>
+          <p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">解算引擎 / Engine Tier</p>
           <div className="flex gap-2">
             {["FAST", "QUALITY"].map(t => {
               const isLocked = (userTier === 'free' || userTier === 'beta') && t !== 'FAST';
@@ -769,7 +769,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                   key={t} 
                   disabled={isLocked}
                   onClick={() => setConfig({...config, modelTier: t as any})} 
-                  className={`flex-1 py-2 text-[11px] font-black rounded-xl transition-all ${isLocked ? 'opacity-30 cursor-not-allowed' : ''} ${config.modelTier === t ? `bg-${themeColor}-600 text-white shadow-md` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}
+                  className={`flex-1 py-2 kb-fs-11 font-black rounded-xl transition-all ${isLocked ? 'opacity-30 cursor-not-allowed' : ''} ${config.modelTier === t ? `bg-${themeColor}-600 text-white shadow-md` : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400'}`}
                 >
                   {t}
                 </button>
@@ -778,12 +778,12 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
           </div>
         </div>
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card">
-          <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">生成数量 / Count</p>
+          <p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">生成数量 / Count</p>
           <div className="flex gap-2">
             {/* [Bug修复] 当前仅支持单图模式，隐藏多图选项避免用户困惑 */}
             <button
               onClick={() => setConfig({...config, imageCount: 1})}
-              className={`flex-1 py-2 text-[11px] font-black rounded-xl transition-all ${`bg-${themeColor}-600 text-white shadow-md`}`}
+              className={`flex-1 py-2 kb-fs-11 font-black rounded-xl transition-all ${`bg-${themeColor}-600 text-white shadow-md`}`}
             >
               1
             </button>
@@ -794,8 +794,8 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card">
           <div className="flex justify-between items-center mb-3">
-            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">温度 / Temperature</p>
-            <span className={`text-[11px] font-mono font-bold text-${themeColor}-600`}>{config.temperature?.toFixed(1) || '1.0'}</span>
+            <p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">温度 / Temperature</p>
+            <span className={`kb-fs-11 font-mono font-bold text-${themeColor}-600`}>{config.temperature?.toFixed(1) || '1.0'}</span>
           </div>
           <input 
             type="range" 
@@ -807,14 +807,14 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
             className={`w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full appearance-none accent-${themeColor}-600 cursor-pointer`} 
           />
           <div className="flex justify-between mt-1">
-            <span className="text-[8px] text-slate-400">0.0 创意</span>
-            <span className="text-[8px] text-slate-400">2.0 精确</span>
+            <span className="kb-fs-10 text-slate-400">0.0 创意</span>
+            <span className="kb-fs-10 text-slate-400">2.0 精确</span>
           </div>
         </div>
         <div className="bg-white/60 dark:bg-slate-900/40 p-5 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 glass-card">
           <div className="flex justify-between items-center mb-3">
-            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">多样性 / Top_P</p>
-            <span className={`text-[11px] font-mono font-bold text-${themeColor}-600`}>{config.top_p?.toFixed(2) || '0.95'}</span>
+            <p className="kb-fs-10 font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">多样性 / Top_P</p>
+            <span className={`kb-fs-11 font-mono font-bold text-${themeColor}-600`}>{config.top_p?.toFixed(2) || '0.95'}</span>
           </div>
           <input 
             type="range" 
@@ -826,15 +826,15 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
             className={`w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full appearance-none accent-${themeColor}-600 cursor-pointer`} 
           />
           <div className="flex justify-between mt-1">
-            <span className="text-[8px] text-slate-400">0.0 保守</span>
-            <span className="text-[8px] text-slate-400">1.0 多样</span>
+            <span className="kb-fs-10 text-slate-400">0.0 保守</span>
+            <span className="kb-fs-10 text-slate-400">1.0 多样</span>
           </div>
         </div>
       </div>
       
       <div className="flex gap-4">
-         <button onClick={() => { setIsCompositeMode(false); setLockSource(null); }} className={`flex-1 py-4 rounded-2xl text-[12px] font-black uppercase tracking-widest transition-all ${!isCompositeMode ? `bg-${themeColor}-600 text-white shadow-xl translate-x-1` : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>常规创作模式</button>
-         <button onClick={() => { setIsCompositeMode(true); setLockedIndices([]); }} className={`flex-1 py-4 rounded-2xl text-[12px] font-black uppercase tracking-widest transition-all ${isCompositeMode ? `bg-${themeColor}-600 text-white shadow-xl translate-x-1` : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>资产基因重组 A→B</button>
+         <button onClick={() => { setIsCompositeMode(false); setLockSource(null); }} className={`flex-1 py-4 rounded-2xl kb-fs-12 font-black uppercase tracking-widest transition-all ${!isCompositeMode ? `bg-${themeColor}-600 text-white shadow-xl translate-x-1` : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>常规创作模式</button>
+         <button onClick={() => { setIsCompositeMode(true); setLockedIndices([]); }} className={`flex-1 py-4 rounded-2xl kb-fs-12 font-black uppercase tracking-widest transition-all ${isCompositeMode ? `bg-${themeColor}-600 text-white shadow-xl translate-x-1` : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>资产基因重组 A→B</button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -922,48 +922,48 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                {/* 层1：主图区 */}
                 <div className="relative cursor-zoom-in group w-full flex justify-center" onMouseEnter={() => setIsMainImageHovered(true)} onMouseLeave={() => setIsMainImageHovered(false)} onClick={() => { setFullscreenImageIndex(activeIdx); setIsPreviewFullscreen(true); }}>
                   <img ref={mainImageRef} src={generatedImages[activeIdx]} className={`max-h-[90vh] max-w-full object-contain rounded-xl shadow-2xl border border-white/10 transition-transform duration-300 origin-center ${isDeveloper ? '' : 'select-none'}`} style={{ transform: isMainImageHovered ? 'scale(1.02)' : 'scale(1)', pointerEvents: isDeveloper ? 'auto' : 'none' }} alt="Result" onContextMenu={(e) => { if (!isDeveloper) e.preventDefault(); }} />
-                   {imgNaturalSize && <div className="absolute top-3 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-black/60 backdrop-blur-md rounded-full text-white font-mono text-[10px] font-black tracking-widest pointer-events-none">{imgNaturalSize.w} × {imgNaturalSize.h}</div>}
+                   {imgNaturalSize && <div className="absolute top-3 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-black/60 backdrop-blur-md rounded-full text-white font-mono kb-fs-10 font-black tracking-widest pointer-events-none">{imgNaturalSize.w} × {imgNaturalSize.h}</div>}
                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                      <div className="bg-black/50 backdrop-blur-sm rounded-full p-3"><svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg></div>
                    </div>
-                   <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-black/40 backdrop-blur-md rounded-full text-[9px] text-white/50 pointer-events-none whitespace-nowrap">© AI Generated | 预览已添加溯源水印</div>
+                   <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-black/40 backdrop-blur-md rounded-full kb-fs-10 text-white/50 pointer-events-none whitespace-nowrap">© AI Generated | 预览已添加溯源水印</div>
                  </div>
                  {/* 层2：操作栏 */}
                  <div className="flex flex-col items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 pt-2 pb-2.5 shadow-lg">
-                   <div className={`text-[9px] font-black uppercase tracking-widest text-${themeColor}-500 pb-1 border-b border-slate-100 dark:border-slate-800 w-full text-center`}>
+                   <div className={`kb-fs-10 font-black uppercase tracking-widest text-${themeColor}-500 pb-1 border-b border-slate-100 dark:border-slate-800 w-full text-center`}>
                      当前操作：图 {activeIdx + 1}{generatedImages.length > 1 ? ` / 共 ${generatedImages.length} 张` : ''}
                    </div>
                    <div className="flex items-center gap-2">
                      <button onClick={() => { setFullscreenImageIndex(activeIdx); setIsPreviewFullscreen(true); }} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="全屏查看">
                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" /></svg>
-                       <span className="text-[9px] font-medium">全屏</span>
+                       <span className="kb-fs-10 font-medium">全屏</span>
                      </button>
                      <div className="w-px h-8 bg-slate-200 dark:bg-slate-700" />
                      <button onClick={(e) => handleDownload(e, false)} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="带水印下载">
                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                       <span className="text-[9px] font-medium">标准下载</span>
+                       <span className="kb-fs-10 font-medium">标准下载</span>
                      </button>
                      <button onClick={(e) => handleDownload(e, true)} className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all ${isDeveloper ? `hover:bg-${themeColor}-50 dark:hover:bg-${themeColor}-900/30 text-${themeColor}-600 dark:text-${themeColor}-400` : 'text-slate-400 dark:text-slate-600 cursor-not-allowed'}`} title={isDeveloper ? '无水印原图下载' : '升级 PRO/PLUS 解锁无水印下载'}>
                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                       <span className="text-[9px] font-medium">原图</span>
+                       <span className="kb-fs-10 font-medium">原图</span>
                      </button>
                      <div className="w-px h-8 bg-slate-200 dark:bg-slate-700" />
                      <button onClick={(e) => { e.stopPropagation(); if (!window.confirm(`将对图 ${activeIdx + 1} 进行局部修改，确认继续？`)) return; openMarkingMode('INPAINT'); }} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="局部修改">
                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                       <span className="text-[9px] font-medium">{t.parameters.inpaintEdit}</span>
+                       <span className="kb-fs-10 font-medium">{t.parameters.inpaintEdit}</span>
                      </button>
                      <div className="flex flex-col items-center gap-1">
                        <div className="flex gap-1">
-                         <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[activeIdx]; if (!img) return; const i = new Image(); i.onload = () => { const max = Math.max(i.naturalWidth, i.naturalHeight); if (max >= 2048) { alert(t.parameters.alreadyMax2K); return; } setUpscaleDialog({ show: true, image: img, width: i.naturalWidth, height: i.naturalHeight, options: ['2K'], tier: 'FAST' }); }; i.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all text-[10px] font-black border border-slate-200 dark:border-slate-700" title="快捷放大到2K">2K</button>
-                         <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[activeIdx]; if (!img) return; const i = new Image(); i.onload = () => { const max = Math.max(i.naturalWidth, i.naturalHeight); if (max >= 4096) { alert(t.parameters.alreadyMax4K); return; } setUpscaleDialog({ show: true, image: img, width: i.naturalWidth, height: i.naturalHeight, options: ['4K'], tier: 'FAST' }); }; i.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all text-[10px] font-black border border-slate-200 dark:border-slate-700" title="快捷放大到4K">4K</button>
+                         <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[activeIdx]; if (!img) return; const i = new Image(); i.onload = () => { const max = Math.max(i.naturalWidth, i.naturalHeight); if (max >= 2048) { alert(t.parameters.alreadyMax2K); return; } setUpscaleDialog({ show: true, image: img, width: i.naturalWidth, height: i.naturalHeight, options: ['2K'], tier: 'FAST' }); }; i.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all kb-fs-10 font-black border border-slate-200 dark:border-slate-700" title="快捷放大到2K">2K</button>
+                         <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[activeIdx]; if (!img) return; const i = new Image(); i.onload = () => { const max = Math.max(i.naturalWidth, i.naturalHeight); if (max >= 4096) { alert(t.parameters.alreadyMax4K); return; } setUpscaleDialog({ show: true, image: img, width: i.naturalWidth, height: i.naturalHeight, options: ['4K'], tier: 'FAST' }); }; i.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all kb-fs-10 font-black border border-slate-200 dark:border-slate-700" title="快捷放大到4K">4K</button>
                        </div>
-                       <span className="text-[9px] font-medium text-slate-500">{t.parameters.hdUpscale}</span>
+                       <span className="kb-fs-10 font-medium text-slate-500">{t.parameters.hdUpscale}</span>
                      </div>
                      {previousImages.length > 0 && <>
                        <div className="w-px h-8 bg-slate-200 dark:bg-slate-700" />
                        <button onClick={handleUndo} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-all" title="回退上一版本">
                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
-                         <span className="text-[9px] font-medium">回退</span>
+                         <span className="kb-fs-10 font-medium">回退</span>
                        </button>
                      </>}
                    </div>
@@ -975,7 +975,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                       <div key={idx} onClick={() => setHoveredImageIndex(idx)}
                         className={`relative cursor-pointer rounded-xl overflow-hidden transition-all duration-200 ${activeIdx === idx ? `ring-2 ring-${themeColor}-400 scale-110 shadow-lg` : 'ring-1 ring-white/20 opacity-60 hover:opacity-100 hover:ring-white/40'}`}>
                         <img src={img} className="w-20 h-20 object-cover" alt={`${idx + 1}`} onContextMenu={(e) => { if (!isDeveloper) e.preventDefault(); }} />
-                        <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center text-[9px] font-bold ${activeIdx === idx ? `bg-${themeColor}-600 text-white` : 'bg-black/60 text-white/70'}`}>
+                        <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center kb-fs-10 font-bold ${activeIdx === idx ? `bg-${themeColor}-600 text-white` : 'bg-black/60 text-white/70'}`}>
                           {activeIdx === idx ? `▶ ${idx + 1}` : idx + 1}
                         </div>
                       </div>
@@ -986,7 +986,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
              );
            })() : (<div className="opacity-5 select-none grayscale flex flex-col items-center"><svg className="w-40 h-40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={0.2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg><span className="text-4xl font-black uppercase tracking-[0.8em] italic">Engine Idle</span></div>)}
         </div>
-        <button onClick={() => { if(window.confirm("确定重置工坊吗？")) onReset?.(); }} className="px-10 py-3 bg-white/5 text-white/30 hover:text-rose-400 hover:bg-rose-500/10 border border-white/[0.06] rounded-xl text-[11px] font-medium tracking-wide shadow-sm flex items-center gap-2 group transition-all"><svg className="w-3.5 h-3.5 group-hover:rotate-12 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>重置工坊</button>
+        <button onClick={() => { if(window.confirm("确定重置工坊吗？")) onReset?.(); }} className="px-10 py-3 bg-white/5 text-white/30 hover:text-rose-400 hover:bg-rose-500/10 border border-white/[0.06] rounded-xl kb-fs-11 font-medium tracking-wide shadow-sm flex items-center gap-2 group transition-all"><svg className="w-3.5 h-3.5 group-hover:rotate-12 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>重置工坊</button>
       </div>
 
       {/* 全屏预览 - Portal 到 body，完全脱离父容器约束 */}
@@ -1032,34 +1032,34 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
           {/* 操作栏 - 浮动在右下角 */}
           <div className="fixed bottom-4 right-4 z-[10000]" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col items-center gap-1.5 bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl px-4 pt-2 pb-2.5 shadow-2xl">
-              <div className={`text-[9px] font-black uppercase tracking-widest text-${themeColor}-400 pb-1 border-b border-white/10 w-full text-center`}>
+              <div className={`kb-fs-10 font-black uppercase tracking-widest text-${themeColor}-400 pb-1 border-b border-white/10 w-full text-center`}>
                 当前操作：图 {fullscreenImageIndex + 1}{generatedImages.length > 1 ? ` / 共 ${generatedImages.length} 张` : ''}
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => { setIsPreviewFullscreen(false); setFullscreenImageIndex(null); if (isMarkingMode) { discardMarking(); } }} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-white/10 text-white/70 hover:text-white transition-all" title="退出全屏">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                  <span className="text-[9px] font-medium">关闭</span>
+                  <span className="kb-fs-10 font-medium">关闭</span>
                 </button>
                 <div className="w-px h-8 bg-white/10" />
                 <button onClick={(e) => { e.stopPropagation(); const a = document.createElement('a'); a.href = generatedImages[fullscreenImageIndex]; a.download = `Creative_STD_${Date.now()}.png`; a.click(); }} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-white/10 text-white/70 hover:text-white transition-all" title="标准下载">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                  <span className="text-[9px] font-medium">标准下载</span>
+                  <span className="kb-fs-10 font-medium">标准下载</span>
                 </button>
                 <button onClick={(e) => { e.stopPropagation(); if (!isDeveloper) { alert('升级 PRO/PLUS 解锁无水印下载'); return; } const a = document.createElement('a'); a.href = generatedImages[fullscreenImageIndex]; a.download = `Creative_PRO_${Date.now()}.png`; a.click(); }} className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all ${isDeveloper ? `hover:bg-${themeColor}-900/40 text-${themeColor}-400 hover:text-${themeColor}-300` : 'text-white/30 hover:bg-white/5'}`} title={isDeveloper ? '无水印原图' : '升级解锁'}>
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                  <span className="text-[9px] font-medium">原图</span>
+                  <span className="kb-fs-10 font-medium">原图</span>
                 </button>
                 <div className="w-px h-8 bg-white/10" />
                 <button onClick={(e) => { e.stopPropagation(); setHoveredImageIndex(fullscreenImageIndex); setIsPreviewFullscreen(false); setFullscreenImageIndex(null); setTimeout(() => openMarkingMode('INPAINT'), 100); }} className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-white/10 text-white/70 hover:text-white transition-all" title="局部修改">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                  <span className="text-[9px] font-medium">{t.parameters.inpaintEdit}</span>
+                  <span className="kb-fs-10 font-medium">{t.parameters.inpaintEdit}</span>
                 </button>
                 <div className="flex flex-col items-center gap-1">
                   <div className="flex gap-1">
-                    <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[fullscreenImageIndex]; if (!img) return; const im = new Image(); im.onload = () => { const max = Math.max(im.naturalWidth, im.naturalHeight); if (max >= 2048) { alert(t.parameters.alreadyMax2K); return; } setIsPreviewFullscreen(false); setFullscreenImageIndex(null); setTimeout(() => setUpscaleDialog({ show: true, image: img, width: im.naturalWidth, height: im.naturalHeight, options: ['2K'], tier: 'FAST' }), 100); }; im.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-all text-[10px] font-black border border-white/20" title="快捷放大到2K">2K</button>
-                    <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[fullscreenImageIndex]; if (!img) return; const im = new Image(); im.onload = () => { const max = Math.max(im.naturalWidth, im.naturalHeight); if (max >= 4096) { alert(t.parameters.alreadyMax4K); return; } setIsPreviewFullscreen(false); setFullscreenImageIndex(null); setTimeout(() => setUpscaleDialog({ show: true, image: img, width: im.naturalWidth, height: im.naturalHeight, options: ['4K'], tier: 'FAST' }), 100); }; im.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-all text-[10px] font-black border border-white/20" title="快捷放大到4K">4K</button>
+                    <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[fullscreenImageIndex]; if (!img) return; const im = new Image(); im.onload = () => { const max = Math.max(im.naturalWidth, im.naturalHeight); if (max >= 2048) { alert(t.parameters.alreadyMax2K); return; } setIsPreviewFullscreen(false); setFullscreenImageIndex(null); setTimeout(() => setUpscaleDialog({ show: true, image: img, width: im.naturalWidth, height: im.naturalHeight, options: ['2K'], tier: 'FAST' }), 100); }; im.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-all kb-fs-10 font-black border border-white/20" title="快捷放大到2K">2K</button>
+                    <button onClick={(e) => { e.stopPropagation(); const img = generatedImages[fullscreenImageIndex]; if (!img) return; const im = new Image(); im.onload = () => { const max = Math.max(im.naturalWidth, im.naturalHeight); if (max >= 4096) { alert(t.parameters.alreadyMax4K); return; } setIsPreviewFullscreen(false); setFullscreenImageIndex(null); setTimeout(() => setUpscaleDialog({ show: true, image: img, width: im.naturalWidth, height: im.naturalHeight, options: ['4K'], tier: 'FAST' }), 100); }; im.src = img; }} className="px-2 py-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-all kb-fs-10 font-black border border-white/20" title="快捷放大到4K">4K</button>
                   </div>
-                  <span className="text-[9px] font-medium text-white/50">{t.parameters.hdUpscale}</span>
+                  <span className="kb-fs-10 font-medium text-white/50">{t.parameters.hdUpscale}</span>
                 </div>
               </div>
             </div>
@@ -1071,7 +1071,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                 <div key={idx} onClick={(e) => { e.stopPropagation(); setFullscreenImageIndex(idx); }}
                   className={`relative flex-shrink-0 cursor-pointer rounded-lg overflow-hidden transition-all duration-200 ${fullscreenImageIndex === idx ? `ring-2 ring-${themeColor}-400 scale-110` : 'ring-1 ring-white/20 opacity-50 hover:opacity-90'}`}>
                   <img src={img} className="w-16 h-16 object-cover" alt={`${idx + 1}`} />
-                  <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center text-[8px] font-bold ${fullscreenImageIndex === idx ? `bg-${themeColor}-600 text-white` : 'bg-black/60 text-white/60'}`}>
+                  <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center kb-fs-10 font-bold ${fullscreenImageIndex === idx ? `bg-${themeColor}-600 text-white` : 'bg-black/60 text-white/60'}`}>
                     {fullscreenImageIndex === idx ? `▶ ${idx + 1}` : idx + 1}
                   </div>
                 </div>
@@ -1094,13 +1094,13 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
              <div className="w-full max-w-6xl flex flex-col gap-6">
                 <div className="flex items-start gap-10">
                    <div className="flex flex-col gap-4">
-                     <div className="flex items-center gap-3"><span className="text-[10px] font-medium uppercase text-white/30 tracking-widest">选取工具:</span><div className="flex gap-1">{['brush', 'rect', 'poly'].map(t => (<button key={t} onClick={() => { setMarkingTool(t as any); setIsMidStroke(false); setIsRightDragging(false); setCurrentStroke(null); }} className={`px-3 py-1.5 rounded-lg text-[10px] font-medium uppercase transition-all ${markingTool === t ? `bg-blue-500/20 text-blue-400 border border-blue-500/30` : 'bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white/70'}`}>{t === 'brush' ? '画笔' : t === 'rect' ? '矩形' : '多边形'}</button>))}</div></div>
+                     <div className="flex items-center gap-3"><span className="kb-fs-10 font-medium uppercase text-white/30 tracking-widest">选取工具:</span><div className="flex gap-1">{['brush', 'rect', 'poly'].map(t => (<button key={t} onClick={() => { setMarkingTool(t as any); setIsMidStroke(false); setIsRightDragging(false); setCurrentStroke(null); }} className={`px-3 py-1.5 rounded-lg kb-fs-10 font-medium uppercase transition-all ${markingTool === t ? `bg-blue-500/20 text-blue-400 border border-blue-500/30` : 'bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white/70'}`}>{t === 'brush' ? '画笔' : t === 'rect' ? '矩形' : '多边形'}</button>))}</div></div>
                      {/* 差异化分流：资产重组模式（Slot A/B）强制隐藏彩色面板，仅保留白色遮罩 */}
-                     <div className="flex items-center gap-3"><span className="text-[10px] font-medium uppercase text-white/30 tracking-widest">材质颜色:</span><div className="flex gap-2">{(markingTarget === 'INPAINT' ? PRESET_COLORS : [PRESET_COLORS[0]]).map(c => (<button key={c.value} onClick={() => setActiveColor(c.value)} className={`w-10 h-10 rounded-xl border-2 transition-all ${activeColor === c.value ? 'border-white scale-110 shadow-lg' : 'border-transparent'}`} style={{ backgroundColor: c.value }} />))}</div></div>
+                     <div className="flex items-center gap-3"><span className="kb-fs-10 font-medium uppercase text-white/30 tracking-widest">材质颜色:</span><div className="flex gap-2">{(markingTarget === 'INPAINT' ? PRESET_COLORS : [PRESET_COLORS[0]]).map(c => (<button key={c.value} onClick={() => setActiveColor(c.value)} className={`w-10 h-10 rounded-xl border-2 transition-all ${activeColor === c.value ? 'border-white scale-110 shadow-lg' : 'border-transparent'}`} style={{ backgroundColor: c.value }} />))}</div></div>
                    </div>
                    <div className="flex-1">
-                      <div className="flex justify-between mb-2"><span className="text-[10px] font-medium uppercase text-white/30 tracking-widest">标记参数: (1-300 | 滾轮缩放 / 中键平移 / 左键点击连线 / 双击结束 / 右键涂鸦)</span><button onClick={() => { if (polyPoints.length > 0) setPolyPoints([]); else setStrokesMap(p => ({...p, [markingTarget]: p[markingTarget].slice(0,-1)})); }} className={`text-[10px] font-medium text-white/30 hover:text-white/60 uppercase tracking-tighter`}>撤销上一笔 / 清空点位</button></div>
-                      <div className="flex items-center gap-6"><input type="range" min="1" max="300" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value))} className={`flex-1 h-2 bg-white/5 rounded-full appearance-none accent-${themeColor}-500 cursor-pointer`} /><input type="number" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value) || 1)} className="w-24 bg-white/5 border border-white/10 rounded-xl text-white text-[15px] font-mono text-center outline-none py-2.5" /></div>
+                      <div className="flex justify-between mb-2"><span className="kb-fs-10 font-medium uppercase text-white/30 tracking-widest">标记参数: (1-300 | 滾轮缩放 / 中键平移 / 左键点击连线 / 双击结束 / 右键涂鸦)</span><button onClick={() => { if (polyPoints.length > 0) setPolyPoints([]); else setStrokesMap(p => ({...p, [markingTarget]: p[markingTarget].slice(0,-1)})); }} className={`kb-fs-10 font-medium text-white/30 hover:text-white/60 uppercase tracking-tighter`}>撤销上一笔 / 清空点位</button></div>
+                      <div className="flex items-center gap-6"><input type="range" min="1" max="300" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value))} className={`flex-1 h-2 bg-white/5 rounded-full appearance-none accent-${themeColor}-500 cursor-pointer`} /><input type="number" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value) || 1)} className="w-24 bg-white/5 border border-white/10 rounded-xl text-white kb-fs-16 font-mono text-center outline-none py-2.5" /></div>
                    </div>
                 </div>
 
@@ -1108,8 +1108,8 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                 {markingTarget === 'INPAINT' && (
                   <div className="w-full space-y-3 pt-2 border-t border-white/5 animate-in slide-in-from-top-2">
                     <div className="flex justify-between items-center ml-1">
-                      <label className="text-[10px] font-black text-theme uppercase tracking-widest">局部语义重绘指令 (Inpaint Semantic Directive)</label>
-                      <span className="text-[9px] font-bold text-emerald-400 uppercase italic">仅修改遮罩区域，其余保持不变</span>
+                      <label className="kb-fs-10 font-black text-theme uppercase tracking-widest">局部语义重绘指令 (Inpaint Semantic Directive)</label>
+                      <span className="kb-fs-10 font-bold text-emerald-400 uppercase italic">仅修改遮罩区域，其余保持不变</span>
                     </div>
                     <textarea 
                       value={inpaintPrompt} 
@@ -1121,7 +1121,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                   </div>
                 )}
              </div>
-             <div className="flex gap-4 pt-2"><button onClick={discardMarking} className="px-10 py-3 bg-white/[0.04] border border-white/[0.06] text-white/40 rounded-xl text-[11px] font-medium uppercase tracking-widest hover:text-rose-400 hover:border-rose-500/30 transition-all">放弃</button><button onClick={saveAndExit} className={`px-20 py-3 bg-blue-500/80 text-white rounded-xl text-[11px] font-medium uppercase tracking-widest hover:bg-blue-500 transition-all`}>确认标记</button></div>
+             <div className="flex gap-4 pt-2"><button onClick={discardMarking} className="px-10 py-3 bg-white/[0.04] border border-white/[0.06] text-white/40 rounded-xl kb-fs-11 font-medium uppercase tracking-widest hover:text-rose-400 hover:border-rose-500/30 transition-all">放弃</button><button onClick={saveAndExit} className={`px-20 py-3 bg-blue-500/80 text-white rounded-xl kb-fs-11 font-medium uppercase tracking-widest hover:bg-blue-500 transition-all`}>确认标记</button></div>
           </div>
         </div>
       )}
@@ -1174,7 +1174,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                   >
                     <div className="text-xl font-semibold">4K</div>
                     <div className="text-xs text-white/50 mt-1">4096px</div>
-                    <span className="absolute -top-2 -right-2 bg-amber-400 text-black text-[8px] font-bold px-2 py-0.5 rounded-full">{t.parameters.recommended}</span>
+                    <span className="absolute -top-2 -right-2 bg-amber-400 text-black kb-fs-10 font-bold px-2 py-0.5 rounded-full">{t.parameters.recommended}</span>
                   </button>
                 )}
               </div>

@@ -32,7 +32,7 @@ export const AssetSlot: React.FC<AssetSlotProps> = ({
       className={`w-full aspect-square rounded-xl border ${current ? 'border-blue-500/30' : 'border-white/[0.06]'} bg-white/[0.03] flex flex-col overflow-hidden transition-all shrink-0`}
     >
       <div className="px-3 py-2 flex items-center justify-between border-b border-white/[0.05]">
-        <span className="text-[9px] font-medium text-white/30 uppercase tracking-widest">{index !== undefined ? `分镜 ${index + 1}` : '待上传'}</span>
+        <span className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">{index !== undefined ? `分镜 ${index + 1}` : '待上传'}</span>
       </div>
       <div className={`flex-1 relative flex items-center justify-center group ${onUpload ? 'cursor-pointer' : ''}`} onClick={onUpload || undefined}>
         {current ? (
@@ -72,7 +72,7 @@ export const AssetSlot: React.FC<AssetSlotProps> = ({
             {/* 锁定指示器：右上角小绿点 */}
             {isLocked && <div className="absolute top-2 right-2 w-2 h-2 bg-blue-500 rounded-full shadow-lg animate-pulse" />}
             {/* 比例标签：锁闭显示当前比例，锁开显示默认 16:9 */}
-            <div className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 backdrop-blur-sm rounded text-[8px] font-mono font-semibold select-none pointer-events-none transition-colors ${
+            <div className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 backdrop-blur-sm rounded kb-fs-10 font-mono font-semibold select-none pointer-events-none transition-colors ${
               isLocked ? 'bg-black/60 text-blue-400/90' : 'bg-white/10 text-white/40'
             }`}>
               {displayRatio}
@@ -81,7 +81,7 @@ export const AssetSlot: React.FC<AssetSlotProps> = ({
         ) : (
           <div className="flex flex-col items-center opacity-20 group-hover:opacity-50 transition-opacity">
             <svg className="w-5 h-5 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-            <span className="text-[8px] font-medium uppercase tracking-wide">添加</span>
+            <span className="kb-fs-10 font-medium uppercase tracking-wide">添加</span>
           </div>
         )}
       </div>

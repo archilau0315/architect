@@ -163,6 +163,20 @@ html.dark:not([data-theme="light"]) {
 .kb-caption { font-size: 11px; line-height: 16px; color: var(--kb-text-3); }
 .kb-num     { font-variant-numeric: tabular-nums; }
 
+/*
+ * 字号档位（阶段 3）
+ * 只设 font-size，不碰行高、字重、颜色——旧组件里已有 leading-* 与 text-* 颜色，
+ * 这样把 text-[13px] 这类散落值收敛成固定档位时不会顺带改布局。
+ * 10px 是密集面板的微缩档（表格、角标），其余对齐第 3 节六级。
+ */
+.kb-fs-10 { font-size: 10px; }
+.kb-fs-11 { font-size: 11px; }
+.kb-fs-12 { font-size: 12px; }
+.kb-fs-14 { font-size: 14px; }
+.kb-fs-16 { font-size: 16px; }
+.kb-fs-20 { font-size: 20px; }
+.kb-fs-28 { font-size: 28px; }
+
 /* ---------- 按钮 ---------- */
 .kb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

@@ -25,7 +25,7 @@ interface Props {
 }
 
 const btn =
-  's-focus rounded-[8px] border px-2.5 py-1.5 text-[11.5px] transition-colors disabled:opacity-45';
+  's-focus rounded-[8px] border px-2.5 py-1.5 kb-fs-11 transition-colors disabled:opacity-45';
 
 const FlowInspector: React.FC<Props> = ({
   node,
@@ -46,8 +46,8 @@ const FlowInspector: React.FC<Props> = ({
   if (!node) {
     return (
       <aside className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <b className="text-[12.5px] s-text-2">{lang === 'zh' ? '选择一个节点' : 'Select a node'}</b>
-        <p className="text-[11px] leading-relaxed s-text-3">
+        <b className="kb-fs-12 s-text-2">{lang === 'zh' ? '选择一个节点' : 'Select a node'}</b>
+        <p className="kb-fs-11 leading-relaxed s-text-3">
           {lang === 'zh'
             ? '按住节点右侧圆点拖到下一个节点左侧端口即可连线（也支持点起点再点终点）；拖动标题可移动节点。'
             : 'Drag the right dot of a node onto a left port to link (click-then-click also works); drag the header to move.'}
@@ -64,8 +64,8 @@ const FlowInspector: React.FC<Props> = ({
     <aside className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b px-3 py-2.5 s-line">
         <div className="min-w-0">
-          <div className="text-[10px] uppercase tracking-wider s-text-4">{def.title[lang]}</div>
-          <div className="text-[12.5px] font-semibold s-text">{lang === 'zh' ? '节点属性' : 'Node settings'}</div>
+          <div className="kb-fs-10 uppercase tracking-wider s-text-4">{def.title[lang]}</div>
+          <div className="kb-fs-12 font-semibold s-text">{lang === 'zh' ? '节点属性' : 'Node settings'}</div>
         </div>
         <button className="ml-auto grid h-6 w-6 place-items-center rounded-full s-text-3 hover:s-text" onClick={onClose}>
           ×
@@ -74,11 +74,11 @@ const FlowInspector: React.FC<Props> = ({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         <label className="mb-3 block">
-          <span className="mb-1 block text-[11px] font-medium s-text-3">
+          <span className="mb-1 block kb-fs-11 font-medium s-text-3">
             {lang === 'zh' ? '节点名称' : 'Node name'}
           </span>
           <input
-            className="s-input w-full rounded-[8px] border px-2.5 py-1.5 text-[12.5px] outline-none"
+            className="s-input w-full rounded-[8px] border px-2.5 py-1.5 kb-fs-12 outline-none"
             value={node.title}
             maxLength={60}
             onChange={(event) => onPatchTitle(event.target.value)}
@@ -96,11 +96,11 @@ const FlowInspector: React.FC<Props> = ({
           disabled={busy}
         />
 
-        <div className="mt-4 mb-1 text-[10px] uppercase tracking-wider s-text-4">
+        <div className="mt-4 mb-1 kb-fs-10 uppercase tracking-wider s-text-4">
           {lang === 'zh' ? '端口' : 'Ports'}
         </div>
         {ports.length === 0 ? (
-          <div className="flex items-center justify-between text-[11px] s-text-3">
+          <div className="flex items-center justify-between kb-fs-11 s-text-3">
             <span>{lang === 'zh' ? '输入端口' : 'Input ports'}</span>
             <b className="font-medium s-text-4">{lang === 'zh' ? '无' : 'None'}</b>
           </div>
@@ -108,7 +108,7 @@ const FlowInspector: React.FC<Props> = ({
           ports.map((port) => {
             const wired = filled.has(port.role);
             return (
-              <div key={port.role} className="flex items-center justify-between py-0.5 text-[11px]">
+              <div key={port.role} className="flex items-center justify-between py-0.5 kb-fs-11">
                 <span className="s-text-3">
                   {port.label[lang]}（{DATA_LABEL[port.type][lang]}）
                 </span>
@@ -126,7 +126,7 @@ const FlowInspector: React.FC<Props> = ({
           })
         )}
 
-        <div className="mt-3 flex items-center justify-between text-[11px] s-text-3">
+        <div className="mt-3 flex items-center justify-between kb-fs-11 s-text-3">
           <span>{lang === 'zh' ? '版本 / 状态' : 'Version / state'}</span>
           <b className="font-medium s-text-2">
             v{node.version} · {STATUS_LABEL[node.status][lang]} · {lang === 'zh' ? '已留' : 'saved'}{' '}
@@ -135,18 +135,18 @@ const FlowInspector: React.FC<Props> = ({
         </div>
 
         {node.error && (
-          <div className="s-error-box mt-3 rounded-[8px] border px-2 py-1.5 text-[11px]">{node.error}</div>
+          <div className="s-error-box mt-3 rounded-[8px] border px-2 py-1.5 kb-fs-11">{node.error}</div>
         )}
 
-        <div className="mt-4 mb-1 text-[10px] uppercase tracking-wider s-text-4">
+        <div className="mt-4 mb-1 kb-fs-10 uppercase tracking-wider s-text-4">
           {lang === 'zh' ? '节点数据' : 'Node data'}
         </div>
         {node.output ? (
-          <pre className="max-h-56 overflow-auto rounded-[8px] border p-2 text-[10.5px] leading-relaxed s-line s-container s-text-2">
+          <pre className="max-h-56 overflow-auto rounded-[8px] border p-2 kb-fs-10 leading-relaxed s-line s-container s-text-2">
             {JSON.stringify(node.output, null, 2)}
           </pre>
         ) : (
-          <div className="rounded-[8px] border border-dashed px-2 py-3 text-[10.5px] s-line s-text-4">
+          <div className="rounded-[8px] border border-dashed px-2 py-3 kb-fs-10 s-line s-text-4">
             {lang === 'zh' ? '运行后这里显示本节点接收与输出的真实数据' : 'Run this node to see its real input/output'}
           </div>
         )}

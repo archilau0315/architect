@@ -32,7 +32,7 @@ interface Props {
 }
 
 const btn =
-  's-focus inline-flex items-center gap-1 rounded-[8px] border px-2.5 py-1.5 text-[11.5px] transition-colors disabled:opacity-45';
+  's-focus inline-flex items-center gap-1 rounded-[8px] border px-2.5 py-1.5 kb-fs-11 transition-colors disabled:opacity-45';
 
 const isVideoMedia = (item: ProjectMedia) =>
   item.operation === 'video' || /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(item.url);
@@ -239,7 +239,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
       <div className={`flex flex-wrap items-center gap-2 rounded-[12px] border px-2.5 py-2 ${p.surface} ${p.outline}`}>
-        <span className={`flex items-center gap-1 text-[10.5px] uppercase tracking-wider ${p.textTertiary}`}>
+        <span className={`flex items-center gap-1 kb-fs-10 uppercase tracking-wider ${p.textTertiary}`}>
           <Plus size={12} /> {lang === 'zh' ? '添加' : 'Add'}
         </span>
         {NODE_ORDER.map((type) => (
@@ -320,7 +320,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
         </div>
       </div>
 
-      <div className={`flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2 text-[10.5px] ${p.surface} ${p.outline} ${p.textTertiary}`}>
+      <div className={`flex flex-wrap items-center gap-3 rounded-[12px] border px-3 py-2 kb-fs-10 ${p.surface} ${p.outline} ${p.textTertiary}`}>
         <span className="truncate">{planNote()}</span>
         <span className="ml-auto">
           {lang === 'zh' ? '运行记录' : 'Runs'} {doc.runs.length}

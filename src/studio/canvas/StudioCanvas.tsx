@@ -487,7 +487,7 @@ const StudioCanvas: React.FC<Props> = ({
               <button
                 key={item}
                 onClick={() => setKind(item)}
-                className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] transition-colors ${
+                className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 kb-fs-11 transition-colors ${
                   kind === item ? p.tonal : `${p.textTertiary} ${p.hover}`
                 }`}
               >
@@ -495,7 +495,7 @@ const StudioCanvas: React.FC<Props> = ({
                 {cardLabel(lang, item)}
               </button>
             ))}
-            <span className={`ml-auto truncate pl-2 text-[10.5px] tracking-wide ${p.textTertiary}`}>
+            <span className={`ml-auto truncate pl-2 kb-fs-10 tracking-wide ${p.textTertiary}`}>
               {model?.label || '—'}
             </span>
           </div>
@@ -512,7 +512,7 @@ const StudioCanvas: React.FC<Props> = ({
               }}
               rows={2}
               placeholder={t('composerPlaceholder')}
-              className={`max-h-32 min-h-[46px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-[13.5px] leading-relaxed outline-none ${p.text}`}
+              className={`max-h-32 min-h-[46px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 kb-fs-14 leading-relaxed outline-none ${p.text}`}
             />
             <button
               onClick={createCard}
@@ -524,7 +524,7 @@ const StudioCanvas: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className={`px-2 pb-0.5 pt-1 text-[10.5px] ${p.textTertiary}`}>
+          <div className={`px-2 pb-0.5 pt-1 kb-fs-10 ${p.textTertiary}`}>
             {t('referenceHint')} · {t('byokNote')}
           </div>
         </div>

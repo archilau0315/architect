@@ -144,7 +144,7 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
         {/* 表单 */}
         <div className="px-4 py-3 space-y-3 overflow-y-auto">
           <div className="space-y-1">
-            <label className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">
+            <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
               创作主题 / 大纲 · Outline
             </label>
             <textarea
@@ -152,28 +152,28 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
               onChange={(e) => setOutline(e.target.value)}
               rows={4}
               placeholder="例如：清晨的海边，一位老人独自散步，回忆青春岁月…… / e.g. An old man walks by the sea at dawn, recalling his youth..."
-              className="w-full resize-none bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 text-[12px] leading-relaxed text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+              className="w-full resize-none bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 kb-fs-12 leading-relaxed text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
             />
           </div>
 
           <div className="flex items-end gap-2">
             <div className="flex-1 space-y-1">
-              <label className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">
+              <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
                 风格 / Style（可选）
               </label>
               <input
                 value={style}
                 onChange={(e) => setStyle(e.target.value)}
                 placeholder="写实 / 动画 / 赛博朋克……"
-                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 text-[12px] text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 kb-fs-12 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
               />
             </div>
             <div className="w-[88px] space-y-1">
-              <label className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">镜头数</label>
+              <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">镜头数</label>
               <select
                 value={sceneCount}
                 onChange={(e) => setSceneCount(Number(e.target.value))}
-                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-2 text-[12px] text-white/80 outline-none focus:border-blue-500/40"
+                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-2 kb-fs-12 text-white/80 outline-none focus:border-blue-500/40"
               >
                 {SCENE_COUNT_OPTIONS.map((n) => (
                   <option key={n} value={n} className="bg-[#16181d]">{n}</option>
@@ -186,7 +186,7 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
             type="button"
             onClick={handlePlan}
             disabled={planning}
-            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40 transition-all"
+            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg kb-fs-12 font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40 transition-all"
           >
             {planning ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
             {hasPlanned ? '重新规划 / Re-plan' : '生成分镜草案 / Plan scenes'}
@@ -196,19 +196,19 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
           {hasPlanned && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-white/45 uppercase tracking-widest">
+                <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
                   分镜草案 / Draft ({drafts.length})
                 </span>
                 {degraded && (
-                  <span className="text-[10px] text-amber-400/70">已降级为规则拆分</span>
+                  <span className="kb-fs-10 text-amber-400/70">已降级为规则拆分</span>
                 )}
                 {!degraded && modelUsed && (
-                  <span className="text-[10px] text-white/30">{modelUsed}</span>
+                  <span className="kb-fs-10 text-white/30">{modelUsed}</span>
                 )}
               </div>
 
               {drafts.length === 0 && (
-                <div className="py-5 text-center text-[11px] text-white/25 leading-relaxed">
+                <div className="py-5 text-center kb-fs-11 text-white/25 leading-relaxed">
                   没有草案，调整大纲后重试<br />No draft, try again with a new outline
                 </div>
               )}
@@ -216,11 +216,11 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
               {drafts.map((scene, index) => (
                 <div key={index} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-white/75 truncate">
+                    <span className="kb-fs-11 font-semibold text-white/75 truncate">
                       {index + 1}. {scene.title}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[10px] text-white/30">
+                      <span className="kb-fs-10 text-white/30">
                         {scene.params?.ratio || ''} · {scene.params?.duration || ''}s
                       </span>
                       <button
@@ -234,16 +234,16 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
                     </div>
                   </div>
                   {scene.shotNote && (
-                    <p className="text-[10px] text-white/40 leading-relaxed">{scene.shotNote}</p>
+                    <p className="kb-fs-10 text-white/40 leading-relaxed">{scene.shotNote}</p>
                   )}
                   <textarea
                     value={scene.prompt}
                     onChange={(e) => handlePromptChange(index, e.target.value)}
                     rows={2}
                     placeholder="提示词 / Prompt"
-                    className="w-full resize-none bg-white/[0.03] border border-white/[0.07] rounded-md px-2 py-1.5 text-[11px] leading-relaxed text-white/70 placeholder-white/20 outline-none focus:border-blue-500/40"
+                    className="w-full resize-none bg-white/[0.03] border border-white/[0.07] rounded-md px-2 py-1.5 kb-fs-11 leading-relaxed text-white/70 placeholder-white/20 outline-none focus:border-blue-500/40"
                   />
-                  <div className="text-right text-[10px] text-white/30">
+                  <div className="text-right kb-fs-10 text-white/30">
                     预估 ¥{(Number(scene.estimatedCost) || 0).toFixed(4)}
                   </div>
                 </div>
@@ -251,12 +251,12 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
             </div>
           )}
 
-          {error && <p className="text-[11px] text-amber-400/70 leading-relaxed">{error}</p>}
+          {error && <p className="kb-fs-11 text-amber-400/70 leading-relaxed">{error}</p>}
         </div>
 
         {/* 底部 */}
         <div className="px-4 py-3 border-t border-white/[0.06] space-y-2">
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between kb-fs-11">
             <span className="text-white/45">
               共 <span className="text-white/80 font-semibold">{drafts.length}</span> 个镜头 · 预计总费用{' '}
               <span className="text-emerald-400 font-semibold">¥{totalCost.toFixed(4)}</span>
@@ -267,7 +267,7 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2 rounded-lg text-[12px] font-semibold text-white/50 bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.07] transition-all"
+              className="flex-1 py-2 rounded-lg kb-fs-12 font-semibold text-white/50 bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.07] transition-all"
             >
               取消 / Cancel
             </button>
@@ -275,7 +275,7 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
               type="button"
               onClick={handleSave}
               disabled={saving || drafts.length === 0}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-[12px] font-semibold text-emerald-300 bg-emerald-500/12 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40 transition-all"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg kb-fs-12 font-semibold text-emerald-300 bg-emerald-500/12 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40 transition-all"
             >
               {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
               保存为分镜 / Save

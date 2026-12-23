@@ -389,10 +389,10 @@ const PasswordReset: React.FC<PasswordResetProps> = ({ onBack }) => {
                 {newPassword && (
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">
+                      <span className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
                         密码强度
                       </span>
-                      <span className={`text-[10px] font-medium ${
+                      <span className={`kb-fs-10 font-medium ${
                         passwordStrength === 1 ? 'text-red-400' :
                         passwordStrength === 2 ? 'text-amber-400' :
                         passwordStrength === 3 ? 'text-green-400' : 'text-slate-500'
