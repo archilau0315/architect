@@ -1,5 +1,17 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4b-3：内测申请弹窗控件收敛到原语
+
+- 模块：`components/BetaApplicationBanner.tsx`（265 → 214 行）
+- 变更：
+  1. 4 个手写 `<input>` 换成 `TextField`，标签改为原语自带版式（“姓名 *”代替原来的红色星号写法）。
+  2. 2 个手写 `<select>` 换成 `Select`（保留 `bg-slate-900` 的 option 深色底）。
+  3. 两个关闭“✕”按钮换成 `IconButton`（32px 圆形，保留原绝对定位类）。
+  4. 根节点加 `data-kb-theme="dark"`，避免浅色主题用户看到白底输入框。
+- 保留：渐变提交按钮、底部“服务条款/隐私政策”两个内联文字按钮 —— 它们是行内文本链接，换 `Button` 会破版式。
+- 验证：`npm run build` 通过（16.57s）；该文件 `<input>`/`<select>` 归零，剩 3 个 `<button>` 均为有意保留。
+- 备注：弹窗需要在未提交内测申请的状态下才会出现，本轮未做浏览器目视回归。
+
 ## 2026-12-23｜阶段 2 收尾：global.css 与 videoWorkbenchTokens.css 去写死色值
 
 - 模块：`src/ui/tokens.css`、`src/styles/global.css`、`src/styles/videoWorkbenchTokens.css`

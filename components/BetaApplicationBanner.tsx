@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { TERMS_OF_SERVICE } from '../legal/termsOfService.ts';
 import { PRIVACY_POLICY } from '../legal/privacyPolicy.ts';
+import TextField from '../src/ui/TextField';
+import Select from '../src/ui/Select';
+import IconButton from '../src/ui/IconButton';
 
 interface BetaApplicationBannerProps {
   onClose: () => void;
@@ -60,7 +63,7 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
   };
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+    <div data-kb-theme="dark" className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl animate-[pulse_4s_ease-in-out_infinite]" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-[pulse_4s_ease-in-out_infinite_1s]" />
@@ -73,12 +76,13 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
           background: 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%)'
         }}
       >
-        <button 
+        <IconButton
+          label="关闭"
           onClick={handleClose}
-          className="absolute top-6 right-6 w-10 h-10 flex items-center justify-center bg-white/5 border border-white/10 rounded-full text-white/60 hover:bg-white/10 hover:text-white transition-all"
+          className="absolute top-6 right-6"
         >
           ✕
-        </button>
+        </IconButton>
 
         <div className="text-center mb-8">
           <span className="inline-block px-4 py-1.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full kb-fs-10 font-black text-white uppercase tracking-widest mb-4">
@@ -98,12 +102,13 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
               className="relative w-full max-w-2xl max-h-[80vh] bg-white/5 backdrop-blur-xl rounded-[2rem] border border-white/10 shadow-2xl animate-[fadeInUp_0.3s_ease-out]"
               onClick={(e) => e.stopPropagation()}
             >
-              <button 
+              <IconButton
+                label="关闭"
                 onClick={() => setShowAgreement(null)}
-                className="absolute top-4 right-4 w-10 h-10 flex items-center justify-center bg-white/5 border border-white/10 rounded-full text-white/60 hover:bg-white/10 hover:text-white transition-all"
+                className="absolute top-4 right-4"
               >
                 ✕
-              </button>
+              </IconButton>
               <div className="p-6">
                 <h3 className="text-lg font-black text-white mb-4 text-center">
                   {showAgreement === 'terms' ? '用户服务协议' : '隐私保护政策'}
@@ -133,97 +138,67 @@ const BetaApplicationBanner: React.FC<BetaApplicationBannerProps> = ({ onClose }
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                  姓名 <span className="text-red-400">*</span>
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-500"
-                  placeholder="您的姓名"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                  邮箱 <span className="text-red-400">*</span>
-                </label>
-                <input 
-                  type="email" 
-                  required
-                  value={formData.email}
-                  onChange={(e) => setFormData({...formData, email: e.target.value})}
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-500"
-                  placeholder="your@email.com"
-                />
-              </div>
+              <TextField
+                label="姓名 *"
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                placeholder="您的姓名"
+              />
+              <TextField
+                label="邮箱 *"
+                type="email"
+                required
+                value={formData.email}
+                onChange={(e) => setFormData({...formData, email: e.target.value})}
+                placeholder="your@email.com"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                  电话
-                </label>
-                <input 
-                  type="tel" 
-                  value={formData.phone}
-                  onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-500"
-                  placeholder="手机号码"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                  公司/机构
-                </label>
-                <input 
-                  type="text" 
-                  value={formData.company}
-                  onChange={(e) => setFormData({...formData, company: e.target.value})}
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder:text-slate-500"
-                  placeholder="公司名称"
-                />
-              </div>
+              <TextField
+                label="电话"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                placeholder="手机号码"
+              />
+              <TextField
+                label="公司/机构"
+                type="text"
+                value={formData.company}
+                onChange={(e) => setFormData({...formData, company: e.target.value})}
+                placeholder="公司名称"
+              />
             </div>
 
-            <div className="space-y-2">
-              <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                使用场景 <span className="text-red-400">*</span>
-              </label>
-              <select 
-                required
-                value={formData.purpose}
-                onChange={(e) => setFormData({...formData, purpose: e.target.value})}
-                className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all appearance-none cursor-pointer"
-              >
-                <option value="" className="bg-slate-900">请选择使用场景</option>
-                <option value="architecture" className="bg-slate-900">建筑可视化设计</option>
-                <option value="product" className="bg-slate-900">产品设计</option>
-                <option value="education" className="bg-slate-900">教育培训</option>
-                <option value="research" className="bg-slate-900">科研研究</option>
-                <option value="entertainment" className="bg-slate-900">娱乐创作</option>
-                <option value="other" className="bg-slate-900">其他</option>
-              </select>
-            </div>
+            <Select
+              label="使用场景 *"
+              required
+              value={formData.purpose}
+              onChange={(e) => setFormData({...formData, purpose: e.target.value})}
+            >
+              <option value="" className="bg-slate-900">请选择使用场景</option>
+              <option value="architecture" className="bg-slate-900">建筑可视化设计</option>
+              <option value="product" className="bg-slate-900">产品设计</option>
+              <option value="education" className="bg-slate-900">教育培训</option>
+              <option value="research" className="bg-slate-900">科研研究</option>
+              <option value="entertainment" className="bg-slate-900">娱乐创作</option>
+              <option value="other" className="bg-slate-900">其他</option>
+            </Select>
 
-            <div className="space-y-2">
-              <label className="kb-fs-10 font-black text-indigo-300 uppercase tracking-widest">
-                AI 使用经验
-              </label>
-              <select 
-                value={formData.experience}
-                onChange={(e) => setFormData({...formData, experience: e.target.value})}
-                className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-sm font-medium text-white outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all appearance-none cursor-pointer"
-              >
-                <option value="" className="bg-slate-900">请选择</option>
-                <option value="none" className="bg-slate-900">无经验</option>
-                <option value="beginner" className="bg-slate-900">少量使用</option>
-                <option value="intermediate" className="bg-slate-900">有经验</option>
-                <option value="expert" className="bg-slate-900">资深用户</option>
-              </select>
-            </div>
+            <Select
+              label="AI 使用经验"
+              value={formData.experience}
+              onChange={(e) => setFormData({...formData, experience: e.target.value})}
+            >
+              <option value="" className="bg-slate-900">请选择</option>
+              <option value="none" className="bg-slate-900">无经验</option>
+              <option value="beginner" className="bg-slate-900">少量使用</option>
+              <option value="intermediate" className="bg-slate-900">有经验</option>
+              <option value="expert" className="bg-slate-900">资深用户</option>
+            </Select>
 
             {submitStatus === 'error' && (
               <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl">
