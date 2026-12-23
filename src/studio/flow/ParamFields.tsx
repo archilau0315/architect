@@ -11,6 +11,8 @@ interface Props {
   config: FlowConfig;
   lang: 'zh' | 'en';
   assets: { images: FlowAssetItem[]; videos: FlowAssetItem[] };
+  hasProject: boolean;
+  assetError?: boolean;
   onChange: (patch: FlowConfig) => void;
   disabled?: boolean;
 }
@@ -19,7 +21,7 @@ const fieldClass =
   's-input w-full rounded-[8px] border px-2.5 py-1.5 text-[12.5px] outline-none disabled:opacity-50';
 const labelClass = 'mb-1 block text-[11px] font-medium';
 
-const ParamFields: React.FC<Props> = ({ params, config, lang, assets, onChange, disabled }) => {
+const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject, assetError, onChange, disabled }) => {
   const set = (key: string, value: FlowValue) => onChange({ [key]: value });
 
   return (
@@ -103,8 +105,31 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, onChange, 
               {param.hint && <span className="mt-1 block text-[10.5px] s-text-4">{param.hint[lang]}</span>}
               {list.length === 0 && (
                 <span className="mt-1 block text-[10.5px] s-text-4">
-                  {lang === 'zh' ? '这个项目还没有同类素材' : 'No such asset in this project yet'}
+                  {!hasProject
+                    ? lang === 'zh'
+                      ? '还没打开项目：先在左侧选择一个项目，素材才会出现在这里'
+                      : 'No project open: pick a project on the left to load assets'
+                    : assetError
+                    ? lang === 'zh'
+                      ? '素材读取失败，请稍后重试'
+                      : 'Failed to load assets, please retry'
+                    : lang === 'zh'
+                    ? '这个项目还没有同类素材，可先用提示词生成一张'
+                    : 'No such asset yet — generate one with a prompt first'}
                 </span>
+              )}
+              {list.length === 0 && (
+                <input
+                  className={`${fieldClass} mt-1.5`}
+                  placeholder={
+                    lang === 'zh'
+                      ? '或直接粘贴素材地址（https://…）'
+                      : 'Or paste an asset URL (https://…)'
+                  }
+                  value={String(value ?? '')}
+                  disabled={disabled}
+                  onChange={(event) => set(param.key, event.target.value)}
+                />
               )}
             </label>
           );

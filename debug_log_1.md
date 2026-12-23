@@ -2488,3 +2488,16 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 验证：`node --check` 三个后端文件通过；`npm run build` 通过；`npx tsc --noEmit` 在 src/studio/flow 与 studioClient 无报错。
 - 备注：本次未上传服务器；生效需上传 `backend/services/videoConcat.js`、`backend/services/jobRunner.js`、`backend/routes/jobs.js` 并 `pm2 restart kbitai-api`。未部署前运行成果输出节点会提示「该任务类型暂未开放」。
 
+## 2026-12-23｜流程连线改拖拽、素材下拉给原因与备用地址
+
+- 问题一（连线连不上）：端口圆点只有 10–12px，实测极易点到旁边节点，导致「端口类型不匹配」误报。
+  - `FlowNodeCard.tsx`：输入/输出端口可点区域放大到 20px（视觉圆点不变），新增 `data-flow-port` / `data-flow-out` 标记，光标改十字。
+  - `FlowCanvas.tsx`：新增拖拽连线——在输出圆点按下即出现虚线跟随光标，松手落在任意输入端口直接连好；未拖动则沿用原来的「点起点→点终点」方式；`onLink` 回调交给页面保存。
+  - `FlowScreen.tsx` / `FlowInspector.tsx`：新增 `handleLink` 落线保存并提示「连线已保存」；面板占位文案改为说明两种连法。
+- 问题二（选 asset 后没有图片可选）：素材来自当前项目，未打开项目时列表必然为空，原提示只有一句「还没有同类素材」，看不出原因。
+  - `FlowScreen.tsx`：素材按 `operation` 精确分视频/图片，音频不再被当成图片；读取失败单独记 `assetError`。
+  - `ParamFields.tsx`：素材为空时分三种提示（未打开项目 / 读取失败 / 项目确实没有），并在下拉下补一个「或直接粘贴素材地址」输入框，保证任何情况下都能填素材。
+- 影响面：仅视频流程内的端口交互与素材字段；画布布局、其他面板与组件未改。
+- 验证：`npm run build` 通过；`npx tsc --noEmit` 在本模块无报错；浏览器实测拖拽「分镜脚本 → 视频生成·分镜」出现「连线已保存」且画出橙色连线；「关键帧图片 → 图片来源 asset」显示「还没打开项目：先在左侧选择一个项目…」与粘贴地址输入框。
+
+

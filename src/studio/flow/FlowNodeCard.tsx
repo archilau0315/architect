@@ -15,7 +15,7 @@ interface Props {
   armed: boolean;
   onSelect: () => void;
   onDragStart: (event: React.PointerEvent) => void;
-  onOutPort: () => void;
+  onOutPointerDown: (event: React.PointerEvent) => void;
   onInPort: (role: string) => void;
   onDelete: () => void;
 }
@@ -67,7 +67,7 @@ const FlowNodeCard: React.FC<Props> = ({
   armed,
   onSelect,
   onDragStart,
-  onOutPort,
+  onOutPointerDown,
   onInPort,
   onDelete
 }) => {
@@ -123,35 +123,43 @@ const FlowNodeCard: React.FC<Props> = ({
         {ports.map((port, index) => (
           <div
             key={port.role}
-            className="absolute flex items-center gap-1.5"
-            style={{ left: -5, top: PORT_TOP + index * PORT_GAP - 5, height: 10 }}
+            className="absolute flex items-center gap-1"
+            style={{ left: -10, top: PORT_TOP + index * PORT_GAP - 10, height: 20 }}
           >
             <button
-              className="h-[10px] w-[10px] shrink-0 rounded-full border-2"
-              style={{
-                borderColor: DATA_COLOR[port.type],
-                background: filled.has(port.role) ? DATA_COLOR[port.type] : 'transparent'
-              }}
-              title={`${port.label[lang]} · ${DATA_LABEL[port.type][lang]}${port.required ? ' *' : ''}`}
+              data-flow-port={`${node.id}|${port.role}`}
+              className="grid h-5 w-5 shrink-0 cursor-crosshair place-items-center"
+              title={`${port.label[lang]} · ${DATA_LABEL[port.type][lang]}${port.required ? ' *' : ''}（拖到这里或点这里）`}
               onClick={(event) => {
                 event.stopPropagation();
                 onInPort(port.role);
               }}
-            />
+            >
+              <span
+                className="block h-[10px] w-[10px] rounded-full border-2 transition-transform hover:scale-125"
+                style={{
+                  borderColor: DATA_COLOR[port.type],
+                  background: filled.has(port.role) ? DATA_COLOR[port.type] : 'transparent'
+                }}
+              />
+            </button>
             <span className="whitespace-nowrap text-[10px] s-text-4">{port.label[lang]}</span>
           </div>
         ))}
 
         {def.output !== 'none' && (
           <button
-            className="absolute right-[-6px] h-[12px] w-[12px] rounded-full border-2"
-            style={{ top: PORT_TOP - 6, borderColor: DATA_COLOR[def.output], background: 'var(--s-surface)' }}
-            title={lang === 'zh' ? `输出：${DATA_LABEL[def.output].zh}` : `Output: ${DATA_LABEL[def.output].en}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onOutPort();
-            }}
-          />
+            data-flow-out={node.id}
+            className="absolute grid h-5 w-5 cursor-crosshair place-items-center"
+            style={{ right: -10, top: PORT_TOP - 10 }}
+            title={lang === 'zh' ? `拖出连线（输出：${DATA_LABEL[def.output].zh}）` : `Drag to link (output: ${DATA_LABEL[def.output].en})`}
+            onPointerDown={onOutPointerDown}
+          >
+            <span
+              className="block h-[12px] w-[12px] rounded-full border-2 transition-transform hover:scale-125"
+              style={{ borderColor: DATA_COLOR[def.output], background: 'var(--s-surface)' }}
+            />
+          </button>
         )}
       </div>
 

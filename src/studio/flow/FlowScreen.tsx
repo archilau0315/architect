@@ -34,7 +34,10 @@ interface Props {
 const btn =
   's-focus inline-flex items-center gap-1 rounded-[8px] border px-2.5 py-1.5 text-[11.5px] transition-colors disabled:opacity-45';
 
-const isVideoMedia = (item: ProjectMedia) => /video|mp4|webm|mov|m3u8/i.test(`${item.operation} ${item.url}`);
+const isVideoMedia = (item: ProjectMedia) =>
+  item.operation === 'video' || /\.(mp4|webm|mov|m3u8)(\?|$)/i.test(item.url);
+const isAudioMedia = (item: ProjectMedia) =>
+  item.operation === 'audio' || /\.(mp3|wav|m4a|aac|ogg)(\?|$)/i.test(item.url);
 
 const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }) => {
   const { lang, p } = useStudioUi();
@@ -46,6 +49,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
     images: [],
     videos: []
   });
+  const [assetError, setAssetError] = useState(false);
 
   const report = useCallback(
     (message: string) => {
@@ -64,6 +68,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
   // 项目素材：给「已有图片 / 已有视频」下拉用
   useEffect(() => {
     let cancelled = false;
+    setAssetError(false);
     if (!projectId) {
       setAssets({ images: [], videos: [] });
       return;
@@ -75,6 +80,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
         const images: FlowAssetItem[] = [];
         (list || []).forEach((item) => {
           if (!item?.url) return;
+          if (isAudioMedia(item)) return;
           const label = String(item.prompt || item.operation || item.url).slice(0, 42);
           if (isVideoMedia(item)) videos.push({ url: item.url, label });
           else images.push({ url: item.url, label });
@@ -82,7 +88,10 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
         setAssets({ images, videos });
       })
       .catch(() => {
-        if (!cancelled) setAssets({ images: [], videos: [] });
+        if (!cancelled) {
+          setAssets({ images: [], videos: [] });
+          setAssetError(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -148,6 +157,15 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
     setArmed((prev) => (prev === nodeId ? null : nodeId));
     setSelectedId(nodeId);
   };
+
+  /** 拖拽连线落点：直接连好并清掉暂存的起点 */
+  const handleLink = (from: string, to: string, role: string) =>
+    guard(() => {
+      const next = connect(doc, from, to, role);
+      commit(next);
+      setArmed(null);
+      report(lang === 'zh' ? '连线已保存' : 'Link saved');
+    });
 
   const handleDeleteNode = (nodeId: string) =>
     guard(() => {
@@ -276,6 +294,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
             onMoveEnd={(id, x, y) => guard(() => commit(updateNode(doc, id, { x, y })))}
             onOutPort={handleOutPort}
             onInPort={handleInPort}
+            onLink={handleLink}
             onDeleteNode={handleDeleteNode}
             onDeleteEdge={handleDeleteEdge}
           />
@@ -287,6 +306,8 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
             lang={lang}
             edges={doc.edges}
             assets={assets}
+            hasProject={Boolean(projectId)}
+            assetError={assetError}
             busy={busy}
             onPatchTitle={handleTitle}
             onConfigChange={handleConfigChange}

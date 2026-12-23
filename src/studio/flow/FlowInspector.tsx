@@ -12,6 +12,8 @@ interface Props {
   lang: 'zh' | 'en';
   edges: FlowEdge[];
   assets: { images: FlowAssetItem[]; videos: FlowAssetItem[] };
+  hasProject: boolean;
+  assetError?: boolean;
   busy: boolean;
   onPatchTitle: (title: string) => void;
   onConfigChange: (patch: FlowConfig) => void;
@@ -30,6 +32,8 @@ const FlowInspector: React.FC<Props> = ({
   lang,
   edges,
   assets,
+  hasProject,
+  assetError,
   busy,
   onPatchTitle,
   onConfigChange,
@@ -45,8 +49,8 @@ const FlowInspector: React.FC<Props> = ({
         <b className="text-[12.5px] s-text-2">{lang === 'zh' ? '选择一个节点' : 'Select a node'}</b>
         <p className="text-[11px] leading-relaxed s-text-3">
           {lang === 'zh'
-            ? '点节点右侧圆点，再点下一个节点左侧端口即可连线；拖动标题可移动节点。'
-            : 'Click the right dot of a node, then the left port of the next node to connect. Drag the header to move.'}
+            ? '按住节点右侧圆点拖到下一个节点左侧端口即可连线（也支持点起点再点终点）；拖动标题可移动节点。'
+            : 'Drag the right dot of a node onto a left port to link (click-then-click also works); drag the header to move.'}
         </p>
       </aside>
     );
@@ -86,6 +90,8 @@ const FlowInspector: React.FC<Props> = ({
           config={node.config}
           lang={lang}
           assets={assets}
+          hasProject={hasProject}
+          assetError={assetError}
           onChange={onConfigChange}
           disabled={busy}
         />

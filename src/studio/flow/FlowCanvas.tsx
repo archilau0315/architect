@@ -16,6 +16,7 @@ interface Props {
   onMoveEnd: (id: string, x: number, y: number) => void;
   onOutPort: (id: string) => void;
   onInPort: (id: string, role: string) => void;
+  onLink: (from: string, to: string, role: string) => void;
   onDeleteNode: (id: string) => void;
   onDeleteEdge: (id: string) => void;
 }
@@ -45,12 +46,15 @@ const FlowCanvas: React.FC<Props> = ({
   onMoveEnd,
   onOutPort,
   onInPort,
+  onLink,
   onDeleteNode,
   onDeleteEdge
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: string; offsetX: number; offsetY: number; x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState<{ id: string; x: number; y: number } | null>(null);
+  const linkRef = useRef<{ fromId: string; startX: number; startY: number; moved: boolean } | null>(null);
+  const [link, setLink] = useState<{ fromId: string; x: number; y: number } | null>(null);
 
   const onDragStart = (node: FlowNode) => (event: React.PointerEvent) => {
     event.stopPropagation();
@@ -101,6 +105,56 @@ const FlowCanvas: React.FC<Props> = ({
     (id: string) => doc.nodes.find((node) => node.id === id) || null,
     [doc.nodes]
   );
+
+  const toStage = (clientX: number, clientY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return { x: 0, y: 0 };
+    const rect = stage.getBoundingClientRect();
+    return { x: clientX - rect.left + stage.scrollLeft, y: clientY - rect.top + stage.scrollTop };
+  };
+
+  /** 从输出圆点按下即开始拖线；松手落在输入端口上直接连好 */
+  const handleOutPointerDown = (node: FlowNode) => (event: React.PointerEvent) => {
+    event.stopPropagation();
+    const point = toStage(event.clientX, event.clientY);
+    linkRef.current = { fromId: node.id, startX: event.clientX, startY: event.clientY, moved: false };
+    setLink({ fromId: node.id, x: point.x, y: point.y });
+    onSelect(node.id);
+  };
+
+  useEffect(() => {
+    if (!link) return;
+    const handleMove = (event: PointerEvent) => {
+      const state = linkRef.current;
+      if (!state) return;
+      if (Math.abs(event.clientX - state.startX) + Math.abs(event.clientY - state.startY) > 4) {
+        state.moved = true;
+      }
+      const point = toStage(event.clientX, event.clientY);
+      setLink((prev) => (prev ? { ...prev, x: point.x, y: point.y } : prev));
+    };
+    const handleUp = (event: PointerEvent) => {
+      const state = linkRef.current;
+      linkRef.current = null;
+      setLink(null);
+      if (!state) return;
+      // 没有拖动＝点按：沿用「先点起点、再点终点」的连法
+      if (!state.moved) {
+        onOutPort(state.fromId);
+        return;
+      }
+      const target = (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
+        ?.closest('[data-flow-port]') as HTMLElement | null;
+      const [toId, role] = String(target?.dataset?.flowPort || '').split('|');
+      if (toId && role) onLink(state.fromId, toId, role);
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+  }, [link !== null, onLink, onOutPort]);
 
   const worldW = Math.max(1400, ...doc.nodes.map((node) => node.x + NODE_W + 320));
   const worldH = Math.max(900, ...doc.nodes.map((node) => node.y + 420));
@@ -164,6 +218,23 @@ const FlowCanvas: React.FC<Props> = ({
               </g>
             );
           })}
+          {link && (() => {
+            const source = nodeById(link.fromId);
+            if (!source) return null;
+            const x1 = source.x + NODE_W;
+            const y1 = source.y + PORT_TOP;
+            const bend = Math.max(60, Math.abs(link.x - x1) * 0.45);
+            return (
+              <path
+                d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${link.x - bend} ${link.y}, ${link.x} ${link.y}`}
+                stroke="var(--s-accent)"
+                strokeWidth={1.8}
+                strokeDasharray="5 4"
+                fill="none"
+                opacity={0.9}
+              />
+            );
+          })()}
         </svg>
 
         {doc.nodes.map((node) => {
@@ -178,7 +249,7 @@ const FlowCanvas: React.FC<Props> = ({
               armed={armed === node.id}
               onSelect={() => onSelect(node.id)}
               onDragStart={onDragStart(node)}
-              onOutPort={() => onOutPort(node.id)}
+              onOutPointerDown={handleOutPointerDown(node)}
               onInPort={(role) => onInPort(node.id, role)}
               onDelete={() => onDeleteNode(node.id)}
             />
