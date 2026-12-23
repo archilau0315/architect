@@ -1,5 +1,19 @@
 # 调试日志
 
+## 2026-12-23｜视觉统一 4b-2：设置面板卡片与口令输入框收敛
+
+- 模块：`components/SettingsPanel.tsx`
+- 变更：
+  1. 账户页 8 张积分卡（内测/普通两个分支各 4 张）的 `bg-white/[0.03] border border-white/[0.06] rounded-xl p-4` 换成 `kb-card`，圆角 12 与内边距 16 与原值一致，只把底色/描边交给令牌。
+  2. 内测权益卡 `bg-white/[0.02] … rounded-xl p-5` 换成 `kb-card space-y-3`（内边距 20→16，全站卡片统一 16）。
+  3. 开发者授权口令输入框由手写 `<input>` + 绝对定位眼睛按钮改为 `TextField`（`trailing` 承载显隐、`autoFocus`、Enter 提交逻辑原样保留），高度由约 36px 保持 36px。
+- 验证：`npm run build` 通过（17.08s）；静态检查确认该文件已无 `rounded-xl p-4 text-center` / `rounded-xl p-5` 残留，`kb-card|TextField` 共 11 处引用。
+- 备注：
+  1. 浏览器实测被登录拦截（无测试账号），本次只有构建 + 静态核对，等有会话后再补一次目视回归。
+  2. 该文件 1328 行，本轮只在原结构上换类名与单个输入框，未拆分；拆分留到阶段 4 收尾单独做。
+  3. 顺带发现：注册接口失败时 `InviteVerify` 的 `setError(data.error)` 若 `error` 是对象会触发 “Objects are not valid as a React child”，本轮未改，待确认后单独修。
+  4. 未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜视觉统一 4b：登录 / 重置页输入框收敛到 TextField
 
 - 模块：`components/InputField.tsx`、`src/ui/TextField.tsx`、`src/ui/tokens.css`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`

@@ -7,6 +7,7 @@ import { PRIVACY_POLICY } from '../legal/privacyPolicy.ts';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { getTranslation } from '../i18n/locales.ts';
 import { UserAvatar } from './UserAvatar';
+import TextField from '../src/ui/TextField';
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -219,28 +220,28 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
           {(loggedInUser.tier || userTier) === 'beta' ? (
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
                 <p className="text-xl font-semibold text-blue-400">{(points.total_points || ((points.bonus || 0) + (points.purchased || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">赠送+购买</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
                 <p className="text-xl font-semibold text-purple-400">{(points.total_balance || (points.total_points || Math.max(0, (points.bonus || 0) + (points.purchased || 0) - (points.totalConsumed || 0)))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">总积分-已消耗</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
                 <p className="text-xl font-semibold text-amber-400">{(points.daily_balance || points.daily_remaining || Math.max(0, (points.daily_quota || 200) - (points.daily_used || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
                 <p className="text-xl font-semibold text-rose-400">{(points.daily_used || 0).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
@@ -250,28 +251,28 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">总积分</p>
                 <p className="text-xl font-semibold text-blue-400">{(points.total_points || ((points.bonus || 0) + (points.purchased || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">赠送+购买</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">余额</p>
                 <p className="text-xl font-semibold text-purple-400">{(points.total_balance || (points.total_points || Math.max(0, (points.bonus || 0) + (points.purchased || 0) - (points.totalConsumed || 0)))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">总积分-已消耗</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日余额</p>
                 <p className="text-xl font-semibold text-amber-400">{(points.daily_balance || points.daily_remaining || Math.max(0, (points.daily_quota || 200) - (points.daily_used || 0))).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
                   <p className="kb-fs-10 text-white/20">{(points.daily_quota || 200)}-{points.daily_used || 0}</p>
                 </div>
               </div>
-              <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-4 text-center">
+              <div className="kb-card text-center">
                 <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-wider mb-2">每日消耗</p>
                 <p className="text-xl font-semibold text-rose-400">{(points.daily_used || 0).toLocaleString()}</p>
                 <div className="mt-2 pt-2 border-t border-white/[0.06]">
@@ -281,7 +282,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
           )}
 
-          <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-5 space-y-3">
+          <div className="kb-card space-y-3">
             <h4 className="text-xs font-medium text-white/30 uppercase tracking-wider mb-3">内测专属权益</h4>
             {getTierBenefits(loggedInUser.tier || userTier).map((benefit, index) => (
               <div key={index} className="flex items-center gap-3">
@@ -1194,28 +1195,35 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         </button>
                       </div>
                       <div className="flex gap-2">
-                        <div className="flex-1 relative">
-                          <input type={isPassVisible ? "text" : "password"} value={inputPassword}
-                            onChange={(e) => setInputPassword(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                const success = onToggleDeveloper(inputPassword);
-                                if (success) { setInputPassword(''); setShowAuthInput(false); }
-                              }
-                            }}
-                            placeholder="••••••••••••"
-                            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2 text-sm outline-none focus:border-white/20 text-white/70 pr-10"
-                            autoFocus />
-                          <button onClick={() => setIsPassVisible(!isPassVisible)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors">
-                            {isPassVisible ? (
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                            ) : (
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88L1 1m11 11l11 11" /></svg>
-                            )}
-                          </button>
-                        </div>
+                        <TextField
+                          className="flex-1"
+                          type={isPassVisible ? 'text' : 'password'}
+                          value={inputPassword}
+                          onChange={(e) => setInputPassword(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const success = onToggleDeveloper(inputPassword);
+                              if (success) { setInputPassword(''); setShowAuthInput(false); }
+                            }
+                          }}
+                          placeholder="••••••••••••"
+                          autoFocus
+                          trailing={
+                            <button
+                              type="button"
+                              onClick={() => setIsPassVisible(!isPassVisible)}
+                              className="kb-input__toggle"
+                              aria-label={isPassVisible ? '隐藏口令' : '显示口令'}
+                            >
+                              {isPassVisible ? (
+                                <svg width={16} height={16} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88L1 1m11 11l11 11" /></svg>
+                              ) : (
+                                <svg width={16} height={16} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                              )}
+                            </button>
+                          }
+                        />
                         <button
                           onClick={() => { 
                             const success = onToggleDeveloper(inputPassword); 
