@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Download, RefreshCw, Maximize2, Minimize2, Volume2, VolumeX, Pause, Play, SkipBack, SkipForward, Info } from 'lucide-react';
+import Button from '../src/ui/Button';
 
 const canDownloadOriginal = (tier: string | undefined, isDeveloper: boolean): boolean => {
   if (isDeveloper) return true;
@@ -378,7 +379,7 @@ export const VideoPlayer = ({
 
       {/* 错误状态 */}
       {hasError && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-20">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-20" data-kb-theme="dark">
           <div className="flex flex-col items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center">
               <svg className="w-6 h-6 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -389,7 +390,8 @@ export const VideoPlayer = ({
               <p className="text-sm text-white/80 font-medium mb-1">视频加载失败</p>
               <p className="text-xs text-white/50">{errorMessage}</p>
             </div>
-            <button
+            <Button
+              variant="tonal"
               onClick={() => {
                 setHasError(false);
                 setErrorMessage('');
@@ -397,10 +399,9 @@ export const VideoPlayer = ({
                   videoDomRef.current.load();
                 }
               }}
-              className="px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 rounded-lg text-blue-400 text-sm font-medium transition-all"
             >
               重试
-            </button>
+            </Button>
           </div>
         </div>
       )}

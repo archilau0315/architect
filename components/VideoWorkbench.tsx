@@ -18,6 +18,8 @@ import { createMergeJob, getMergeJob, cancelMergeJob, retryMergeJob, downloadMer
 import type { ExportBgmRequest, ExportCoverRequest, ExportEdgeRequest, ExportSpec, ExportSubtitleRequest } from '../services/videoExportService.ts';
 import { ExportOptionsModal } from './video/ExportOptionsModal.tsx';
 import { BatchExportModal } from './video/BatchExportModal.tsx';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
 import '../src/styles/videoWorkbenchTokens.css';
 
 /**
@@ -720,16 +722,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
         className="vw-topbar relative z-40 h-11 shrink-0 flex items-center gap-2 px-3"
         style={{ background: 'var(--kb-surface)', borderBottom: '1px solid var(--kb-line)' }}
       >
-        <button
+        <IconButton
           type="button"
           onClick={toggleLeft}
-          className="vw-icon-btn"
-          data-active={panels.left}
-          title="项目与分镜 / Project & Scenes"
-          aria-label="切换项目与分镜面板"
+          label="项目与分镜 / Project & Scenes"
+          active={panels.left}
         >
           <PanelLeft size={15} />
-        </button>
+        </IconButton>
 
         <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--kb-surface-2)] border border-[var(--kb-line)]">
           <button type="button" onClick={() => setCenterView('generate')} className={tabClass(centerView === 'generate')} aria-pressed={centerView === 'generate'}>
@@ -756,16 +756,14 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
               拖动节点排布，双击载入生成面板
             </span>
           ) : null}
-          <button
+          <IconButton
             type="button"
             onClick={toggleRight}
-            className="vw-icon-btn"
-            data-active={panels.right}
-            title="资产面板 / Assets"
-            aria-label="切换资产面板"
+            label="资产面板 / Assets"
+            active={panels.right}
           >
             <PanelRight size={15} />
-          </button>
+          </IconButton>
         </div>
       </header>
 
@@ -890,42 +888,46 @@ export const VideoWorkbench: React.FC<VideoWorkbenchProps> = ({ resetKey, ...gen
             <div className="flex items-center gap-1 shrink-0">
               {exportFinished ? (
                 <>
-                  <button
+                  <Button
                     type="button"
+                    variant="tonal"
+                    size="sm"
                     onClick={handleRetryExport}
-                    className="px-2 py-0.5 rounded-md kb-fs-10 bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
                   >
                     重试 / Retry
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={handleDismissExport}
-                    className="px-2 py-0.5 rounded-md kb-fs-10 bg-white/10 text-white/60 hover:bg-white/20"
                   >
                     关闭 / Close
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleCancelExport}
-                  className="px-2 py-0.5 rounded-md kb-fs-10 bg-white/10 text-white/60 hover:bg-white/20"
                 >
                   取消 / Cancel
-                </button>
+                </Button>
               )}
             </div>
           </div>
           {extraJobCount > 0 && (
             <div className="flex items-center justify-between kb-fs-10 text-white/35">
               <span>另有 {extraJobCount} 个任务进行中 / {extraJobCount} more running</span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setShowExportHistory(true)}
-                className="px-2 py-0.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-white/55"
               >
                 查看记录 / View
-              </button>
+              </Button>
             </div>
           )}
         </div>

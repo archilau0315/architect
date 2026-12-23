@@ -8,6 +8,10 @@ import { WatermarkUtils } from '../services/watermarkService.ts';
 import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { getTierConfig } from '../src/config/tierConfig.ts';
 import { executeStyleTransfer, serializeStyleTransferData, StyleTransferResult } from '../services/styleTransferService.ts';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import TextField from '../src/ui/TextField';
+import Textarea from '../src/ui/Textarea';
 
 interface ImageGeneratorProps {
   currentPrompt: string;
@@ -685,7 +689,9 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
     <div className={`flex-1 min-h-[260px] rounded-[2rem] border ${(locked || lockedIndices.length > 0) ? `border-${themeColor}-500 ring-2 ring-${themeColor}-500/20 shadow-xl` : 'border-slate-200 dark:border-slate-800'} bg-white/40 dark:bg-slate-900/20 glass-card flex flex-col overflow-hidden transition-all hover:shadow-2xl`}>
        <div className="px-5 py-3 flex items-center justify-between border-b border-slate-100 dark:border-white/5 bg-white/60 dark:bg-slate-900/60">
           <div className="flex flex-col"><span className="kb-fs-11 font-black text-slate-800 dark:text-slate-100 uppercase tracking-widest italic">{title}</span><span className="kb-fs-10 font-bold text-slate-500 dark:text-slate-400 uppercase">{badge}</span></div>
-          <button onClick={onUpload} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 transition-colors"><svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg></button>
+          <IconButton label="上传资产 / Upload asset" onClick={onUpload}>
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>
+          </IconButton>
        </div>
        <div className="flex-1 relative p-4">
           {values.length > 0 ? (
@@ -1083,7 +1089,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
       )}
 
       {isMarkingMode && (
-        <div ref={containerRef} className="fixed inset-0 z-[300] bg-slate-950 flex flex-col p-8 animate-in fade-in duration-300" onWheel={handleWheel} onContextMenu={(e) => e.preventDefault()}>
+        <div ref={containerRef} data-kb-theme="dark" className="fixed inset-0 z-[300] bg-slate-950 flex flex-col p-8 animate-in fade-in duration-300" onWheel={handleWheel} onContextMenu={(e) => e.preventDefault()}>
           <div className="flex-1 relative flex items-center justify-center overflow-hidden cursor-crosshair">
             <div style={{ transform: `scale(${zoom}) translate(${pan.x / zoom}px, ${pan.y / zoom}px)` }} className="relative rounded-[2rem] overflow-hidden shadow-2xl ring-1 ring-white/10" onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onDoubleClick={handleDoubleClick}>
               <img ref={markImageRef} src={markingTarget === 'A' ? (slotARefs[0] || "") : (markingTarget === 'INPAINT' ? (generatedImages[0] || baseRefs[0] || "") : (slotBRefs[0] || baseRefs[0] || ""))} className="block opacity-40 grayscale pointer-events-none max-h-[70vh] object-contain" />
@@ -1100,7 +1106,7 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                    </div>
                    <div className="flex-1">
                       <div className="flex justify-between mb-2"><span className="kb-fs-10 font-medium uppercase text-white/30 tracking-widest">标记参数: (1-300 | 滾轮缩放 / 中键平移 / 左键点击连线 / 双击结束 / 右键涂鸦)</span><button onClick={() => { if (polyPoints.length > 0) setPolyPoints([]); else setStrokesMap(p => ({...p, [markingTarget]: p[markingTarget].slice(0,-1)})); }} className={`kb-fs-10 font-medium text-white/30 hover:text-white/60 uppercase tracking-tighter`}>撤销上一笔 / 清空点位</button></div>
-                      <div className="flex items-center gap-6"><input type="range" min="1" max="300" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value))} className={`flex-1 h-2 bg-white/5 rounded-full appearance-none accent-${themeColor}-500 cursor-pointer`} /><input type="number" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value) || 1)} className="w-24 bg-white/5 border border-white/10 rounded-xl text-white kb-fs-16 font-mono text-center outline-none py-2.5" /></div>
+                      <div className="flex items-center gap-6"><input type="range" min="1" max="300" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value))} className={`flex-1 h-2 bg-white/5 rounded-full appearance-none accent-${themeColor}-500 cursor-pointer`} /><TextField type="number" value={brushSize} onChange={(e) => setBrushSize(parseInt(e.target.value) || 1)} className="w-24" inputClassName="kb-fs-16 font-mono text-center" /></div>
                    </div>
                 </div>
 
@@ -1111,23 +1117,24 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
                       <label className="kb-fs-10 font-black text-theme uppercase tracking-widest">局部语义重绘指令 (Inpaint Semantic Directive)</label>
                       <span className="kb-fs-10 font-bold text-emerald-400 uppercase italic">仅修改遮罩区域，其余保持不变</span>
                     </div>
-                    <textarea 
-                      value={inpaintPrompt} 
+                    <Textarea
+                      value={inpaintPrompt}
                       onChange={(e) => setInpaintPrompt(e.target.value)}
                       style={{ fontSize: `${fontSize}px` }}
                       placeholder="根据涂抹颜色描述修改意图（例如：‘将红色区域改为拉丝金属，白色区域改为磨砂玻璃，整体增加科幻氛围’）..."
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl p-5 text-white outline-none focus:ring-2 focus:ring-theme/30 min-h-[120px] resize-none font-medium leading-relaxed custom-scrollbar"
+                      className="w-full"
+                      inputClassName="min-h-[120px] resize-none font-medium leading-relaxed custom-scrollbar"
                     />
                   </div>
                 )}
              </div>
-             <div className="flex gap-4 pt-2"><button onClick={discardMarking} className="px-10 py-3 bg-white/[0.04] border border-white/[0.06] text-white/40 rounded-xl kb-fs-11 font-medium uppercase tracking-widest hover:text-rose-400 hover:border-rose-500/30 transition-all">放弃</button><button onClick={saveAndExit} className={`px-20 py-3 bg-blue-500/80 text-white rounded-xl kb-fs-11 font-medium uppercase tracking-widest hover:bg-blue-500 transition-all`}>确认标记</button></div>
+             <div className="flex gap-4 pt-2"><Button variant="ghost" onClick={discardMarking} className="kb-fs-11 font-medium uppercase tracking-widest">放弃</Button><Button variant="primary" onClick={saveAndExit} className="kb-fs-11 font-medium uppercase tracking-widest">确认标记</Button></div>
           </div>
         </div>
       )}
 
       {upscaleDialog.show && (
-        <div className="fixed inset-0 z-[500] bg-black/80 backdrop-blur-xl flex items-center justify-center p-8 animate-in fade-in zoom-in duration-300">
+        <div data-kb-theme="dark" className="fixed inset-0 z-[500] bg-black/80 backdrop-blur-xl flex items-center justify-center p-8 animate-in fade-in zoom-in duration-300">
           <div className="bg-[#111111] border border-white/[0.08] rounded-2xl p-8 max-w-lg w-full shadow-2xl">
             <h3 className="text-base font-semibold text-white/80 mb-5">{t.parameters.selectUpscaleOption}</h3>
             <div className="mb-5">
@@ -1180,12 +1187,13 @@ const ImageGenerator: React.FC<ImageGeneratorProps> = ({ currentPrompt, onImageG
               </div>
             </div>
 
-            <button
+            <Button
+              variant="ghost"
+              block
               onClick={() => setUpscaleDialog(prev => ({ ...prev, show: false }))}
-              className="w-full py-2.5 bg-white/[0.04] border border-white/[0.06] text-white/40 rounded-xl text-sm font-medium hover:text-white/70 transition-all"
             >
               {t.common.cancel}
-            </button>
+            </Button>
           </div>
         </div>
       )}

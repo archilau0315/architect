@@ -8,6 +8,8 @@ import { Ph8UsageService } from '../services/ph8UsageService.ts';
 import { getTranslation } from '../i18n/locales.ts';
 import { UserAvatar } from './UserAvatar';
 import TextField from '../src/ui/TextField';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
 
 interface SettingsPanelProps {
   isOpen: boolean;
@@ -335,33 +337,23 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
       <div className="space-y-4">
         {authType === 'email' ? (
           <>
-            <div className="space-y-1.5">
-              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Email Address</label>
-              <input type="email" placeholder="name@kbit-ai.com" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Security Key</label>
-              <input type="password" placeholder="••••••••" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all" />
-            </div>
+            <TextField label="Email Address" type="email" placeholder="name@kbit-ai.com" />
+            <TextField label="Security Key" type="password" placeholder="••••••••" />
             {!isLoginView && (
-              <div className="space-y-1.5">
-                <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">邀请码（可选）</label>
-                <input type="text" placeholder="促销活动邀请码" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono uppercase tracking-wider" />
-                <p className="kb-fs-10 text-white/50 ml-1">普通注册无需邀请码；促销活动填写后可领取额外福利</p>
-              </div>
+              <TextField label="邀请码（可选）" type="text" placeholder="促销活动邀请码" hint="普通注册无需邀请码；促销活动填写后可领取额外福利" inputClassName="font-mono uppercase tracking-wider" />
             )}
           </>
         ) : (
           <>
             <div className="space-y-1.5">
               <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Mobile Number</label>
-              <input type="tel" placeholder="+86 1XX XXXX XXXX" className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono" />
+              <TextField type="tel" placeholder="+86 1XX XXXX XXXX" inputClassName="font-mono" />
             </div>
             <div className="space-y-1.5">
               <label className="kb-fs-10 font-medium text-white/60 uppercase tracking-widest ml-1">Verification Code</label>
               <div className="flex gap-2">
-                <input type="text" placeholder="6-digit code" className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 text-white/90 placeholder-white/40 text-sm outline-none focus:border-white/30 transition-all font-mono text-center tracking-[0.5em]" />
-                <button className="px-4 bg-white/[0.04] border border-white/[0.08] kb-fs-11 font-medium text-white/60 rounded-xl hover:bg-white/8 hover:text-white/80 transition-all whitespace-nowrap">获取验证码</button>
+                <TextField type="text" placeholder="6-digit code" className="flex-1" inputClassName="font-mono text-center tracking-[0.5em]" />
+                <Button variant="tonal" size="sm">获取验证码</Button>
               </div>
             </div>
           </>
@@ -375,9 +367,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
         )}
       </div>
 
-      <button className="w-full py-3 bg-blue-500/80 text-white rounded-xl font-medium text-sm hover:bg-blue-500 transition-all active:scale-[0.99]">
+      <Button variant="primary" block>
         {isLoginView ? '立即登录工坊' : '开启架构权限'}
-      </button>
+      </Button>
 
       <div className="pt-6 border-t border-white/[0.06] space-y-4">
         <div className="flex items-center justify-center gap-4">
@@ -506,9 +498,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
     return (
       <div className="max-w-4xl mx-auto space-y-10 py-4 animate-in zoom-in-95 duration-500">
         <div className="flex items-center gap-4 border-b border-white/[0.06] pb-6">
-          <button onClick={handleBackFromCheckout} className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/70 transition-all">
+          <IconButton label="返回" onClick={handleBackFromCheckout}>
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M15 19l-7-7 7-7" /></svg>
-          </button>
+          </IconButton>
           <div>
             <h3 className="text-lg font-semibold text-white/90">资产结算中心</h3>
             <p className="kb-fs-10 font-medium text-white/30 uppercase tracking-[0.2em]">Checkout & Asset Verification</p>
@@ -554,12 +546,15 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <span className="text-sm font-medium text-green-400">支付成功！积分已到账</span>
                 </div>
                 <p className="kb-fs-11 text-white/40">订单号: {paymentOrderNo}</p>
-                <button
+                <Button
+                  variant="tonal"
+                  size="sm"
+                  block
+                  className="mt-2"
                   onClick={handleBackFromCheckout}
-                  className="mt-2 w-full px-4 py-2 bg-green-500/20 text-green-400 rounded-lg text-xs font-medium hover:bg-green-500/30 transition-all"
                 >
                   完成
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -602,15 +597,16 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </div>
                 {paymentSimulated ? (
                   !paymentUserConfirmed ? (
-                    <button
+                    <Button
+                      variant="primary"
+                      block
                       onClick={() => {
                         setPaymentUserConfirmed(true);
                         startPollingPaymentStatus(paymentOrderNo);
                       }}
-                      className="w-full px-8 py-3 bg-blue-500/80 text-white rounded-xl font-medium text-sm hover:bg-blue-500 transition-all active:scale-[0.99]"
                     >
                       我已完成支付
-                    </button>
+                    </Button>
                   ) : (
                     <div className="flex flex-col items-center gap-3">
                       <div className="flex items-center gap-2 text-amber-400">
@@ -652,13 +648,14 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   </button>
                 </div>
 
-                <button
+                <Button
+                  variant="primary"
+                  block
                   onClick={handleSubmitPayment}
                   disabled={paymentSubmitting}
-                  className="w-full px-8 py-3 bg-blue-500/80 text-white rounded-xl font-medium text-sm hover:bg-blue-500 transition-all active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {paymentSubmitting ? '创建订单中...' : `确认支付 ${itemPrice}`}
-                </button>
+                </Button>
 
                 <p className="kb-fs-10 text-white/15 text-center">点击后将生成支付二维码，扫码完成支付后积分自动到账</p>
               </>
@@ -912,9 +909,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                color: 'var(--text-tertiary)'
              }} className="font-normal kb-fs-12">{t.settings.subtitle}</span></h2>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors hover:bg-white/[0.06]" style={{ color: 'var(--text-tertiary)' }}>
+          <IconButton label="关闭" onClick={onClose} style={{ color: 'var(--text-tertiary)' }}>
              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+          </IconButton>
         </div>
 
         <div className="flex-1 flex min-h-0">
@@ -1105,7 +1102,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
                 {/* 重置按钮 */}
                 <div className="pt-4" style={{ borderTop: '1px solid var(--border-color)' }}>
-                  <button
+                  <Button
+                    variant="ghost"
+                    block
                     onClick={() => {
                       if (window.confirm(t.settings.preferences.resetConfirm)) {
                         onPreferencesChange({
@@ -1125,15 +1124,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         });
                       }
                     }}
-                    className="w-full py-3 rounded-xl font-medium text-sm hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400 transition-all"
-                    style={{
-                      backgroundColor: 'var(--bg-secondary)',
-                      border: '1px solid var(--border-color)',
-                      color: 'var(--text-secondary)'
-                    }}
                   >
                     {t.settings.preferences.resetToDefault}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -1190,9 +1183,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     <div className="p-4 bg-white/[0.03] border border-white/[0.06] rounded-xl space-y-3 animate-in slide-in-from-top-2 duration-300">
                       <div className="flex items-center justify-between">
                         <span className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">请输入授权口令</span>
-                        <button onClick={() => setShowAuthInput(false)} className="text-white/30 hover:text-white/60 transition-colors">
+                        <IconButton label="关闭" onClick={() => setShowAuthInput(false)}>
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                        </button>
+                        </IconButton>
                       </div>
                       <div className="flex gap-2">
                         <TextField
@@ -1224,7 +1217,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                             </button>
                           }
                         />
-                        <button
+                        <Button
                           onClick={() => { 
                             const success = onToggleDeveloper(inputPassword); 
                             if (success) {
@@ -1232,10 +1225,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                               setShowAuthInput(false); 
                             }
                           }}
-                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl kb-fs-10 font-medium hover:bg-blue-500 transition-all"
                         >
                           确认
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1285,7 +1277,8 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                           <p className="kb-fs-10 text-slate-400 font-bold uppercase tracking-widest">
                             从后端获取实时用量数据，                          </p>
                         </div>
-                        <button 
+                        <Button 
+                          size="sm"
                           onClick={async () => {
                             const testUserId = 'test_user_' + Date.now();
                             const stats = await Ph8UsageService.fetchUsageFromBackend(testUserId);
@@ -1296,10 +1289,9 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
                               window.alert('❌ 后端连接失败\n\n请确保：\n1. 后端服务已启动\n2. 数据库已配置\n3. 网络连接正常');
                             }
                           }}
-                          className="px-4 py-2 bg-blue-500/80 text-white rounded-xl kb-fs-10 font-medium hover:bg-blue-500 transition-all"
                         >
                           测试后端
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>

@@ -1,5 +1,20 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4b-6：图像工坊 / 设置面板 / 播放器 / 工作台收敛到原语
+
+- 模块：`components/ImageGenerator.tsx`、`components/SettingsPanel.tsx`、`components/VideoPlayer.tsx`、`components/VideoWorkbench.tsx`
+- 变更：
+  1. `ImageGenerator`：6 处 —— 上传图标、画笔粗细数字框、重绘指令多行框、放弃/确认标记、放大弹窗取消。
+  2. `SettingsPanel`：16 处 —— 5 个登录/邀码/手机/验证码输入换 `TextField`，8 个文字按钮换 `Button`，3 个纯图标按钮换 `IconButton`。
+  3. `VideoPlayer`：错误态“重试”换 `Button tonal`，遮罩加 `data-kb-theme="dark"`（写死 `bg-black/80`）。
+  4. `VideoWorkbench`：顶栏左右面板开关换 `IconButton`（`active` 保留），导出进度卡 4 个文字按钮换 `Button sm`。
+- 有意保留：分段选择组（分辨率/精度/引擎/数量）、带前缀的 W/H 胶囊输入、>40px 定制大按钮、图片上的微缩操作按钮、播放器控制条与倍速/下载菜单、页签、订阅页定价卡、第三方登录品牌按钮、自定义开关。
+- 验证：`npm run build` 通过（18.29s）；四个文件的 `onClick`（47/29/15/13）、`disabled=`（5/3/1/0）、`onChange`（8/2/0/0）、`onKeyDown`（0/1/0/0）改前改后完全一致，无事件丢失。
+- 备注：
+  1. 尺寸差：图标按钮 28→32px、控制条 20→32px、部分文字按钮 20/22→32px，密度略增。
+  2. `ImageGenerator` 与 `VideoPlayer` 的深色浮层加 `data-kb-theme="dark"` 后，层内未迁移的 `bg-blue-500/20`、`text-theme` 会跟着变亮（skin.css 把 blue-500 映射到 `--kb-accent`），属已知轻微色偏。
+  3. 未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜阶段 4b-5：导出弹窗与视频控制面板收敛到原语
 
 - 模块：`components/video/ExportOptionsModal.tsx`、`components/video/VideoControlsPanel.tsx`、`src/ui/Textarea.tsx`
