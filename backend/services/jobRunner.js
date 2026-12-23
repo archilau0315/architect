@@ -39,6 +39,7 @@ const knowledgeImport = require('./knowledgeImportService');
 const { guardMoney } = require('./factGuardService');
 const { JobQueue } = require('./jobQueue');
 const toolProtocol = require('./toolProtocolService');
+const promptCompiler = require('./promptCompiler');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -117,14 +118,47 @@ async function runChat(job, input, provider, apiKey) {
   });
 }
 
+/**
+ * 只有出现结构化输入才编译：老调用方仍走原样 prompt，行为不变。
+ * 覆盖「补充说明只存库不进提示词」这个老毛病。
+ */
+function shouldCompile(input) {
+  if (input.controlStrength != null) return true;
+  if (['note', 'brief', 'style'].some((key) => input[key] != null && String(input[key]).trim() !== '')) return true;
+  if (Array.isArray(input.skills) && input.skills.length > 0) return true;
+  return Array.isArray(input.references) && input.references.length > 0;
+}
+
 async function runImage(job, input, provider, apiKey) {
+  let compiled = null;
+  let prompt = input.prompt;
+  let imageUrl = input.imageUrl;
+
+  if (shouldCompile(input)) {
+    compiled = promptCompiler.compile({
+      prompt,
+      note: input.note,
+      brief: input.brief,
+      skills: input.skills,
+      style: input.style,
+      references: input.references,
+      controlStrength: input.controlStrength,
+      protocol: provider.protocol
+    });
+    prompt = compiled.prompt;
+    if (!imageUrl) {
+      const primary = compiled.referencePlan.find((item) => item.delivery === 'inline');
+      if (primary) imageUrl = primary.url;
+    }
+  }
+
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
-    prompt: input.prompt,
+    prompt,
     size: input.size,
     n: input.n,
     aspectRatio: input.aspectRatio,
-    imageUrl: input.imageUrl
+    imageUrl
   });
   // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
   const images = result.images.map((item, index) => {
@@ -133,7 +167,11 @@ async function runImage(job, input, provider, apiKey) {
     }
     return { url: item.url || null };
   });
-  return { images, usage: result.usage || null };
+  return {
+    images,
+    usage: result.usage || null,
+    compile: compiled ? promptCompiler.toStorable(compiled) : null
+  };
 }
 
 async function runVideo(job, input, provider, apiKey) {
@@ -476,6 +514,8 @@ async function executeInner(jobId) {
     } else if (job.type === 'image') {
       const result = await runImage(job, input, provider, apiKey);
       output = { images: result.images };
+      // 编译结果随成果落库：这张图当时用了什么提示词、参考资产与控制强度，可回溯
+      if (result.compile) output.compile = result.compile;
       usage = result.usage || null;
     } else {
       const result = await runVideo(job, input, provider, apiKey);

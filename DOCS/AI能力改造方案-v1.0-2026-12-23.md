@@ -547,7 +547,7 @@ export interface ModelCapability {
 | E2 | 能力矩阵 + Prompt 编译器 | 不补则后续全是"抽卡"；且能立刻修掉"输入丢失"这个硬伤 |
 | E1 | 参考资产最小闭环（建资产、打角色、4 张参考） | 行业基线第 1 条，缺了用户第一眼就觉得落后 |
 | E3 | 真蒙版（含"不支持就拒绝"的降级） | 专业用户最容易一眼看穿的点 |
-| 清理 | `architect/` 移出 tsconfig；删 3 个无引用文件 | 极低成本，避免后续改错文件 |
+| 清理 | 删 2 个无引用文件（已完成）；`architect/` 移出 tsconfig（暂缓，见上方实施发现） | 极低成本，避免后续改错文件 |
 | E7 | 知识与技能全链路（解除 chat 限制、分路注入、L1→L3 转化） | 技能只对聊天生效，用户一用就发现；且是 E8 的前置 |
 
 **P0 验收口径**：一条命令跑通——上传 2 张参考（1 结构 1 风格）→ 设 controlStrength=30 → 生成 → 结果保留结构、带风格；对结果做蒙版局部重绘，蒙版外像素差 = 0；全过程任务记录含 `asset_id`、`role`、编译后的 prompt。另加一条：同一技能在 chat 与 image 任务的请求体中**都**出现。
@@ -700,7 +700,7 @@ Three judgments:
 
 ## Phasing
 
-**P0 — earn the right to be called a professional tool.** E2 (matrix + compiler), E1 (minimum reference-asset loop), E3 (true mask with explicit rejection), plus cleanup (`architect/` out of `tsconfig`, delete 3 unreferenced files).
+**P0 — earn the right to be called a professional tool.** E2 (matrix + compiler), E1 (minimum reference-asset loop), E3 (true mask with explicit rejection), plus cleanup (delete 2 unreferenced files — done; `architect/` out of `tsconfig` deferred, see the implementation finding above).
 
 *Acceptance:* upload 2 references (1 structure, 1 style) → `controlStrength=30` → generate → structure preserved, style applied; mask-inpaint the result with **zero pixel difference outside the mask**; the job record contains `asset_id`, `role`, and the compiled prompt.
 
