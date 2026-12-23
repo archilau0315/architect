@@ -84,4 +84,19 @@ function clampImageRequest(provider, model, request) {
   return { patch, adjustments };
 }
 
-module.exports = { MATRIX_VERSION: matrix.version, getCapability, referenceLimit, clampImageRequest };
+/**
+ * 蒙版能力校验：不支持时必须明确拒绝，不允许静默"整图重生成再贴回"（反面模式 3）
+ * 返回 { supported, unknown, reason }；unknown = 矩阵无信息，交给适配器最终裁决
+ */
+function checkMask(provider, model) {
+  const capability = getCapability(provider, model);
+  if (!capability || !capability.image) return { supported: true, unknown: true, reason: '' };
+  if (capability.image.mask) return { supported: true, unknown: false, reason: '' };
+  return {
+    supported: false,
+    unknown: false,
+    reason: `${model} 不支持蒙版局部重绘，请改用支持蒙版的模型（如 gpt-image-1）`
+  };
+}
+
+module.exports = { MATRIX_VERSION: matrix.version, getCapability, referenceLimit, clampImageRequest, checkMask };

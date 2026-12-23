@@ -22,7 +22,8 @@ function check(name, condition, detail) {
 const gpt = matrix.getCapability('openai', 'gpt-image-1');
 check('已声明模型能查到能力', Boolean(gpt) && gpt.tasks.includes('image'));
 check('参考图张数取适配器真实值', gpt.image.multiRef === 1);
-check('蒙版能力如实标记为不支持', gpt.image.mask === false);
+check('gpt-image-1 已接线真蒙版', gpt.image.mask === true);
+check('未接线的模型仍如实标记不支持蒙版', matrix.getCapability('openai', 'dall-e-3').image.mask === false);
 check('未声明模型返回 null（不误伤自定义厂商）', matrix.getCapability('openai', 'my-private-model') === null);
 check('未声明模型的参考图上限为 -1（维持现状）', matrix.referenceLimit('openai', 'my-private-model') === -1);
 

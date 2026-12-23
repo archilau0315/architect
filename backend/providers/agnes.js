@@ -9,8 +9,11 @@ const { ProviderError } = require('./http');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function image({ model, prompt, n = 1, size = '1024x1024', imageUrl }) {
+async function image({ model, prompt, n = 1, size = '1024x1024', imageUrl, mask }) {
   if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
+  if (mask) {
+    throw new ProviderError('MASK_UNSUPPORTED', 'Agnes 试用通道不支持蒙版局部重绘，请改用 OpenAI 兼容的 gpt-image-1');
+  }
 
   const result = await agnesService.generateImage({
     model,

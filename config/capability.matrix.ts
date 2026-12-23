@@ -119,6 +119,24 @@ export function referenceLimit(provider: string, model?: string | null): number 
   return capability?.image ? capability.image.multiRef : -1;
 }
 
+/**
+ * 蒙版能力校验：不支持时前端应直接禁用「局部重绘」入口。
+ * unknown = 矩阵无信息，保持现状，由后端适配器最终裁决。
+ */
+export function checkMask(
+  provider: string,
+  model?: string | null
+): { supported: boolean; unknown: boolean; reason: string } {
+  const capability = getCapability(provider, model);
+  if (!capability || !capability.image) return { supported: true, unknown: true, reason: '' };
+  if (capability.image.mask) return { supported: true, unknown: false, reason: '' };
+  return {
+    supported: false,
+    unknown: false,
+    reason: `${model} 不支持蒙版局部重绘，请改用支持蒙版的模型（如 gpt-image-1）`
+  };
+}
+
 export interface ImageRequestInput {
   n?: number | null;
   size?: string | null;

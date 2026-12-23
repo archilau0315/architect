@@ -57,12 +57,12 @@ async function chat({ baseUrl, apiKey, model, messages, temperature = 0.7, maxTo
   };
 }
 
-/** 读取参考图（data URL 或公网地址），供图生图上传 */
-async function loadReferenceImage(url) {
+/** 读取参考图（data URL 或公网地址），供图生图 / 蒙版上传 */
+async function loadReferenceImage(url, filename = 'reference.png') {
   const value = String(url || '');
   const match = value.match(/^data:([^;]+);base64,(.*)$/);
   if (match) {
-    return { buffer: Buffer.from(match[2], 'base64'), contentType: match[1], filename: 'reference.png' };
+    return { buffer: Buffer.from(match[2], 'base64'), contentType: match[1], filename };
   }
   if (/^https?:\/\//i.test(value)) {
     const response = await fetch(value);
@@ -72,27 +72,38 @@ async function loadReferenceImage(url) {
     return {
       buffer: Buffer.from(await response.arrayBuffer()),
       contentType,
-      filename: `reference.${ext}`
+      filename: `${filename.replace(/\.[^.]+$/, '')}.${ext}`
     };
   }
   return null;
 }
 
 /**
- * 生图 / 图生图
+ * 生图 / 图生图 / 蒙版局部重绘
  * 传了 imageUrl 走 /images/edits（multipart），否则走 /images/generations
+ * 传了 mask 时走原生蒙版通道：透明区域为重绘范围，蒙版外像素由上游保持（不做贴回）
  */
-async function image({ baseUrl, apiKey, model, prompt, size = '1024x1024', n = 1, imageUrl }) {
+async function image({ baseUrl, apiKey, model, prompt, size = '1024x1024', n = 1, imageUrl, mask }) {
   if (!prompt) throw new ProviderError('BAD_REQUEST', '提示词不能为空');
+  if (mask && !imageUrl) {
+    throw new ProviderError('BAD_REQUEST', '蒙版局部重绘必须同时提供原图');
+  }
 
   const reference = imageUrl ? await loadReferenceImage(imageUrl) : null;
+  const maskFile = mask ? await loadReferenceImage(mask, 'mask.png') : null;
+  if (mask && !maskFile) {
+    throw new ProviderError('BAD_REQUEST', '蒙版图无法读取，请检查格式');
+  }
+
   let data;
   if (reference) {
+    const files = [{ name: 'image', ...reference }];
+    if (maskFile) files.push({ name: 'mask', ...maskFile });
     try {
       data = await requestForm(joinUrl(baseUrl, '/images/edits'), {
         headers: { Authorization: `Bearer ${apiKey}` },
         fields: { model, prompt, n, size },
-        files: [{ name: 'image', ...reference }],
+        files,
         timeout: 180000
       });
     } catch (err) {

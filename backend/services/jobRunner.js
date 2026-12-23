@@ -135,6 +135,14 @@ async function runImage(job, input, provider, apiKey) {
   let prompt = input.prompt;
   let imageUrl = input.imageUrl;
 
+  // 蒙版必须先确认模型支持，不支持就明确拒绝，绝不"整图重生成再贴回"
+  if (input.mask) {
+    const maskCheck = capabilityMatrix.checkMask(provider.key, job.model);
+    if (!maskCheck.supported) {
+      throw Object.assign(new Error(maskCheck.reason), { code: 'MASK_UNSUPPORTED' });
+    }
+  }
+
   // 能力矩阵：把参数收进模型真实支持的范围，换模型不再报错或出废图
   const capability = capabilityMatrix.getCapability(provider.key, job.model);
   const limits = capabilityMatrix.clampImageRequest(provider.key, job.model, input);
@@ -164,7 +172,8 @@ async function runImage(job, input, provider, apiKey) {
     size: limits.patch.size != null ? limits.patch.size : input.size,
     n: limits.patch.n != null ? limits.patch.n : input.n,
     aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
-    imageUrl
+    imageUrl,
+    mask: input.mask
   });
   // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
   const images = result.images.map((item, index) => {
@@ -177,7 +186,8 @@ async function runImage(job, input, provider, apiKey) {
     images,
     usage: result.usage || null,
     compile: compiled ? promptCompiler.toStorable(compiled) : null,
-    adjustments: limits.adjustments
+    adjustments: limits.adjustments,
+    masked: Boolean(input.mask)
   };
 }
 
@@ -524,6 +534,7 @@ async function executeInner(jobId) {
       // 编译结果随成果落库：这张图当时用了什么提示词、参考资产与控制强度，可回溯
       if (result.compile) output.compile = result.compile;
       if (result.adjustments && result.adjustments.length > 0) output.adjustments = result.adjustments;
+      if (result.masked) output.masked = true;
       usage = result.usage || null;
     } else {
       const result = await runVideo(job, input, provider, apiKey);

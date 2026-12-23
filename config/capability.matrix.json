@@ -44,13 +44,13 @@
       "tasks": ["image"],
       "image": {
         "multiRef": 1,
-        "mask": false,
+        "mask": true,
         "sizes": ["1024x1024", "1536x1024", "1024x1536", "auto"],
         "aspectRatios": null,
         "maxN": null,
         "maxResolution": null
       },
-      "notes": "上游支持多图输入与蒙版，当前适配器只接线单图、未传 mask（留给 E3）"
+      "notes": "已接线原生蒙版（/images/edits 的 mask 字段），当前唯一支持真蒙版的模型；网关需实现该参数，否则上游会报错。上游多图输入仍未接线（适配器只传 1 张）"
     },
     {
       "provider": "openai",
