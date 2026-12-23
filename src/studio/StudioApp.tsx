@@ -378,9 +378,6 @@ const StudioShell: React.FC = () => {
       }
       actions={
         <>
-          <a href="#/classic" className="kb-btn kb-btn--ghost kb-btn--sm" style={{ textDecoration: 'none' }}>
-            {t('back')}
-          </a>
           {view === 'canvas' && (
             <>
               <Button size="sm" variant="ghost" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>

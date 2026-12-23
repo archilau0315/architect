@@ -44,10 +44,8 @@ if (checkAdminResetPassword()) {
   }
 
   const root = ReactDOM.createRoot(rootElement);
-  // 默认进入经典版；数字工作室保留在 #/studio（或 ?studio=1）
-  const isStudioRoute =
-    window.location.hash.startsWith('#/studio') ||
-    new URLSearchParams(window.location.search).get('studio') === '1';
+  // 默认进入数字工作室；经典版仅作登录兜底保留在 #/classic
+  const isClassicRoute = window.location.hash.startsWith('#/classic');
   // 设计系统预览：#/kit
   const isKitRoute = window.location.hash.startsWith('#/kit');
 
@@ -58,7 +56,9 @@ if (checkAdminResetPassword()) {
         <React.Suspense fallback={<div style={{ padding: 24, fontFamily: 'sans-serif' }}>加载设计系统…</div>}>
           <KitPage />
         </React.Suspense>
-      ) : isStudioRoute ? (
+      ) : isClassicRoute ? (
+        <App />
+      ) : (
         <React.Suspense
           fallback={
             <div style={{ padding: 24, fontFamily: 'sans-serif', color: '#e4e4e7', background: '#09090b', height: '100vh' }}>
@@ -68,8 +68,6 @@ if (checkAdminResetPassword()) {
         >
           <StudioApp />
         </React.Suspense>
-      ) : (
-        <App />
       )}
       </ErrorBoundary>
     </Provider>

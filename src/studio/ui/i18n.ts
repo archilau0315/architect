@@ -9,11 +9,10 @@ type Entry = { zh: string; en: string };
 const dict: Record<string, Entry> = {
   studioTitle: { zh: 'KBITAI 数字工作室', en: 'KBITAI Digital Studio' },
   badge: { zh: 'P1 · 无限画布 · 纯 BYOK', en: 'P1 · Infinite canvas · BYOK only' },
-  back: { zh: '返回旧版', en: 'Back to classic' },
   loadingStudio: { zh: '正在加载数字工作室…', en: 'Loading studio…' },
   loginBanner: {
-    zh: '未检测到登录会话，请先在旧版界面登录，再回到 #/studio。',
-    en: 'No session found. Please sign in on the classic page, then return to #/studio.'
+    zh: '未检测到登录会话，请先去登录，登录后回到工作室。',
+    en: 'No session found. Please sign in first, then come back to the studio.'
   },
   goLogin: { zh: '去登录', en: 'Sign in' },
 

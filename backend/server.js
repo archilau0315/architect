@@ -127,17 +127,20 @@ app.use('/api/beta', betaRoutes);
 app.use('/api/plan', planRoutes);
 // PH8 余额路由必须在 ph8Routes 之前加载，避免被通配符路由捕获
 app.use('/api/ph8', ph8BalanceRoutes);
-// P1-A 视频任务查询路由必须先于通用 /api/ph8 路由，避免 /videos/:id 抢占路径
-const videoTaskRoutes = require('./routes/videoTasks');
-app.use('/api/ph8/video-tasks', legacyEgressGuard, videoTaskRoutes);
-app.use('/api/ph8-openai/video-tasks', legacyEgressGuard, videoTaskRoutes);
-// P1-B 项目/分镜/资产路由同样必须先于通用 /api/ph8 加载
-const videoProjectRoutes = require('./routes/videoProjects');
-const videoAssetRoutes = require('./routes/videoAssets');
-app.use('/api/ph8/video-projects', legacyEgressGuard, videoProjectRoutes);
-app.use('/api/ph8-openai/video-projects', legacyEgressGuard, videoProjectRoutes);
-app.use('/api/ph8/video-assets', legacyEgressGuard, videoAssetRoutes);
-app.use('/api/ph8-openai/video-assets', legacyEgressGuard, videoAssetRoutes);
+// [下线] 经典版视频工作台已于 2026-12-24 下线：任务/项目/资产路由统一返回 410
+// 保留此拦截是为了让老请求拿到明确答复，而不是落到 /api/ph8 通配路由上产生歧义
+app.use([
+  '/api/ph8/video-tasks',
+  '/api/ph8-openai/video-tasks',
+  '/api/ph8/video-projects',
+  '/api/ph8-openai/video-projects',
+  '/api/ph8/video-assets',
+  '/api/ph8-openai/video-assets'
+], (req, res) => res.status(410).json({
+  success: false,
+  error: 'VIDEO_RETIRED',
+  message: '经典版视频工作台已下线，请使用数字工作室'
+}));
 // 收费视频模型付费门槛：非充值用户一律拒绝（魔法学校试用视频不受影响）
 const videoPaidOnly = require('./middleware/videoPaidOnly');
 app.use('/api/ph8/openai/v1', legacyEgressGuard, videoPaidOnly);
