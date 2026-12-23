@@ -672,6 +672,26 @@ function pump() {
   }
 }
 
+/**
+ * E4 变体关系：显式给了组就用组；只给父任务时，继承父任务的组，
+ * 父任务本来没组就以它自己为基准开新组（支持"从第 2 版再分叉"）。
+ */
+async function resolveVariantLinks(input) {
+  const rawGroup = input?.variantGroupId ? String(input.variantGroupId).trim().slice(0, 36) : '';
+  const parentJobId = input?.parentJobId ? String(input.parentJobId).trim().slice(0, 36) : '';
+  if (!rawGroup && !parentJobId) return null;
+  let groupId = rawGroup;
+  if (!groupId && parentJobId) {
+    try {
+      const [rows] = await db.query('SELECT variant_group_id FROM kbit_jobs WHERE job_id = ? LIMIT 1', [parentJobId]);
+      groupId = rows[0]?.variant_group_id || parentJobId;
+    } catch {
+      groupId = parentJobId;
+    }
+  }
+  return { groupId, parentJobId: parentJobId || null };
+}
+
 async function createJob({ userId, type, providerKey, model, input, priority = 0 }) {
   try {
     toolProtocol.validateEmployeeTask({ type, input: input || {}, providerKey });
@@ -695,6 +715,17 @@ async function createJob({ userId, type, providerKey, model, input, priority = 0
      VALUES (?, ?, ?, ?, ?, ?, 'queued', 0, ?)`,
     [jobId, userId, type, providerKey, model, normalizePriority(priority), JSON.stringify(input || {})]
   );
+  // 变体关系单写入：没执行 database/variants.sql 时降级忽略，任务照常创建
+  const links = await resolveVariantLinks(input || {});
+  if (links) {
+    try {
+      await db.query('UPDATE kbit_jobs SET variant_group_id = ?, parent_job_id = ? WHERE job_id = ?', [
+        links.groupId, links.parentJobId, jobId
+      ]);
+    } catch (err) {
+      console.warn('[JobRunner] 变体关系未落库（请先执行 database/variants.sql）:', err.code || err.message);
+    }
+  }
   try {
     await toolProtocol.recordRequest({
       userId, type, jobId,

@@ -10,6 +10,7 @@ const jobRunner = require('../services/jobRunner');
 const providerRegistry = require('../services/providerRegistry');
 const flags = require('../services/featureFlags');
 const rbac = require('../services/rbacService');
+const variantService = require('../services/variantService');
 
 function jobProjectId(row) {
   try {
@@ -48,6 +49,8 @@ function toClientJob(row) {
     output: parse(row.output_json, null),
     usage: parse(row.cost_json, null)?.usage || null,
     error: row.error_code ? { code: row.error_code, message: row.error_message } : null,
+    variantGroupId: row.variant_group_id || null,
+    parentJobId: row.parent_job_id || null,
     createdAt: row.created_at,
     finishedAt: row.finished_at
   };
@@ -113,6 +116,14 @@ router.post('/', requireStudioUser, async (req, res) => {
   delete input.key;
 
   try {
+    // 变体分叉：父任务必须是自己能看的，避免挂到别人的方案下
+    if (input.parentJobId) {
+      const parent = await jobRunner.getJob(String(input.parentJobId));
+      if (!parent || !(await canReadJob(req.studioUser.userId, parent))) {
+        return fail(res, 404, 'PARENT_JOB_NOT_FOUND', '父方案不存在或无权访问');
+      }
+    }
+
     let keyId = null;
     if (!isLocal) {
       const provider = await providerRegistry.getProvider(providerKey, req.studioUser.userId);
@@ -190,6 +201,67 @@ router.post('/:jobId/retry', requireStudioUser, async (req, res) => {
   } catch (err) {
     console.error('[Jobs] 重试失败:', err.message);
     res.status(500).json({ error: { code: 'RETRY_FAILED', message: '重试失败' } });
+  }
+});
+
+// 变体组：同组任务 + 相对基准版本的视觉差异度（E4）
+router.get('/variants/:groupId', requireStudioUser, async (req, res) => {
+  const groupId = String(req.params.groupId || '').trim();
+  if (!groupId) return fail(res, 400, 'VARIANT_GROUP_REQUIRED', '缺少变体组 ID');
+  try {
+    const [rows] = await db.query(
+      'SELECT * FROM kbit_jobs WHERE variant_group_id = ? ORDER BY created_at ASC LIMIT 20',
+      [groupId]
+    );
+    // 沿用任务读权限：组里没有自己看得到的版本就当作不存在
+    const readable = [];
+    for (const row of rows) {
+      if (await canReadJob(req.studioUser.userId, row)) readable.push(row);
+    }
+    if (readable.length === 0) {
+      return fail(res, 404, 'VARIANT_GROUP_NOT_FOUND', '变体组不存在或无权访问');
+    }
+
+    const baseline = readable.find((row) => !row.parent_job_id) || readable[0];
+    const base = toClientJob(baseline);
+    const baselineUrl = base.output?.images?.[0]?.url || null;
+
+    const variants = [];
+    for (const row of readable) {
+      const job = toClientJob(row);
+      const imageUrl = job.output?.images?.[0]?.url || null;
+      let diff;
+      if (row.job_id === baseline.job_id) {
+        diff = { ok: true, pixelDiff: 0, structureScore: 100, baseline: true, note: variantService.NOTE };
+      } else if (!baselineUrl || !imageUrl) {
+        diff = { ok: false, reason: '该版本暂无可比对的图片', note: variantService.NOTE };
+      } else if (variants.length > 8) {
+        diff = { ok: false, reason: '同组版本较多，本次只比对前 8 张', note: variantService.NOTE };
+      } else {
+        diff = await variantService.compareVisual(baselineUrl, imageUrl);
+      }
+      variants.push({
+        jobId: job.jobId,
+        parentJobId: job.parentJobId,
+        status: job.status,
+        createdAt: job.createdAt,
+        imageUrl,
+        diff
+      });
+    }
+
+    res.json({
+      groupId,
+      baselineJobId: baseline.job_id,
+      variants,
+      note: variantService.NOTE
+    });
+  } catch (err) {
+    if (err.code === 'ER_BAD_FIELD_ERROR') {
+      return fail(res, 501, 'VARIANT_SCHEMA_MISSING', '数据库未升级：请先执行 database/variants.sql');
+    }
+    console.error('[Jobs] 变体组查询失败:', err.message);
+    res.status(500).json({ error: { code: 'VARIANT_QUERY_FAILED', message: '变体组加载失败' } });
   }
 });
 
