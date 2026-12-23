@@ -365,7 +365,7 @@ async function applyDesignLanguage(job, input) {
       projectId: input.projectId || null,
       languageId
     });
-    if (!resolved) return input;
+    if (!resolved || resolved.enabled === false) return input;
 
     const prefix = designLanguageService.toPromptPrefix(resolved);
     if (!prefix) return input;

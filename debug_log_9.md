@@ -17,3 +17,20 @@
   2. 7 个自检全部通过：design-language 44、capability 19、mask 14、prompt-compiler 26、variants 18、deck 22、agents 23。`check-agents.js` 里"先定员工再注入技能"的断言改为按新链路（员工 → 设计语言 → 知识）判断，判定意图不变。
   3. `designLanguageService.js` 331 行（预算 ≤350）；`npx tsc --noEmit` 仍是既有 11 条（旧副本 `architect/backend/*.js`），`npm run build` 18.45s 成功。
   4. 上云时与 E4/E5/E8 一起执行 SQL：`database/variants.sql`、`database/p1_agents_arch.sql`、`database/p2_design_language.sql`，再上传后端文件（新增 `designLanguageService.js`、`routes/designLanguage.js`），最后 `pm2 restart kbitai-api`。
+
+## 2026-12-23｜E6 设计语言管理面板（前端，299 行）
+
+- 模块：`src/studio/panels/DesignLanguagePanel.tsx`（新建）、`src/studio/screens/KnowledgeScreen.tsx`、`src/studio/api/studioClient.ts`、`backend/services/designLanguageService.js`、`backend/services/jobRunner.js`
+- 变更简述：
+  1. **独立面板**：知识库页右侧新增一张「设计语言」卡片，不改动任何既有组件与布局；`KnowledgeScreen` 只加一行 import + 一行渲染，原知识列表、检索、技能、治理面板全部原样。
+  2. **列表分组**：先列「本项目」再列「公司默认」，每条显示作用域、继承来源、版本，可预览提示词、编辑、删除、启停。
+  3. **编辑表单**：名称/作用域/继承三选一，四类字段（材质构造 3 项、色彩 4 项、表达 4 项）各一格；必须出现、禁止出现各一个多行框（一行一条）；验收规则可选，格式与技能 rules 一致（`contains: 内容 | 失败提示`）。
+  4. **提示词预览**：调 `/api/design-languages/resolve`，直接显示这段会拼进【风格与设计语言】的文本与验收规则条数，保存前就能看到效果。
+  5. **接口客户端**：`studioClient.ts` 新增 `fetchDesignLanguages / saveDesignLanguage / deleteDesignLanguage / resolveDesignLanguage` 与 `DesignLanguage` 类型，沿用统一 `request` 封装（自动带 token、同意弹窗、错误码）。
+  6. **两处后端小修**：①显式指定的语言即使已停用也能解析（供预览），自动挑选仍只认启用的；②出图注入前判断 `enabled === false` 直接跳过，停用即真正不参与生成。
+- 备注：
+  1. 面板 299 行，符合「前端管理面板 ≤300 行」预算；`KnowledgeScreen` 622 → 624 行，未超 800。
+  2. `npx tsc --noEmit` 仍是既有 11 条（旧副本 `architect/backend/*.js`），`npm run build` 18.51s 成功；`check-design-language.js` 44 条回归全通过。
+  3. 本地无后端与数据库，未做浏览器实操验证；上云执行 `database/p2_design_language.sql` 后面板才真正有数据，未执行时面板显示「新库需先执行 SQL」提示，不影响其它功能。
+  4. 标签沿用知识库页现有中文写法（该页无 i18n 双轨），未新增独立翻译层。
+

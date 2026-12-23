@@ -199,7 +199,8 @@ async function resolve(userId, { projectId = null, languageId = null } = {}) {
       all.find((item) => item.enabled && !item.projectId) ||
       null;
   }
-  if (!target || !target.enabled) return null;
+  // 自动挑选时只认启用的；显式指定时不拦，方便预览已停用的语言
+  if (!target) return null;
 
   // 继承链自下往上收集，最后反转成「公司 → 项目」
   const chain = [];
@@ -218,6 +219,7 @@ async function resolve(userId, { projectId = null, languageId = null } = {}) {
     scope: target.scope,
     projectId: target.projectId,
     parentId: target.parentId,
+    enabled: target.enabled,
     source: explicit ? 'explicit' : target.projectId ? 'project' : 'company',
     inherited: chain.length > 1,
     chain: chain.map((item) => ({ id: item.id, name: item.name, scope: item.scope })),

@@ -11,6 +11,7 @@ import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import ConsentDialog from '../panels/ConsentDialog';
 import SkillGovernancePanel from '../panels/SkillGovernancePanel';
+import DesignLanguagePanel from '../panels/DesignLanguagePanel';
 import {
   ConsentDetails,
   KnowledgeChunk,
@@ -514,6 +515,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
               </div>
             ))}
           </Card>
+          <DesignLanguagePanel projectId={projectId || null} onNotify={onNotify} />
           {governanceEnabled && <SkillGovernancePanel skills={skills} onNotify={onNotify} onChanged={() => load()} focusSkillId={focusSkillId} focusNonce={focusNonce} />}
         </div>
       </div>

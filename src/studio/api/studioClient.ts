@@ -576,6 +576,73 @@ export async function deleteSkill(id: number) {
   return request<{ success: boolean }>(`/api/knowledge/skills/${id}`, { method: 'DELETE' });
 }
 
+// ---------- 设计语言库（E6） ----------
+
+export interface DesignLanguage {
+  id: number;
+  name: string;
+  scope: 'company' | 'project';
+  projectId: number | null;
+  parentId: number | null;
+  enabled: boolean;
+  version: number;
+  groups: {
+    materials: Record<string, string>;
+    palette: Record<string, string>;
+    expression: Record<string, string>;
+    constraints: { must?: string[]; never?: string[] };
+  };
+  rules: Array<{ type: string; value: string | number; message?: string }>;
+  updatedAt?: string;
+}
+
+export interface DesignLanguagePayload {
+  id?: number;
+  name: string;
+  scope?: 'company' | 'project';
+  projectId?: number | null;
+  parentId?: number | null;
+  enabled?: boolean;
+  groups?: {
+    materials?: Record<string, string>;
+    palette?: Record<string, string>;
+    expression?: Record<string, string>;
+    constraints?: { must?: string[]; never?: string[] };
+  };
+  rules?: Array<{ type: string; value: string | number; message?: string }>;
+}
+
+export async function fetchDesignLanguages(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  const data = await request<{ languages: DesignLanguage[] }>(`/api/design-languages${suffix}`);
+  return data.languages || [];
+}
+
+export async function saveDesignLanguage(payload: DesignLanguagePayload) {
+  const path = payload.id ? `/api/design-languages/${payload.id}` : '/api/design-languages';
+  return request<{ id: number }>(path, {
+    method: payload.id ? 'PATCH' : 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteDesignLanguage(id: number) {
+  return request<{ success: boolean }>(`/api/design-languages/${id}`, { method: 'DELETE' });
+}
+
+/** 解析"这次该用哪套语言"：返回合并后的语言、提示词前缀与验收清单 */
+export async function resolveDesignLanguage(params: { projectId?: number | null; languageId?: number | null }) {
+  const query = new URLSearchParams();
+  if (params.projectId) query.set('projectId', String(params.projectId));
+  if (params.languageId) query.set('languageId', String(params.languageId));
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return request<{
+    language: DesignLanguage | null;
+    promptPrefix: string;
+    checklist: Array<{ type: string; value: string | number; message?: string }>;
+  }>(`/api/design-languages/resolve${suffix}`);
+}
+
 // ---------- 数字员工与任务单 ----------
 
 export interface Agent {
