@@ -352,44 +352,72 @@ async function deleteSkill(userId, skillId) {
 }
 
 /**
- * 生成上下文：启用的技能 + 与提示词相关的资料片段。
- * 任何一步失败都返回空上下文，不影响生成。
+ * 注入档位：按任务用途决定「取哪些技能、留多少字、放 system 还是放 prompt」。
+ * 说明：ppt/html 的 job 类型本身不调模型，所以这里没有它们的位置。
  */
-async function buildContext(userId, query, { limit = 4, kind = null, roleKey = null } = {}) {
+const PROFILE_RULES = {
+  chat: { maxChars: 4000, skillKinds: null, limit: 4, inline: false },
+  ppt: { maxChars: 2000, skillKinds: ['template', 'style'], limit: 2, inline: false },
+  html: { maxChars: 3000, skillKinds: ['template', 'style'], limit: 3, inline: false },
+  image: { maxChars: 800, skillKinds: ['style', 'fact'], limit: 2, inline: true },
+  video: { maxChars: 600, skillKinds: ['style'], limit: 2, inline: true }
+};
+
+function compact(text, max) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/**
+ * 按用途生成上下文。
+ * @param {object} options profile=chat|ppt|html|image|video；inline=true 时输出可直接拼接的短句
+ */
+async function buildTaskContext(userId, { profile = 'chat', query = '', kind = null, roleKey = null, limit = null } = {}) {
+  const rule = PROFILE_RULES[profile] || PROFILE_RULES.chat;
+  const hitLimit = Number.isFinite(limit) ? limit : rule.limit;
+
   let skills = [];
   try {
     skills = await skillService.listSkillsForTask(userId, { kind, roleKey });
   } catch {
     skills = [];
   }
+  if (rule.skillKinds) skills = skills.filter((skill) => rule.skillKinds.includes(skill.kind));
+  skills = skills.slice(0, 6);
 
   let hits = [];
   const q = String(query || '').trim();
   if (q) {
     try {
-      hits = (await search(userId, q.slice(0, 100))).results.slice(0, limit);
+      hits = (await search(userId, q.slice(0, 100))).results.slice(0, hitLimit);
     } catch {
       hits = [];
     }
   }
 
   const parts = [];
-  if (skills.length > 0) {
-    parts.push('【技能与约束】');
-    skills.slice(0, 6).forEach((skill) => {
-      const rules = (skill.rules || []).map((rule) => rule.message || '').filter(Boolean).join('；');
-      parts.push(`- ${skill.name}：${String(skill.content).slice(0, 300)}${rules ? `（校验：${rules}）` : ''}`);
-    });
+  if (rule.inline) {
+    // 出图/出片：压成一段风格与材质描述，避免指令体被当成画面内容
+    const styleLines = skills.map((skill) => compact(skill.content, 200)).filter(Boolean);
+    const factLines = hits.map((hit) => compact(hit.content, 160)).filter(Boolean);
+    if (styleLines.length > 0) parts.push(`风格与材质：${styleLines.join('；')}`);
+    if (factLines.length > 0) parts.push(`参考资料要点：${factLines.join('；')}`);
+  } else {
+    if (skills.length > 0) {
+      parts.push('【技能与约束】');
+      skills.forEach((skill) => {
+        const rules = (skill.rules || []).map((rule) => rule.message || '').filter(Boolean).join('；');
+        parts.push(`- ${skill.name}：${String(skill.content).slice(0, 300)}${rules ? `（校验：${rules}）` : ''}`);
+      });
+    }
+    if (hits.length > 0) {
+      parts.push('【资料片段】');
+      hits.forEach((hit) => {
+        parts.push(`- [${hit.sourceName} #${Number(hit.seq) + 1}] ${compact(hit.content, 500)}`);
+      });
+    }
   }
 
-  if (hits.length > 0) {
-    parts.push('【资料片段】');
-    hits.forEach((hit) => {
-      parts.push(`- [${hit.sourceName} #${Number(hit.seq) + 1}] ${String(hit.content).replace(/\s+/g, ' ').slice(0, 500)}`);
-    });
-  }
-
-  const text = parts.join('\n').slice(0, 4000);
+  const text = parts.join('\n').slice(0, rule.maxChars);
   const citations = hits.map((hit) => ({
     sourceId: hit.sourceId,
     sourceName: hit.sourceName,
@@ -397,13 +425,21 @@ async function buildContext(userId, query, { limit = 4, kind = null, roleKey = n
     seq: hit.seq,
     score: hit.score
   }));
-  const skillRefs = skills.slice(0, 6).map((skill) => {
+  const skillRefs = skills.map((skill) => {
     let reason = '通用已发布技能';
     if (skill.triggerKind && skill.triggerKind === kind) reason = `任务类型 ${kind}`;
     else if (skill.roleKey && roleKey && skill.roleKey === roleKey) reason = `角色 ${roleKey}`;
     return { id: skill.id, name: skill.name, version: skill.version || 1, reason };
   });
-  return { text, skillCount: skills.length, hitCount: hits.length, citations, skills: skillRefs };
+  return { profile, text, skillCount: skills.length, hitCount: hits.length, citations, skills: skillRefs };
+}
+
+/**
+ * 生成上下文：启用的技能 + 与提示词相关的资料片段。
+ * 任何一步失败都返回空上下文，不影响生成。
+ */
+async function buildContext(userId, query, { limit = 4, kind = null, roleKey = null } = {}) {
+  return buildTaskContext(userId, { profile: 'chat', query, kind, roleKey, limit });
 }
 
 module.exports = {
@@ -419,6 +455,7 @@ module.exports = {
   updateSkill,
   deleteSkill,
   buildContext,
+  buildTaskContext,
   chunkText
 };
 

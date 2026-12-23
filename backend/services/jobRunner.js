@@ -201,21 +201,60 @@ async function runVideoMerge(job, input) {
   };
 }
 
-/** 对话任务：把启用的技能与相关片段注入 system 上下文（失败不阻塞） */
+/** 可注入的档位：ppt/html 这两个 job 类型不调模型，所以不在其中 */
+const KNOWLEDGE_PROFILES = ['chat', 'image', 'video', 'ppt', 'html'];
+
+/**
+ * 解析注入档位：优先用调用方声明的用途（ppt 大纲、html 页面本质是 chat 任务），
+ * 缺省时按 job.type 走。返回 null 表示该任务不注入。
+ */
+function resolveKnowledgeProfile(job, input) {
+  const declared = typeof input.knowledgeProfile === 'string' ? input.knowledgeProfile : '';
+  if (KNOWLEDGE_PROFILES.includes(declared)) return declared;
+  if (['chat', 'image', 'video'].includes(job.type)) return job.type;
+  return null;
+}
+
+/**
+ * 按用途注入知识与技能（失败不阻塞任务）。
+ * chat/ppt/html 走 system；image/video 把风格短句前置到 prompt。
+ */
 async function applyKnowledge(job, input) {
-  if (job.type !== 'chat' || input.useKnowledge === false) return input;
+  const profile = resolveKnowledgeProfile(job, input);
+  if (!profile) return input;
+  // chat 默认开启、可用 false 关闭；出图/出片必须显式开启，避免影响既有调用方
+  if (input.useKnowledge === false) return input;
+  if ((profile === 'image' || profile === 'video') && input.useKnowledge !== true) return input;
+
   const messages = Array.isArray(input.messages) ? input.messages : [];
   const lastUser = [...messages].reverse().find((item) => item?.role === 'user');
-  const query = typeof lastUser?.content === 'string' ? lastUser.content : '';
+  const query = profile === 'image' || profile === 'video'
+    ? String(input.prompt || '')
+    : (typeof lastUser?.content === 'string' ? lastUser.content : '');
   if (!query) return input;
 
   try {
-    const context = await knowledgeService.buildContext(job.user_id, query, { kind: input.skillKind || null, roleKey: input.skillRole || null });
+    const context = await knowledgeService.buildTaskContext(job.user_id, {
+      profile,
+      query,
+      kind: input.skillKind || null,
+      roleKey: input.skillRole || null
+    });
     if (!context.text) return input;
-    return {
+
+    const base = {
       ...input,
+      knowledgeProfile: profile,
       knowledgeCitations: context.citations || [],
-      knowledgeSkills: context.skills || [],
+      knowledgeSkills: context.skills || []
+    };
+
+    if (profile === 'image' || profile === 'video') {
+      return { ...base, prompt: `${context.text}\n\n${String(input.prompt || '')}` };
+    }
+
+    return {
+      ...base,
       messages: [
         { role: 'system', content: `以下是该用户的知识与技能，生成时必须遵守：\n${context.text}` },
         ...messages

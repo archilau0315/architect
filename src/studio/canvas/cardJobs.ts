@@ -197,7 +197,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         type: 'image',
         providerKey,
         model: model.id,
-        input: { projectId: projectId || undefined, prompt: prompt + contextText, size: '1024x1024', n: 1, imageUrl: linked.imageUrl || undefined }
+        input: { projectId: projectId || undefined, useKnowledge: true, prompt: prompt + contextText, size: '1024x1024', n: 1, imageUrl: linked.imageUrl || undefined }
       });
       const job = await waitJob(jobId);
       succeed({ imagesJson: JSON.stringify(job.output?.images || []) });
@@ -211,6 +211,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         model: model.id,
         input: {
           projectId: projectId || undefined,
+          useKnowledge: true,
           prompt: prompt + contextText,
           imageUrl: linked.imageUrl || undefined,
           aspectRatio: '16:9',
@@ -232,6 +233,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         input: {
           projectId: projectId || undefined,
           useKnowledge: true,
+          knowledgeProfile: 'ppt',
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             {
@@ -269,6 +271,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       input: {
         projectId: projectId || undefined,
         useKnowledge: true,
+        knowledgeProfile: 'html',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {

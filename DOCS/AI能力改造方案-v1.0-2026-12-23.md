@@ -4,9 +4,22 @@
 > 文档性质：**方案评审稿**，不含代码改动。批准前不动业务代码。
 > Document type: **review draft**, no code changes. Business code stays untouched until approved.
 >
-> 编制日期 / Date：2026-12-23　｜　版本 / Version：v1.0　｜　状态 / Status：待决策 / Pending decisions
+> 编制日期 / Date：2026-12-23　｜　版本 / Version：v1.1　｜　状态 / Status：已批准，按切片实施 / Approved, implementing by slices
 > 依据 / Basis：13 家同类产品公开资料调研 + 本项目源码盘点（只读）
 > 参照对象 / Reference：`Kbitai-arch-studio`（作为反面参照，不照抄）
+
+### 修订记录 / Revision History
+
+| 版本 | 日期 | 改了什么 | What changed |
+|---|---|---|---|
+| v1.0 | 2026-12-23 | 首版，E1–E8 八工程 | First draft, E1–E8 |
+| v1.1 | 2026-12-23 | ①修正「3 个无引用文件」为 2 个（`ApiTokenPanel.tsx` 被 `ModelMarketPanel.tsx` 引用，不能删）；②E7 闸门改为按**用途**判定，新增 `knowledgeProfile` 字段；③明确 `ppt`/`html` 两个 job 类型不调用模型、注入无意义 | ①"3 unreferenced files" corrected to 2 (`ApiTokenPanel.tsx` is used by `ModelMarketPanel.tsx`); ②E7 gate now keyed on **purpose** via a new `knowledgeProfile` field; ③clarified `ppt`/`html` job types make no model call, so injection is a no-op |
+
+> 本版本只改文档，不改业务代码。以下正文已按 v1.1 修订，Part B 同步。
+> This revision changes the document only, no business code. Part B is kept in sync.
+
+> **实施发现 / Implementation finding（2026-12-23）**：把 `architect/` 移出 `tsconfig` 的 `include` 后，`tsc --noEmit` 的报错从 **11 条涨到 118 条**（其中 16 条是 `studio-card` 的 tldraw 全局类型增补失效）。也就是说，旧副本一直在**掩盖**真实代码里的既有类型错误，不是单纯重复劳动。结论：该项**暂缓**，先补 tldraw 类型增补并清掉既有报错再归档；`npm run build` 走的是 `vite build`，不跑 `tsc`，不阻塞主线。
+> Removing `architect/` from `tsconfig` `include` raises `tsc --noEmit` errors from **11 to 118** (16 of them because the `studio-card` tldraw shape augmentation stops resolving). The stale copy has been **masking** pre-existing type errors. Deferred until the augmentation is fixed; `npm run build` uses `vite build` (no type-check), so this does not block the main line.
 
 ---
 
@@ -170,12 +183,12 @@
 
 | 项 | 现状 | 建议 |
 |---|---|---|
-| `architect/` 旧副本 | 未被 git 跟踪，却落在 `tsconfig.json` 的 `include` 内 → lint/类型检查扫两遍，极易误改 | P0 移出 `include`，归档或删除 |
+| `architect/` 旧副本 | 未被 git 跟踪，却落在 `tsconfig.json` 的 `include` 内 → 类型检查扫两遍，极易误改 | **暂缓移除**，见下方实测结论 |
 | `i18n/locales.ts` | 1858 行，8 语言 × 206 行 | 超 800 行必须拆：按域拆为 `i18n/locales/{common,studio,settings}.ts` |
 | Studio 独立 i18n | `src/studio/ui/i18n.ts` 只有 zh/en，与主 i18n 双轨 | 统一到主 i18n，Studio 只保留 key 映射 |
 | 硬编码中文 | 130 个 `.tsx` 中 3896 行含中文 | 不搞一次性大扫除，按改动文件逐步替换 |
 | Redux | `src/store` 5 个 slice，全仓无一处 `useSelector/useDispatch` | 保留不动，不新增依赖，避免无意义重构 |
-| 无主用文件 | `components/ImageGenerator.tsx`（1141 行）、`BetaApplicationBanner.tsx`、`panels/ApiTokenPanel.tsx` 无引用 | 确认后删除 |
+| 无主用文件 | 全仓 `import` 检索确认**只有 2 个真无引用**：`components/ImageGenerator.tsx`（1204 行）、`components/BetaApplicationBanner.tsx`（240 行）。`src/studio/panels/ApiTokenPanel.tsx` **不能删**——被 `ModelMarketPanel.tsx:17` 引入并渲染 | 删前 2 个；`ApiTokenPanel` 保留 |
 | CI | 无 `.github/workflows` | P2 再加，本阶段不阻塞 |
 
 ---
@@ -423,20 +436,36 @@ export interface ModelCapability {
 
 **目标**：让技能和资料真正进入**每一次生成**，而不只是聊天。
 
-#### E7.1 解除类型闸门
+#### E7.1 解除类型闸门（v1.1 复核后修正）
 
 现状是 [jobRunner.js:206](file:///e:/works/Aidev/Kbitai%E7%BB%9D%E5%AF%B9%E5%AE%89%E5%85%A8/kbitai_com_cn/aitools/Architect/backend/services/jobRunner.js#L204-L206) 一行判断：非 `chat` 直接返回，导致前端在图像任务里传的 `useKnowledge: true` 被静默丢弃。
 
-改为 `chat / image / video / ppt / html` 全部注入。但**不能原样塞**——出图 prompt 过长会稀释主体描述，必须分路。
+复核源码后发现两个必须先说清的事实，否则"放宽到 5 个类型"会写错：
+
+1. **`ppt` / `html` 这两个 job 类型不调用模型。** `runPpt` 只把已有 `slides` 渲染成 pptx，`runHtml` 只把已有 HTML 落盘。真正调用模型的是前端 `cardJobs.ts` 里的**大纲**和**页面**两个 `chat` 任务。所以给 `ppt`/`html` 类型注入上下文是空操作，v1.0 写法有误。
+2. **同一个 `chat` 类型承载三种用途**：普通对话、PPT 大纲（`jsonMode`）、HTML 页面。三者内容预算不同，仅靠 `job.type` 无法区分。
+
+因此闸门改为按**用途**判定，而不是按类型：前端创建任务时多传一个可选字段 `knowledgeProfile ∈ {chat, ppt, html}`，后端取 `input.knowledgeProfile || job.type` 作为注入档位。缺省时沿用现有行为（chat 全量 4000 字），老调用方零改动。
 
 #### E7.2 分路注入策略（关键）
 
-| 任务类型 | 注入位置 | 长度上限 | 取哪些内容 |
-|---|---|---|---|
-| chat | system | 4000 字 | 技能 + 资料片段（维持现状） |
-| image | prompt 前置（风格 / 材质段） | 800 字 | 只取 `style` + `fact`，**丢弃 `checklist`** |
-| video | prompt 前置（镜头 / 节奏段） | 600 字 | 只取 `style` |
-| ppt | 大纲阶段的 system | 2000 字 | `template` + `style` |
+| 档位 | 判定依据 | 注入位置 | 长度上限 | 取哪些内容 | 资料片段数 |
+|---|---|---|---|---|---|
+| chat | `type=chat`，未传 `knowledgeProfile` | system | 4000 字 | 全部已发布技能 + 资料片段（维持现状） | 4 |
+| ppt | `type=chat` + `knowledgeProfile='ppt'` | system | 2000 字 | `template` + `style` | 2 |
+| html | `type=chat` + `knowledgeProfile='html'` | system | 3000 字 | `template` + `style` | 3 |
+| image | `type=image` | prompt 前置（风格 / 材质段） | 800 字 | 只取 `style` + `fact`，**丢弃 `checklist`** | 2 |
+| video | `type=video` | prompt 前置（镜头 / 节奏段） | 600 字 | 只取 `style` | 2 |
+| ppt / html（本地导出） | `type=ppt` / `type=html` | **不注入** | — | 不调用模型，注入无效 | — |
+
+四条兜底规则：
+
+- `chat` 默认开启，可传 `useKnowledge: false` 关闭。
+- **`image` / `video` 必须显式传 `useKnowledge: true` 才注入**——默认关闭，避免波及经典版既有出图调用。
+- 注入失败不阻塞任务，沿用现有 try/catch 打日志。
+- 命中结果写回 `knowledgeCitations` / `knowledgeSkills`，供 E5 成果溯源读取。
+
+`image` 档位前置的是**风格/材质短句**，不是「以下是该用户的知识与技能」这种指令体，避免模型把指令文字当成画面内容。
 
 #### E7.3 知识三级转化
 
@@ -466,9 +495,9 @@ export interface ModelCapability {
 - **事后**：技能 `rules` → `applySkills` 校验 → 不通过退回（已有，但当前只用在 brief）
 - 两次都写 `kbit_skill_runs`（表已存在）
 
-**验收**：同一条技能（如「公司版式与配色指南」）在 chat 与 image 任务里都出现在请求中；出图请求记录含 `skills: [...]`；任务详情能看到技能命中 / 未命中。
+**验收**：同一条技能（如「公司版式与配色指南」）在 chat 与 image 任务里都出现在请求中；出图请求记录含 `skills: [...]`；任务详情能看到技能命中 / 未命中。补两条断言：`type=chat` 且 `knowledgeProfile='ppt'` 的任务上下文不超过 2000 字；`type=ppt` 的任务输入里不出现注入文本。
 
-**行数预算**：`jobRunner.js` 改动 ≤60 行，`knowledgeService` 分路注入 ≤150 行，转化服务扩展 ≤200 行。
+**行数预算**：`jobRunner.js` 改动 ≤90 行，`knowledgeService` 分路注入 ≤150 行，前端 `cardJobs.ts` 传字段 ≤6 行。
 
 ---
 
@@ -654,7 +683,7 @@ Three judgments:
 | G6 | Export exists but no compare page / deck composition / provenance | `studioExport.js` (150 lines) |
 | G7 | Classic version never writes results back to the canvas | `ConversationView.tsx` vs `StudioCanvas.tsx` |
 
-**Structural debt (P0 cleanup, cheap):** `architect/` untracked but inside `tsconfig` `include` (double type-checking, easy mis-edits); `i18n/locales.ts` at 1858 lines (must split, >800 limit); a second i18n module in `src/studio/ui/i18n.ts`; 3 unreferenced files (`ImageGenerator.tsx` 1141 lines, `BetaApplicationBanner.tsx`, `ApiTokenPanel.tsx`); unused Redux slices; no CI.
+**Structural debt (P0 cleanup, cheap):** `architect/` untracked but inside `tsconfig` `include` — **deferred**: removing it raises `tsc --noEmit` errors from 11 to 118 (16 due to the `studio-card` tldraw augmentation no longer resolving), i.e. the stale copy masks pre-existing type errors. `npm run build` runs `vite build` without type-checking, so this does not block the main line; `i18n/locales.ts` at 1858 lines (must split, >800 limit); a second i18n module in `src/studio/ui/i18n.ts`; **2** unreferenced files (`ImageGenerator.tsx` 1204 lines, `BetaApplicationBanner.tsx` 240 lines — `ApiTokenPanel.tsx` is NOT unused, it is imported by `ModelMarketPanel.tsx:17`); unused Redux slices; no CI.
 
 ## Eight Workstreams
 
@@ -666,7 +695,7 @@ Three judgments:
 | E4 | Variant tree & compare | `variant_group_id` + `parent_asset_id`, `compare` card kind (2-4 side by side), "visual difference" metric (explicitly not geometric accuracy) | backend ≤200, card ≤250 |
 | E5 | Delivery loop | Deck template: cover → brief → **compare page (auto-layout)** → per-direction → metrics → **provenance appendix**; PPTX + single-file HTML | split `studioExport/` into ≤300-line modules |
 | E6 | Design language library | `design_language` table (materials/tectonics, palette, expression habits, code constraints + negative list); inheritable at company and project level | service ≤350, panel ≤300 |
-| E7 | Knowledge & skills pipeline | Remove the `type === 'chat'` gate; **per-task injection budgets** (chat 4000 / image 800 style+fact / video 600 / ppt 2000 chars); L1 chunk → L2 fact → L3 skill with human approval only | jobRunner ≤60, knowledge ≤150, extraction ≤200 |
+| E7 | Knowledge & skills pipeline | Remove the `type === 'chat'` gate and key injection on **purpose**, not on job type: the client sends an optional `knowledgeProfile ∈ {chat, ppt, html}`; backend resolves `input.knowledgeProfile \|\| job.type`. Budgets: chat 4000 (on by default) / ppt-outline 2000 (`template`+`style`) / html 3000 / image 800 (prompt prefix, `style`+`fact`, no `checklist`) / video 600 (prompt prefix, `style` only). `image` and `video` inject only on explicit `useKnowledge: true`; `chat` can opt out with `false`. `ppt` and `html` job types make **no model call**, so they get no injection. L1 chunk → L2 fact → L3 skill, human approval only | jobRunner ≤90, knowledge ≤150, cardJobs ≤6 |
 | E8 | Agent role-casting | 8 architecture roles (coordinator / researcher / site / precedent / concept / visual / reviewer / editor); `agentId` enters the job; `system_prompt` + `role_key` actually used; custom limit 12. **Depends on E7** — otherwise `role_key` binds nothing | agentService ≤120, seeds ≤150, selector ≤80 |
 
 ## Phasing
