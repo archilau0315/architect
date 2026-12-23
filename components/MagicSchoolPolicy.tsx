@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { X, RefreshCw } from 'lucide-react';
 import { getAgnesStatus, AgnesTrialQuota } from '../services/agnesProvider.ts';
+import IconButton from '../src/ui/IconButton';
 
 interface Props {
   /** 'en' 显示英文，其余显示中文 */
@@ -145,15 +146,14 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
                 <h3 className="kb-fs-16 font-bold" style={{ color: 'var(--text-primary)' }}>{t.title}</h3>
                 <p className="kb-fs-10 tracking-wide mt-0.5" style={{ color: 'var(--text-secondary)' }}>{t.subtitle}</p>
               </div>
-              <button
+              <IconButton
                 type="button"
+                label={t.close}
                 onClick={() => setOpen(false)}
-                aria-label={t.close}
-                className="p-1.5 rounded-lg hover:opacity-60 transition-opacity"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
 
             <div
@@ -164,15 +164,14 @@ const MagicSchoolPolicy: React.FC<Props> = ({ language }) => {
               }}
             >
               <span className="kb-fs-11 font-semibold" style={{ color: accent }}>{quotaText}</span>
-              <button
+              <IconButton
                 type="button"
+                label={t.refresh}
                 onClick={load}
-                aria-label={t.refresh}
-                className="p-1 rounded-md hover:opacity-60 transition-opacity"
                 style={{ color: accent }}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              </button>
+              </IconButton>
             </div>
 
             <ul className="mt-3 space-y-2">

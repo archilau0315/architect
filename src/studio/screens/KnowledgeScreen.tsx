@@ -4,6 +4,9 @@ import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
+import IconButton from '../../ui/IconButton';
+import Select from '../../ui/Select';
+import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import ConsentDialog from '../panels/ConsentDialog';
@@ -341,9 +344,8 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
         <div style={{ overflow: 'auto', display: 'grid', gap: 12, alignContent: 'start' }}>
           <Card>
             <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                className="kb-input"
-                style={{ flex: 1 }}
+              <TextField
+                className="flex-1"
                 placeholder="在资料里搜索，例如：品牌语调"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -370,13 +372,14 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                     <div key={hit.id} style={{ padding: 10, borderRadius: 8, background: 'var(--kb-surface-2)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                         <span className="kb-caption">来源 {hit.sourceName} · 片段 {hit.seq + 1}</span>
-                        <button
-                          className="kb-btn kb-btn--ghost kb-btn--sm"
-                          style={{ height: 24, padding: '0 8px', marginLeft: 'auto' }}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="ml-auto"
                           onClick={() => { setActiveId(hit.sourceId); setHits(null); }}
                         >
                           查看来源
-                        </button>
+                        </Button>
                       </div>
                       <div className="kb-body" style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--kb-text-2)' }}>
                         {hit.content.slice(0, 220)}{hit.content.length > 220 ? '…' : ''}
@@ -397,14 +400,13 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                     </p>
                   </div>
                   <Chip tone="ok" dot>已就绪</Chip>
-                  <button
-                    className="kb-icon-btn"
-                    style={{ marginLeft: 'auto' }}
-                    aria-label="删除来源"
+                  <IconButton
+                    className="ml-auto"
+                    label="删除来源"
                     onClick={() => removeSource(detail.source)}
                   >
                     <Trash2 size={15} />
-                  </button>
+                  </IconButton>
                 </div>
               </Card>
 
@@ -500,16 +502,15 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                     borderRadius: '50%', background: '#fff', transition: 'left 160ms'
                   }} />
                 </button>
-                <button
-                  className="kb-icon-btn"
-                  aria-label="删除技能"
+                <IconButton
+                  label="删除技能"
                   onClick={async () => {
                     if (!window.confirm(`删除技能「${skill.name}」？`)) return;
                     try { await deleteSkill(skill.id); load(); } catch (err: any) { onNotify?.(err?.message || '删除失败'); }
                   }}
                 >
                   <Trash2 size={14} />
-                </button>
+                </IconButton>
               </div>
             ))}
           </Card>
@@ -530,61 +531,45 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
             value={skillForm.name}
             onChange={(e) => setSkillForm({ ...skillForm, name: e.target.value })}
           />
-          <label className="kb-field">
-            <span className="kb-field__label">内容</span>
-            <textarea
-              className="kb-input"
-              style={{ height: 120, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
-              placeholder="写下可复用的风格、清单或模板，生成时会作为约束"
-              value={skillForm.content}
-              onChange={(e) => setSkillForm({ ...skillForm, content: e.target.value })}
-            />
-          </label>
+          <Textarea
+            label="内容"
+            style={{ height: 120, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+            placeholder="写下可复用的风格、清单或模板，生成时会作为约束"
+            value={skillForm.content}
+            onChange={(e) => setSkillForm({ ...skillForm, content: e.target.value })}
+          />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-            <label className="kb-field">
-              <span className="kb-field__label">类型</span>
-              <select className="kb-input" value={skillForm.kind} onChange={(e) => setSkillForm({ ...skillForm, kind: e.target.value })}>
-                <option value="style">风格</option>
-                <option value="checklist">清单/规则</option>
-                <option value="template">模板</option>
-                <option value="fact">事实</option>
-              </select>
-            </label>
-            <label className="kb-field">
-              <span className="kb-field__label">绑定任务</span>
-              <select className="kb-input" value={skillForm.triggerKind} onChange={(e) => setSkillForm({ ...skillForm, triggerKind: e.target.value })}>
-                {TRIGGER_OPTIONS.map((o) => <option key={o} value={o}>{o || '通用'}</option>)}
-              </select>
-            </label>
-            <label className="kb-field">
-              <span className="kb-field__label">绑定角色</span>
-              <select className="kb-input" value={skillForm.roleKey} onChange={(e) => setSkillForm({ ...skillForm, roleKey: e.target.value })}>
-                {ROLE_OPTIONS.map((o) => <option key={o} value={o}>{o || '不限'}</option>)}
-              </select>
-            </label>
+            <Select label="类型" value={skillForm.kind} onChange={(e) => setSkillForm({ ...skillForm, kind: e.target.value })}>
+              <option value="style">风格</option>
+              <option value="checklist">清单/规则</option>
+              <option value="template">模板</option>
+              <option value="fact">事实</option>
+            </Select>
+            <Select label="绑定任务" value={skillForm.triggerKind} onChange={(e) => setSkillForm({ ...skillForm, triggerKind: e.target.value })}>
+              {TRIGGER_OPTIONS.map((o) => <option key={o} value={o}>{o || '通用'}</option>)}
+            </Select>
+            <Select label="绑定角色" value={skillForm.roleKey} onChange={(e) => setSkillForm({ ...skillForm, roleKey: e.target.value })}>
+              {ROLE_OPTIONS.map((o) => <option key={o} value={o}>{o || '不限'}</option>)}
+            </Select>
           </div>
-          <label className="kb-field">
-            <span className="kb-field__label">校验规则（每行一条：类型: 内容 | 失败提示）</span>
-            <textarea
-              className="kb-input"
-              style={{ height: 80, padding: 10, resize: 'vertical', lineHeight: 1.5 }}
-              placeholder={'contains: ### 核对 | 缺少核对说明\nregex: 建议值 | 缺少建议值标注'}
-              value={skillForm.rulesText}
-              onChange={(e) => setSkillForm({ ...skillForm, rulesText: e.target.value })}
-            />
-          </label>
+          <Textarea
+            label="校验规则（每行一条：类型: 内容 | 失败提示）"
+            style={{ height: 80, padding: 10, resize: 'vertical', lineHeight: 1.5 }}
+            placeholder={'contains: ### 核对 | 缺少核对说明\nregex: 建议值 | 缺少建议值标注'}
+            value={skillForm.rulesText}
+            onChange={(e) => setSkillForm({ ...skillForm, rulesText: e.target.value })}
+          />
           <div style={{ borderTop: '1px solid var(--kb-line)', paddingTop: 10 }}>
             <div className="kb-label" style={{ marginBottom: 6 }}>从资料抽取候选技能</div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <select
-                className="kb-input"
-                style={{ flex: 1 }}
+              <Select
+                className="flex-1"
                 value={extractSourceId || ''}
                 onChange={(e) => setExtractSourceId(e.target.value ? Number(e.target.value) : null)}
               >
                 <option value="">选择资料…</option>
                 {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              </Select>
               <Button size="sm" loading={skillBusy} onClick={extractFromSource}>抽取</Button>
             </div>
             <p className="kb-caption" style={{ margin: '6px 0 0' }}>抽取结果保存为草稿，需在列表点「发布草稿」。</p>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronUp, FolderPlus, HardDrive } from 'lucide-react';
 import Button from '../../ui/Button';
 import Dialog from '../../ui/Dialog';
+import TextField from '../../ui/TextField';
 import { ProjectBrowse, browseProjectDirs, mkdirProjectDir } from '../api/studioClient';
 
 interface Props {
@@ -70,9 +71,8 @@ const ProjectFolderDialog: React.FC<Props> = ({ open, initialPath, onClose, onSe
     >
       <div style={{ display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <input
-            className="kb-input"
-            style={{ flex: 1 }}
+          <TextField
+            className="flex-1"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') go(input.trim()); }}
@@ -104,9 +104,8 @@ const ProjectFolderDialog: React.FC<Props> = ({ open, initialPath, onClose, onSe
 
         {folderMode && (
           <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              className="kb-input"
-              style={{ flex: 1 }}
+            <TextField
+              className="flex-1"
               autoFocus
               value={newFolder}
               onChange={(e) => setNewFolder(e.target.value)}

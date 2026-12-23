@@ -4,6 +4,8 @@ import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
+import Select from '../../ui/Select';
+import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import TaskRunPanel from '../panels/TaskRunPanel';
@@ -287,11 +289,11 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       <p className="kb-caption" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>{item.instruction}</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
         <Chip>{item.kind}</Chip>
-        <select
-          className="kb-input"
+        <Select
+          className="ml-auto"
           aria-label="分派员工"
           title="分派员工"
-          style={{ height: 26, maxWidth: 170, marginLeft: 'auto' }}
+          style={{ height: 26, maxWidth: 170 }}
           value={item.agentId || ''}
           onChange={(e) => move(item, { agentId: e.target.value ? Number(e.target.value) : null })}
         >
@@ -299,7 +301,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
           {employeeAgents.map((agent) => (
             <option key={agent.id} value={agent.id}>{agent.name}（{agent.employeeName}）</option>
           ))}
-        </select>
+        </Select>
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
         {item.status === 'todo' && (
@@ -495,16 +497,13 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField label="标题" placeholder="例如：湖畔民宿 · 招商提案" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <TextField label="行业" placeholder="建筑 / 品牌 / 电商 / 教育 / 游戏" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
-          <label className="kb-field">
-            <span className="kb-field__label">设计条件 / 甲方原文</span>
-            <textarea
-              className="kb-input"
-              style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
-              placeholder="把甲方要求粘进来，拆解时会作为约束"
-              value={form.rawInput}
-              onChange={(e) => setForm({ ...form, rawInput: e.target.value })}
-            />
-          </label>
+          <Textarea
+            label="设计条件 / 甲方原文"
+            style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+            placeholder="把甲方要求粘进来，拆解时会作为约束"
+            value={form.rawInput}
+            onChange={(e) => setForm({ ...form, rawInput: e.target.value })}
+          />
         </div>
       </Dialog>
     </div>

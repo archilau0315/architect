@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import IconButton from '../../ui/IconButton';
+import Select from '../../ui/Select';
+import TextField from '../../ui/TextField';
 import {
   AssetTag,
   TaggingAsset,
@@ -95,19 +98,19 @@ const StyleTagsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
       ) : (
         <>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select className="kb-input" aria-label="选择素材" style={{ height: 28, minWidth: 220, flex: 1 }} value={assetKey} onChange={(e) => setAssetKey(e.target.value)}>
+            <Select className="flex-1" aria-label="选择素材" style={{ height: 28, minWidth: 220 }} value={assetKey} onChange={(e) => setAssetKey(e.target.value)}>
               {assets.map((a) => (
                 <option key={`${a.assetType}:${a.assetId}`} value={`${a.assetType}:${a.assetId}`}>
                   {a.assetType === 'project_media' ? '项目素材' : '知识图片'} · {a.name}
                 </option>
               ))}
-            </select>
-            <select className="kb-input" aria-label="标签组" style={{ height: 28, width: 90 }} value={tagGroup} onChange={(e) => setTagGroup(e.target.value as TagGroup)}>
+            </Select>
+            <Select aria-label="标签组" style={{ height: 28, width: 90 }} value={tagGroup} onChange={(e) => setTagGroup(e.target.value as TagGroup)}>
               {GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-            </select>
-            <input className="kb-input" aria-label="标签" style={{ height: 28, width: 120 }} placeholder="标签，如 现代" value={tag} onChange={(e) => setTag(e.target.value)} />
-            <input className="kb-input" aria-label="许可" style={{ height: 28, width: 110 }} placeholder="许可（可选）" value={license} onChange={(e) => setLicense(e.target.value)} />
-            <input className="kb-input" aria-label="备注" style={{ height: 28, width: 130 }} placeholder="备注（可选）" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Select>
+            <TextField aria-label="标签" style={{ height: 28, width: 120 }} placeholder="标签，如 现代" value={tag} onChange={(e) => setTag(e.target.value)} />
+            <TextField aria-label="许可" style={{ height: 28, width: 110 }} placeholder="许可（可选）" value={license} onChange={(e) => setLicense(e.target.value)} />
+            <TextField aria-label="备注" style={{ height: 28, width: 130 }} placeholder="备注（可选）" value={note} onChange={(e) => setNote(e.target.value)} />
             <Button size="sm" variant="tonal" loading={busy} style={{ height: 28 }} onClick={add}>添加标签</Button>
           </div>
           <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -115,7 +118,7 @@ const StyleTagsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
             {tags.map((t) => (
               <span key={t.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <Chip tone="neutral" style={{ fontSize: 11 }}>{GROUPS.find((g) => g.key === t.tagGroup)?.label || t.tagGroup}：{t.tag}{t.license ? ` · ${t.license}` : ''}</Chip>
-                <button className="kb-icon-btn" title="删除标签" disabled={busy} onClick={() => remove(t)} style={{ fontSize: 12 }}>×</button>
+                <IconButton label="删除标签" disabled={busy} onClick={() => remove(t)} style={{ fontSize: 12 }}>×</IconButton>
               </span>
             ))}
           </div>
@@ -124,11 +127,11 @@ const StyleTagsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
 
       <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--kb-line)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="kb-caption">按标签检索</span>
-        <select className="kb-input" aria-label="检索标签组" style={{ height: 28, width: 90 }} value={searchGroup} onChange={(e) => setSearchGroup(e.target.value as '' | TagGroup)}>
+        <Select aria-label="检索标签组" style={{ height: 28, width: 90 }} value={searchGroup} onChange={(e) => setSearchGroup(e.target.value as '' | TagGroup)}>
           <option value="">全部组</option>
           {GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-        </select>
-        <input className="kb-input" aria-label="检索标签" style={{ height: 28, width: 130 }} placeholder="标签内容（可选）" value={searchTag} onChange={(e) => setSearchTag(e.target.value)} />
+        </Select>
+        <TextField aria-label="检索标签" style={{ height: 28, width: 130 }} placeholder="标签内容（可选）" value={searchTag} onChange={(e) => setSearchTag(e.target.value)} />
         <Button size="sm" variant="ghost" loading={busy} style={{ height: 28 }} onClick={search}>检索</Button>
         <span className="kb-caption">命中 {results.length} 个素材</span>
       </div>

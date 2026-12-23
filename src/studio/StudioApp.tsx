@@ -17,6 +17,7 @@ import CardInspector from './panels/CardInspector';
 import StudioCanvas from './canvas/StudioCanvas';
 import ConsentGate from './panels/ConsentGate';
 import AppShell from '../shell/AppShell';
+import Button from '../ui/Button';
 import Tabs from '../ui/Tabs';
 import { StudioCardData } from './cards/types';
 import KnowledgeScreen from './screens/KnowledgeScreen';
@@ -382,15 +383,15 @@ const StudioShell: React.FC = () => {
           </a>
           {view === 'canvas' && (
             <>
-              <button className="kb-btn kb-btn--ghost kb-btn--sm" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>
+              <Button size="sm" variant="ghost" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>
                 {batchRerun ? '重跑中…' : '重跑全部图片'}
-              </button>
-              <button className="kb-btn kb-btn--ghost kb-btn--sm" disabled={batchRerun} onClick={() => { void rerunAllImages(true); }}>
+              </Button>
+              <Button size="sm" variant="ghost" disabled={batchRerun} onClick={() => { void rerunAllImages(true); }}>
                 重跑失败图片
-              </button>
-              <button className="kb-btn kb-btn--primary kb-btn--sm" onClick={() => saveRef.current?.()}>
+              </Button>
+              <Button size="sm" onClick={() => saveRef.current?.()}>
                 {t('saveCanvas')}
-              </button>
+              </Button>
             </>
           )}
         </>

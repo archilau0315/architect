@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Select from '../../ui/Select';
+import TextField from '../../ui/TextField';
 import {
   Artifact,
   adoptArtifactVersion,
@@ -72,9 +74,9 @@ const ArtifactsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
       {!loading && artifacts.length === 0 && <p className="kb-caption" style={{ margin: 0 }}>还没有素材产物。生成图片/视频/音频后会出现在这里。</p>}
       {artifacts.length > 0 && (
         <>
-          <select className="kb-input" aria-label="选择素材产物" style={{ height: 30, maxWidth: 420 }} value={selectedId || ''} onChange={(e) => { const id = Number(e.target.value) || null; setSelectedId(id); if (id) void fetchArtifact(id).then(setDetail).catch(() => {}); }}>
+          <Select aria-label="选择素材产物" style={{ height: 30, maxWidth: 420 }} value={selectedId || ''} onChange={(e) => { const id = Number(e.target.value) || null; setSelectedId(id); if (id) void fetchArtifact(id).then(setDetail).catch(() => {}); }}>
             {artifacts.map((a) => <option key={a.id} value={a.id}>{a.kind} · {a.title.slice(0, 44)}（当前 v{a.currentVersion}）</option>)}
-          </select>
+          </Select>
           {detail && (
             <>
               <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
@@ -91,9 +93,9 @@ const ArtifactsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
                 ))}
               </div>
               <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--kb-line)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <input className="kb-input" aria-label="新版本文件地址" style={{ height: 28, minWidth: 160, flex: 1 }} placeholder="新版本文件地址（可选）" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} />
-                <input className="kb-input" aria-label="新版本厂商" style={{ height: 28, width: 110 }} placeholder="厂商（可选）" value={provider} onChange={(e) => setProvider(e.target.value)} />
-                <input className="kb-input" aria-label="新版本提示词" style={{ height: 28, minWidth: 160, flex: 1 }} placeholder="提示词/说明" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+                <TextField className="flex-1 min-w-[160px]" aria-label="新版本文件地址" style={{ height: 28 }} placeholder="新版本文件地址（可选）" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} />
+                <TextField aria-label="新版本厂商" style={{ height: 28, width: 110 }} placeholder="厂商（可选）" value={provider} onChange={(e) => setProvider(e.target.value)} />
+                <TextField className="flex-1 min-w-[160px]" aria-label="新版本提示词" style={{ height: 28 }} placeholder="提示词/说明" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
                 <Button size="sm" variant="tonal" loading={busy} style={{ height: 28 }} onClick={addVersion}>新增版本</Button>
               </div>
             </>

@@ -1,4 +1,5 @@
 import React from 'react';
+import Button from '../../src/ui/Button';
 
 /**
  * 视频预览与下载区（从 VideoGenerator 拆出）
@@ -58,15 +59,20 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
                 <div className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full transition-all duration-300 ease-out" style={{ width: `${progress}%` }} />
               </div>
             </div>
-            <button
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
               onClick={onGenerate}
-              className="mt-1 px-5 py-1.5 bg-white/[0.08] hover:bg-red-500/30 hover:text-red-300 text-white/50 text-xs font-medium rounded-lg transition-all active:scale-95 flex items-center gap-1.5"
+              className="mt-1"
+              icon={
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              }
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
               取消生成
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -104,17 +110,20 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
             </div>
             <div className="flex items-center gap-3">
               {/* 撤销按钮 */}
-              <button
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={onUndo}
                 disabled={!previousVideoUrl}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg kb-fs-12 font-semibold transition-all active:scale-95 ${previousVideoUrl ? 'bg-white/[0.08] border border-white/15 text-white/60 hover:bg-white/15 hover:text-white/80' : 'bg-white/[0.03] border border-white/[0.06] text-white/20 cursor-not-allowed'}`}
                 title="回退上一版本"
+                icon={
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                  </svg>
+                }
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                </svg>
                 回退
-              </button>
+              </Button>
               <button
                 onClick={onGenerate}
                 disabled={isGenerating}
@@ -125,16 +134,19 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
                 </svg>
                 {isGenerating ? '生成中...' : t.buttons.regenerate}
               </button>
-              <button
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={(e) => onDownload(e, false)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-lg kb-fs-12 font-semibold border border-white/20 text-white/70 hover:bg-white/10 hover:text-white hover:border-white/30 transition-all active:scale-95"
                 title="带水印下载"
+                icon={
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                }
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
                 {t.buttons.stdDownload || '带水印'}
-              </button>
+              </Button>
               <button
                 onClick={(e) => onDownload(e, true)}
                 disabled={!isDeveloper}

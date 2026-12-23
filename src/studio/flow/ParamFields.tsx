@@ -3,6 +3,9 @@
  * 组件不认识具体业务，只按 kind 渲染；隐藏条件由 showIf 决定。
  */
 import React from 'react';
+import Select from '../../ui/Select';
+import Textarea from '../../ui/Textarea';
+import TextField from '../../ui/TextField';
 import { paramVisible } from './nodeTypes';
 import { FlowAssetItem, FlowConfig, FlowParamDef, FlowValue } from './types';
 
@@ -17,10 +20,6 @@ interface Props {
   disabled?: boolean;
 }
 
-const fieldClass =
-  's-input w-full rounded-[8px] border px-2.5 py-1.5 kb-fs-12 outline-none disabled:opacity-50';
-const labelClass = 'mb-1 block kb-fs-11 font-medium';
-
 const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject, assetError, onChange, disabled }) => {
   const set = (key: string, value: FlowValue) => onChange({ [key]: value });
 
@@ -33,18 +32,16 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
 
         if (param.kind === 'number') {
           return (
-            <label key={param.key}>
-              <span className={`${labelClass} s-text-3`}>{title}</span>
-              <input
-                type="number"
-                className={fieldClass}
-                value={Number(value ?? 0)}
-                min={param.min}
-                max={param.max}
-                disabled={disabled}
-                onChange={(event) => set(param.key, Number(event.target.value))}
-              />
-            </label>
+            <TextField
+              key={param.key}
+              label={title}
+              type="number"
+              value={Number(value ?? 0)}
+              min={param.min}
+              max={param.max}
+              disabled={disabled}
+              onChange={(event) => set(param.key, Number(event.target.value))}
+            />
           );
         }
 
@@ -66,31 +63,28 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
         if (param.kind === 'enum') {
           const options = param.options || [];
           return (
-            <label key={param.key}>
-              <span className={`${labelClass} s-text-3`}>{title}</span>
-              <select
-                className={fieldClass}
-                value={String(value ?? '')}
-                disabled={disabled}
-                onChange={(event) => set(param.key, event.target.value)}
-              >
-                {options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {lang === 'zh' ? option.label : option.value}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              key={param.key}
+              label={title}
+              value={String(value ?? '')}
+              disabled={disabled}
+              onChange={(event) => set(param.key, event.target.value)}
+            >
+              {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {lang === 'zh' ? option.label : option.value}
+                </option>
+              ))}
+            </Select>
           );
         }
 
         if (param.kind === 'asset') {
           const list = param.asset === 'video' ? assets.videos : assets.images;
           return (
-            <label key={param.key}>
-              <span className={`${labelClass} s-text-3`}>{title}</span>
-              <select
-                className={fieldClass}
+            <div key={param.key}>
+              <Select
+                label={title}
                 value={String(value ?? '')}
                 disabled={disabled}
                 onChange={(event) => set(param.key, event.target.value)}
@@ -101,7 +95,7 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
               {param.hint && <span className="mt-1 block kb-fs-10 s-text-4">{param.hint[lang]}</span>}
               {list.length === 0 && (
                 <span className="mt-1 block kb-fs-10 s-text-4">
@@ -119,8 +113,8 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
                 </span>
               )}
               {list.length === 0 && (
-                <input
-                  className={`${fieldClass} mt-1.5`}
+                <TextField
+                  className="mt-1.5"
                   placeholder={
                     lang === 'zh'
                       ? '或直接粘贴素材地址（https://…）'
@@ -131,35 +125,31 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
                   onChange={(event) => set(param.key, event.target.value)}
                 />
               )}
-            </label>
+            </div>
           );
         }
 
         if (param.kind === 'text') {
           return (
-            <label key={param.key}>
-              <span className={`${labelClass} s-text-3`}>{title}</span>
-              <textarea
-                className={`${fieldClass} resize-y leading-relaxed`}
-                rows={param.rows || 4}
-                value={String(value ?? '')}
-                disabled={disabled}
-                onChange={(event) => set(param.key, event.target.value)}
-              />
-            </label>
-          );
-        }
-
-        return (
-          <label key={param.key}>
-            <span className={`${labelClass} s-text-3`}>{title}</span>
-            <input
-              className={fieldClass}
+            <Textarea
+              key={param.key}
+              label={title}
+              rows={param.rows || 4}
               value={String(value ?? '')}
               disabled={disabled}
               onChange={(event) => set(param.key, event.target.value)}
             />
-          </label>
+          );
+        }
+
+        return (
+          <TextField
+            key={param.key}
+            label={title}
+            value={String(value ?? '')}
+            disabled={disabled}
+            onChange={(event) => set(param.key, event.target.value)}
+          />
         );
       })}
     </div>

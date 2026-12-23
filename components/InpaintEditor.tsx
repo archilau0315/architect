@@ -1,6 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { getTranslation } from '../i18n/locales.ts';
 import type { Language } from '../i18n/locales.ts';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import Textarea from '../src/ui/Textarea';
 
 interface InpaintEditorProps {
   imageUrl: string;
@@ -667,16 +670,16 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={toggleFullscreen} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white/30 hover:text-white/60 hover:bg-white/5 transition-all active:scale-95">
+            <IconButton label={isFullscreen ? (language === 'zh-CN' ? '退出全屏' : 'Exit fullscreen') : (language === 'zh-CN' ? '全屏' : 'Fullscreen')} onClick={toggleFullscreen} className="min-w-[44px] min-h-[44px]">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={isFullscreen ? "M6 18L18 6M6 6l12 12" : "M4 8V4m0 0h4m-4 0l5 5m1-5V4m0 0h4m-4 0L10 9M8 16H4m0 0v4m0-4l5-5M18 8h4m0 0v-4m0 4l-5-5M16 16h4m0 0v4m0-4l-5 5"} />
               </svg>
-            </button>
-            <button onClick={onClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-white/30 hover:text-white/60 hover:bg-white/5 transition-all active:scale-95">
+            </IconButton>
+            <IconButton label={language === 'zh-CN' ? '关闭' : 'Close'} onClick={onClose} className="min-w-[44px] min-h-[44px]">
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </button>
+            </IconButton>
           </div>
         </div>
 
@@ -725,14 +728,14 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
 
           <div className="flex items-center gap-2">
             <span className="kb-fs-11 font-medium text-white/30 uppercase tracking-wide w-12">{language === 'zh-CN' ? '缩放' : 'Zoom'}</span>
-            <button onClick={() => setZoom(Math.max(MIN_ZOOM, zoom - 0.1))} className="min-h-[36px] px-3 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70 transition-all active:scale-95">-</button>
+            <Button variant="ghost" className="px-3" onClick={() => setZoom(Math.max(MIN_ZOOM, zoom - 0.1))}>-</Button>
             <input type="range" min={MIN_ZOOM} max={MAX_ZOOM} step={0.1} value={zoom}
               onChange={e => setZoom(Number(e.target.value))}
               className="w-32 h-1.5 accent-blue-500" />
-            <button onClick={() => setZoom(Math.min(MAX_ZOOM, zoom + 0.1))} className="min-h-[36px] px-3 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70 transition-all active:scale-95">+</button>
-            <button onClick={resetView} className="min-h-[36px] px-3 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70 transition-all active:scale-95">
+            <Button variant="ghost" className="px-3" onClick={() => setZoom(Math.min(MAX_ZOOM, zoom + 0.1))}>+</Button>
+            <Button variant="ghost" className="px-3" onClick={resetView}>
               {language === 'zh-CN' ? '100%' : '100%'}
-            </button>
+            </Button>
             <span className="kb-fs-11 font-mono text-white/30 w-16 ml-2">{Math.round(zoom * 100)}%</span>
             <span className="kb-fs-11 text-white/25 ml-auto">
               {language === 'zh-CN' ? '滚轮缩放，拖拽平移' : 'Wheel to zoom, drag to pan'}
@@ -742,10 +745,9 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
           <div className="flex items-center gap-2">
             <span className="kb-fs-11 font-medium text-white/30 uppercase tracking-wide w-12">{language === 'zh-CN' ? '角色' : 'Role'}</span>
             {(['donor', 'recipient'] as const).map(r => (
-              <button key={r} onClick={() => setRole(prev => prev === r ? null : r)}
-                className={`min-h-[36px] px-4 rounded-lg kb-fs-12 font-medium transition-all active:scale-95 ${role === r ? (r === 'donor' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30') : 'bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70'}`}>
+              <Button key={r} variant={role === r ? 'tonal' : 'ghost'} onClick={() => setRole(prev => prev === r ? null : r)}>
                 {r === 'donor' ? (language === 'zh-CN' ? '供体 · 提取' : 'Donor') : (language === 'zh-CN' ? '受体 · 融合' : 'Recipient')}
-              </button>
+              </Button>
             ))}
             <span className="kb-fs-11 text-white/25 ml-1">
               {role === 'donor' 
@@ -759,10 +761,9 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
           <div className="flex items-center gap-2">
             <span className="kb-fs-11 font-medium text-white/30 uppercase tracking-wide w-12">{language === 'zh-CN' ? '工具' : 'Tool'}</span>
             {(Object.keys(toolLabels) as Tool[]).map(t => (
-              <button key={t} onClick={() => setTool(t)}
-                className={`min-h-[36px] px-4 rounded-lg kb-fs-12 font-medium transition-all active:scale-95 ${tool === t ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' : 'bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70'}`}>
+              <Button key={t} variant={tool === t ? 'tonal' : 'ghost'} onClick={() => setTool(t)}>
                 {toolLabels[t]}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -783,18 +784,19 @@ const InpaintEditor: React.FC<InpaintEditorProps> = ({ imageUrl, onSaveMask, onS
           </div>
 
           <div className="flex items-center gap-3">
-            <button onClick={handleUndo} className="min-h-[36px] px-3 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70 transition-all active:scale-95 kb-fs-12 font-medium" title={language === 'zh-CN' ? '回退 (Ctrl+Z)' : 'Undo (Ctrl+Z)'}>
+            <Button variant="ghost" className="px-3" onClick={handleUndo} title={language === 'zh-CN' ? '回退 (Ctrl+Z)' : 'Undo (Ctrl+Z)'}>
               ↩ {language === 'zh-CN' ? '回退' : 'Undo'}
-            </button>
-            <button onClick={handleClear} className="min-h-[36px] px-4 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:bg-white/8 hover:text-white/70 transition-all active:scale-95 kb-fs-12 font-medium">
+            </Button>
+            <Button variant="ghost" onClick={handleClear}>
               {language === 'zh-CN' ? '清除' : 'Clear'}
-            </button>
-            <textarea
+            </Button>
+            <Textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
               placeholder={language === 'zh-CN' ? '描述您想要修改的内容（可选）\n支持多行输入...' : 'Describe what you want to modify (optional)\nMulti-line supported...'}
               rows={2}
-              className="flex-1 min-h-[36px] max-h-[80px] px-4 py-2 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/80 placeholder-white/25 kb-fs-12 focus:outline-none focus:border-blue-500/50 resize-y"
+              className="flex-1"
+              inputClassName="min-h-[36px] max-h-[80px] kb-fs-12 resize-y"
             />
             <button onClick={handleSubmit}
               className="min-h-[36px] px-6 rounded-lg kb-fs-12 font-medium transition-all active:scale-95 bg-gradient-to-r from-blue-500 to-cyan-500 text-white hover:from-blue-600 hover:to-cyan-600">

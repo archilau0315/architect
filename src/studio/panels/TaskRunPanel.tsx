@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Chip from '../../ui/Chip';
+import IconButton from '../../ui/IconButton';
+import Select from '../../ui/Select';
+import TextField from '../../ui/TextField';
 import {
   DirectionCandidate,
   TaskDependency,
@@ -122,26 +125,25 @@ const TaskRunPanel: React.FC<{
                 <Chip tone={dep.status === 'done' ? 'ok' : 'warn'} style={{ fontSize: 11 }}>
                   #{dep.taskId} {dep.title}（{STALE_TEXT[dep.status] || dep.status}）
                 </Chip>
-                <button
-                  className="kb-icon-btn"
-                  title="移除依赖"
+                <IconButton
+                  label="移除依赖"
                   disabled={busy}
                   onClick={() => run(() => removeTaskDependency(taskId, dep.taskId), '已移除依赖')}
                   style={{ fontSize: 12 }}
                 >
                   ×
-                </button>
+                </IconButton>
               </span>
             ))}
           </div>
           {candidates.length > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-              <select className="kb-input" style={{ height: 28, maxWidth: 260 }} value={addId} onChange={(e) => setAddId(e.target.value)}>
+              <Select style={{ height: 28, maxWidth: 260 }} value={addId} onChange={(e) => setAddId(e.target.value)}>
                 <option value="">添加依赖任务…</option>
                 {candidates.map((task) => (
                   <option key={task.id} value={task.id}>#{task.seq ?? task.id} {task.title}</option>
                 ))}
-              </select>
+              </Select>
               <Button
                 size="sm"
                 variant="ghost"
@@ -162,17 +164,17 @@ const TaskRunPanel: React.FC<{
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             <span className="kb-caption">运行历史</span>
-            <select
-              className="kb-input"
+            <Select
+              className="ml-auto"
               aria-label="方向分支"
               title="方向分支（不选则使用 G2 当前选定方向）"
-              style={{ height: 26, maxWidth: 220, marginLeft: 'auto' }}
+              style={{ height: 26, maxWidth: 220 }}
               value={directionId}
               onChange={(e) => setDirectionId(e.target.value)}
             >
               <option value="">自动方向（G2 选定）</option>
               {directions.map((d) => <option key={d.id} value={d.id}>{d.title}（{d.status}）</option>)}
-            </select>
+            </Select>
             <Button
               size="sm"
               variant="ghost"
@@ -225,12 +227,12 @@ const TaskRunPanel: React.FC<{
             <div style={{ marginTop: 8, padding: 8, border: '1px solid var(--kb-line)', borderRadius: 8 }}>
               <div className="kb-caption" style={{ marginBottom: 4 }}>对运行 #{runs.find((r) => r.id === feedbackRunId)?.runNo || feedbackRunId} 反馈</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <select className="kb-input" style={{ height: 26, maxWidth: 120 }} value={feedbackVerdict} onChange={(e) => setFeedbackVerdict(e.target.value as 'note' | 'approve' | 'reject')}>
+                <Select style={{ height: 26, maxWidth: 120 }} value={feedbackVerdict} onChange={(e) => setFeedbackVerdict(e.target.value as 'note' | 'approve' | 'reject')}>
                   <option value="note">备注</option>
                   <option value="approve">认可</option>
                   <option value="reject">退回</option>
-                </select>
-                <input className="kb-input" style={{ height: 26, flex: 1, minWidth: 180 }} placeholder="人工反馈（会写回任务）" value={feedbackComment} onChange={(e) => setFeedbackComment(e.target.value)} />
+                </Select>
+                <TextField className="flex-1 min-w-[180px]" style={{ height: 26 }} placeholder="人工反馈（会写回任务）" value={feedbackComment} onChange={(e) => setFeedbackComment(e.target.value)} />
                 <Button
                   size="sm"
                   variant="tonal"

@@ -4,6 +4,7 @@ import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
+import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import ProjectFolderDialog from '../panels/ProjectFolderDialog';
 import MediaPanel from '../panels/MediaPanel';
@@ -533,8 +534,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
                   保存
                 </Button>
               </div>
-              <textarea
-                className="kb-input"
+              <Textarea
                 style={{ width: '100%', height: 150, padding: 10, resize: 'vertical', lineHeight: 1.7 }}
                 placeholder="红线、退界、层高、面积、材料、预算、甲方偏好……"
                 value={conditions}

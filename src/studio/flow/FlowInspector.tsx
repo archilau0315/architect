@@ -2,6 +2,9 @@
  * 视频流程：右侧节点属性面板（参数、端口状态、输出数据、确认与局部重跑）
  */
 import React from 'react';
+import Button from '../../ui/Button';
+import IconButton from '../../ui/IconButton';
+import TextField from '../../ui/TextField';
 import { NODE_TYPES } from './nodeTypes';
 import ParamFields from './ParamFields';
 import { portsOf } from './store';
@@ -23,9 +26,6 @@ interface Props {
   onDelete: () => void;
   onClose: () => void;
 }
-
-const btn =
-  's-focus rounded-[8px] border px-2.5 py-1.5 kb-fs-11 transition-colors disabled:opacity-45';
 
 const FlowInspector: React.FC<Props> = ({
   node,
@@ -67,23 +67,19 @@ const FlowInspector: React.FC<Props> = ({
           <div className="kb-fs-10 uppercase tracking-wider s-text-4">{def.title[lang]}</div>
           <div className="kb-fs-12 font-semibold s-text">{lang === 'zh' ? '节点属性' : 'Node settings'}</div>
         </div>
-        <button className="ml-auto grid h-6 w-6 place-items-center rounded-full s-text-3 hover:s-text" onClick={onClose}>
+        <IconButton label={lang === 'zh' ? '关闭' : 'Close'} className="ml-auto" onClick={onClose}>
           ×
-        </button>
+        </IconButton>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        <label className="mb-3 block">
-          <span className="mb-1 block kb-fs-11 font-medium s-text-3">
-            {lang === 'zh' ? '节点名称' : 'Node name'}
-          </span>
-          <input
-            className="s-input w-full rounded-[8px] border px-2.5 py-1.5 kb-fs-12 outline-none"
-            value={node.title}
-            maxLength={60}
-            onChange={(event) => onPatchTitle(event.target.value)}
-          />
-        </label>
+        <TextField
+          className="mb-3"
+          label={lang === 'zh' ? '节点名称' : 'Node name'}
+          value={node.title}
+          maxLength={60}
+          onChange={(event) => onPatchTitle(event.target.value)}
+        />
 
         <ParamFields
           params={def.params}
@@ -154,25 +150,21 @@ const FlowInspector: React.FC<Props> = ({
 
       <div className="grid gap-2 border-t px-3 py-2.5 s-line">
         {node.status === 'awaiting' && (
-          <button
-            className={`${btn} s-primary border-transparent`}
-            disabled={busy}
-            onClick={onConfirm}
-          >
+          <Button size="sm" disabled={busy} onClick={onConfirm}>
             {lang === 'zh' ? '确认这个版本' : 'Confirm this version'}
-          </button>
+          </Button>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <button className={`${btn} s-input`} disabled={busy} onClick={onRunTo}>
+          <Button size="sm" variant="tonal" disabled={busy} onClick={onRunTo}>
             {lang === 'zh' ? '运行到此处' : 'Run up to here'}
-          </button>
-          <button className={`${btn} s-input`} disabled={busy} onClick={onRunDown}>
+          </Button>
+          <Button size="sm" variant="tonal" disabled={busy} onClick={onRunDown}>
             {lang === 'zh' ? '重跑此处及下游' : 'Rerun + downstream'}
-          </button>
+          </Button>
         </div>
-        <button className={`${btn} border-transparent s-danger`} disabled={busy} onClick={onDelete}>
+        <Button size="sm" variant="danger" disabled={busy} onClick={onDelete}>
           {lang === 'zh' ? '删除节点' : 'Delete node'}
-        </button>
+        </Button>
       </div>
     </aside>
   );

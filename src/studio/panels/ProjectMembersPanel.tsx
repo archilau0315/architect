@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Select from '../../ui/Select';
+import TextField from '../../ui/TextField';
 import {
   ProjectMember,
   addProjectMember,
@@ -111,8 +113,7 @@ const ProjectMembersPanel: React.FC<{ projectId: number; onNotify?: (msg: string
             <div className="kb-body" style={{ fontSize: 13 }}>{member.nickname || member.email || `用户 ${member.userId}`}</div>
             <div className="kb-caption">{member.email || member.userId}</div>
           </div>
-          <select
-            className="kb-input"
+          <Select
             aria-label={`成员角色-${member.userId}`}
             style={{ height: 26, width: 100 }}
             value={member.role}
@@ -120,22 +121,22 @@ const ProjectMembersPanel: React.FC<{ projectId: number; onNotify?: (msg: string
             onChange={(e) => changeRole(member, e.target.value as ProjectMember['role'])}
           >
             {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
+          </Select>
           <Button size="sm" variant="ghost" loading={busy} style={{ height: 26 }} onClick={() => remove(member)}>移除</Button>
         </div>
       ))}
       <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap', borderTop: '1px solid var(--kb-line)', paddingTop: 8 }}>
-        <input
-          className="kb-input"
+        <TextField
+          className="flex-1 min-w-[180px]"
           aria-label="邀请邮箱"
-          style={{ height: 28, minWidth: 180, flex: 1 }}
+          style={{ height: 28 }}
           placeholder="邀请已注册用户邮箱"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <select className="kb-input" aria-label="邀请角色" style={{ height: 28, width: 100 }} value={role} onChange={(e) => setRole(e.target.value as ProjectMember['role'])}>
+        <Select aria-label="邀请角色" style={{ height: 28, width: 100 }} value={role} onChange={(e) => setRole(e.target.value as ProjectMember['role'])}>
           {ROLES.filter((r) => r !== 'owner').map((r) => <option key={r} value={r}>{r}</option>)}
-        </select>
+        </Select>
         <Button size="sm" variant="tonal" loading={busy} style={{ height: 28 }} onClick={invite}>邀请成员</Button>
       </div>
     </Card>

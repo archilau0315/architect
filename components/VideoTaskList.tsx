@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, RefreshCw, RotateCcw, Loader2, Link2 } from 'lucide-react';
 import { useVideoTaskList } from '../hooks/useVideoTaskList';
 import { VideoTask, isUnfinishedStatus, isSucceededStatus } from '../services/videoTaskApi';
+import IconButton from '../src/ui/IconButton';
 
 /**
  * 视频任务列表（P1-A）
@@ -90,14 +91,13 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
             className={`text-white/30 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
           />
         </button>
-        <button
+        <IconButton
           type="button"
+          label="刷新任务 / Refresh"
           onClick={handleRefresh}
-          className="w-7 h-7 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all active:scale-95"
-          title="刷新任务 / Refresh"
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-        </button>
+        </IconButton>
       </div>
 
       {expanded && (
@@ -163,14 +163,14 @@ export const VideoTaskList: React.FC<VideoTaskListProps> = ({
                     </button>
                   )}
                   {onLinkToScene && !linked && (
-                    <button
+                    <IconButton
                       type="button"
+                      label="关联到当前分镜 / Link to selected scene"
                       onClick={(e) => { e.stopPropagation(); onLinkToScene(task); }}
-                      className="shrink-0 mt-0.5 w-7 h-7 flex items-center justify-center rounded-lg text-white/35 border border-white/10 bg-white/[0.03] hover:text-blue-400 hover:border-blue-500/30 transition-all active:scale-95"
-                      title="关联到当前分镜 / Link to selected scene"
+                      className="shrink-0 mt-0.5"
                     >
                       <Link2 size={12} />
-                    </button>
+                    </IconButton>
                   )}
                   {running && <Loader2 size={13} className="shrink-0 mt-1 text-blue-400/70 animate-spin" />}
                 </div>

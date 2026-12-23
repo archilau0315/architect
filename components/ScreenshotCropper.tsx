@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import Button from '../src/ui/Button';
 
 interface Props {
   imageDataUrl: string;
@@ -100,16 +101,15 @@ export default function ScreenshotCropper({ imageDataUrl, onCrop, onCancel }: Pr
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black flex flex-col">
+    <div data-kb-theme="dark" className="fixed inset-0 z-[9999] bg-black flex flex-col">
       <div className="flex items-center gap-3 px-4 py-3 bg-black/80 z-10 shrink-0">
         <span className="text-white text-sm">拖拽选择区域</span>
-        <button onClick={handleConfirm} disabled={!rect || Math.abs(rect.w) < 4}
-          className="px-4 py-1.5 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+        <Button variant="primary" size="sm" onClick={handleConfirm} disabled={!rect || Math.abs(rect.w) < 4}>
           确认截取
-        </button>
-        <button onClick={onCancel} className="px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-sm">
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onCancel}>
           取消
-        </button>
+        </Button>
       </div>
       <div className="flex-1 flex items-center justify-center overflow-hidden">
         <canvas

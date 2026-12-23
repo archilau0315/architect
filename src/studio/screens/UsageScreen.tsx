@@ -140,13 +140,14 @@ const UsageScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
                     <Chip tone={keyErrorRate >= key.limits.errorRatePct ? 'warn' : 'ok'} dot>
                       错误率 {keyErrorRate.toFixed(1)}%
                     </Chip>
-                    <button
-                      className="kb-btn kb-btn--ghost kb-btn--sm"
-                      style={{ height: 28, padding: '0 8px' }}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Settings2 size={13} />}
                       onClick={() => openEditor(key)}
                     >
-                      <Settings2 size={13} /> 阈值
-                    </button>
+                      阈值
+                    </Button>
                   </span>
                 </div>
 
@@ -208,9 +209,9 @@ const UsageScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify 
                   </Chip>
                   <span className="kb-body" style={{ fontSize: 12.5 }}>{alert.message}</span>
                   {!alert.acknowledged ? (
-                    <button className="kb-btn kb-btn--ghost kb-btn--sm" style={{ marginLeft: 'auto', height: 26 }} onClick={() => ack(alert)}>
+                    <Button size="sm" variant="ghost" className="ml-auto" onClick={() => ack(alert)}>
                       确认
-                    </button>
+                    </Button>
                   ) : (
                     <span className="kb-caption" style={{ marginLeft: 'auto' }}>已确认</span>
                   )}

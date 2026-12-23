@@ -1,5 +1,56 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4b-9：Studio 主应用（flow / screens / canvas / shell）收敛到原语
+
+- 模块：`src/studio/flow/{ParamFields,FlowInspector,FlowScreen}.tsx`、`src/studio/screens/{KnowledgeScreen,AgentsScreen,ProjectsScreen,UsageScreen,TasksScreen}.tsx`、`src/studio/StudioApp.tsx`、`src/shell/AppShell.tsx`
+- 变更（共 33 处）：
+  1. `ParamFields`：6 处 —— 数字输入/文末默认输入换 `TextField`，枚举下拉与素材下拉换 `Select`，素材地址输入换 `TextField`，多行提示词换 `Textarea`；删除失效的 `fieldClass`/`labelClass`。
+  2. `FlowInspector`：6 处 —— 关闭 `×` 换 `IconButton`，节点名称输入换 `TextField`，确认/运行到此处/重跑下游/删除节点换 `Button`（primary/tonal/tonal/danger，均 `size="sm"`）；删除失效的 `btn` 常量。
+  3. `FlowScreen`：2 处 —— 添加节点按钮组换 `Button tonal sm`，运行整条流程换 `Button`（`icon={<Play size={12} />}`）。
+  4. `KnowledgeScreen`：10 处 —— 搜索框、内容、校验规则、抽取下拉、3 个表单下拉换原语，2 个图标删除钮换 `IconButton`，“查看来源”换 `Button ghost sm`。
+  5. `AgentsScreen`：2 处 —— 删除员工换 `IconButton`（保留 26px 尺寸），系统提示词换 `Textarea`。
+  6. `ProjectsScreen` 1 处、`TasksScreen` 2 处（分派员工下拉+新建任务单原文）、`UsageScreen` 2 处（阈值/确认按钮）、`StudioApp` 3 处（两个重跑+保存画布）、`AppShell` 1 处（关闭检查器）。
+  7. `FlowNodeCard`、`StudioCanvas`、`DeliverablesScreen`：0 处，全部落在保留清单内。
+- 有意保留：画布节点端口/删除微缩按钮、底部 composer 无边框多行输入与圆形发送键、`KINDS` 分段胶囊、FlowScreen 工具栏紧凑模式下拉（样式与按钮同高）、交付物版本切换按钮与下载 `<a>`、任务单/项目 chip 切换组、`role="switch"` 自定义开关、`<input type="range">`、`kb-chip` 按钮（发布草稿/模板选择）。
+- 主题：全部沿用 Studio 当前主题，**未加** `data-kb-theme="dark"`。
+- 验证：`npx tsc --noEmit -p tsconfig.json` 中 `src/` 无报错（仅余 `backend/*.js` 历史解析报错）；未跑 `npm run build`、未提交。
+- 备注：
+  1. 尺寸差：`kb-btn--sm` 32px、`kb-input` 36px 替换原先 26~28px 的小按钮/输入框，属性面板与工具条会略高。
+  2. `FlowInspector` 关闭键由 24px 方块变 32px 圆形；`AppShell` 检查器关闭键同为 32px 圆形。
+  3. `ParamFields` 素材分支外层 `label` 改为 `div`（内含下拉+提示+粘贴框，多个可聚焦元素不宜再包 `label`）。
+
+## 2026-12-23｜阶段 4b-8：视频工作台剩余文件（属性面板/预览/顶栏/片头尾模板）收敛到原语
+
+- 模块：`components/video/SceneInspector.tsx`、`components/video/VideoPreviewPanel.tsx`、`components/video/VideoWorkbenchHeader.tsx`、`components/video/EdgeTemplatePanel.tsx`
+- 变更：
+  1. `SceneInspector`：4 处 —— “载入生成”“保存”换 `Button`（tonal/sm + `icon`），标题输入换 `TextField`（带 `label`），提示词换 `Textarea`（`rows={7}`、`inputClassName="kb-fs-11 leading-relaxed"`）。
+  2. `VideoPreviewPanel`：3 处 —— “取消生成”换 `Button ghost/sm`，“回退”“带水印下载”换 `Button ghost`（`disabled`/`title`/`onClick(e)` 原样保留）。
+  3. `VideoWorkbenchHeader`：2 处 —— 返回图标换 `IconButton`，`重置导播台` 换 `Button ghost`。
+  4. `EdgeTemplatePanel`：3 处 —— 主/副标题两个输入换 `TextField`，底部“生成并添加”换 `Button block tonal loading`。
+- 有意保留（未改）：`TaskDock`（任务行 `vw-icon-btn !w-6 !h-6`、底部任务坞开关条）、`AssetSlot`（悬停覆盖层 `w-9 h-9` 操作钮、上传占位）、`FloatingPlayer`（`vw-icon-btn` 小窗/剧场按钮）、`canvas/SceneNode`（`w-6 h-6` 悬停操作钮、节点卡本体）、`canvas/CanvasToolbar`（`vw-tool-btn` 连播/导出/缩放全套）；另有渐变“重新生成”、翠绿语义“无水印下载”、“收起 / Close”行内文字按钮、片头尾模板 chip 组。
+- 主题：均在 `.video-workbench` 内，**未加** `data-kb-theme="dark"`。
+- 验证：`npx tsc --noEmit` 无目标文件报错（仅余 `backend/*.js` 历史报错）；未跑 `npm run build`、未提交。
+- 备注：
+  1. 尺寸差：属性面板小按钮 22px→32px、`TextField` 30px→36px、`Textarea` 自带 `min-height:72px`；属性面板整体会略高，需目视确认。
+  2. `EdgeTemplatePanel` 的生成按钮由 `Loader2` 改为原语 `loading`（14px spinner），`lucide` 引用同步移除。
+  3. `VideoWorkbenchHeader` 返回键由 36px 圆角方块变 32px 圆形，圆角与尺寸有细微变化。
+
+## 2026-12-23｜阶段 4b-7：中号面板（检查器/素材/批导出/局部重绘）收敛到原语
+
+- 模块：`src/studio/panels/CardInspector.tsx`、`src/studio/panels/MediaPanel.tsx`、`components/video/BatchExportModal.tsx`、`components/AssetPanel.tsx`、`components/InpaintEditor.tsx`
+- 变更：
+  1. `CardInspector`：12 处 —— 4 个按钮换 `Button`，3 个下拉换 `Select`（`flex:1` 改写为 `className="min-w-0 flex-1"`）。
+  2. `MediaPanel`：12 处 —— 9 个下拉换 `Select`（带 `label`），2 个多行框换 `Textarea`，1 个输入换 `TextField`。
+  3. `BatchExportModal`：1 处 —— “取消”换 `Button ghost sm block`；选项按钮沿用共享的 `optionClass`，未动。
+  4. `AssetPanel`：6 处 —— 3 个头部图标按钮换 `IconButton`，2 个输入换 `TextField`，登记按钮换 `Button`。
+  5. `InpaintEditor`：14 个控件 —— 全屏/关闭换 `IconButton`（保留 44px 命中区），缩放/复位/角色/工具/回退/清除换 `Button`，提示词换 `Textarea`。
+- 有意保留：画布与缩略图上的微缩图标按钮、文件选择器、颜色色块、`<input type="range">`、渐变提交按钮、`optionClass` 共享样式、行内文字按钮。
+- 验证：`npm run build` 通过（17.50s）；五个文件 `onClick`（9/4/9/7/12）、`disabled=`（4/0/6/2/0）、`onChange`（3/12/0/3/3）改前改后一致。
+- 备注：
+  1. `InpaintEditor` 角色按钮原本用绿/红区分供体受体，统一成 accent 后语义色丢失，如需保留需给 `Button` 加语义 variant。
+  2. `.kb-textarea` 自带 `min-height:72px`，局部重绘的提示词框会比原来的 36–80px 略高。
+  3. 未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜阶段 4b-6：图像工坊 / 设置面板 / 播放器 / 工作台收敛到原语
 
 - 模块：`components/ImageGenerator.tsx`、`components/SettingsPanel.tsx`、`components/VideoPlayer.tsx`、`components/VideoWorkbench.tsx`
@@ -2670,3 +2721,12 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - `src/kit/KitPage.tsx`：新增「下拉与多行」「面板与表格」「状态」三节，作为新原语的可视验收页。
 - 验证：`npm run build` 通过；浏览器实测 #/kit 三节正常渲染、select 有箭头、textarea 全宽、三列状态无裁剪、控制台无报错。首次验证发现数字列左对齐，已补 `.kb-table .kb-num { text-align: right }` 并复测通过。
 - 备注：本批只加原语与预览，未改任何业务页面的视觉；下一步按页面分批把裸元素换原语。
+
+## 2026-12-23｜视觉规则阶段 4b：Studio 面板裸控件换原语
+
+- 范围：`src/studio/panels/` 下 11 个未迁移面板（ArtifactsPanel、ApiTokenPanel、DesignBriefPanel、ProjectFolderDialog、ProjectMembersPanel、ReportsPanel、ReviewWorkbenchPanel、SkillGovernancePanel、SourceGrantsPanel、StyleTagsPanel、TaskRunPanel）。
+- 替换共 34 处：`<input class="kb-input">`→`TextField`、`<select class="kb-input">`→`Select`、`<textarea class="kb-input">`→`Textarea`、纯 × 图标按钮→`IconButton`（原类名已是 kb-icon-btn，外观不变）。
+- 布局处理：`flex-1`／`min-w-[160px]`／`ml-auto`／`mt-1.5` 挂在原语包裹层 className；`height`（26/28/30/32）与 `width` 仍在 style 上作用于控件本身；内边距按规则删除，改用原语默认值。
+- 特意保留：range、checkbox、页签、`<a>` 链接、kb-chip 盘符按钮、kb-row 目录行按钮、非草稿态只读文本单元格、`.s-*` 样式产物。
+- `DesignBriefPanel` 草稿态字段由「label 内嵌 input」改为 `TextField`（label/hint 交给原语），避免 label 套 label；只读态结构原样保留。
+- 验证：`npx tsc --noEmit` 仅剩既存 backend JS 报错，src 无新增错误；按要求未跑 build、未提交 git。

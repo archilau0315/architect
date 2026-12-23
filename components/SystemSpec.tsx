@@ -1,6 +1,9 @@
-
 import React, { useState, useEffect } from 'react';
 import { VersionRecord, CustomModel } from '../types.ts';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import TextField from '../src/ui/TextField';
+import Textarea from '../src/ui/Textarea';
 
 interface SystemSpecProps {
   versionHistory: VersionRecord[];
@@ -70,7 +73,7 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                 </div>
                 <p className="kb-fs-11 leading-relaxed mb-4 opacity-80">{v.description}</p>
                 {activeVersion?.version !== v.version && (
-                  <button onClick={() => onRollback(v)} className="w-full py-2.5 bg-white/10 hover:bg-white/20 rounded-xl kb-fs-10 font-black uppercase tracking-widest transition-all">回滚至此版本</button>
+                  <Button variant="tonal" size="sm" block onClick={() => onRollback(v)} className="kb-fs-10 uppercase tracking-widest">回滚至此版本</Button>
                 )}
               </div>
             ))}
@@ -83,23 +86,23 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
               <h3 className="text-xl font-black text-slate-900 dark:text-white italic uppercase tracking-widest">指令实时编辑器</h3>
               <div className="grid gap-8">
                 {Object.keys(editPresets).map(key => (
-                  <div key={key} className="space-y-3">
-                    <label className="kb-fs-10 font-black text-theme-light uppercase tracking-widest ml-1">{key} MODULE</label>
-                    <textarea 
-                      value={(editPresets as any)[key]} 
-                      onChange={(e) => setEditPresets({...editPresets, [key]: e.target.value})}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-sm text-slate-700 dark:text-slate-300 font-mono leading-relaxed min-h-[160px] focus:ring-2 focus:ring-theme/30 outline-none"
-                    />
-                  </div>
+                  <Textarea
+                    key={key}
+                    label={`${key} MODULE`}
+                    value={(editPresets as any)[key]}
+                    onChange={(e) => setEditPresets({...editPresets, [key]: e.target.value})}
+                    rows={7}
+                    className="w-full"
+                  />
                 ))}
               </div>
               <div className="pt-8 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                 <input 
-                  type="text" 
-                  value={changeNote} 
+                 <TextField
+                  type="text"
+                  value={changeNote}
                   onChange={(e) => setChangeNote(e.target.value)}
                   placeholder="请输入变更说明摘要..."
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-6 py-4 text-sm"
+                  className="w-full"
                  />
                  <button onClick={handleSave} className="w-full py-5 bg-theme text-white rounded-2xl font-black kb-fs-12 uppercase tracking-widest shadow-xl hover:bg-theme-light transition-all active:scale-95">提交核心指令并更新内核</button>
               </div>
@@ -153,12 +156,13 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
             <div className="grid gap-6">
               {models.filter(m => !m.isOfficial).map((m, i) => (
                 <div key={m.id} className={`p-8 rounded-[2rem] border transition-all space-y-6 relative ${activeModelId === m.id ? 'bg-theme/5 border-theme shadow-xl' : 'bg-slate-50 dark:bg-slate-950/40 border-slate-200 dark:border-white/5'}`}>
-                  <button 
+                  <IconButton
+                    label="删除模型 / Delete model"
                     onClick={() => onModelsChange(models.filter(mod => mod.id !== m.id))}
-                    className="absolute top-6 right-6 w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 hover:text-rose-500 flex items-center justify-center transition-all z-10"
+                    className="absolute top-6 right-6 z-10"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg>
-                  </button>
+                  </IconButton>
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-4 flex-1">
                       {onActiveModelChange && (
@@ -175,24 +179,20 @@ const SystemSpec: React.FC<SystemSpecProps> = ({ versionHistory, currentPresets,
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="space-y-2">
-                      <label className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">Model ID</label>
-                      <input 
-                        value={m.modelId} 
-                        onChange={(e) => { const n = [...models]; n[models.indexOf(m)].modelId = e.target.value; onModelsChange(n); }} 
-                        placeholder="e.g. gemini-2.5-pro" 
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm outline-none" 
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="kb-fs-10 font-black text-slate-400 uppercase tracking-widest">Base URL</label>
-                      <input 
-                        value={m.baseUrl || ''} 
-                        onChange={(e) => { const n = [...models]; n[models.indexOf(m)].baseUrl = e.target.value; onModelsChange(n); }} 
-                        placeholder="https://api.example.com" 
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm outline-none" 
-                      />
-                    </div>
+                    <TextField
+                      label="Model ID"
+                      value={m.modelId}
+                      onChange={(e) => { const n = [...models]; n[models.indexOf(m)].modelId = e.target.value; onModelsChange(n); }}
+                      placeholder="e.g. gemini-2.5-pro"
+                      className="w-full"
+                    />
+                    <TextField
+                      label="Base URL"
+                      value={m.baseUrl || ''}
+                      onChange={(e) => { const n = [...models]; n[models.indexOf(m)].baseUrl = e.target.value; onModelsChange(n); }}
+                      placeholder="https://api.example.com"
+                      className="w-full"
+                    />
 
                   </div>
                 </div>

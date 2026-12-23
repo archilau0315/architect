@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Button from '../../src/ui/Button';
 import { Loader2 } from 'lucide-react';
 import { listProjects, listScenes } from '../../services/videoWorkbenchApi';
 import type { VideoProject } from '../../services/videoWorkbenchApi';
@@ -295,14 +296,16 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({ canNoWaterma
 
         {hint && <p className="kb-fs-10 text-amber-300/90 break-words">{hint}</p>}
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
+          block
           onClick={onClose}
           disabled={submitting}
-          className="w-full px-3 py-1.5 rounded-lg kb-fs-10 text-white/40 hover:text-white/70 hover:bg-white/[0.06] disabled:opacity-40"
         >
           取消 / Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

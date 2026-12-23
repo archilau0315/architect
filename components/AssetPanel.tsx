@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import TextField from '../src/ui/TextField';
 import { Link2, Unlink, Trash2, ImagePlus, Loader2, RefreshCw, Upload } from 'lucide-react';
 import {
   listAssets, createAsset, deleteAsset,
@@ -154,31 +157,29 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
       <div className="flex items-center justify-between">
         <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">资产 / Assets</span>
         <div className="flex items-center gap-1">
-          <button
+          <IconButton
             type="button"
+            label="刷新 / Refresh"
             onClick={reloadAssets}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
-            title="刷新 / Refresh"
           >
             <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             type="button"
+            label="上传图片 / Upload"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-40"
-            title="上传图片 / Upload"
+            className="disabled:opacity-40"
           >
             {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={13} />}
-          </button>
-          <button
+          </IconButton>
+          <IconButton
             type="button"
+            label="登记资产 / Register"
             onClick={() => setShowForm((v) => !v)}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all"
-            title="登记资产 / Register"
           >
             <ImagePlus size={13} />
-          </button>
+          </IconButton>
         </div>
       </div>
 
@@ -192,26 +193,28 @@ export const AssetPanel: React.FC<AssetPanelProps> = ({ projectId = null, sceneI
 
       {showForm && (
         <div className="space-y-1.5">
-          <input
+          <TextField
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="资产名称 / Name"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="w-full"
           />
-          <input
+          <TextField
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="图片地址 / Image URL"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="w-full"
           />
-          <button
+          <Button
             type="button"
+            variant="tonal"
+            size="sm"
+            block
             onClick={handleRegister}
             disabled={busy || !name.trim() || !url.trim()}
-            className="w-full py-1.5 rounded-lg kb-fs-10 font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40"
           >
             登记 / Register
-          </button>
+          </Button>
         </div>
       )}
 

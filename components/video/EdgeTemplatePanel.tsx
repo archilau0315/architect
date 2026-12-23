@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import Button from '../../src/ui/Button';
+import TextField from '../../src/ui/TextField';
 import { createEdgeTemplate } from '../../services/videoExportService';
 import type { EdgeTemplateId, ExportEdge } from '../../services/videoExportService';
 
@@ -96,36 +97,39 @@ export const EdgeTemplatePanel: React.FC<EdgeTemplatePanelProps> = ({ kind, onKi
         ))}
       </div>
 
-      <input
+      <TextField
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={20}
         disabled={busy}
         placeholder="主标题（必填，≤20 字）/ Title"
-        className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+        className="w-full"
+        inputClassName="kb-fs-11"
       />
-      <input
+      <TextField
         value={subtitle}
         onChange={(e) => setSubtitle(e.target.value)}
         maxLength={30}
         disabled={busy}
         placeholder="副标题（可选，≤30 字）/ Subtitle"
-        className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+        className="w-full"
+        inputClassName="kb-fs-11"
       />
 
       <p className="kb-fs-10 text-white/30 leading-relaxed">
         固定 3 秒 · 1280×720 · 生成后 24 小时内可用 / 3s · 1280×720 · valid for 24h
       </p>
 
-      <button
+      <Button
         type="button"
+        block
+        variant="tonal"
         onClick={() => { void handleGenerate(); }}
         disabled={busy || !title.trim()}
-        className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg kb-fs-11 font-semibold bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 border border-blue-400/30 disabled:opacity-40"
+        loading={busy}
       >
-        {busy && <Loader2 size={11} className="animate-spin" />}
         {busy ? '生成中… / Generating' : '生成并添加 / Generate'}
-      </button>
+      </Button>
 
       {error && <p className="kb-fs-10 text-amber-300/90 break-words">{error}</p>}
     </div>

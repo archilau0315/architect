@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronsLeft, ChevronsRight, X } from 'lucide-react';
+import IconButton from '../ui/IconButton';
 import './shell.css';
 import '../ui/tokens.css';
 
@@ -117,14 +118,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="app-inspector__head">
               <span style={{ fontSize: 13, fontWeight: 600 }}>{inspectorTitle}</span>
               {onCloseInspector && (
-                <button
-                  className="kb-icon-btn"
-                  style={{ marginLeft: 'auto' }}
+                <IconButton
+                  className="ml-auto"
                   onClick={onCloseInspector}
-                  aria-label="关闭检查器"
+                  label="关闭检查器"
                 >
                   <X size={16} />
-                </button>
+                </IconButton>
               )}
             </div>
             <div className="app-inspector__body">{inspector}</div>

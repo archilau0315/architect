@@ -10,6 +10,7 @@ import { AVATAR_KEY } from '../constants.ts';
 import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
 import MagicSchoolPolicy from './MagicSchoolPolicy.tsx';
 import AppShell from '../src/shell/AppShell.tsx';
+import Button from '../src/ui/Button';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LayoutProps {
@@ -412,10 +413,9 @@ const Layout: React.FC<LayoutProps> = ({
           </div>
 
           <div style={{ padding: '0 12px 8px' }}>
-            <button className="kb-btn kb-btn--tonal kb-btn--block" onClick={() => handleAddSession()}>
-              <Plus size={14} />
+            <Button variant="tonal" block onClick={() => handleAddSession()} icon={<Plus size={14} />}>
               {t.main.newConversation}
-            </button>
+            </Button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px' }}>

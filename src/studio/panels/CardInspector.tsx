@@ -4,7 +4,9 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Copy, ExternalLink, Square } from 'lucide-react';
+import Button from '../../ui/Button';
 import Chip from '../../ui/Chip';
+import Select from '../../ui/Select';
 import { StudioCardData, StudioCardKind } from '../cards/types';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
@@ -95,10 +97,10 @@ const CardInspector: React.FC<{
       {(onRerun || onDelete) && (
         <div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
           {onRerun && (
-            <button className="kb-btn kb-btn--tonal kb-btn--sm" onClick={onRerun}>重跑此节点</button>
+            <Button variant="tonal" size="sm" onClick={onRerun}>重跑此节点</Button>
           )}
           {onDelete && (
-            <button className="kb-btn kb-btn--ghost kb-btn--sm" onClick={onDelete}>删除节点</button>
+            <Button variant="ghost" size="sm" onClick={onDelete}>删除节点</Button>
           )}
         </div>
       )}
@@ -108,13 +110,15 @@ const CardInspector: React.FC<{
           {card.prompt || '—'}
         </p>
         {card.prompt && (
-          <button
-            className="kb-btn kb-btn--ghost kb-btn--sm"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Copy size={12} />}
             style={{ marginTop: 6, height: 28, padding: '0 8px' }}
             onClick={() => navigator.clipboard?.writeText(card.prompt)}
           >
-            <Copy size={12} /> 复制
-          </button>
+            复制
+          </Button>
         )}
       </Row>
 
@@ -139,24 +143,27 @@ const CardInspector: React.FC<{
               当前引用：{card.ref ? `${card.ref.type} / ${card.ref.id}` : '无（卡片由提示词直接生成）'}
             </span>
             {card.ref && (card.ref.type === 'task' || card.ref.type === 'deliverable' || card.ref.type === 'task_run') && onOpenSource && (
-              <button
-                className="kb-btn kb-btn--ghost kb-btn--sm"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<ExternalLink size={12} />}
                 style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
                 onClick={() => onOpenSource(card.ref!.type === 'deliverable' ? 'deliverables' : 'tasks')}
               >
-                <ExternalLink size={12} /> 查看来源
-              </button>
+                查看来源
+              </Button>
             )}
             {tasks.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={taskPick} onChange={(e) => setTaskPick(e.target.value)}>
+                <Select className="min-w-0 flex-1" style={{ height: 28 }} value={taskPick} onChange={(e) => setTaskPick(e.target.value)}>
                   <option value="">关联任务…</option>
                   {tasks.map((task) => (
                     <option key={task.id} value={task.id}>#{task.seq ?? task.id} {task.title}（{task.status}）</option>
                   ))}
-                </select>
-                <button
-                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   style={{ height: 26, padding: '0 8px' }}
                   disabled={!taskPick}
                   onClick={() => {
@@ -167,21 +174,22 @@ const CardInspector: React.FC<{
                   }}
                 >
                   关联
-                </button>
+                </Button>
               </div>
             )}
             {versions.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={versionPick} onChange={(e) => setVersionPick(e.target.value)}>
+                <Select className="min-w-0 flex-1" style={{ height: 28 }} value={versionPick} onChange={(e) => setVersionPick(e.target.value)}>
                   <option value="">关联交付版本…</option>
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
                       {version.title} v{version.version}（{(version.formats || []).join('/')} · {version.status}）
                     </option>
                   ))}
-                </select>
-                <button
-                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   style={{ height: 26, padding: '0 8px' }}
                   disabled={!versionPick}
                   onClick={() => {
@@ -192,21 +200,22 @@ const CardInspector: React.FC<{
                   }}
                 >
                   关联
-                </button>
+                </Button>
               </div>
             )}
             {runs.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select className="kb-input" style={{ height: 28, flex: 1, minWidth: 0 }} value={runPick} onChange={(e) => setRunPick(e.target.value)}>
+                <Select className="min-w-0 flex-1" style={{ height: 28 }} value={runPick} onChange={(e) => setRunPick(e.target.value)}>
                   <option value="">关联运行版本…</option>
                   {runs.map((run) => (
                     <option key={run.id} value={run.id}>
                       #{run.runNo} {run.taskTitle || `任务 ${run.taskId}`}（{run.status}）
                     </option>
                   ))}
-                </select>
-                <button
-                  className="kb-btn kb-btn--ghost kb-btn--sm"
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   style={{ height: 26, padding: '0 8px' }}
                   disabled={!runPick}
                   onClick={() => {
@@ -217,19 +226,20 @@ const CardInspector: React.FC<{
                   }}
                 >
                   关联
-                </button>
+                </Button>
               </div>
             )}
             {card.ref && (
-              <button
-                className="kb-btn kb-btn--ghost kb-btn--sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
                 onClick={() => {
                   if (onAttachRef(null)) setNotice('已清除引用');
                 }}
               >
                 清除引用
-              </button>
+              </Button>
             )}
           </div>
         </Row>
@@ -237,13 +247,15 @@ const CardInspector: React.FC<{
 
       {card.status === 'running' && (
         <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            className="kb-btn kb-btn--ghost kb-btn--sm"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Square size={12} />}
             onClick={handleCancel}
             disabled={!card.jobId}
           >
-            <Square size={12} /> 停止生成
-          </button>
+            停止生成
+          </Button>
           {notice && <span className="kb-caption">{notice}</span>}
         </div>
       )}

@@ -4,6 +4,8 @@ import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
 import Dialog from '../../ui/Dialog';
+import IconButton from '../../ui/IconButton';
+import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import { Agent, EmployeeContract, createAgent, deleteAgent, fetchAgents, fetchEmployees, updateAgent } from '../api/studioClient';
@@ -138,9 +140,14 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
               borderTop: '1px solid var(--kb-line)', fontSize: 11, color: 'var(--kb-text-3)'
             }}>
               <span>{agent.model || '跟随当前模型'}</span>
-              <button className="kb-icon-btn" style={{ marginLeft: 'auto', width: 26, height: 26 }} aria-label="删除员工" onClick={() => remove(agent)}>
+              <IconButton
+                className="ml-auto"
+                style={{ width: 26, height: 26 }}
+                label="删除员工"
+                onClick={() => remove(agent)}
+              >
                 <Trash2 size={13} />
-              </button>
+              </IconButton>
             </div>
           </Card>
         ))}
@@ -150,16 +157,13 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
         <div style={{ display: 'grid', gap: 12 }}>
           <TextField label="名称" placeholder="例如：甲方监理" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="职责" placeholder="例如：验收与风险检查" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
-          <label className="kb-field">
-            <span className="kb-field__label">系统提示词（可留空）</span>
-            <textarea
-              className="kb-input"
-              style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
-              placeholder="描述这个员工的工作方式与输出要求"
-              value={form.prompt}
-              onChange={(e) => setForm({ ...form, prompt: e.target.value })}
-            />
-          </label>
+          <Textarea
+            label="系统提示词（可留空）"
+            style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
+            placeholder="描述这个员工的工作方式与输出要求"
+            value={form.prompt}
+            onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+          />
         </div>
       </Dialog>
     </div>

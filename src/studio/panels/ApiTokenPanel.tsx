@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
+import Textarea from '../../ui/Textarea';
+import TextField from '../../ui/TextField';
 import {
   StudioApiToken,
   createStudioApiToken,
@@ -74,9 +76,9 @@ const ApiTokenPanel: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', gap: 6 }}>
-        <input
-          className="kb-input"
-          style={{ flex: 1, height: 32, fontSize: 12, padding: '0 8px' }}
+        <TextField
+          className="flex-1"
+          style={{ height: 32, fontSize: 12 }}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="token 名称"
@@ -86,10 +88,9 @@ const ApiTokenPanel: React.FC = () => {
 
       {freshToken && (
         <div style={{ marginTop: 8 }}>
-          <textarea
+          <Textarea
             readOnly
-            className="kb-input"
-            style={{ width: '100%', height: 52, fontSize: 11, padding: 8, wordBreak: 'break-all' }}
+            style={{ height: 52, fontSize: 11, wordBreak: 'break-all' }}
             value={freshToken}
             onFocus={(e) => e.currentTarget.select()}
           />

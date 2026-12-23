@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import TextField from '../../ui/TextField';
 import {
   DesignBriefField,
   DesignBriefMissing,
@@ -144,23 +145,29 @@ const DesignBriefPanel: React.FC<{ projectId: number; onNotify?: (msg: string) =
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8, marginTop: 6 }}>
             {Object.entries(fields)
               .filter(([key]) => key !== 'designConditions' && key !== 'siteAnalysis')
-              .map(([key, field]) => (
-                <label key={key} style={{ display: 'grid', gap: 3 }}>
-                  <span className="kb-caption">{field.label}{field.unit ? `（${field.unit}）` : ''}</span>
-                  {NUMERIC_FIELDS.includes(key) && isDraft ? (
-                    <input
-                      className="kb-input"
-                      style={{ height: 30, padding: '0 8px' }}
+              .map(([key, field]) => {
+                const caption = `${field.label}${field.unit ? `（${field.unit}）` : ''}`;
+                if (NUMERIC_FIELDS.includes(key) && isDraft) {
+                  return (
+                    <TextField
+                      key={key}
+                      label={caption}
+                      hint={field.source ? `依据：${field.source}` : undefined}
+                      style={{ height: 30 }}
                       value={field.value == null ? '' : String(field.value)}
                       placeholder="待补充"
                       onChange={(e) => setValue(key, e.target.value)}
                     />
-                  ) : (
+                  );
+                }
+                return (
+                  <label key={key} style={{ display: 'grid', gap: 3 }}>
+                    <span className="kb-caption">{caption}</span>
                     <span className="kb-body" style={{ fontSize: 13 }}>{field.value == null || field.value === '' ? '待补充' : String(field.value)}</span>
-                  )}
-                  {field.source && <span className="kb-caption" style={{ fontSize: 11 }}>依据：{field.source}</span>}
-                </label>
-              ))}
+                    {field.source && <span className="kb-caption" style={{ fontSize: 11 }}>依据：{field.source}</span>}
+                  </label>
+                );
+              })}
           </div>
 
           {missing.length > 0 && (

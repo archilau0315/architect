@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import TextField from '../../ui/TextField';
 import { QualityResult, ReviewQueue, decideReviewTask, fetchProjectQuality, fetchReviewQueue } from '../api/studioClient';
 
 const TONE: Record<string, 'ok' | 'warn' | 'err'> = { pass: 'ok', warn: 'warn', fail: 'err' };
@@ -102,9 +103,9 @@ const ReviewWorkbenchPanel: React.FC<{ projectId: number; onNotify?: (msg: strin
             >
               查看任务
             </Button>
-            <input
-              className="kb-input"
-              style={{ height: 26, minWidth: 150 }}
+            <TextField
+              className="min-w-[150px]"
+              style={{ height: 26 }}
               placeholder="审核意见（可选）"
               value={comments[task.id] || ''}
               onChange={(e) => setComments((prev) => ({ ...prev, [task.id]: e.target.value }))}

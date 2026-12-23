@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, X, Loader2, Trash2, RefreshCw, Save } from 'lucide-react';
+import { Sparkles, X, Trash2, RefreshCw, Save } from 'lucide-react';
 import { planScenes, createScene } from '../services/videoWorkbenchApi.ts';
 import type { PlannedScene } from '../services/videoWorkbenchApi.ts';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import TextField from '../src/ui/TextField';
+import Select from '../src/ui/Select';
+import Textarea from '../src/ui/Textarea';
 
 /**
  * AI 导演小窗（先计划后付费）
@@ -124,73 +129,60 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
   return createPortal(
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-[520px] max-h-[86vh] flex flex-col rounded-2xl border border-white/10 bg-[#16181d] shadow-2xl">
+      <div data-kb-theme="dark" className="relative w-full max-w-[520px] max-h-[86vh] flex flex-col rounded-2xl border border-white/10 bg-[#16181d] shadow-2xl">
         {/* 头部 */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
           <div className="flex items-center gap-2">
             <Sparkles size={15} className="text-blue-400" />
             <span className="text-sm font-semibold text-white/85">AI 导演 / AI Director</span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/35 hover:text-white/70 hover:bg-white/[0.06] transition-all"
-            title="关闭 / Close"
-          >
+          <IconButton type="button" label="关闭 / Close" onClick={onClose}>
             <X size={14} />
-          </button>
+          </IconButton>
         </div>
 
         {/* 表单 */}
         <div className="px-4 py-3 space-y-3 overflow-y-auto">
-          <div className="space-y-1">
-            <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
-              创作主题 / 大纲 · Outline
-            </label>
-            <textarea
-              value={outline}
-              onChange={(e) => setOutline(e.target.value)}
-              rows={4}
-              placeholder="例如：清晨的海边，一位老人独自散步，回忆青春岁月…… / e.g. An old man walks by the sea at dawn, recalling his youth..."
-              className="w-full resize-none bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 kb-fs-12 leading-relaxed text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
-            />
-          </div>
+          <Textarea
+            label="创作主题 / 大纲 · Outline"
+            value={outline}
+            onChange={(e) => setOutline(e.target.value)}
+            rows={4}
+            placeholder="例如：清晨的海边，一位老人独自散步，回忆青春岁月…… / e.g. An old man walks by the sea at dawn, recalling his youth..."
+            className="w-full"
+          />
 
           <div className="flex items-end gap-2">
-            <div className="flex-1 space-y-1">
-              <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
-                风格 / Style（可选）
-              </label>
-              <input
-                value={style}
-                onChange={(e) => setStyle(e.target.value)}
-                placeholder="写实 / 动画 / 赛博朋克……"
-                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-2 kb-fs-12 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
-              />
-            </div>
-            <div className="w-[88px] space-y-1">
-              <label className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">镜头数</label>
-              <select
-                value={sceneCount}
-                onChange={(e) => setSceneCount(Number(e.target.value))}
-                className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-2 kb-fs-12 text-white/80 outline-none focus:border-blue-500/40"
-              >
-                {SCENE_COUNT_OPTIONS.map((n) => (
-                  <option key={n} value={n} className="bg-[#16181d]">{n}</option>
-                ))}
-              </select>
-            </div>
+            <TextField
+              label="风格 / Style（可选）"
+              value={style}
+              onChange={(e) => setStyle(e.target.value)}
+              placeholder="写实 / 动画 / 赛博朋克……"
+              className="flex-1"
+            />
+            <Select
+              label="镜头数"
+              value={sceneCount}
+              onChange={(e) => setSceneCount(Number(e.target.value))}
+              className="w-[88px]"
+            >
+              {SCENE_COUNT_OPTIONS.map((n) => (
+                <option key={n} value={n} className="bg-[#16181d]">{n}</option>
+              ))}
+            </Select>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="tonal"
+            block
             onClick={handlePlan}
             disabled={planning}
-            className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg kb-fs-12 font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40 transition-all"
+            loading={planning}
+            icon={<Sparkles size={13} />}
           >
-            {planning ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
             {hasPlanned ? '重新规划 / Re-plan' : '生成分镜草案 / Plan scenes'}
-          </button>
+          </Button>
 
           {/* 草案列表 */}
           {hasPlanned && (
@@ -264,22 +256,25 @@ export const AIDirectorDialog: React.FC<AIDirectorDialogProps> = ({
             <span className="text-white/25">确认前不产生视频费用</span>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              className="flex-1"
               onClick={onClose}
-              className="flex-1 py-2 rounded-lg kb-fs-12 font-semibold text-white/50 bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.07] transition-all"
             >
               取消 / Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              className="flex-1"
               onClick={handleSave}
               disabled={saving || drafts.length === 0}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg kb-fs-12 font-semibold text-emerald-300 bg-emerald-500/12 border border-emerald-500/25 hover:bg-emerald-500/20 disabled:opacity-40 transition-all"
+              loading={saving}
+              icon={<Save size={13} />}
             >
-              {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
               保存为分镜 / Save
-            </button>
+            </Button>
           </div>
         </div>
       </div>

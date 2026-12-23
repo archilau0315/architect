@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Select from '../../ui/Select';
+import Textarea from '../../ui/Textarea';
 import {
   KnowledgeSkill,
   SkillCandidate,
@@ -172,13 +174,13 @@ const SkillGovernancePanel: React.FC<{ skills: KnowledgeSkill[]; onNotify?: (msg
           <p className="kb-caption" style={{ margin: 0 }}>还没有技能可管理版本。</p>
         ) : (
           <>
-            <select className="kb-input" style={{ height: 30, maxWidth: 320 }} value={skillId} onChange={(e) => setSkillId(Number(e.target.value) || '')}>
+            <Select style={{ height: 30, maxWidth: 320 }} value={skillId} onChange={(e) => setSkillId(Number(e.target.value) || '')}>
               {skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}（v{skill.version || 1} · {skill.status || 'published'}）</option>)}
-            </select>
+            </Select>
             {activeSkill && (
               <>
                 <div style={{ marginTop: 8 }}>
-                  <textarea className="kb-input" style={{ width: '100%', minHeight: 64, padding: 8 }} value={draftContent} onChange={(e) => setDraftContent(e.target.value)} placeholder="新版本内容" />
+                  <Textarea style={{ minHeight: 64 }} value={draftContent} onChange={(e) => setDraftContent(e.target.value)} placeholder="新版本内容" />
                   <div style={{ marginTop: 6 }}>
                     <Button size="sm" variant="tonal" loading={busy} style={{ height: 28 }} onClick={createVersion}>创建草稿版本（不改现用）</Button>
                   </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import TextField from '../../ui/TextField';
 import { SourceGrant, createSourceGrant, fetchSourceGrants, revokeSourceGrant } from '../api/studioClient';
 
 const shortTime = (value?: string | null) => (value ? String(value).replace('T', ' ').slice(0, 16) : '-');
@@ -72,9 +73,9 @@ const SourceGrantsPanel: React.FC<{ projectId: number; rootPath?: string | null;
         <>
           <p className="kb-caption" style={{ margin: 0 }}>授权目录：{rootPath}（只读）</p>
           <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-            <input
-              className="kb-input"
-              style={{ height: 28, minWidth: 180, flex: 1 }}
+            <TextField
+              className="flex-1 min-w-[180px]"
+              style={{ height: 28 }}
               placeholder="排除项（可选，逗号分隔，如 drafts,skip.md）"
               value={excludes}
               onChange={(e) => setExcludes(e.target.value)}

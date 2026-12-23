@@ -4,6 +4,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Play, Plus } from 'lucide-react';
+import Button from '../../ui/Button';
 import { ProjectMedia, StudioModel, fetchProjectMedia } from '../api/studioClient';
 import { useStudioUi } from '../ui/theme';
 import FlowCanvas from './FlowCanvas';
@@ -243,14 +244,15 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
           <Plus size={12} /> {lang === 'zh' ? '添加' : 'Add'}
         </span>
         {NODE_ORDER.map((type) => (
-          <button
+          <Button
             key={type}
-            className={`${btn} ${p.input} ${p.outline}`}
+            size="sm"
+            variant="tonal"
             disabled={busy}
             onClick={() => handleAdd(type)}
           >
             ＋ {NODE_TYPES[type].short[lang]}
-          </button>
+          </Button>
         ))}
 
         <div className="ml-auto flex items-center gap-2">
@@ -266,14 +268,14 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
               </option>
             ))}
           </select>
-          <button
-            className={`${btn} border-transparent ${p.primaryButton}`}
+          <Button
+            size="sm"
+            icon={<Play size={12} />}
             disabled={busy}
             onClick={() => void startRun('all')}
           >
-            <Play size={12} />
             {busy ? (lang === 'zh' ? '运行中…' : 'Running…') : lang === 'zh' ? '运行整条流程' : 'Run all'}
-          </button>
+          </Button>
         </div>
       </div>
 

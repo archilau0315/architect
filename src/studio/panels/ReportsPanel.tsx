@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
+import Select from '../../ui/Select';
+import Textarea from '../../ui/Textarea';
 import {
   Report,
   assembleReport,
@@ -117,9 +119,9 @@ const ReportsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => vo
       ) : (
         <>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select className="kb-input" aria-label="选择汇报版本" style={{ height: 28, maxWidth: 260 }} value={selectedId || ''} onChange={(e) => void pickReport(Number(e.target.value))}>
+            <Select aria-label="选择汇报版本" style={{ height: 28, maxWidth: 260 }} value={selectedId || ''} onChange={(e) => void pickReport(Number(e.target.value))}>
               {reports.map((r) => <option key={r.id} value={r.id}>v{r.version} · {r.title}</option>)}
-            </select>
+            </Select>
             {detail?.fileUrl && <a className="kb-caption" href={detail.fileUrl} target="_blank" rel="noreferrer">查看汇报 HTML</a>}
             <Button size="sm" variant="ghost" loading={busy} style={{ height: 26 }} onClick={doExport}>导出离线包</Button>
             {exportUrl && <a className="kb-caption" href={exportUrl} target="_blank" rel="noreferrer">下载离线包</a>}
@@ -128,12 +130,12 @@ const ReportsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => vo
             <>
               <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <span className="kb-caption">章节</span>
-                <select className="kb-input" aria-label="汇报章节" style={{ height: 28, maxWidth: 180 }} value={sectionKey} onChange={(e) => pickSection(e.target.value)}>
+                <Select aria-label="汇报章节" style={{ height: 28, maxWidth: 180 }} value={sectionKey} onChange={(e) => pickSection(e.target.value)}>
                   {detail.content.sections.map((s) => <option key={s.key} value={s.key}>{s.title}</option>)}
-                </select>
+                </Select>
                 <span className="kb-caption">当前内容预览：{String(firstPreview?.content || '').slice(0, 60)}{String(firstPreview?.content || '').length > 60 ? '…' : ''}</span>
               </div>
-              <textarea className="kb-input" aria-label="章节内容" style={{ width: '100%', minHeight: 74, marginTop: 6, padding: 8 }} value={sectionContent} onChange={(e) => setSectionContent(e.target.value)} />
+              <Textarea className="mt-1.5" aria-label="章节内容" style={{ minHeight: 74 }} value={sectionContent} onChange={(e) => setSectionContent(e.target.value)} />
               <div style={{ marginTop: 6 }}>
                 <Button size="sm" variant="tonal" loading={busy} style={{ height: 26 }} onClick={save}>保存为新版本</Button>
               </div>
@@ -141,13 +143,13 @@ const ReportsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => vo
           )}
           <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--kb-line)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="kb-caption">版本比较</span>
-            <select className="kb-input" aria-label="比较旧版本" style={{ height: 28, width: 80 }} value={compareA} onChange={(e) => setCompareA(e.target.value)}>
+            <Select aria-label="比较旧版本" style={{ height: 28, width: 80 }} value={compareA} onChange={(e) => setCompareA(e.target.value)}>
               {reports.map((r) => <option key={r.id} value={r.version}>v{r.version}</option>)}
-            </select>
+            </Select>
             <span className="kb-caption">→</span>
-            <select className="kb-input" aria-label="比较新版本" style={{ height: 28, width: 80 }} value={compareB} onChange={(e) => setCompareB(e.target.value)}>
+            <Select aria-label="比较新版本" style={{ height: 28, width: 80 }} value={compareB} onChange={(e) => setCompareB(e.target.value)}>
               {reports.map((r) => <option key={r.id} value={r.version}>v{r.version}</option>)}
-            </select>
+            </Select>
             <Button size="sm" variant="ghost" loading={busy} style={{ height: 28 }} onClick={compare}>比较</Button>
             {diff.map((c) => (
               <span key={c.key} className="kb-caption">· {c.title || c.key}：{c.status === 'changed' ? '已修改' : c.status === 'added' ? '新增' : '删除'}</span>

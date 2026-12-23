@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Save, Loader2, Wand2, Check } from 'lucide-react';
+import Button from '../../src/ui/Button';
+import TextField from '../../src/ui/TextField';
+import Textarea from '../../src/ui/Textarea';
 import { updateScene } from '../../services/videoWorkbenchApi.ts';
 import type { VideoScene } from '../../services/videoWorkbenchApi.ts';
 
@@ -65,15 +68,16 @@ export const SceneInspector: React.FC<SceneInspectorProps> = ({ projectId, scene
         <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">
           分镜属性 / Scene
         </span>
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="tonal"
           onClick={() => onLoadToGenerator(scene)}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg kb-fs-10 text-blue-300 bg-blue-500/15 border border-blue-500/25 hover:bg-blue-500/25"
           title="把该分镜载入生成面板"
+          icon={<Wand2 size={10} />}
         >
-          <Wand2 size={10} />
           载入生成
-        </button>
+        </Button>
       </div>
 
       <div className="flex flex-wrap gap-1 kb-fs-10">
@@ -91,26 +95,24 @@ export const SceneInspector: React.FC<SceneInspectorProps> = ({ projectId, scene
         )}
       </div>
 
-      <label className="block space-y-1">
-        <span className="kb-fs-10 text-white/35">标题 / Title</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="镜头标题"
-          className="w-full px-2 py-1.5 rounded-lg bg-black/30 border border-white/10 kb-fs-11 text-white/85 outline-none focus:border-blue-400/50"
-        />
-      </label>
+      <TextField
+        label="标题 / Title"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="镜头标题"
+        className="w-full"
+        inputClassName="kb-fs-11"
+      />
 
-      <label className="block space-y-1">
-        <span className="kb-fs-10 text-white/35">提示词 / Prompt</span>
-        <textarea
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          rows={7}
-          placeholder="描述这一镜的画面、运镜与氛围"
-          className="w-full px-2 py-1.5 rounded-lg bg-black/30 border border-white/10 kb-fs-11 leading-relaxed text-white/85 outline-none resize-y focus:border-blue-400/50"
-        />
-      </label>
+      <Textarea
+        label="提示词 / Prompt"
+        value={prompt}
+        onChange={(e) => setPrompt(e.target.value)}
+        rows={7}
+        placeholder="描述这一镜的画面、运镜与氛围"
+        className="w-full"
+        inputClassName="kb-fs-11 leading-relaxed"
+      />
 
       {error && <p className="kb-fs-10 text-red-400/90">{error}</p>}
 
@@ -118,15 +120,16 @@ export const SceneInspector: React.FC<SceneInspectorProps> = ({ projectId, scene
         <span className="kb-fs-10 text-white/25">
           {savedAt ? '已保存 / Saved' : dirty ? '有未保存修改' : '无修改'}
         </span>
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="tonal"
           onClick={handleSave}
           disabled={!dirty || saving}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg kb-fs-10 bg-blue-500/20 text-blue-200 border border-blue-500/30 hover:bg-blue-500/30 disabled:opacity-35 disabled:cursor-not-allowed"
+          icon={saving ? <Loader2 size={10} className="animate-spin" /> : savedAt ? <Check size={10} /> : <Save size={10} />}
         >
-          {saving ? <Loader2 size={10} className="animate-spin" /> : savedAt ? <Check size={10} /> : <Save size={10} />}
           保存
-        </button>
+        </Button>
       </div>
     </div>
   );
