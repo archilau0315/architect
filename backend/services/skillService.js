@@ -7,7 +7,8 @@ const flags = require('./featureFlags');
 const governance = require('./skillGovernanceService');
 const rbac = require('./rbacService');
 
-const KINDS = ['style', 'checklist', 'template', 'fact'];
+// design_language（E6）：设计语言也能作为技能存/读，rules 直接当验收清单用
+const KINDS = ['style', 'checklist', 'template', 'fact', 'design_language'];
 
 function bad(code, message) {
   return Object.assign(new Error(message), { code });

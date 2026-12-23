@@ -15,6 +15,7 @@ const { buildSlides } = require('./slidesService');
 const { buildGeneratedText, KINDS } = require('./generatedContentService');
 const { parseParams } = require('./projectParamsService');
 const skillService = require('./skillService');
+const designLanguageService = require('./designLanguageService');
 const { buildPrecedent } = require('./precedentService');
 const { collectReferences } = require('./referenceService');
 const { buildMediaPlan } = require('./mediaPlanService');
@@ -167,6 +168,13 @@ systemParts.push(`用户草图：\n${projectSketches.map((sketch) => `- ${sketch
       text = applied.text;
     } catch {
       /* 技能校验失败不影响任务产物 */
+    }
+    // E6：项目/公司设计语言转成验收清单，与技能校验同一范式
+    try {
+      const checked = await designLanguageService.applyChecklist(userId, { projectId: item.project_id || null, text });
+      text = checked.text;
+    } catch {
+      /* 未配置设计语言或表未升级时不影响产物 */
     }
     await db.query("UPDATE kbit_brief_items SET status = 'review', output_json = ? WHERE id = ?", [JSON.stringify({ text }), itemId]);
     return { jobId: null, instant: true };

@@ -1,0 +1,19 @@
+# 调试日志
+
+## 2026-12-23｜E6 设计语言库（纯后端）
+
+- 模块：`backend/services/designLanguageService.js`（新建）、`backend/routes/designLanguage.js`（新建）、`database/p2_design_language.sql`（新建）、`backend/services/jobRunner.js`、`backend/services/briefService.js`、`backend/services/skillService.js`、`backend/server.js`、`backend/scripts/check-design-language.js`（新建）、`backend/scripts/check-agents.js`
+- 变更简述：
+  1. **四类字段落库**（`kbit_design_languages`）：材质与构造（常用材料/构造做法/节点习惯）、色彩体系（主色/辅色/黑白灰比例/用色规则）、表达习惯（构图/光线/镜头/图面密度）、规范约束（必须出现 + 禁止出现负向清单）。四类各存一个 JSON 列，验收规则另存 `rules_json`，形态与技能 `rules` 完全一致。
+  2. **继承与局部覆写**：`project_id` 为空是公司级语言，项目级用 `parent_id` 指向公司语言；合并时父级打底、子级非空字段覆盖，必须/禁止清单取并集（合规项只增不减），验收规则按 `type+值` 去重；继承链最多 3 层并做环检测。
+  3. **编译成提示词前缀**：`toPromptPrefix()` 输出「设计语言：名称（继承：公司 → 项目）+ 四类要点」，`jobRunner.applyDesignLanguage()` 把它拼在 `style` 位——就是编译器里现成的【风格与设计语言】段落，不需要改 `promptCompiler` 一行。只有显式传 `designLanguageId`，或 `useDesignLanguage: true` 且带 `projectId` 时才查库，既有出图调用提示词一字不变。
+  4. **验收清单**：`toChecklist()` 把主色/辅色里的色值、短要素转 `contains`，负向清单转 `notContains`；长句（>20 字）不转规则，避免"换个说法就判缺失"的误报。`applyChecklist()` 直接调 `skillService.validateRules`，`briefService` 保存审核结果时追加「### 设计语言校验」，与原有技能校验同一范式。
+  5. **技能类型扩展**：`skillService.KINDS` 增加 `design_language`，SQL 里同步把 ENUM 加上去（可重复执行），设计语言可以按技能存/读。
+  6. **接口**：`/api/design-languages` 提供列表、保存（新增/PATCH 同一入口）、删除、`/resolve`（返回合并后的语言 + 前缀 + 清单，供前端预览）。删除父级时把子级 `parent_id` 置空，不留悬空引用。
+  7. **降级**：表没建、列缺失（`ER_NO_SUCH_TABLE`/`ER_BAD_FIELD_ERROR`）一律当作"没有设计语言"，列表返回空、注入跳过、保存时明确提示先执行 SQL，不抛 500。
+  8. **自检**：`node backend/scripts/check-design-language.js`，44 条断言覆盖字段归一、坏 JSON 降级、继承覆写、清单并集、前缀内容与空项剔除、编译进 style 位且可复现、清单转规则与误报防护、接线契约、SQL 可重复执行。
+- 备注：
+  1. **纯后端 + 一个 SQL 脚本**，界面未动；设计语言管理面板属于前端（预算 ≤300 行），按你的要求不碰。
+  2. 7 个自检全部通过：design-language 44、capability 19、mask 14、prompt-compiler 26、variants 18、deck 22、agents 23。`check-agents.js` 里"先定员工再注入技能"的断言改为按新链路（员工 → 设计语言 → 知识）判断，判定意图不变。
+  3. `designLanguageService.js` 331 行（预算 ≤350）；`npx tsc --noEmit` 仍是既有 11 条（旧副本 `architect/backend/*.js`），`npm run build` 18.45s 成功。
+  4. 上云时与 E4/E5/E8 一起执行 SQL：`database/variants.sql`、`database/p1_agents_arch.sql`、`database/p2_design_language.sql`，再上传后端文件（新增 `designLanguageService.js`、`routes/designLanguage.js`），最后 `pm2 restart kbitai-api`。

@@ -42,6 +42,7 @@ const toolProtocol = require('./toolProtocolService');
 const promptCompiler = require('./promptCompiler');
 const capabilityMatrix = require('../providers/capability');
 const agentService = require('./agentService');
+const designLanguageService = require('./designLanguageService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -349,6 +350,44 @@ async function applyKnowledge(job, input) {
 }
 
 /**
+ * E6 设计语言：把项目级/公司级设计语言编译进【风格与设计语言】输入位。
+ * 只有显式指定 designLanguageId，或 useDesignLanguage === true 且带 projectId 时才查库，
+ * 保证既有出图调用的提示词一字不变。
+ */
+async function applyDesignLanguage(job, input) {
+  if (job.type !== 'image') return input;
+  if (input.useDesignLanguage === false) return input;
+  const languageId = input.designLanguageId ? Number(input.designLanguageId) : null;
+  if (!languageId && !(input.useDesignLanguage === true && input.projectId)) return input;
+
+  try {
+    const resolved = await designLanguageService.resolve(job.user_id, {
+      projectId: input.projectId || null,
+      languageId
+    });
+    if (!resolved) return input;
+
+    const prefix = designLanguageService.toPromptPrefix(resolved);
+    if (!prefix) return input;
+
+    return {
+      ...input,
+      designLanguage: {
+        id: resolved.id,
+        name: resolved.name,
+        source: resolved.source,
+        chain: resolved.chain,
+        checks: designLanguageService.toChecklist(resolved).length
+      },
+      style: input.style ? `${prefix}\n\n${String(input.style)}` : prefix
+    };
+  } catch (err) {
+    console.warn('[JobRunner] 设计语言注入失败:', err.message);
+    return input;
+  }
+}
+
+/**
  * E8 员工接入：system_prompt 作 system 基底，roleKey 决定技能按什么用途过滤。
  * 员工被删/停用就按"没有员工"执行，不阻塞任务。
  */
@@ -454,8 +493,8 @@ async function executeInner(jobId) {
 
   try {
     const parsedInput = parseJson(job.input_json, {});
-    // 先定"谁来做"，再按岗位注入知识技能
-    const input = await applyKnowledge(job, await applyAgent(job, parsedInput));
+    // 先定"谁来做"，再按岗位注入知识技能，最后按项目叠加设计语言
+    const input = await applyKnowledge(job, await applyDesignLanguage(job, await applyAgent(job, parsedInput)));
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
     }

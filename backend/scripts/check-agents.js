@@ -58,7 +58,12 @@ check('默认岗位追加建筑岗', service.includes('...ARCH_ROLES') && servic
 check('员工查询只认本人且启用', service.includes("user_id = ? AND enabled = 1"));
 check('表未建时降级不抛错', service.includes('ER_NO_SUCH_TABLE'));
 check('自定义员工上限 12', service.includes('CUSTOM_AGENT_LIMIT = 12') && service.includes('AGENT_LIMIT_REACHED'));
-check('任务先定员工再注入技能', runner.includes('applyKnowledge(job, await applyAgent(job, parsedInput))'));
+const chainLine = runner.split('\n').find((line) => line.includes('const input = await applyKnowledge(job,')) || '';
+check(
+  '任务先定员工再注入技能',
+  chainLine.includes('applyKnowledge(job, await applyDesignLanguage(job, await applyAgent(job, parsedInput))'),
+  chainLine.trim()
+);
 check('对话任务用 system 承载岗位', runner.includes("role: 'system', content: agent.prompt"));
 check('出图编译带上岗位基底', runner.includes('systemBase: input.agentSystem'));
 check('接口拒绝无效员工', routes.includes('AGENT_NOT_FOUND'));
