@@ -2471,3 +2471,9 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 ## 2026-12-18｜阶段 F 迭代 112：结构化任务本地回退 + 最终 v12
 
 - program/site/drawings/budget 本地确定性；f01-startitem-input 7/7；Lindfield 重跑4项、审核、7交付重建、G3 review13、交付包37；指标 pass11/warn2/missing1/fail0；最终图文 v12 HTML/ZIP 24；报告更新；后端正常。
+## 2026-12-23｜Studio 视频流程编排（按参考项目重构视频流）
+
+- 新增 src/studio/flow/：types / nodeTypes / store / runner / FlowCanvas / FlowNodeCard / FlowInspector / ParamFields / FlowScreen（均 <500 行，单一职责）。5 类节点（创意输入、分镜脚本、关键帧图片、视频生成、成果输出），类型化端口连线、拓扑排序、确认点模式（gated）与整段自动（auto）两种运行方式、运行前 plan 预演、节点版本号 + 保留 5 版历史、运行记录 20 条。
+- 对齐参考项目 kbitai-arch-studio 语义：端口类型校验、一个输入端口只允许一条连线、只运行有连线的节点、done/awaiting/confirmed 默认复用、上游未确认则整条中断并记录 waiting_on、改参数或删除连线自动让下游失效。
+- 生成动作复用现有 /api/jobs（图片 image、视频 video，首帧作为参考图；画幅与时长直传，运镜与负面词拼入提示词）；分镜节点本地拆分不调模型、0 费用。流程文档按项目保存在 localStorage（键 studio-video-flow-{projectId}），后端接口与数据表留到第二阶段。
+- StudioApp 只加导航「视频流程」与一个视图分支，现有画布、检查器、卡片逻辑未改。npm run build 通过；tsc 除既有 backend 调试脚本报错外无新增错误；浏览器实测工具条、5 张节点卡、连线、右侧属性面板、底部预演提示均正常显示。

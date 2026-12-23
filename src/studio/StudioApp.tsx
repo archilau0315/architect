@@ -4,7 +4,7 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users, X } from 'lucide-react';
+import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users, Workflow, X } from 'lucide-react';
 import {
   Project,
   StudioProvider,
@@ -25,6 +25,7 @@ import ProjectsScreen from './screens/ProjectsScreen';
 import TasksScreen from './screens/TasksScreen';
 import DeliverablesScreen from './screens/DeliverablesScreen';
 import UsageScreen from './screens/UsageScreen';
+import FlowScreen from './flow/FlowScreen';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
@@ -43,7 +44,7 @@ const StudioShell: React.FC = () => {
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
-  const [view, setView] = useState<'projects' | 'canvas' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
+  const [view, setView] = useState<'projects' | 'canvas' | 'flow' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
   const [taskFocus, setTaskFocus] = useState<{ briefId?: number; taskId?: number; nonce: number } | null>(null);
   const [skillFocus, setSkillFocus] = useState<{ skillId?: number; nonce: number } | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -195,6 +196,15 @@ const StudioShell: React.FC = () => {
       }
     },
     {
+      id: 'flow',
+      label: lang === 'zh' ? '视频流程' : 'Video flow',
+      icon: <Workflow size={18} />,
+      onClick: () => {
+        setView('flow');
+        setShowMarket(false);
+      }
+    },
+    {
       id: 'knowledge',
       label: lang === 'zh' ? '知识库' : 'Knowledge',
       icon: <BookOpen size={18} />,
@@ -294,6 +304,8 @@ const StudioShell: React.FC = () => {
       ? (lang === 'zh' ? '项目' : 'Projects')
       : view === 'canvas'
       ? t('studioTitle')
+      : view === 'flow'
+      ? (lang === 'zh' ? '视频流程' : 'Video flow')
       : view === 'knowledge'
       ? (lang === 'zh' ? '知识库' : 'Knowledge')
       : view === 'agents'
@@ -459,6 +471,13 @@ const StudioShell: React.FC = () => {
             )}
           </div>
         </div>
+      ) : view === 'flow' ? (
+        <FlowScreen
+          projectId={activeProject?.id || null}
+          providerKey={providerKey}
+          model={currentModel}
+          onNotify={setStatus}
+        />
       ) : view === 'projects' ? (
         <ProjectsScreen
           activeProjectId={activeProject?.id || null}
