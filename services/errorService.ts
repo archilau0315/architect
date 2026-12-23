@@ -47,6 +47,17 @@ export const formatError = (err: any, useThirdPartyGateway: boolean): string => 
   return err.message || "未知 API 错误";
 };
 
+// 把接口返回的错误字段统一成字符串
+// 后端或代理直接抛对象（如 {message, status}）时，若原样塞进 setState 交给 React 渲染会直接白屏
+export const apiErrorMessage = (payload: any, fallback: string): string => {
+  if (typeof payload === "string" && payload.trim()) return payload.trim();
+  if (payload && typeof payload === "object") {
+    const msg = payload.message ?? payload.msg ?? payload.error;
+    if (typeof msg === "string" && msg.trim()) return msg.trim();
+  }
+  return fallback;
+};
+
 // 安全解析JSON
 export const parseJsonSafely = (text: string): any => {
   try {

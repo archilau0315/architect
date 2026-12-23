@@ -1,5 +1,15 @@
 # 调试日志
 
+## 2026-12-23｜修复注册/登录失败时对象进 React 导致白屏
+
+- 模块：`services/errorService.ts`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`
+- 原因：接口失败时把后端返回的 `data.error` 原样塞进 `setError()`。当 `error` 是对象（如 `{message, status}`）时，React 渲染对象会抛 “Objects are not valid as a React child”，整个登录页白屏。
+- 变更：
+  1. `errorService` 新增 `apiErrorMessage(payload, fallback)`：字符串直接用；对象依次取 `message` / `msg` / `error`；都不行才用兜底文案。
+  2. 4 个失败分支改为 `setError(apiErrorMessage(data.error ?? data, '…'))`：注册、登录、找回密码申请、重置密码。`?? data` 是为了兼容后端直接把 `{message, status}` 放在顶层的情况。
+- 验证：`npm run build` 通过（16.55s）；浏览器实测注册提交失败后页面不白屏、无 React 报错，表单保留并显示红色提示“找不到请求的资源: /api/auth/register”。
+- 备注：该提示同时暴露一个部署问题 —— 本地 `backend/server.js` 有 `/api/auth/register`，但线上 api.kbitai.com.cn 返回 404，说明后端未同步部署；本轮未上传、未重启 PM2。
+
 ## 2026-12-23｜视觉统一 4b-2：设置面板卡片与口令输入框收敛
 
 - 模块：`components/SettingsPanel.tsx`

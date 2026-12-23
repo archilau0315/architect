@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import InputField from './InputField.tsx';
+import { apiErrorMessage } from '../services/errorService.ts';
 
 interface PasswordResetProps {
   onBack: () => void;
@@ -153,7 +154,7 @@ const PasswordReset: React.FC<PasswordResetProps> = ({ onBack }) => {
         setSuccess('重置请求已提交，请联系管理员获取重置链接');
         setStep('verify');
       } else {
-        setError(data.error || '请求失败');
+        setError(apiErrorMessage(data.error ?? data, '请求失败'));
       }
     } catch (err) {
       setError('网络错误，请重试');
@@ -206,7 +207,7 @@ const PasswordReset: React.FC<PasswordResetProps> = ({ onBack }) => {
           onBack();
         }, 2000);
       } else {
-        setError(data.error || '重置失败');
+        setError(apiErrorMessage(data.error ?? data, '重置失败'));
       }
     } catch (err) {
       setError('网络错误，请重试');

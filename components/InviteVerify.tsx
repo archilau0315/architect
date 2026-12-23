@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import PasswordReset from './PasswordReset.tsx';
 import InputField from './InputField.tsx';
+import { apiErrorMessage } from '../services/errorService.ts';
 
 interface InviteVerifyProps {
   onVerified: (data: { email: string; tier: string; points: number }) => void;
@@ -159,7 +160,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
       if (data.success) {
         saveSession(data.user, data.sessionToken);
       } else {
-        setError(data.error || '注册失败');
+        setError(apiErrorMessage(data.error ?? data, '注册失败'));
       }
     } catch (err) {
       console.error('注册失败:', err);
@@ -190,7 +191,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
       if (data.success) {
         saveSession(data.user, data.sessionToken);
       } else {
-        setError(data.error || '登录失败');
+        setError(apiErrorMessage(data.error ?? data, '登录失败'));
       }
     } catch (err) {
       console.error('登录失败:', err);
