@@ -15,6 +15,8 @@ import {
 } from '../api/studioClient';
 import { useStudioUi } from '../ui/theme';
 import ApiTokenPanel from './ApiTokenPanel';
+import Button from '../../ui/Button';
+import TextField from '../../ui/TextField';
 
 interface Props {
   providers: StudioProvider[];
@@ -174,33 +176,36 @@ const ModelMarketPanel: React.FC<Props> = ({
         {providers.length === 0 && <div className={`mt-2 kb-fs-11 ${p.textTertiary}`}>{t('noProviders')}</div>}
       </div>
 
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
+        block
+        icon={<Plus size={13} />}
         onClick={() => setShowCustom((prev) => !prev)}
-        className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[10px] border border-dashed kb-fs-11 transition-colors ${p.outline} ${p.textTertiary} ${p.hover}`}
+        className="shrink-0"
       >
-        <Plus size={13} />
         {showCustom ? t('cancel') : t('customProvider')}
-      </button>
+      </Button>
 
       {showCustom && (
         <div className={`shrink-0 space-y-2 rounded-[12px] border p-3 ${p.outline}`}>
-          <input
+          <TextField
             value={customName}
             onChange={(e) => setCustomName(e.target.value)}
             placeholder={t('providerName')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
+            className="w-full"
           />
-          <input
+          <TextField
             value={customBaseUrl}
             onChange={(e) => setCustomBaseUrl(e.target.value)}
             placeholder={t('baseUrl')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
+            className="w-full"
           />
-          <input
+          <TextField
             value={customModels}
             onChange={(e) => setCustomModels(e.target.value)}
             placeholder={t('modelIds')}
-            className={`h-9 w-full rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
+            className="w-full"
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className={`kb-fs-10 ${p.textTertiary}`}>{t('capabilities')}</span>
@@ -216,13 +221,13 @@ const ModelMarketPanel: React.FC<Props> = ({
               </label>
             ))}
           </div>
-          <button
+          <Button
+            block
             onClick={handleCreateCustom}
             disabled={busy !== null}
-            className={`h-9 w-full rounded-full kb-fs-12 font-medium ${p.primaryButton}`}
           >
             {busy === 'custom' ? t('creating') : t('createProvider')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -241,39 +246,40 @@ const ModelMarketPanel: React.FC<Props> = ({
           </div>
 
           <div className="flex gap-1.5">
-            <input
+            <TextField
               type="password"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
               placeholder={t('keyPlaceholder')}
-              className={`h-9 min-w-0 flex-1 rounded-[9px] border px-2.5 kb-fs-12 ${p.input}`}
+              className="min-w-0 flex-1"
             />
-            <button
+            <Button
               onClick={handleSave}
               disabled={busy !== null}
-              className={`h-9 shrink-0 rounded-[9px] px-3 kb-fs-11 font-medium ${p.primaryButton}`}
+              className="shrink-0"
             >
               {busy === 'save' ? '…' : t('saveKey')}
-            </button>
+            </Button>
           </div>
 
           <div className="mt-2 flex items-center gap-3 kb-fs-11">
-            <button
+            <Button
+              size="sm"
+              variant="ghost"
               onClick={handleTest}
               disabled={busy !== null || !current.keyStatus?.configured}
-              className={`s-accent-text disabled:opacity-40`}
             >
               {busy === 'test' ? t('testing') : t('testKey')}
-            </button>
+            </Button>
             {current.keyStatus?.configured && (
-              <button onClick={handleRefresh} disabled={busy !== null} className="s-accent-text disabled:opacity-40">
+              <Button size="sm" variant="ghost" onClick={handleRefresh} disabled={busy !== null}>
                 {busy === 'refresh' ? t('testing') : '刷新模型'}
-              </button>
+              </Button>
             )}
             {current.keyStatus?.configured && (
-              <button onClick={handleDelete} disabled={busy !== null} className={`${p.danger} disabled:opacity-40`}>
+              <Button size="sm" variant="danger" onClick={handleDelete} disabled={busy !== null}>
                 {t('deleteKey')}
-              </button>
+              </Button>
             )}
             {current.docsUrl && (
               <a href={current.docsUrl} target="_blank" rel="noreferrer" className={`ml-auto ${p.textTertiary} hover:underline`}>

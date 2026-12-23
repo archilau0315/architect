@@ -3,6 +3,10 @@ import { Plus, ChevronUp, ChevronDown, Trash2, Film, Loader2, FolderPlus, Save, 
 import { listProjects, createProject, listScenes, createScene, deleteScene, reorderScenes, updateScene } from '../services/videoWorkbenchApi.ts';
 import type { VideoProject, VideoScene } from '../services/videoWorkbenchApi.ts';
 import AIDirectorDialog from './AIDirectorDialog.tsx';
+import Button from '../src/ui/Button';
+import IconButton from '../src/ui/IconButton';
+import TextField from '../src/ui/TextField';
+import Select from '../src/ui/Select';
 
 /**
  * 左侧「项目 / 分镜」栏（P1-B）
@@ -184,80 +188,73 @@ export const ProjectScenePanel: React.FC<ProjectScenePanelProps> = ({ onUseScene
       <div className="flex items-center justify-between">
         <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">项目 / Projects</span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
+          <IconButton
+            label="AI 导演 / AI Director"
             onClick={() => setShowDirector(true)}
             disabled={!projectId}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-30"
-            title="AI 导演 / AI Director"
           >
             <Sparkles size={13} />
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
+            label="新建项目 / New project"
             onClick={() => setShowNewProject((v) => !v)}
-            className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all"
-            title="新建项目 / New project"
           >
             <FolderPlus size={13} />
-          </button>
+          </IconButton>
         </div>
       </div>
 
       {showNewProject && (
         <div className="flex items-center gap-1.5">
-          <input
+          <TextField
             value={newProjectName}
             onChange={(e) => setNewProjectName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') handleCreateProject(); }}
             placeholder="项目名称 / Name"
-            className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 placeholder-white/25 outline-none focus:border-blue-500/40"
+            className="flex-1 min-w-0"
           />
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="tonal"
             onClick={handleCreateProject}
             disabled={busy || !newProjectName.trim()}
-            className="shrink-0 px-2 py-1.5 rounded-lg kb-fs-10 font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/25 hover:bg-blue-500/20 disabled:opacity-40"
+            className="shrink-0"
           >
             建
-          </button>
+          </Button>
         </div>
       )}
 
       <div className="flex items-center gap-1.5">
-        <select
+        <Select
           value={projectId ?? ''}
           onChange={(e) => setProjectId(e.target.value ? Number(e.target.value) : null)}
-          className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2 py-1.5 kb-fs-11 text-white/80 outline-none focus:border-blue-500/40"
+          className="flex-1 min-w-0"
         >
           {projects.length === 0 && <option value="">暂无项目 / No projects</option>}
           {projects.map((p) => (
             <option key={p.projectId} value={p.projectId} className="bg-[#16181d]">{p.name}</option>
           ))}
-        </select>
-        <button
-          type="button"
+        </Select>
+        <IconButton
+          label="批量导出 / Batch export"
           onClick={onBatchExport}
           disabled={projects.length === 0}
-          className="shrink-0 w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-blue-400 hover:bg-blue-500/10 transition-all disabled:opacity-30"
-          title="批量导出 / Batch export"
-          aria-label="批量导出多个项目"
+          className="shrink-0"
         >
           <Layers size={13} />
-        </button>
+        </IconButton>
       </div>
 
       <div className="flex items-center justify-between pt-1">
         <span className="kb-fs-10 font-semibold text-white/45 uppercase tracking-widest">分镜 / Scenes</span>
-        <button
-          type="button"
+        <IconButton
+          label="新建分镜 / New scene"
           onClick={handleCreateScene}
           disabled={!projectId || busy}
-          className="w-6 h-6 flex items-center justify-center rounded-lg text-white/30 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all disabled:opacity-40"
-          title="新建分镜 / New scene"
         >
           <Plus size={13} />
-        </button>
+        </IconButton>
       </div>
 
       <div className="space-y-1.5 max-h-[46vh] overflow-y-auto pr-0.5">

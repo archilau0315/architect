@@ -1,5 +1,19 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4b-4：项目分镜面板与模型市场面板收敛到原语
+
+- 模块：`components/ProjectScenePanel.tsx`、`src/studio/panels/ModelMarketPanel.tsx`
+- 变更：
+  1. `ProjectScenePanel`：项目名称输入、项目下拉、4 个面板头图标按钮、「建」按钮换成原语；布局类（`flex-1 min-w-0`、`shrink-0`）通过 `className` 透传保留。
+  2. `ModelMarketPanel`：4 个输入框换 `TextField`；创建厂商、保存 Key、测试 Key、刷新模型、删除 Key、自定义厂商开关等 8 个按钮换 `Button`（ghost/sm、danger/sm、block 等）。
+- 有意保留：分镜行内 4 个 12px 微操作按钮（上下移/保存/删除）、厂商卡片与模型行的选中态按钮、能力多选 checkbox、“Key ↗”外链。
+- 验证：`npm run build` 通过（17.16s），两个文件 TS 无报错。
+- 备注：
+  1. 面板头图标按钮由 24px（`w-6 h-6`）变为原语的 32px 圆形，窄栏下可能偏挤，需目视确认；若要 24px 需给 `IconButton` 加尺寸档。
+  2. “批量导出”原 `aria-label="批量导出多个项目"` 现统一为 `label` 文案。
+  3. 两个文件改前改后功能逻辑、props、条件渲染均未改动。
+  4. 未上传服务器、未重启 PM2；工作区里 `ConversationView.tsx`、`UnifiedInput.tsx`、`README.md`、`backend/services/videoExportJobService.js` 是他人未提交改动，本轮未触碰、未提交。
+
 ## 2026-12-23｜阶段 4b-3：内测申请弹窗控件收敛到原语
 
 - 模块：`components/BetaApplicationBanner.tsx`（265 → 214 行）
