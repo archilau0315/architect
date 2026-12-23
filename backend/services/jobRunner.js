@@ -43,6 +43,7 @@ const promptCompiler = require('./promptCompiler');
 const capabilityMatrix = require('../providers/capability');
 const agentService = require('./agentService');
 const designLanguageService = require('./designLanguageService');
+const referenceAssetService = require('./referenceAssetService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -190,6 +191,7 @@ async function runImage(job, input, provider, apiKey) {
     usage: result.usage || null,
     compile: compiled ? promptCompiler.toStorable(compiled) : null,
     designLanguage: input.designLanguage || null,
+    referenceAssets: Array.isArray(input.referenceAssets) ? input.referenceAssets : null,
     adjustments: limits.adjustments,
     masked: Boolean(input.mask)
   };
@@ -389,6 +391,45 @@ async function applyDesignLanguage(job, input) {
 }
 
 /**
+ * E1 参考资产：把项目参考集按角色并入 references（编译器再按模型能力分派 inline / 文字约束）。
+ * 只有显式 assetIds，或 useReferenceAssets === true 且带 projectId 时才查库，
+ * 保证既有出图调用的入参一字不变。
+ */
+async function applyReferenceAssets(job, input) {
+  if (job.type !== 'image') return input;
+  if (input.useReferenceAssets === false) return input;
+  const assetIds = Array.isArray(input.referenceAssetIds) ? input.referenceAssetIds : [];
+  if (assetIds.length === 0 && !(input.useReferenceAssets === true && input.projectId)) return input;
+
+  try {
+    const assets = await referenceAssetService.resolveForJob(job.user_id, {
+      projectId: input.projectId || null,
+      assetIds
+    });
+    if (assets.length === 0) return input;
+
+    const existing = Array.isArray(input.references) ? input.references : [];
+    const seen = new Set(existing.map((item) => String((item && item.url) || '')));
+    const merged = existing.slice();
+    referenceAssetService.toReferences(assets).forEach((item) => {
+      if (seen.has(item.url)) return;
+      seen.add(item.url);
+      merged.push(item);
+    });
+    return {
+      ...input,
+      references: merged,
+      referenceAssets: merged
+        .filter((item) => item && item.assetId)
+        .map((item) => ({ assetId: item.assetId, role: item.role, label: item.label }))
+    };
+  } catch (err) {
+    console.warn('[JobRunner] 参考资产注入失败:', err.message);
+    return input;
+  }
+}
+
+/**
  * E8 员工接入：system_prompt 作 system 基底，roleKey 决定技能按什么用途过滤。
  * 员工被删/停用就按"没有员工"执行，不阻塞任务。
  */
@@ -494,8 +535,11 @@ async function executeInner(jobId) {
 
   try {
     const parsedInput = parseJson(job.input_json, {});
-    // 先定"谁来做"，再按岗位注入知识技能，最后按项目叠加设计语言
-    const input = await applyKnowledge(job, await applyDesignLanguage(job, await applyAgent(job, parsedInput)));
+    // 先定"谁来做"，再按项目叠加设计语言与参考资产，最后按岗位注入知识技能
+    const input = await applyKnowledge(
+      job,
+      await applyReferenceAssets(job, await applyDesignLanguage(job, await applyAgent(job, parsedInput)))
+    );
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
     }

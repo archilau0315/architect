@@ -178,6 +178,7 @@ app.use('/api/jobs', require('./routes/jobs'));
 app.use('/api/studio', require('./routes/studio'));
 app.use('/api/knowledge', require('./routes/knowledge'));
 app.use('/api/design-languages', require('./routes/designLanguage'));
+app.use('/api/reference-assets', require('./routes/referenceAssets'));
 app.use('/api/agents', require('./routes/agents'));
 app.use('/api', require('./routes/runBatches'));
 app.use('/api', require('./routes/metricsCheck'));

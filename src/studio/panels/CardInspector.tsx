@@ -7,10 +7,11 @@ import { Copy, ExternalLink, Square } from 'lucide-react';
 import Button from '../../ui/Button';
 import Chip from '../../ui/Chip';
 import Select from '../../ui/Select';
+import TextField from '../../ui/TextField';
 import { StudioCardData, StudioCardKind } from '../cards/types';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
-import { DeliveryVersion, cancelJob, fetchCanvasProjection } from '../api/studioClient';
+import { DeliveryVersion, cancelJob, fetchCanvasProjection, saveReferenceAsset } from '../api/studioClient';
 
 const KIND_LABEL: Record<StudioCardKind, string> = {
   chat: '对话',
@@ -44,6 +45,9 @@ const CardInspector: React.FC<{
   const [taskPick, setTaskPick] = useState('');
   const [versionPick, setVersionPick] = useState('');
   const [runPick, setRunPick] = useState('');
+  const [rolePick, setRolePick] = useState('style');
+  const [refLabel, setRefLabel] = useState('');
+  const [refBusy, setRefBusy] = useState(false);
 
   useEffect(() => {
     if (!projectId || !card) return;
@@ -84,6 +88,28 @@ const CardInspector: React.FC<{
   const tone = card.status === 'failed' ? 'err' : card.status === 'running' ? 'warn' : 'ok';
   const fileUrl = card.fileUrl || card.videoUrl || card.images?.[0]?.url || '';
 
+  /** E1：把当前图片存成项目参考资产，后续出图按角色自动复用 */
+  const handleSaveReference = async () => {
+    if (!fileUrl) return;
+    setRefBusy(true);
+    try {
+      await saveReferenceAsset({
+        projectId: projectId || null,
+        url: fileUrl,
+        role: rolePick,
+        label: refLabel || undefined,
+        source: card.jobId ? 'job' : 'canvas',
+        sourceJobId: card.jobId || undefined
+      });
+      setRefLabel('');
+      setNotice('已存为参考资产，之后出图会自动复用');
+    } catch (err: any) {
+      setNotice(err?.message || '保存参考资产失败');
+    } finally {
+      setRefBusy(false);
+    }
+  };
+
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -121,6 +147,34 @@ const CardInspector: React.FC<{
           </Button>
         )}
       </Row>
+
+      {card.kind === 'image' && fileUrl && (
+        <Row label="参考资产">
+          <div style={{ display: 'grid', gap: 6 }}>
+            <span className="kb-caption">把这张图存成参考资产：指派角色后，后续出图会按角色复用。</span>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <Select style={{ height: 28, width: 92, flex: 'none' }} value={rolePick} onChange={(e) => setRolePick(e.target.value)}>
+                <option value="structure">结构</option>
+                <option value="composition">构图</option>
+                <option value="subject">主体</option>
+                <option value="style">风格</option>
+                <option value="material">材质</option>
+                <option value="environment">环境</option>
+              </Select>
+              <TextField className="min-w-0 flex-1" placeholder="名称（可留空）" value={refLabel} onChange={(e) => setRefLabel(e.target.value)} />
+            </div>
+            <Button
+              variant="tonal"
+              size="sm"
+              disabled={refBusy}
+              style={{ justifySelf: 'start', height: 26, padding: '0 10px' }}
+              onClick={handleSaveReference}
+            >
+              {refBusy ? '保存中…' : '存为参考资产'}
+            </Button>
+          </div>
+        </Row>
+      )}
 
       {card.text && card.kind === 'chat' && (
         <Row label="回答">

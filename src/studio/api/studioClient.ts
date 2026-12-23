@@ -643,6 +643,50 @@ export async function resolveDesignLanguage(params: { projectId?: number | null;
   }>(`/api/design-languages/resolve${suffix}`);
 }
 
+// ---------- 参考资产（E1） ----------
+
+export interface ReferenceAsset {
+  id: number;
+  projectId: number | null;
+  url: string;
+  role: string;
+  roleLabel: string;
+  label: string;
+  source: string;
+  enabled: boolean;
+}
+
+export async function fetchReferenceAssets(projectId?: number | null) {
+  const suffix = projectId ? `?projectId=${projectId}` : '';
+  return request<{
+    assets: ReferenceAsset[];
+    roles: string[];
+    roleLabels: Record<string, string>;
+    limit: number;
+  }>(`/api/reference-assets${suffix}`);
+}
+
+export async function saveReferenceAsset(payload: {
+  id?: number;
+  projectId?: number | null;
+  url: string;
+  role?: string;
+  label?: string;
+  source?: string;
+  sourceJobId?: string;
+  enabled?: boolean;
+}) {
+  const path = payload.id ? `/api/reference-assets/${payload.id}` : '/api/reference-assets';
+  return request<{ id: number }>(path, {
+    method: payload.id ? 'PATCH' : 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteReferenceAsset(id: number) {
+  return request<{ success: boolean }>(`/api/reference-assets/${id}`, { method: 'DELETE' });
+}
+
 // ---------- 数字员工与任务单 ----------
 
 export interface Agent {

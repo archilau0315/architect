@@ -201,6 +201,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
           projectId: projectId || undefined,
           useKnowledge: true,
           useDesignLanguage: projectId ? true : undefined,
+          useReferenceAssets: projectId ? true : undefined,
           prompt: prompt + contextText,
           size: '1024x1024',
           n: 1,
