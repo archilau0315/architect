@@ -1,84 +1,45 @@
 /*
- * Studio 设计令牌（v3 · 深色专业工具风）
+ * Studio 设计令牌（v4 · 统一到 kb 层）
  *
- * 原则：
- * 1. 颜色只做“中性表面 + 一支强调蓝”，不用极光、玻璃、渐变按钮、渐变标题；
- * 2. 字号五档（11 / 12 / 13 / 14 / 16），圆角三档（10 / 14 / 20）；
- * 3. 阴影三级，暗色靠表面层级而不是发光；
- * 4. 组件只引用语义变量，不写死色值。
+ * 只做一件事：把 Studio 的 --s-* 映射到全站唯一的令牌层 --kb-*（定义见 src/ui/tokens.css）。
+ * 亮暗由同一元素上的 data-theme 决定，这里不再重复维护色值。
  */
 
 .studio-root {
-  /* 表面层级 */
-  --s-bg: #0e0f11;
-  --s-surface: #15171a;
-  --s-surface-2: #1c1f23;
-  --s-surface-3: #262a2f;
-  --s-sunken: #101214;
+  --s-bg: var(--kb-bg);
+  --s-surface: var(--kb-surface);
+  --s-surface-2: var(--kb-surface-2);
+  --s-surface-3: var(--kb-surface-3);
+  --s-sunken: var(--kb-sunken);
 
-  /* 描边 */
-  --s-line: #272b31;
-  --s-line-strong: #3a4048;
+  --s-line: var(--kb-line);
+  --s-line-strong: var(--kb-line-strong);
 
-  /* 文字 */
-  --s-text: #e9ecef;
-  --s-text-2: #b4bac1;
-  --s-text-3: #8a9199;
-  --s-text-4: #6b727a;
+  --s-text: var(--kb-text);
+  --s-text-2: var(--kb-text-2);
+  --s-text-3: var(--kb-text-3);
+  --s-text-4: var(--kb-text-4);
 
-  /* 强调与状态 */
-  --s-accent: #8ab4f8;
-  --s-accent-hover: #a9c8fb;
-  --s-accent-soft: rgba(138, 180, 248, 0.14);
-  --s-on-accent: #0a1220;
-  --s-ok: #63c384;
-  --s-warn: #e8b45f;
-  --s-err: #e98b82;
+  --s-accent: var(--kb-accent);
+  --s-accent-hover: var(--kb-accent-hover);
+  --s-accent-soft: var(--kb-accent-soft);
+  --s-on-accent: var(--kb-on-accent);
+  --s-ok: var(--kb-ok);
+  --s-warn: var(--kb-warn);
+  --s-err: var(--kb-err);
 
-  /* 阴影 */
-  --s-e1: 0 1px 2px rgba(0, 0, 0, 0.55);
-  --s-e2: 0 2px 10px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --s-e3: 0 14px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --s-e1: var(--kb-e1);
+  --s-e2: var(--kb-e2);
+  --s-e3: var(--kb-e3);
 
-  /* 网格与动效 */
-  --s-grid: rgba(255, 255, 255, 0.055);
-  --s-motion: 180ms cubic-bezier(0.2, 0, 0, 1);
+  --s-grid: var(--kb-grid);
+  --s-motion: var(--kb-motion);
 
   background: var(--s-bg);
   color: var(--s-text);
-  font-family: "Inter", "Roboto", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--kb-font);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
-}
-
-.studio-root[data-theme="light"] {
-  --s-bg: #f6f8fb;
-  --s-surface: #ffffff;
-  --s-surface-2: #f1f4f8;
-  --s-surface-3: #e7ecf3;
-  --s-sunken: #eff3f8;
-
-  --s-line: #e2e7ee;
-  --s-line-strong: #c8d1dc;
-
-  --s-text: #16181b;
-  --s-text-2: #454b53;
-  --s-text-3: #5f6670;
-  --s-text-4: #7c838c;
-
-  --s-accent: #0b57d0;
-  --s-accent-hover: #0842a0;
-  --s-accent-soft: rgba(11, 87, 208, 0.10);
-  --s-on-accent: #ffffff;
-  --s-ok: #177a3a;
-  --s-warn: #9a5b00;
-  --s-err: #b3261e;
-
-  --s-e1: 0 1px 2px rgba(16, 24, 40, 0.07);
-  --s-e2: 0 2px 10px rgba(16, 24, 40, 0.10), 0 1px 2px rgba(16, 24, 40, 0.06);
-  --s-e3: 0 14px 40px rgba(16, 24, 40, 0.14), 0 2px 8px rgba(16, 24, 40, 0.07);
-
-  --s-grid: rgba(16, 24, 40, 0.10);
 }
 
 /* ---------- 语义工具类：组件只引用这里 ---------- */

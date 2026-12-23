@@ -2508,5 +2508,16 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - `src/studio/StudioApp.tsx`：`railExpanded` 状态写 localStorage（键 `studio-rail-expanded`），刷新后保持上次选择。
 - 验证：`npm run build` 通过、tsc 无本模块报错；浏览器实测点「展开导航」后侧栏变宽并显示项目/画布/视频流程等文字，再点「收起导航」恢复窄栏。
 
+## 2026-12-23｜视觉规则 v1 + 阶段 1 令牌归一
+
+- 新增 `design/visual-rules.md`：色板、六级字号、间距/圆角/尺寸、组件规范、布局尺寸、图标、动效、可访问性、工程落地规则与 5 阶段迁移顺序（中英对照 + 10 条验收清单）。
+- 盘点：全站存在三套样式来源——`src/ui/tokens.css`（--kb-*）、`src/studio/ui/tokens.css`（--s-*，与 kb 近似重复）、`src/styles/skin.css`（112 处写死色值）。
+- 阶段 1（本次）：Studio 视觉零变化地合并令牌。
+  - `src/ui/tokens.css`：补齐 `--kb-sunken / --kb-text-4 / --kb-e3 / --kb-grid`，并把浅色 `bg/surface-2/surface-3/line/line-strong/text-2/text-3/accent-soft` 与阴影对齐到 Studio 既有取值（Studio 侧像素不变，外壳与经典版仅 ±1 级中性色差异）。
+  - `src/studio/ui/tokens.css`：删除重复色值，`--s-*` 全部改为 `var(--kb-*)`；字体改 `var(--kb-font)`；亮/暗切换交给同一元素上的 `data-theme`，不再维护第二套。
+  - `design/visual-rules.md`：现状表与迁移表标记阶段 1 完成。
+- 验证：`npm run build` 通过；浏览器实测 Studio 暗色/亮色背景、文字、边框、输入框均正常，无错色或对比度问题。
+
+
 
 

@@ -9,14 +9,14 @@
 
 ## 0. 现状盘点 / Where we are
 
-| 来源 Source | 位置 Path | 规模 Size | 问题 Issue |
+| 来源 Source | 位置 Path | 规模 Size | 状态 Status |
 | --- | --- | --- | --- |
-| 基础令牌 Base tokens | `src/ui/tokens.css` | `--kb-*` 约 40 个 | 只被经典版与外壳使用 / used by classic + shell only |
-| Studio 令牌 Studio tokens | `src/studio/ui/tokens.css` | `--s-*` 约 35 个 | 数值与 `--kb-*` 几乎一致，等于第二套 / near-duplicate of `--kb-*` |
-| 皮肤样式 Skin | `src/styles/skin.css` | 112 处写死色值 | 无法跟随主题 / cannot follow theme |
+| 基础令牌 Base tokens | `src/ui/tokens.css` | `--kb-*` 约 44 个 | 唯一来源 / single source of truth |
+| Studio 令牌 Studio tokens | `src/studio/ui/tokens.css` | `--s-*` 全部为别名 | 已归一（阶段 1 完成）/ aliased |
+| 皮肤样式 Skin | `src/styles/skin.css` | 112 处写死色值 | 待清理（阶段 2）/ pending |
 
-规则第一条：**只认 `--kb-*`**，`--s-*` 改为别名，`skin.css` 里的色值逐步换成令牌。
-Rule #1: `--kb-*` is the only source of truth; `--s-*` becomes an alias; hardcoded colors in `skin.css` get replaced.
+规则第一条：**只认 `--kb-*`**，`--s-*` 已改为别名，`skin.css` 里的色值在阶段 2 换成令牌。
+Rule #1: `--kb-*` is the only source of truth; `--s-*` is already an alias; hardcoded colors in `skin.css` are cleared in phase 2.
 
 ---
 
@@ -273,7 +273,7 @@ Rule #1: `--kb-*` is the only source of truth; `--s-*` becomes an alias; hardcod
 
 | 阶段 | 做什么 | 验收 |
 | --- | --- | --- |
-| 1 | `--s-*` 改为 `--kb-*` 别名，Studio 视觉零变化 | 亮/暗截图与改造前一致 |
+| 1 ✅ | `--s-*` 改为 `--kb-*` 别名，Studio 视觉零变化 | 亮/暗截图与改造前一致（已完成） |
 | 2 | `skin.css` 的 112 处写死色值替换为令牌 | 文件内不再出现 `#` 色值 |
 | 3 | 清理 `text-[13px]`、`text-[11.5px]` 等临时字号到六级 | grep 无 13px/11.5px |
 | 4 | 统一按钮/输入/卡片到原语，删除重复样式 | 组件清单见第 6 节 |
