@@ -2,13 +2,12 @@
 
 /* 全局样式 - 从 index.html 内联迁移 */
 :root {
-  --indigo-glow: rgba(79, 70, 229, 0.4);
-  --bg-color: #0a0a0a;
-  --grid-color: rgba(255, 255, 255, 0.02);
+  --bg-color: var(--kb-page-bg);
+  --grid-color: var(--kb-grid-soft);
 }
 html.light {
-  --bg-color: #f8fafc;
-  --grid-color: rgba(15, 23, 42, 0.04);
+  --bg-color: var(--kb-page-bg-light);
+  --grid-color: var(--kb-grid-soft-light);
 }
 
 body {
@@ -29,7 +28,7 @@ body {
 
 .custom-scrollbar::-webkit-scrollbar { height: 4px; width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--kb-scroll-thumb); border-radius: 10px; }
 
 .glass-card {
   backdrop-filter: blur(20px);
@@ -54,14 +53,14 @@ body {
 .zoom-in { animation-name: zoomIn; }
 
 .weighted-block {
-  display: inline-block; background: rgba(99, 102, 241, 0.15);
-  box-shadow: 0 0 15px rgba(99, 102, 241, 0.1); color: #6366f1;
+  display: inline-block; background: var(--kb-mark-bg);
+  box-shadow: 0 0 15px var(--kb-mark-glow); color: var(--kb-mark);
   padding: 0 8px; margin: 0 2px; border-radius: 8px;
-  border-bottom: 3px solid rgba(99, 102, 241, 0.8); font-weight: 900;
+  border-bottom: 3px solid var(--kb-mark-border); font-weight: 900;
   font-size: 1.1em; vertical-align: middle; transition: all 0.2s ease;
   line-height: 1.1; white-space: nowrap; user-select: all; cursor: default;
 }
-.dark .weighted-block { color: #a5b4fc; background: rgba(99, 102, 241, 0.2); }
+.dark .weighted-block { color: var(--kb-mark-light); background: var(--kb-mark-bg-strong); }
 
 .weight-marker {
   position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0;

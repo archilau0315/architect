@@ -1,21 +1,21 @@
 /* 视频工作台 P0 设计令牌（作用域限定 .video-workbench，避免影响其它页面） */
 .video-workbench {
-  --vw-bg-canvas: #0e0f11;
-  --vw-bg-panel: #15171a;
-  --vw-bg-float: rgba(21, 23, 26, 0.94);
-  --vw-border: rgba(255, 255, 255, 0.09);
-  --vw-border-strong: rgba(255, 255, 255, 0.16);
-  --vw-text: rgba(255, 255, 255, 0.9);
-  --vw-text-2: rgba(255, 255, 255, 0.62);
-  --vw-text-3: rgba(255, 255, 255, 0.45);
-  --vw-accent: #8ab4f8;
-  --vw-success: #63c384;
-  --vw-warning: #e8b45f;
-  --vw-danger: #e98b82;
+  --vw-bg-canvas: var(--kb-vw-bg-canvas);
+  --vw-bg-panel: var(--kb-vw-bg-panel);
+  --vw-bg-float: var(--kb-vw-bg-float);
+  --vw-border: var(--kb-vw-border);
+  --vw-border-strong: var(--kb-vw-border-strong);
+  --vw-text: var(--kb-vw-text);
+  --vw-text-2: var(--kb-vw-text-2);
+  --vw-text-3: var(--kb-vw-text-3);
+  --vw-accent: var(--kb-vw-accent);
+  --vw-success: var(--kb-vw-ok);
+  --vw-warning: var(--kb-vw-warn);
+  --vw-danger: var(--kb-vw-err);
   --vw-radius-card: 14px;
   --vw-radius-panel: 18px;
   --vw-radius-control: 10px;
-  --vw-shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --vw-shadow-panel: var(--kb-vw-shadow);
 }
 
 /* 10px 标签提到 11px，工作台里的小字不再“糊成一片”（阶段 3 后按字号档位匹配） */
@@ -26,41 +26,41 @@
 
 /* 亮色模式：工作台原本按深色设计，这里统一映射为亮色，避免整页发暗 */
 .light-mode .video-workbench {
-  --vw-bg-canvas: #f4f6f9;
-  --vw-bg-panel: #ffffff;
-  --vw-bg-float: rgba(255, 255, 255, 0.96);
-  --vw-border: rgba(15, 23, 42, 0.08);
-  --vw-border-strong: rgba(15, 23, 42, 0.14);
-  --vw-text: rgba(15, 23, 42, 0.9);
-  --vw-text-2: rgba(15, 23, 42, 0.62);
-  --vw-text-3: rgba(15, 23, 42, 0.42);
-  --vw-shadow-panel: 0 10px 30px rgba(15, 23, 42, 0.1);
+  --vw-bg-canvas: var(--kb-vw-light-bg-canvas);
+  --vw-bg-panel: var(--kb-vw-light-bg-panel);
+  --vw-bg-float: var(--kb-vw-light-bg-float);
+  --vw-border: var(--kb-vw-light-border);
+  --vw-border-strong: var(--kb-vw-light-border-strong);
+  --vw-text: var(--kb-vw-light-text);
+  --vw-text-2: var(--kb-vw-light-text-2);
+  --vw-text-3: var(--kb-vw-light-text-3);
+  --vw-shadow-panel: var(--kb-vw-light-shadow);
   color: var(--vw-text);
 }
 
 .light-mode .video-workbench [class*="text-white/9"],
 .light-mode .video-workbench [class*="text-white/8"] {
-  color: rgba(15, 23, 42, 0.92) !important;
+  color: var(--kb-ink-strong) !important;
 }
 
 .light-mode .video-workbench [class*="text-white/7"],
 .light-mode .video-workbench [class*="text-white/6"] {
-  color: rgba(15, 23, 42, 0.74) !important;
+  color: var(--kb-ink-body) !important;
 }
 
 .light-mode .video-workbench [class*="text-white/5"],
 .light-mode .video-workbench [class*="text-white/4"],
 .light-mode .video-workbench [class*="text-white/3"],
 .light-mode .video-workbench [class*="text-white/2"] {
-  color: rgba(15, 23, 42, 0.5) !important;
+  color: var(--kb-ink-muted) !important;
 }
 
 .light-mode .video-workbench [class*="bg-white/[0.0"] {
-  background-color: rgba(15, 23, 42, 0.035) !important;
+  background-color: var(--kb-ink-fill-soft) !important;
 }
 
 .light-mode .video-workbench [class*="bg-white/[0.1"] {
-  background-color: rgba(15, 23, 42, 0.07) !important;
+  background-color: var(--kb-ink-fill-strong) !important;
 }
 
 .light-mode .video-workbench [class*="bg-[#1a1a2e]"],
@@ -69,7 +69,7 @@
 .light-mode .video-workbench [class*="bg-[#0a0a0f]"],
 .light-mode .video-workbench [class*="bg-[#0d0d12]"],
 .light-mode .video-workbench [class*="bg-[#111"] {
-  background-color: #ffffff !important;
+  background-color: var(--kb-vw-light-bg-panel) !important;
 }
 
 /* 无括号写法的白色透明底（bg-white/5、bg-white/8 等） */
@@ -77,33 +77,33 @@
 .light-mode .video-workbench [class*="bg-white/10"],
 .light-mode .video-workbench [class*="bg-white/6"],
 .light-mode .video-workbench [class*="bg-white/5"] {
-  background-color: rgba(15, 23, 42, 0.06) !important;
+  background-color: var(--kb-ink-fill) !important;
 }
 
 /* 画布点阵：深色用白点，亮色改深点，否则看不见 */
 .light-mode .video-workbench [role="region"][aria-label*="画布"] {
-  background-image: radial-gradient(circle at 1px 1px, rgba(15, 23, 42, 0.14) 1px, transparent 0) !important;
+  background-image: radial-gradient(circle at 1px 1px, var(--kb-ink-line-strong) 1px, transparent 0) !important;
 }
 
 /* Magic 锁定行的紫色文字在亮色下加深，保证可读 */
 .light-mode .video-workbench [class*="text-[#d8b4fe]"] {
-  color: #7c3aed !important;
+  color: var(--kb-violet-strong) !important;
 }
 
 .light-mode .video-workbench [class*="text-[#c4b5fd]"] {
-  color: #8b5cf6 !important;
+  color: var(--kb-violet-bright) !important;
 }
 
 .light-mode .video-workbench [class*="border-white"] {
-  border-color: rgba(15, 23, 42, 0.1) !important;
+  border-color: var(--kb-ink-line) !important;
 }
 
 .light-mode .video-workbench [class*="placeholder-white"]::placeholder {
-  color: rgba(15, 23, 42, 0.38) !important;
+  color: var(--kb-ink-placeholder) !important;
 }
 
 .light-mode .video-workbench .vw-icon-btn:hover {
-  background: rgba(15, 23, 42, 0.06);
+  background: var(--kb-ink-fill);
 }
 
 .video-workbench .vw-topbar {
@@ -131,17 +131,17 @@
 
 .video-workbench .vw-icon-btn:hover {
   color: var(--vw-text);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--kb-vw-hover-bg);
 }
 
 .video-workbench .vw-icon-btn[data-active='true'] {
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.18);
+  color: var(--kb-vw-active-text);
+  background: var(--kb-vw-active-bg);
 }
 
 /* 键盘可访问性：统一焦点环，避免依赖浏览器默认样式 */
 .video-workbench :focus-visible {
-  outline: 2px solid rgba(96, 165, 250, 0.65);
+  outline: 2px solid var(--kb-vw-focus);
   outline-offset: 2px;
 }
 

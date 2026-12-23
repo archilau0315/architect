@@ -1,5 +1,19 @@
 # 调试日志
 
+## 2026-12-23｜阶段 2 收尾：global.css 与 videoWorkbenchTokens.css 去写死色值
+
+- 模块：`src/ui/tokens.css`、`src/styles/global.css`、`src/styles/videoWorkbenchTokens.css`
+- 背景：`skin.css` 早在阶段 2 已是 0 写死色值；全仓扫描后发现只剩这两个文件还带字面色。
+- 变更：
+  1. `global.css`：body 底色、网格线、滚动条、`.weighted-block` 高亮共 12 个色值改为 `var(--kb-*)`；新增 9 个兼容令牌（`--kb-page-bg*`、`--kb-grid-soft*`、`--kb-scroll-thumb`、`--kb-mark*`）；删除从未被引用的 `--indigo-glow`。
+  2. `videoWorkbenchTokens.css`：37 个色值引用 `--kb-vw-*` / `--kb-ink-*` / `--kb-violet-*`；新增 37 个兼容令牌，值与原来逐条一致（零色差）。文件仍是 175 行，规则、选择器、媒体查询全部原样保留。
+  3. `tokens.css` 兼容段扩容，注释标明“阶段 5 回归后再与语义令牌合并，届时删除本段”。
+- 验证：`npm run build` 通过（17.12s）；脚本核对 37 个引用令牌全部有定义、缺失 0；构建产物 `index-COemw8TK.css` 中存在 `--kb-vw-bg-canvas` / `--kb-ink-strong`；两个 CSS 文件 hex/rgb 字面量为 0（工作台里剩余 8 个 `#` 是 `[class*="bg-[#1a1a2e]"]` 这类 Tailwind 类名选择器，不是色值）。
+- 备注：
+  1. 中途曾用整文件重写的方式改工作台令牌，误删了 `vw-topbar`/`vw-panel`、触屏热区、减少动效等规则，已 `git checkout` 还原后改为逐条替换，最终以 diff 确认只动了取值行。
+  2. 发现死代码：`global.css` 里的 `html.light` 选择器全项目无人添加（App 加的是 `html.dark` / `html.light-mode`），那块浅色网格配置从未生效，本轮按最小改动原则未动。
+  3. 未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜修复注册/登录失败时对象进 React 导致白屏
 
 - 模块：`services/errorService.ts`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`

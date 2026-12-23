@@ -121,6 +121,67 @@ html.dark:not([data-theme="light"]),
 
   /* 旧发光 / 投影用的纯黑底色，与 e1/e2 同源但按颜色使用 */
   --kb-shadow-ink: rgba(0, 0, 0, 0.45);
+
+  /* 旧全局样式（global.css）用到的兼容值，阶段 4 清完后整段删除 */
+  --kb-page-bg: #0a0a0a;
+  --kb-page-bg-light: #f8fafc;
+  --kb-grid-soft: rgba(255, 255, 255, 0.02);
+  --kb-grid-soft-light: rgba(15, 23, 42, 0.04);
+  --kb-scroll-thumb: #334155;
+  --kb-mark: #6366f1;
+  --kb-mark-light: #a5b4fc;
+  --kb-mark-bg: rgba(99, 102, 241, 0.15);
+  --kb-mark-bg-strong: rgba(99, 102, 241, 0.2);
+  --kb-mark-glow: rgba(99, 102, 241, 0.1);
+  --kb-mark-border: rgba(99, 102, 241, 0.8);
+}
+
+/* ---------- 视频工作台兼容令牌 ----------
+ * 工作台按深色设计，这一组不随全局主题变化；浅色由 .light-mode 单独覆盖。
+ * 阶段 5 回归后再与语义令牌合并，届时删除本段。
+ */
+:root {
+  --kb-vw-bg-canvas: #0e0f11;
+  --kb-vw-bg-panel: #15171a;
+  --kb-vw-bg-float: rgba(21, 23, 26, 0.94);
+  --kb-vw-border: rgba(255, 255, 255, 0.09);
+  --kb-vw-border-strong: rgba(255, 255, 255, 0.16);
+  --kb-vw-text: rgba(255, 255, 255, 0.9);
+  --kb-vw-text-2: rgba(255, 255, 255, 0.62);
+  --kb-vw-text-3: rgba(255, 255, 255, 0.45);
+  --kb-vw-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --kb-vw-hover-bg: rgba(255, 255, 255, 0.06);
+  --kb-vw-accent: #8ab4f8;
+  --kb-vw-ok: #63c384;
+  --kb-vw-warn: #e8b45f;
+  --kb-vw-err: #e98b82;
+  --kb-vw-active-text: #93c5fd;
+  --kb-vw-active-bg: rgba(59, 130, 246, 0.18);
+  --kb-vw-focus: rgba(96, 165, 250, 0.65);
+
+  /* 浅色下的工作台取值 */
+  --kb-vw-light-bg-canvas: #f4f6f9;
+  --kb-vw-light-bg-panel: #ffffff;
+  --kb-vw-light-bg-float: rgba(255, 255, 255, 0.96);
+  --kb-vw-light-border: rgba(15, 23, 42, 0.08);
+  --kb-vw-light-border-strong: rgba(15, 23, 42, 0.14);
+  --kb-vw-light-text: rgba(15, 23, 42, 0.9);
+  --kb-vw-light-text-2: rgba(15, 23, 42, 0.62);
+  --kb-vw-light-text-3: rgba(15, 23, 42, 0.42);
+  --kb-vw-light-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+
+  /* 浅色补丁层用的墨色梯度 */
+  --kb-ink-strong: rgba(15, 23, 42, 0.92);
+  --kb-ink-body: rgba(15, 23, 42, 0.74);
+  --kb-ink-muted: rgba(15, 23, 42, 0.5);
+  --kb-ink-placeholder: rgba(15, 23, 42, 0.38);
+  --kb-ink-line-strong: rgba(15, 23, 42, 0.14);
+  --kb-ink-line: rgba(15, 23, 42, 0.1);
+  --kb-ink-fill-strong: rgba(15, 23, 42, 0.07);
+  --kb-ink-fill: rgba(15, 23, 42, 0.06);
+  --kb-ink-fill-soft: rgba(15, 23, 42, 0.035);
+  --kb-violet-strong: #7c3aed;
+  --kb-violet-bright: #8b5cf6;
 }
 
 :root[data-theme="dark"],
