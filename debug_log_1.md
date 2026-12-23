@@ -1,5 +1,20 @@
 # 调试日志
 
+## 2026-12-23｜阶段 4b-5：导出弹窗与视频控制面板收敛到原语
+
+- 模块：`components/video/ExportOptionsModal.tsx`、`components/video/VideoControlsPanel.tsx`、`src/ui/Textarea.tsx`
+- 变更：
+  1. `ExportOptionsModal`：分辨率/比例/码率/转场共 11 个选项按钮、模板生成、历史记录封面/下载/重试、取消，全部换成 `Button`（选中 tonal、未选 ghost、`size="sm"`）。
+  2. `VideoControlsPanel`：画面比例、清晰度、时长、Auto 按钮换成 `Button`；种子数字输入换 `TextField`；种子清除图标换 `IconButton`；分镜描述换 `Textarea`。
+  3. `Textarea` 原语补 `inputClassName`（与 `TextField` 对齐），把原来的 `h-28 resize-none` 补回去，保证多行框高度和不可拖拽行为不变。
+- 有意保留：5 个文件选择器的 `<label>`、音量 `<input type="range">`、定镜模式开关、引擎自定义下拉、Magic 首尾帧上传槽、缩略图微缩删除按钮、带进度条的“执行分镜动态解算”大按钮。
+- 主题：两个文件都在 `.video-workbench` 内，工作台本身跟随主题（`.light-mode` 有浅色覆盖），因此**未加** `data-kb-theme="dark"`。
+- 验证：`npm run build` 通过（17.25s）；对比改前改后的 `onClick`（16→16 / 13→13）、`disabled=` 属性（7→7）、`onChange`（5→5 / 4→4）、`useState`（25→25）均无丢失，减少的 `disabled` 只是被删掉的 `disabled:opacity-*` 类名。
+- 备注：
+  1. 选项按钮组高度 28 → 32px、历史记录行内按钮 22 → 32px，列表会略高，需目视确认密度是否可接受。
+  2. 「用模板生成」的虚线描边由 ghost 按钮接管，视觉从“虚线添加块”变成次级按钮。
+  3. 未上传服务器、未重启 PM2。
+
 ## 2026-12-23｜阶段 4b-4：项目分镜面板与模型市场面板收敛到原语
 
 - 模块：`components/ProjectScenePanel.tsx`、`src/studio/panels/ModelMarketPanel.tsx`

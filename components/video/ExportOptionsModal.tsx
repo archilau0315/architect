@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Button from '../../src/ui/Button';
 import { EdgeTemplatePanel } from './EdgeTemplatePanel.tsx';
 import {
   DEFAULT_EXPORT_SPEC,
@@ -299,16 +300,17 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
             {RESOLUTIONS.map((item) => {
               const disabled = item.value === '1080p' && !can1080p;
               return (
-                <button
+                <Button
                   key={item.value}
                   type="button"
+                  size="sm"
+                  variant={spec.resolution === item.value ? 'tonal' : 'ghost'}
                   disabled={disabled}
                   onClick={() => patchSpec({ resolution: item.value })}
-                  className={`${optionClass(spec.resolution === item.value)} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                   title={disabled ? '升级会员后可导出 1080P / Upgrade for 1080P' : item.label}
                 >
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -319,15 +321,16 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <p className="kb-fs-10 text-white/40">画面比例 / Aspect</p>
           <div className="flex flex-wrap gap-1.5">
             {ASPECTS.map((item) => (
-              <button
+              <Button
                 key={item.value}
                 type="button"
+                size="sm"
+                variant={spec.aspect === item.value ? 'tonal' : 'ghost'}
                 onClick={() => patchSpec({ aspect: item.value })}
-                className={optionClass(spec.aspect === item.value)}
                 title={item.en}
               >
                 {item.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -337,14 +340,15 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <p className="kb-fs-10 text-white/40">码率 / Bitrate</p>
           <div className="flex flex-wrap gap-1.5">
             {BITRATES.map((item) => (
-              <button
+              <Button
                 key={item.value}
                 type="button"
+                size="sm"
+                variant={spec.bitrate === item.value ? 'tonal' : 'ghost'}
                 onClick={() => patchSpec({ bitrate: item.value })}
-                className={optionClass(spec.bitrate === item.value)}
               >
                 {item.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -354,15 +358,16 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           <p className="kb-fs-10 text-white/40">转场 / Transition</p>
           <div className="flex flex-wrap gap-1.5">
             {TRANSITIONS.map((item) => (
-              <button
+              <Button
                 key={item.value}
                 type="button"
+                size="sm"
+                variant={spec.transition === item.value ? 'tonal' : 'ghost'}
                 onClick={() => patchSpec({ transition: item.value })}
-                className={optionClass(spec.transition === item.value)}
                 title={item.en}
               >
                 {item.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -572,14 +577,16 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
               onClose={() => setEdgeTemplateOpen(false)}
             />
           ) : (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
+              block
               onClick={() => setEdgeTemplateOpen(true)}
               disabled={Boolean(edgeUploading)}
-              className="w-full px-2 py-1.5 rounded-lg kb-fs-10 font-semibold text-white/50 bg-white/[0.03] border border-dashed border-white/10 hover:text-blue-300 hover:border-blue-400/30 transition-all disabled:opacity-40"
             >
               ✦ 用模板生成片头/片尾 / Use a template
-            </button>
+            </Button>
           )}
           {edgeHint && <p className="kb-fs-10 text-amber-300/90 break-words">{edgeHint}</p>}
         </div>
@@ -655,33 +662,39 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
                       : ''}
                   </span>
                   {item.status === 'done' && item.coverUrl && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="ghost"
                       disabled={coverBusyId === item.jobId}
                       onClick={() => { void handleDownloadCover(item.jobId); }}
-                      className="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-white/70 hover:bg-white/20 disabled:opacity-40"
+                      className="shrink-0"
                     >
                       {coverBusyId === item.jobId ? '封面…' : '封面 / Cover'}
-                    </button>
+                    </Button>
                   )}
                   {item.status === 'done' && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="tonal"
                       disabled={busyId === item.jobId}
                       onClick={() => { void handleDownload(item.jobId); }}
-                      className="shrink-0 px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 disabled:opacity-40"
+                      className="shrink-0"
                     >
                       {busyId === item.jobId ? '下载中…' : '下载 / Save'}
-                    </button>
+                    </Button>
                   )}
                   {(item.status === 'failed' || item.status === 'cancelled') && (
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="ghost"
                       onClick={() => onRetry(item.jobId)}
-                      className="shrink-0 px-2 py-0.5 rounded-md bg-white/10 text-white/70 hover:bg-white/20"
+                      className="shrink-0"
                     >
                       重试 / Retry
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}
@@ -690,13 +703,15 @@ export const ExportOptionsModal: React.FC<ExportOptionsModalProps> = ({
           {hint && <p className="kb-fs-10 text-amber-300/90 break-words">{hint}</p>}
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
+          block
           onClick={onCancel}
-          className="w-full px-3 py-1.5 rounded-lg kb-fs-10 text-white/40 hover:text-white/70 hover:bg-white/[0.06]"
         >
           取消 / Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

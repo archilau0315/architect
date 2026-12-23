@@ -1,5 +1,9 @@
 import React from 'react';
 import { ChevronDown, Lock } from 'lucide-react';
+import Button from '../../src/ui/Button';
+import IconButton from '../../src/ui/IconButton';
+import TextField from '../../src/ui/TextField';
+import Textarea from '../../src/ui/Textarea';
 import { AssetSlot } from './AssetSlot.tsx';
 
 /**
@@ -273,18 +277,16 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
               <label className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">画面比例 / Aspect Ratio</label>
               <div className="flex flex-wrap gap-2">
                 {currentEngineDetails.supportedRatios.map((ratio: string) => (
-                  <button
+                  <Button
                     key={ratio}
                     type="button"
+                    size="sm"
+                    variant={aspectRatio === ratio ? 'tonal' : 'ghost'}
                     onClick={() => setAspectRatio(ratio)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-mono font-semibold transition-all active:scale-95 ${
-                      aspectRatio === ratio
-                        ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 shadow-sm shadow-blue-500/10'
-                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20 hover:bg-white/[0.05]'
-                    }`}
+                    className="font-mono"
                   >
                     {ratio}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -304,14 +306,11 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
               <span className="kb-fs-10 text-white/25 font-medium uppercase tracking-wider">清晰度</span>
               <div className="flex gap-1.5">
                 {(magicEnabled ? (['720p'] as const) : (['720p', '1080p'] as const)).map(r => (
-                  <button key={r} type="button" onClick={() => setVideoResolution(r)}
-                    className={`flex-1 px-2.5 py-1.5 rounded-lg kb-fs-11 font-mono font-semibold transition-all active:scale-95 ${
-                      videoResolution === r
-                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40'
-                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20'
-                    }`}>
+                  <Button key={r} type="button" size="sm" variant={videoResolution === r ? 'tonal' : 'ghost'}
+                    onClick={() => setVideoResolution(r)}
+                    className="flex-1 font-mono">
                     {r}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {magicEnabled && (
@@ -328,24 +327,17 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
               </div>
               <div className="flex gap-1.5 flex-wrap">
                 {supportedDurations.map((d: number) => (
-                  <button key={d} type="button" onClick={() => setVideoDuration(d)}
-                    className={`px-2 py-1.5 rounded-lg kb-fs-11 font-mono font-semibold transition-all active:scale-95 ${
-                      videoDuration === d
-                        ? 'bg-blue-500/15 text-blue-400 border border-blue-500/40'
-                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20'
-                    }`}>
+                  <Button key={d} type="button" size="sm" variant={videoDuration === d ? 'tonal' : 'ghost'}
+                    onClick={() => setVideoDuration(d)}
+                    className="font-mono">
                     {d}s
-                  </button>
+                  </Button>
                 ))}
                 {!magicEnabled && (
-                  <button type="button" onClick={() => setVideoDuration(-1)}
-                    className={`px-2.5 py-1.5 rounded-lg kb-fs-11 font-semibold transition-all active:scale-95 ${
-                      videoDuration === -1
-                        ? 'bg-purple-500/15 text-purple-400 border border-purple-500/40'
-                        : 'bg-white/[0.03] text-white/40 border border-white/[0.08] hover:text-white/70 hover:border-white/20'
-                    }`}>
+                  <Button type="button" size="sm" variant={videoDuration === -1 ? 'tonal' : 'ghost'}
+                    onClick={() => setVideoDuration(-1)}>
                     Auto
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -369,15 +361,16 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
             {/* 种子值输入 */}
             <div className="flex items-center gap-2 flex-1">
               <span className="kb-fs-10 text-white/25 font-medium uppercase tracking-wider shrink-0">种子</span>
-              <input type="number" value={videoSeed ?? ''} onChange={(e) => {
+              <TextField type="number" value={videoSeed ?? ''} onChange={(e) => {
                 const v = e.target.value;
                 setVideoSeed(v === '' ? null : parseInt(v, 10));
               }} placeholder="随机"
-                className="flex-1 min-w-0 bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1.5 kb-fs-11 font-mono text-white/70 outline-none focus:border-white/20 placeholder-white/20 transition-all" />
+                className="flex-1 min-w-0"
+                inputClassName="font-mono" />
               {videoSeed !== null && (
-                <button type="button" onClick={() => setVideoSeed(null)} className="shrink-0 w-6 h-6 flex items-center justify-center rounded text-white/30 hover:text-red-400 hover:bg-red-500/10 transition-all">
+                <IconButton type="button" label="清除种子 / Clear seed" onClick={() => setVideoSeed(null)} className="shrink-0">
                   <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
+                </IconButton>
               )}
             </div>
           </div>
@@ -386,12 +379,14 @@ export const VideoControlsPanel: React.FC<VideoControlsPanelProps> = ({
 
         <div className="space-y-3">
           <label className="kb-fs-10 font-medium text-white/30 uppercase tracking-widest">分镜描述 (Prompt)</label>
-          <textarea
+          <Textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             style={{ fontSize: `${fontSize}px` }}
             placeholder="例如：相机从客厅平滑推向阳台，光影随日落动态演变..."
-            className="w-full h-28 bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-3 outline-none focus:border-white/20 transition-all font-medium leading-relaxed text-white/70 placeholder-white/20 resize-none"
+            className="w-full"
+            inputClassName="h-28 resize-none"
+            rows={5}
           />
         </div>
 
