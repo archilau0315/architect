@@ -7,7 +7,9 @@
  */
 const fs = require('fs');
 const path = require('path');
-const Jimp = require('jimp');
+const JimpPkg = require('jimp');
+// jimp v0 导出在模块本身，v1 导出在 .Jimp；两种都能用
+const Jimp = JimpPkg.Jimp || JimpPkg;
 const { STUDIO_DIR } = require('./studioAssets');
 
 // 统一缩到 64×64 再比：速度稳定，且不受上游出图尺寸影响
@@ -38,7 +40,9 @@ async function readSample(file) {
   const width = image.bitmap.width;
   const height = image.bitmap.height;
   if (width !== SAMPLE || height !== SAMPLE) {
-    image.resize(SAMPLE, SAMPLE, Jimp.RESIZE_BILINEAR);
+    // v0 是 resize(w, h, mode)，v1 是 resize({ w, h })
+    if (Jimp.RESIZE_BILINEAR !== undefined) image.resize(SAMPLE, SAMPLE, Jimp.RESIZE_BILINEAR);
+    else image.resize({ w: SAMPLE, h: SAMPLE });
   }
   const data = image.bitmap.data;
   const rgb = new Float64Array(SAMPLE * SAMPLE * 3);
