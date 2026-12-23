@@ -18,3 +18,13 @@
   3. 比对只读本地 `uploads/studio` 里的产物；外部 URL（非本站产物）直接返回「无法比对」，不发网络请求，避免拖慢接口。
   4. 验证：4 个 JS 全部 `node --check` 通过；`check-variants.js` 15 项全 PASS；`npx tsc --noEmit` 仍为既有 11 条（全部来自 `architect/backend/*.js` 旧副本），新增代码零报错；`npm run build` 成功 18.39s。
   5. 上线顺序：先在宝塔数据库执行 `database/variants.sql`，再上传 `backend/services/{variantService,jobRunner}.js`、`backend/routes/jobs.js`，`pm2 restart kbitai-api`。未执行 SQL 时后端不会崩，只是变体接口返回 501。
+
+### 追加｜E4 后端补齐「任意两张对比」
+
+- 模块：`backend/routes/jobs.js`、`backend/scripts/check-variants.js`
+- 变更简述：
+  1. `GET /api/jobs/variants/:groupId` 新增两个查询参数：`baseline=<jobId>` 指定组内任意一版当基准；`ids=a,b,c,d` 只取 2-4 张参与对比（对比卡一次最多 4 格），不传则返回整组。
+  2. 响应新增 `caption`（图注：用户标签 → 提示词首句 → 「方案 N」）与 `baselineInScope`（基准是否在本次返回的版本里），前端画对比卡不用再猜。
+  3. 基准优先取 `baseline` 参数，其次组内第一版（无父任务），最后取第一张；跨组传 id 会返回 404「所选版本不在该变体组内」。
+  4. 自检新增 3 条断言（基准可指定、2-4 张可选、图注存在），共 18 条全 PASS。
+- 备注：仍是纯后端，画布未动；`node --check` 通过，`npx tsc --noEmit` 与 `npm run build` 结果与上一轮一致（11 条既有旧副本报错、构建成功）。

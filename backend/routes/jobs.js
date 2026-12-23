@@ -204,10 +204,35 @@ router.post('/:jobId/retry', requireStudioUser, async (req, res) => {
   }
 });
 
-// 变体组：同组任务 + 相对基准版本的视觉差异度（E4）
+function jobInput(row) {
+  try {
+    return typeof row.input_json === 'string' ? JSON.parse(row.input_json || '{}') : (row.input_json || {});
+  } catch {
+    return {};
+  }
+}
+
+/** 对比图注：用户标签 → 提示词首句 → 顺序编号 */
+function variantCaption(row, index) {
+  const input = jobInput(row);
+  const label = String(input.label || input.title || '').replace(/\s+/g, ' ').trim();
+  if (label) return label.slice(0, 60);
+  const prompt = String(input.prompt || '').replace(/\s+/g, ' ').trim();
+  if (prompt) return prompt.slice(0, 40);
+  return `方案 ${index + 1}`;
+}
+
+// 变体组：可指定基准版本与 2-4 张参与对比（E4：任意两张一键对比）
 router.get('/variants/:groupId', requireStudioUser, async (req, res) => {
   const groupId = String(req.params.groupId || '').trim();
   if (!groupId) return fail(res, 400, 'VARIANT_GROUP_REQUIRED', '缺少变体组 ID');
+  // ids 用于对比卡：一次最多 4 张；baseline 可指定组内任意一版当基准
+  const wantedIds = String(req.query.ids || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+  const baselineId = String(req.query.baseline || '').trim();
   try {
     const [rows] = await db.query(
       'SELECT * FROM kbit_jobs WHERE variant_group_id = ? ORDER BY created_at ASC LIMIT 20',
@@ -222,12 +247,21 @@ router.get('/variants/:groupId', requireStudioUser, async (req, res) => {
       return fail(res, 404, 'VARIANT_GROUP_NOT_FOUND', '变体组不存在或无权访问');
     }
 
-    const baseline = readable.find((row) => !row.parent_job_id) || readable[0];
+    const scope = wantedIds.length > 0
+      ? readable.filter((row) => wantedIds.includes(row.job_id))
+      : readable;
+    if (scope.length === 0) {
+      return fail(res, 404, 'VARIANT_NOT_IN_GROUP', '所选版本不在该变体组内');
+    }
+
+    const baseline = readable.find((row) => row.job_id === baselineId)
+      || scope.find((row) => !row.parent_job_id)
+      || scope[0];
     const base = toClientJob(baseline);
     const baselineUrl = base.output?.images?.[0]?.url || null;
 
     const variants = [];
-    for (const row of readable) {
+    for (const row of scope) {
       const job = toClientJob(row);
       const imageUrl = job.output?.images?.[0]?.url || null;
       let diff;
@@ -243,6 +277,7 @@ router.get('/variants/:groupId', requireStudioUser, async (req, res) => {
       variants.push({
         jobId: job.jobId,
         parentJobId: job.parentJobId,
+        caption: variantCaption(row, variants.length),
         status: job.status,
         createdAt: job.createdAt,
         imageUrl,
@@ -253,6 +288,7 @@ router.get('/variants/:groupId', requireStudioUser, async (req, res) => {
     res.json({
       groupId,
       baselineJobId: baseline.job_id,
+      baselineInScope: scope.some((row) => row.job_id === baseline.job_id),
       variants,
       note: variantService.NOTE
     });

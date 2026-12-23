@@ -82,6 +82,9 @@ async function stripes(file, vertical) {
   check('客户端能看到变体字段', routes.includes('variantGroupId: row.variant_group_id') && routes.includes('parentJobId: row.parent_job_id'));
   check('查询接口已注册', routes.includes("'/variants/:groupId'"));
   check('接口沿用任务读权限', routes.indexOf("'/variants/:groupId'") > 0 && routes.includes('canReadJob(req.studioUser.userId, row)'));
+  check('可指定任意基准版本', routes.includes('req.query.baseline') && routes.includes('baselineInScope'));
+  check('可挑选 2-4 张做对比卡', routes.includes('req.query.ids') && routes.includes('.slice(0, 4)'));
+  check('对比项自带图注', routes.includes('caption: variantCaption(row'));
   check('迁移脚本可重复执行', sql.includes('information_schema.COLUMNS') && sql.includes('idx_job_variant'));
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
