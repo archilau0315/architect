@@ -86,7 +86,7 @@ router.post('/', requireStudioUser, async (req, res) => {
     return fail(res, 501, 'UNSUPPORTED_TYPE', '该任务类型暂未开放');
   }
 
-  const isLocal = type === 'ppt' || type === 'html' || type === 'knowledge_import';
+  const isLocal = type === 'ppt' || type === 'html' || type === 'video_merge' || type === 'knowledge_import';
   if (!isLocal && !providerKey) return fail(res, 400, 'PROVIDER_REQUIRED', '请选择厂商');
   if (!isLocal && !model) return fail(res, 400, 'MODEL_REQUIRED', '请选择模型');
   if (type === 'chat' && !Array.isArray(input.messages)) {
@@ -103,6 +103,9 @@ router.post('/', requireStudioUser, async (req, res) => {
   }
   if (type === 'html' && !String(input.content || input.html || '').trim()) {
     return fail(res, 400, 'CONTENT_REQUIRED', 'HTML 内容不能为空');
+  }
+  if (type === 'video_merge' && (!Array.isArray(input.clips) || input.clips.length === 0)) {
+    return fail(res, 400, 'CLIPS_REQUIRED', '请至少接入一段视频');
   }
 
   // 安全：前端不允许携带明文密钥

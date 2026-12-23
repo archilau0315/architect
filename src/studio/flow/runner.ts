@@ -260,29 +260,66 @@ async function executeNode(
     return;
   }
 
-  // output：把接入的视频片段汇总成交付清单
-  const clips: Array<Record<string, unknown>> = [];
+  // output：把接入的视频片段真正合并成一条成片（FFmpeg 在服务端执行）
+  const clips: Array<{ role: string; title: string; videoUrl: string; seconds: number }> = [];
   ['clip1', 'clip2', 'clip3'].forEach((role) => {
     const source = upstreams[role];
     if (!source?.output) return;
-    const data = source.output as { videoUrl?: string; clips?: Array<{ url: string }>; seconds?: number };
-    const first = data.videoUrl || data.clips?.[0]?.url || '';
-    clips.push({
-      role,
-      title: source.title,
-      videoUrl: first,
-      seconds: Number(data.seconds) || 0
+    const data = source.output as {
+      videoUrl?: string;
+      clips?: Array<{ url?: string }>;
+      seconds?: number;
+    };
+    const urls = Array.isArray(data.clips) && data.clips.length
+      ? data.clips.map((item) => String(item?.url || '')).filter(Boolean)
+      : [String(data.videoUrl || '')].filter(Boolean);
+    urls.forEach((url) => {
+      clips.push({
+        role,
+        title: source.title,
+        videoUrl: url,
+        seconds: Number(data.seconds) || 0
+      });
     });
   });
   if (clips.length === 0) throw new Error('成果输出至少要接入一个视频片段');
+
+  const totalSeconds = clips.reduce((sum, clip) => sum + clip.seconds, 0);
   node.output = {
     type: 'output',
     kind: 'reel',
     clips,
     count: clips.length,
-    totalSeconds: clips.reduce((sum, clip) => sum + Number(clip.seconds || 0), 0),
+    totalSeconds,
     note: String(config.note || ''),
-    label: '成果清单'
+    videoUrl: '',
+    label: '正在合并成片…'
+  };
+  ctx.onStatus?.('正在合并成片…');
+  const { jobId } = await createJob({
+    type: 'video_merge',
+    providerKey: 'local',
+    model: 'local',
+    input: {
+      projectId: ctx.projectId || undefined,
+      clips: clips.map((clip) => ({ url: clip.videoUrl, role: clip.role, title: clip.title })),
+      note: String(config.note || '')
+    }
+  });
+  node.jobId = jobId;
+  const merged = await waitJob(jobId);
+  const out = (merged.output || {}) as {
+    videos?: Array<{ url?: string }>;
+    files?: Array<{ url?: string }>;
+    seconds?: number;
+  };
+  const url = out.videos?.[0]?.url || out.files?.[0]?.url || '';
+  if (!url) throw new Error('合并完成但没有拿到成片地址');
+  node.output = {
+    ...(node.output as FlowOutput),
+    videoUrl: url,
+    seconds: Number(out.seconds) || totalSeconds,
+    label: '成片（已合并）'
   };
   node.status = 'done';
 }

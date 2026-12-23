@@ -52,7 +52,10 @@ function summaryOf(node: FlowNode, lang: 'zh' | 'en'): string {
     return `${cfg.ratio} · ${cfg.seconds}s · ${cfg.camera}`;
   }
   const count = Array.isArray(out.clips) ? out.clips.length : 0;
-  if (count) return lang === 'zh' ? `已汇总 ${count} 段` : `${count} clips bundled`;
+  if (count) {
+    if (out.videoUrl) return lang === 'zh' ? `成片已合并 · ${count} 段` : `Reel merged · ${count} clips`;
+    return lang === 'zh' ? `已汇总 ${count} 段` : `${count} clips bundled`;
+  }
   return lang === 'zh' ? '接入视频片段后自动汇总' : 'Connect clips to bundle';
 }
 

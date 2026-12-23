@@ -2477,3 +2477,14 @@ unAll 按序执行全部待办项（程序任务即时、模型任务等待最�
 - 对齐参考项目 kbitai-arch-studio 语义：端口类型校验、一个输入端口只允许一条连线、只运行有连线的节点、done/awaiting/confirmed 默认复用、上游未确认则整条中断并记录 waiting_on、改参数或删除连线自动让下游失效。
 - 生成动作复用现有 /api/jobs（图片 image、视频 video，首帧作为参考图；画幅与时长直传，运镜与负面词拼入提示词）；分镜节点本地拆分不调模型、0 费用。流程文档按项目保存在 localStorage（键 studio-video-flow-{projectId}），后端接口与数据表留到第二阶段。
 - StudioApp 只加导航「视频流程」与一个视图分支，现有画布、检查器、卡片逻辑未改。npm run build 通过；tsc 除既有 backend 调试脚本报错外无新增错误；浏览器实测工具条、5 张节点卡、连线、右侧属性面板、底部预演提示均正常显示。
+
+## 2026-12-23｜成果输出真合并（服务端 FFmpeg 拼接）
+
+- 后端新增 `backend/services/videoConcat.js`：逐段下载公网视频 → 统一 1280x720 / 30fps / AAC 立体声（无音轨补静音）→ concat 流拷贝 → 写入 uploads/studio，返回可播放地址；单段上限 300MB、最多 20 段、临时目录自动清理。不走导出中心（不占每日导出配额、不加水印）。
+- `backend/services/jobRunner.js`：新增本地任务类型 `video_merge`（SUPPORTED_TYPES / LOCAL_TYPES / 20 分钟超时），执行时把 FFmpeg 真实进度写回任务进度并推 SSE。
+- `backend/routes/jobs.js`：`video_merge` 归为本地任务（不需要厂商与密钥），并校验 clips 不能为空。
+- 前端 `src/studio/flow/runner.ts`：成果输出节点收集上游全部片段（视频节点的多分镜也全部按顺序拼接），调用 `video_merge` 任务，成功后把成片地址写入节点数据的 `videoUrl`；失败则节点标红并给出原因，片段清单保留。
+- `src/studio/api/studioClient.ts` 任务类型补 `video_merge`；`FlowNodeCard.tsx` 仅把摘要文案改为「成片已合并 · N 段」。
+- 验证：`node --check` 三个后端文件通过；`npm run build` 通过；`npx tsc --noEmit` 在 src/studio/flow 与 studioClient 无报错。
+- 备注：本次未上传服务器；生效需上传 `backend/services/videoConcat.js`、`backend/services/jobRunner.js`、`backend/routes/jobs.js` 并 `pm2 restart kbitai-api`。未部署前运行成果输出节点会提示「该任务类型暂未开放」。
+

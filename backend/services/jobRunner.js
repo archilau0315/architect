@@ -14,6 +14,7 @@ const adapters = require('../providers');
 const { fetchBinary } = require('../providers/http');
 const { saveBase64, saveBuffer } = require('./studioAssets');
 const { buildPptx, buildHtmlFile } = require('./studioExport');
+const { mergeClips } = require('./videoConcat');
 const flags = require('./featureFlags');
 const rbac = require('./rbacService');
 
@@ -41,8 +42,8 @@ const toolProtocol = require('./toolProtocolService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
-const LOCAL_TYPES = ['ppt', 'html'];
-const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'knowledge_import'];
+const LOCAL_TYPES = ['ppt', 'html', 'video_merge'];
+const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'video_merge', 'knowledge_import'];
 
 const queue = new JobQueue();
 const listeners = new Map(); // jobId -> Set<res>
@@ -57,6 +58,7 @@ const JOB_TIMEOUTS = {
   video: 45 * 60 * 1000,
   ppt: 5 * 60 * 1000,
   html: 5 * 60 * 1000,
+  video_merge: 20 * 60 * 1000,
   knowledge_import: 30 * 60 * 1000
 };
 const DEFAULT_JOB_TIMEOUT_MS = 10 * 60 * 1000;
@@ -178,6 +180,25 @@ async function runHtml(job, input) {
     filename: `${job.job_id}.html`
   });
   return { files: [{ url: result.url, kind: 'html' }] };
+}
+
+/** 视频合并：把流程里多段成片按顺序拼成一条（本地 FFmpeg，不走厂商） */
+async function runVideoMerge(job, input) {
+  const result = await mergeClips({
+    clips: Array.isArray(input.clips) ? input.clips : [],
+    filename: `${job.job_id}.mp4`,
+    onProgress: (ratio) => {
+      const value = Math.max(10, Math.min(95, Math.round(ratio * 100)));
+      updateJob(job.job_id, { progress: value }).catch(() => {});
+      emit(job.job_id, 'progress', { jobId: job.job_id, status: 'running', progress: value });
+    }
+  });
+  return {
+    videos: [{ url: result.url }],
+    files: [{ url: result.url, kind: 'mp4' }],
+    seconds: result.seconds,
+    segments: result.segments
+  };
 }
 
 /** 对话任务：把启用的技能与相关片段注入 system 上下文（失败不阻塞） */
@@ -329,7 +350,11 @@ async function executeInner(jobId) {
     if (LOCAL_TYPES.includes(job.type)) {
       emit(jobId, 'progress', { jobId, status: 'running', progress: 50 });
       await updateJob(jobId, { progress: 50 });
-      const result = job.type === 'ppt' ? await runPpt(job, input) : await runHtml(job, input);
+      const result = job.type === 'ppt'
+        ? await runPpt(job, input)
+        : job.type === 'html'
+        ? await runHtml(job, input)
+        : await runVideoMerge(job, input);
       if (cancels.has(jobId) || timeouts.has(jobId)) {
         cancels.delete(jobId);
         timeouts.delete(jobId);
