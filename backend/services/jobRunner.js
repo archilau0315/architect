@@ -41,6 +41,7 @@ const { JobQueue } = require('./jobQueue');
 const toolProtocol = require('./toolProtocolService');
 const promptCompiler = require('./promptCompiler');
 const capabilityMatrix = require('../providers/capability');
+const agentService = require('./agentService');
 
 const MAX_CONCURRENCY = 2;
 const MAX_ATTEMPTS = 3;
@@ -157,6 +158,7 @@ async function runImage(job, input, provider, apiKey) {
       references: input.references,
       controlStrength: input.controlStrength,
       protocol: provider.protocol,
+      systemBase: input.agentSystem,
       inlineLimit: capability && capability.image ? capability.image.multiRef : undefined
     });
     prompt = compiled.prompt;
@@ -347,6 +349,34 @@ async function applyKnowledge(job, input) {
 }
 
 /**
+ * E8 员工接入：system_prompt 作 system 基底，roleKey 决定技能按什么用途过滤。
+ * 员工被删/停用就按"没有员工"执行，不阻塞任务。
+ */
+async function applyAgent(job, input) {
+  if (!input.agentId) return input;
+  const agent = await agentService.resolveAgent(job.user_id, input.agentId);
+  if (!agent) return input;
+
+  const next = {
+    ...input,
+    agentKey: agent.key,
+    agentName: agent.name,
+    // 用户显式指定技能用途时优先，否则按岗位
+    skillRole: input.skillRole || agent.roleKey || null
+  };
+  if (job.type === 'chat') {
+    const messages = Array.isArray(input.messages) ? input.messages : [];
+    const hasSystem = messages.some((item) => item && item.role === 'system');
+    next.messages = hasSystem ? messages : [{ role: 'system', content: agent.prompt }, ...messages];
+  } else if (job.type === 'image' || job.type === 'video') {
+    // 出图/出片没有独立 system 通道：编译时并入 system 基底，适配器仍只收 prompt
+    next.agentSystem = agent.prompt;
+    next.prompt = `【角色】${agent.name}：${agent.role}\n${String(input.prompt || '')}`;
+  }
+  return next;
+}
+
+/**
  * 仅包含长度/哈希等元信息的发送范围摘要（不记录/不外传原文）
  */
 function jobScopeSummary(type, input, model) {
@@ -424,7 +454,8 @@ async function executeInner(jobId) {
 
   try {
     const parsedInput = parseJson(job.input_json, {});
-    const input = await applyKnowledge(job, parsedInput);
+    // 先定"谁来做"，再按岗位注入知识技能
+    const input = await applyKnowledge(job, await applyAgent(job, parsedInput));
     if (!SUPPORTED_TYPES.includes(job.type)) {
       throw Object.assign(new Error('该任务类型暂未开放'), { code: 'NOT_IMPLEMENTED' });
     }

@@ -229,7 +229,10 @@ function compile(input) {
   const negative = Array.from(new Set([...BASE_NEGATIVE, ...control.negative])).join('、');
   sections.push(`【避免】\n不要出现：${negative}`);
 
-  const prompt = `${SYSTEM_ROLE}\n\n${sections.join('\n\n')}`;
+  // 数字员工（E8）：岗位 prompt 并进 system 基底，不覆盖原有编译规则
+  const systemBase = clean(toText(source.systemBase));
+  const system = systemBase ? `${systemBase}\n\n${SYSTEM_ROLE}` : SYSTEM_ROLE;
+  const prompt = `${system}\n\n${sections.join('\n\n')}`;
 
   // 硬规则：任何用户输入字段缺一即报错，防止将来改组装逻辑时又丢输入
   const flat = squash(prompt);
@@ -266,7 +269,7 @@ function compile(input) {
     warnings: Array.from(new Set(warnings))
   };
 
-  return { system: SYSTEM_ROLE, prompt, negative, referencePlan: plan, trace };
+  return { system, prompt, negative, referencePlan: plan, trace };
 }
 
 /** 落库版本：去掉原始 url（data URL 会撑大任务表），保留摘要与投递计划 */

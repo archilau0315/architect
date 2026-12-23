@@ -11,6 +11,7 @@ const providerRegistry = require('../services/providerRegistry');
 const flags = require('../services/featureFlags');
 const rbac = require('../services/rbacService');
 const variantService = require('../services/variantService');
+const agentService = require('../services/agentService');
 
 function jobProjectId(row) {
   try {
@@ -77,9 +78,21 @@ router.get('/', requireStudioUser, async (req, res) => {
 // 创建任务
 router.post('/', requireStudioUser, async (req, res) => {
   const type = String(req.body?.type || 'chat');
-  const providerKey = String(req.body?.providerKey || '').trim();
-  const model = String(req.body?.model || '').trim();
   const input = req.body?.input && typeof req.body.input === 'object' ? { ...req.body.input } : {};
+
+  // E8：指派了员工就用他的默认厂商与模型，用户显式传参优先
+  let agent = null;
+  if (input.agentId) {
+    try {
+      agent = await agentService.resolveAgent(req.studioUser.userId, input.agentId);
+    } catch (err) {
+      console.error('[Jobs] 员工解析失败:', err.message);
+    }
+    if (!agent) return fail(res, 404, 'AGENT_NOT_FOUND', '员工不存在、已停用或无权使用');
+  }
+
+  const providerKey = String(req.body?.providerKey || '').trim() || (agent && agent.providerKey) || '';
+  const model = String(req.body?.model || '').trim() || (agent && agent.model) || '';
   if (input.projectId && flags.isEnabled('RBAC')) {
     const role = await rbac.getRole(req.studioUser.userId, Number(input.projectId));
     if (!['owner', 'editor'].includes(role)) return fail(res, 403, 'RBAC_FORBIDDEN', '只有项目 owner/editor 可以创建项目任务');
