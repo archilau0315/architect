@@ -7,6 +7,7 @@ const Jimp = require('jimp');
 const path = require('path');
 const fs = require('fs');
 const logger = require('./loggerService').logger;
+const { isWatermarkEnabled } = require('../config/watermark');
 
 /**
  * 判断用户是否为开发者（PRO/PLUS用户）
@@ -51,6 +52,8 @@ function extractBase64Data(base64Data) {
  * @returns {Promise<Buffer>} 带水印的图片数据
  */
 async function addWatermarkToBuffer(imageBuffer, logoPath) {
+  // 用户自备 API Key，默认不加印（WATERMARK_ENABLED=1 才会执行）
+  if (!isWatermarkEnabled()) return imageBuffer;
   try {
     // 读取原图
     const image = await Jimp.read(imageBuffer);
@@ -68,15 +71,16 @@ async function addWatermarkToBuffer(imageBuffer, logoPath) {
     const logoWidth = logo.getWidth();
     const logoHeight = logo.getHeight();
 
-    // 计算Logo大小（宽度为图片的15%，高度按比例）
-    const targetLogoWidth = Math.max(80, Math.floor(imgWidth * 0.15));
+    // 计算Logo大小（宽度为图片的10%，高度按比例）
+    const targetLogoWidth = Math.max(56, Math.floor(imgWidth * 0.1));
     const targetLogoHeight = Math.floor((logoHeight / logoWidth) * targetLogoWidth);
 
     // 调整Logo大小
     logo.resize(targetLogoWidth, targetLogoHeight);
 
-    // 设置Logo透明度 (75%)
-    logo.opacity(0.75);
+    // 压低透明度：直接改 alpha，避开 jimp 各版本 API 差异
+    const data = logo.bitmap.data;
+    for (let i = 3; i < data.length; i += 4) data[i] = Math.round(data[i] * 0.35);
 
     // 计算Logo位置（右下角，留边距3%）
     const margin = Math.max(10, Math.floor(imgWidth * 0.03));
@@ -84,11 +88,7 @@ async function addWatermarkToBuffer(imageBuffer, logoPath) {
     const y = imgHeight - targetLogoHeight - margin;
 
     // 合成Logo
-    image.composite(logo, x, y, {
-      mode: Jimp.HORIZONTAL_ALIGN_RIGHT | Jimp.VERTICAL_ALIGN_BOTTOM,
-      opacitySource: 0.75,
-      opacityDest: 1.0
-    });
+    image.composite(logo, x, y);
 
     // 转换为 Buffer
     const outputBuffer = await image.getBufferAsync(Jimp.MIME_PNG);

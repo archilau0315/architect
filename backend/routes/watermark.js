@@ -6,6 +6,7 @@ const fs = require('fs');
 const https = require('https');
 const multer = require('multer');
 const { ContentIdService } = require('../services/contentIdService');
+const { isWatermarkEnabled } = require('../config/watermark');
 
 // 配置文件上传
 const storage = multer.diskStorage({
@@ -48,6 +49,11 @@ if (!fs.existsSync(UPLOAD_DIR)) {
 router.post('/image', async (req, res) => {
   const { imageUrl, contentId } = req.body;
 
+  // 用户自备 API Key：默认不加印，原地址直返（放在 URL 校验之前，避免历史白名单误拦）
+  if (!isWatermarkEnabled()) {
+    return res.json({ success: true, skipped: true, url: imageUrl || null, downloadUrl: imageUrl || null, contentId: contentId || null });
+  }
+
   if (!imageUrl || !validateUrl(imageUrl)) {
     return res.status(400).json({ error: '请提供合法的图片URL' });
   }
@@ -85,6 +91,11 @@ router.post('/image', async (req, res) => {
 // 视频水印处理（通过 URL）
 router.post('/video', async (req, res) => {
   const { videoUrl, contentId } = req.body;
+
+  // 用户自备 API Key，默认不加印，直接把原视频地址返回
+  if (!isWatermarkEnabled()) {
+    return res.json({ success: true, skipped: true, url: videoUrl, downloadUrl: videoUrl, contentId: contentId || null });
+  }
 
   if (!videoUrl || !validateUrl(videoUrl)) {
     return res.status(400).json({ error: '请提供合法的视频URL' });
@@ -130,6 +141,12 @@ router.post('/video', async (req, res) => {
 router.post('/video/upload', upload.single('video'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: '请上传视频文件' });
+  }
+
+  // 用户自备 API Key，默认不加印，原文件直接可用
+  if (!isWatermarkEnabled()) {
+    const original = `/uploads/${path.basename(req.file.path)}`;
+    return res.json({ success: true, skipped: true, downloadUrl: original, contentId: null });
   }
 
   const inputPath = req.file.path;

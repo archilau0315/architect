@@ -7,6 +7,7 @@ const Jimp = JimpPkg.Jimp || JimpPkg;
 const JIMP_PNG = (JimpPkg.JimpMime && JimpPkg.JimpMime.png) || Jimp.MIME_PNG || 'image/png';
 const { logger } = require('./loggerService');
 const keyPool = require('./agnesKeyPool');
+const { isWatermarkEnabled } = require('../config/watermark');
 
 const BASE_URL = (process.env.AGNES_BASE_URL || 'https://apihub.agnes-ai.com/v1').replace(/\/+$/, '');
 // 出图结果图片在 platform-outputs.agnes-ai.space，服务器同样可能出不了海；
@@ -238,16 +239,41 @@ function loadLogo() {
 }
 
 /**
- * 试用图片强制叠加右下角 Logo 水印（宽 15%，最小 80px）。
+ * 按系数压低整张 Logo 的透明度（直接改 alpha，避开 jimp 版本的 API 差异）
+ */
+function fadeAlpha(image, factor) {
+  const data = image.bitmap.data;
+  const ratio = Math.min(Math.max(factor, 0), 1);
+  for (let i = 3; i < data.length; i += 4) data[i] = Math.round(data[i] * ratio);
+  return image;
+}
+
+/** 水印浓度：默认 35% 不透明度，可用 WATERMARK_OPACITY 调整 */
+function watermarkOpacity() {
+  const value = Number(process.env.WATERMARK_OPACITY);
+  return Number.isFinite(value) && value > 0 && value <= 1 ? value : 0.35;
+}
+
+/** 水印宽度占比：默认图片宽度的 10%，可用 WATERMARK_WIDTH_RATIO 调整 */
+function watermarkWidthRatio() {
+  const value = Number(process.env.WATERMARK_WIDTH_RATIO);
+  return Number.isFinite(value) && value > 0 && value <= 0.5 ? value : 0.1;
+}
+
+/**
+ * 试用图片叠加右下角 Logo 水印（默认宽 10%、不透明度 35%，轻到不抢画面）。
  * 水印失败不阻断生成，仅记录日志。
  */
 async function watermarkBase64(base64) {
+  // 用户自备 API Key，默认不加印（WATERMARK_ENABLED=1 才会执行）
+  if (!isWatermarkEnabled()) return base64;
   const logo = await loadLogo();
   const img = await Jimp.read(Buffer.from(base64, 'base64'));
-  const logoW = Math.max(80, Math.round(img.bitmap.width * 0.15));
+  const logoW = Math.max(56, Math.round(img.bitmap.width * watermarkWidthRatio()));
   const mark = logo.clone();
   if (Jimp.AUTO !== undefined) mark.resize(logoW, Jimp.AUTO);
   else mark.resize({ w: logoW });
+  fadeAlpha(mark, watermarkOpacity());
   const margin = Math.max(10, Math.round(img.bitmap.width * 0.03));
   img.composite(
     mark,
@@ -719,6 +745,7 @@ async function streamChat(options = {}) {
 
 module.exports = {
   generateImage,
+  watermarkBase64,
   createVideo,
   getVideoStatus,
   streamChat,
