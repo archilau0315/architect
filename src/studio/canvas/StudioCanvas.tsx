@@ -93,6 +93,8 @@ const StudioCanvas: React.FC<Props> = ({
   const [settings, setSettings] = useState<ComposerSettings>(loadSettings);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // 发送失败的原因必须肉眼可见：little toast 贴在输入条上方
+  const [notice, setNotice] = useState('');
 
   const patchSettings = (next: ComposerSettings) => {
     setSettings(next);
@@ -110,8 +112,26 @@ const StudioCanvas: React.FC<Props> = ({
   };
 
   const report = (message: string) => {
+    setNotice(message);
     onStatus?.(message);
   };
+
+  // 提示条 6 秒后自动消失，避免一直挂着
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // 默认停在「对话」档，但若当前模型只支持出图/出片，自动挪到它支持的档位，
+  // 否则用户输入完点发送会被能力校验拦下、看起来像"没反应"
+  useEffect(() => {
+    if (!model || kind !== 'chat') return;
+    const caps = model.capabilities || [];
+    if (caps.includes('chat')) return;
+    const next = (['image', 'video'] as StudioCardKind[]).find((item) => caps.includes(capabilityOf(item) as never));
+    if (next) setKind(next);
+  }, [model, kind]);
 
   const handleMount = useCallback(
     (editor: Editor) => {
@@ -464,7 +484,12 @@ const StudioCanvas: React.FC<Props> = ({
     }
     if (!model) return report(t('needModel'));
     if (!model.capabilities.includes(capabilityOf(kind) as never)) {
-      return report(t('noCapability'));
+      const caps = (model.capabilities || []).join(' / ');
+      return report(
+        lang === 'en'
+          ? `${model.name} does not support ${label}. Supported: ${caps}`
+          : `${model.name} 不支持「${label}」，它只支持：${caps}。请切换类型或换一个模型`
+      );
     }
 
     const size = CARD_SIZES[kind];
@@ -524,7 +549,16 @@ const StudioCanvas: React.FC<Props> = ({
       />
 
       {/* 底部输入条：一处输入，五类产出；带附件上传、参数设置与停止 */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex flex-col items-center gap-2 px-4">
+        {notice ? (
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="pointer-events-auto max-w-[560px] rounded-lg bg-red-500/92 px-3 py-1.5 text-center text-xs text-white shadow-lg"
+          >
+            {notice}
+          </button>
+        ) : null}
         <ComposerBar
           kind={kind}
           onKindChange={setKind}

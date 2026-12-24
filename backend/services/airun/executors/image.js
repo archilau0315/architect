@@ -3,10 +3,41 @@
  * 蒙版先校验能力再调用；参数按模型能力收边；结构化输入才编译提示词
  */
 const adapters = require('../../../providers');
+const { fetchBinary } = require('../../../providers/http');
 const promptCompiler = require('../../promptCompiler');
 const capabilityMatrix = require('../../../providers/capability');
 const { saveBase64 } = require('../../studioAssets');
 const { shouldCompile } = require('../input');
+
+function isPrivateHost(hostname) {
+  return ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'].includes(hostname)
+    || /^10\./.test(hostname)
+    || /^192\.168\./.test(hostname)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
+}
+
+/**
+ * 本地/内网地址（例如本地后端 3001 的项目素材）厂商根本取不到，
+ * 由服务端自己下载后内联成 data URI 再交给上游，避免"上游调用失败"这种无信息报错
+ */
+async function inlinePrivateUrl(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return url;
+  let hostname = '';
+  try {
+    hostname = new URL(url).hostname;
+  } catch {
+    return url;
+  }
+  if (!isPrivateHost(hostname)) return url;
+
+  const buffer = await fetchBinary(url);
+  if (buffer.length > 8 * 1024 * 1024) {
+    throw Object.assign(new Error('参考图超过 8MB，无法转交上游模型'), { code: 'IMAGE_TOO_LARGE' });
+  }
+  const ext = (url.split('?')[0].split('.').pop() || 'png').toLowerCase();
+  const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png';
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
 
 async function generate(job, input, provider, apiKey) {
   let compiled = null;
@@ -44,6 +75,9 @@ async function generate(job, input, provider, apiKey) {
       if (primary) imageUrl = primary.url;
     }
   }
+
+  // 内网/本地地址先内联，否则上游拉不到图
+  imageUrl = await inlinePrivateUrl(imageUrl);
 
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
