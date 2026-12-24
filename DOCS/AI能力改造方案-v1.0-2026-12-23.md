@@ -559,9 +559,18 @@ export interface ModelCapability {
 | E8 | 数字员工角色化（新增 8 个建筑岗、接入生成链路、技能白名单） |
 | E4 | 变体树 + 对比卡 + 视觉差异度 |
 | E5 | 方案册模板（含溯源角标） |
-| G7 | 经典版与 Studio 出图链路收敛（经典版结果可进画布） |
+| ~~G7~~ | ~~经典版与 Studio 出图链路收敛（经典版结果可进画布）~~ **已取消**，见下方口径修订 |
 
 **P1 验收口径**：一个真实项目从设计条件到方案册 PPTX 全流程不手工排版；任意成果图可点开溯源；任务单指派不同角色后，生成请求里的 system 与技能集合随之变化。
+
+**口径修订（2026-12-24）**：经典版停用，`#/studio` 为唯一入口。
+
+| 事项 | 结论 |
+|---|---|
+| G7 经典版结果回写画布 | **取消**。经典版不再作为入口，回写没有目标，账号与账本对接一并省掉 |
+| 视频流程 `flow/FlowScreen` | **升为必需（第二优先）**。它是唯一视频出口，视频与图同画布并列是 Studio 相对经典版的价值点；保持"镜头条 + 拼接"，不引入 node 图式重交互 |
+| 音频卡 `kind: audio` | **定位为兼容层**。承接经典版历史音频资产（`kbit_project_media`），老数据迁移完成后可评估下线 |
+| 推进顺序 | 画布出图主链路 → 视频流程 → 方案册入口（对比已完成） |
 
 ### P2 · 建立壁垒
 
@@ -704,7 +713,7 @@ Three judgments:
 
 *Acceptance:* upload 2 references (1 structure, 1 style) → `controlStrength=30` → generate → structure preserved, style applied; mask-inpaint the result with **zero pixel difference outside the mask**; the job record contains `asset_id`, `role`, and the compiled prompt.
 
-**P1 — feel like a professional tool.** E4 (variant tree, compare card, visual difference), E5 (deck with provenance badges), G7 (classic results reach the canvas).
+**P1 — feel like a professional tool.** E4 (variant tree, compare card, visual difference), E5 (deck with provenance badges). G7 cancelled — the classic version is retired and Studio is the only entry. Video flow (`flow/FlowScreen`) is promoted to must-have, since it is now the only video outlet.
 
 *Acceptance:* a real project goes from brief to deck PPTX with no manual layout; any output image exposes its provenance.
 
