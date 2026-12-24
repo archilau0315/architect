@@ -27,6 +27,8 @@ export interface ComposerSettings {
   size: string;
   /** 出图张数 */
   n: number;
+  /** 草图遵循强度（0-100）：0-30 保结构、31-70 平衡、71-100 允许改形；仅在有底图时生效 */
+  controlStrength: number;
   /** 出片比例 */
   aspectRatio: string;
   /** 出片时长（秒） */
@@ -44,6 +46,7 @@ export const MAX_TEXT_CHARS = 8000;
 export const DEFAULT_SETTINGS: ComposerSettings = {
   size: 'auto',
   n: 1,
+  controlStrength: 25,
   aspectRatio: '16:9',
   durationSeconds: 4,
   temperature: 0.7,
@@ -55,6 +58,13 @@ export const IMAGE_COUNTS = [1, 2, 3, 4];
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'];
 export const DURATIONS = [4, 8, 12];
 export const TEMPERATURES = [0.2, 0.7, 1];
+
+/** 草图遵循强度：0-100 分三档，与后端 promptCompiler 的档位阈值一致 */
+export function controlTier(value: number): 'strict' | 'balanced' | 'loose' {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 30) return 'strict';
+  return n <= 70 ? 'balanced' : 'loose';
+}
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;
 const TEXT_EXT = /\.(txt|md|markdown|csv|json|html?|xml|ya?ml|ts|tsx|js|jsx|css|scss|py|java|sql)$/i;

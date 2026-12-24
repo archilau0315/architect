@@ -17,10 +17,17 @@ import {
   IMAGE_SIZES,
   MAX_ATTACHMENTS,
   TEMPERATURES,
+  controlTier,
   prepareAttachment
 } from './composer';
 
 const KINDS: StudioCardKind[] = ['chat', 'image', 'video', 'ppt', 'html'];
+
+/** 草图遵循强度档位文案：三档阈值与后端 promptCompiler 保持一致 */
+function tierLabel(tier: 'strict' | 'balanced' | 'loose', lang: string): string {
+  if (lang === 'en') return tier === 'strict' ? 'Lock shape' : tier === 'balanced' ? 'Balanced' : 'Free redraw';
+  return tier === 'strict' ? '保结构' : tier === 'balanced' ? '平衡' : '可改形';
+}
 
 const KIND_ICON: Record<string, React.ReactNode> = {
   chat: <MessageSquare size={13} />,
@@ -262,6 +269,23 @@ const ComposerBar: React.FC<Props> = ({
                     <Pill key={n} active={settings.n === n} onClick={() => patch({ n })} label={String(n)} />
                   ))}
                 </Group>
+                {/* 有底图时才生效：调低锁轮廓，调高允许改形 */}
+                <div className="flex w-full items-center gap-2">
+                  <span className="shrink-0 text-[11px] opacity-70">{lang === 'en' ? 'Sketch fidelity' : '草图遵循'}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={settings.controlStrength}
+                    onChange={(e) => patch({ controlStrength: Number(e.target.value) })}
+                    className="h-1 flex-1 cursor-pointer accent-current"
+                    aria-label={lang === 'en' ? 'Sketch fidelity' : '草图遵循强度'}
+                  />
+                  <span className="w-28 shrink-0 text-[11px] tabular-nums opacity-70">
+                    {tierLabel(controlTier(settings.controlStrength), lang)} · {settings.controlStrength}
+                  </span>
+                </div>
               </>
             )}
 
