@@ -39,8 +39,11 @@ backend/.tmp-*
 |---|---|
 | `design/`（57 个文件 7.3 MB） | `visual-rules.md` + 各界面截图，属设计素材，非产物 |
 | `components/UnifiedInput.tsx` 改动 | 字号令牌迁移（`text-[11px]` → `kb-fs-11`）未提交，归入字号收尾任务 |
-| `pnpm-workspace.yaml`（1 行） | pnpm 一次性尝试的残留，仍需确认是否删除 |
 | `本项目重大改版要求：.txt` | 用户需求备忘，不入库也不删 |
+
+### 四·补、`pnpm-workspace.yaml` 已删除
+
+用户确认后删除根目录 `pnpm-workspace.yaml`（1 行，内容仅为 `allowBuilds: esbuild` 的占位提示）。该文件与 `pnpm-lock.yaml` 同属 pnpm 一次性尝试的残留，删除后不影响 `npm run dev` / `npm run build`。
 
 ### 五、验证
 
