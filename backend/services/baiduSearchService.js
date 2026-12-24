@@ -1,7 +1,12 @@
 const axios = require('axios');
 
-const BAIDU_API_KEY = process.env.BAIDU_API_KEY || 'SLqhNBd6CYTh9TuuOKkp6BeE';
-const BAIDU_SECRET_KEY = process.env.BAIDU_SECRET_KEY || '7TcgpU4CKwEuljQIDcxisdlidzQ1ah8G';
+// [安全] 密钥只从环境变量读取，禁止在源码中硬编码（硬编码会随 git 仓库外泄）
+const BAIDU_API_KEY = process.env.BAIDU_API_KEY;
+const BAIDU_SECRET_KEY = process.env.BAIDU_SECRET_KEY;
+
+if (!BAIDU_API_KEY || !BAIDU_SECRET_KEY) {
+  console.warn('[BaiduSearch] 密钥未配置（BAIDU_API_KEY / BAIDU_SECRET_KEY），中文图片搜索将不可用');
+}
 
 const CHINESE_KEYWORDS = [
   '中文', '国风', '中式', '中国', '国内', '本土', '传统', 
