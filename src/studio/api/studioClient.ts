@@ -389,9 +389,11 @@ export async function uploadImageAsset(dataUrl: string) {
   const token = requestToken();
   const ENDPOINT_KEY = 'studio-upload-endpoint';
   const preferred = localStorage.getItem(ENDPOINT_KEY);
-  const endpoints = preferred
-    ? [preferred]
+  // 线上后端还没发 /asset 这一版时，开发环境先去走肯定存在的 /image，控制台不再冒 404
+  const fallbackOrder = import.meta.env.DEV
+    ? ['/api/upload/image', '/api/upload/asset']
     : ['/api/upload/asset', '/api/upload/image'];
+  const endpoints = preferred ? [preferred] : fallbackOrder;
   let message = '图片上传失败';
 
   for (const endpoint of endpoints) {
