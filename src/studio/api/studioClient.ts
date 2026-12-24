@@ -1171,10 +1171,14 @@ export async function fetchDeliverables() {
 
 export interface GalleryImage {
   url: string;
+  /** 相对 uploads/studio 的路径，删除时用它 */
+  rel: string;
   name: string;
   size: number;
   mtime: number;
   jobId: string;
+  /** 早期无归属的历史文件 */
+  legacy?: boolean;
 }
 
 /** 云端生成图列表（按时间倒序） */
@@ -1183,9 +1187,12 @@ export async function fetchGalleryImages(limit = 120) {
   return data.images || [];
 }
 
-/** 删除一张云端生成图 */
+/** 删除一张作品（只需文件名，服务端只会在自己的目录与历史根目录里查找） */
 export async function deleteGalleryImage(name: string) {
-  await request<{ success: boolean }>(`/api/gallery/images/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  await request<{ success: boolean }>('/api/gallery/delete', {
+    method: 'POST',
+    body: JSON.stringify({ name })
+  });
 }
 
 export async function createItemDeliverable(itemId: number, type: 'pptx' | 'html') {

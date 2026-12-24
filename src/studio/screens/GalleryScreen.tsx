@@ -71,7 +71,7 @@ const GalleryScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotif
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {items.map((item, index) => (
-            <div key={item.name} className={`group overflow-hidden rounded-xl border ${p.outline} ${p.surface}`}>
+            <div key={item.rel} className={`group overflow-hidden rounded-xl border ${p.outline} ${p.surface}`}>
               <button
                 onClick={() => setOpenIndex(index)}
                 className="block w-full cursor-zoom-in"
@@ -80,7 +80,10 @@ const GalleryScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotif
                 <img src={item.url} alt={item.name} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.02]" />
               </button>
               <div className="flex items-center gap-1 px-2 py-1.5">
-                <span className={`truncate kb-fs-10 ${p.textTertiary}`}>{timeText(item.mtime)} · {sizeText(item.size)}</span>
+                <span className={`truncate kb-fs-10 ${p.textTertiary}`}>
+                  {item.legacy ? (lang === 'en' ? 'Legacy · ' : '历史 · ') : ''}
+                  {timeText(item.mtime)} · {sizeText(item.size)}
+                </span>
                 <a
                   href={item.url}
                   download={item.name}

@@ -114,7 +114,7 @@ async function generate(job, input, provider, apiKey) {
     } else if (fitted.skipped === 'TOO_FAR') {
       adjustments.push(`模型未按 ${shape.ratio ? shape.ratio.toFixed(3) : '目标'} 比例出图（实际 ${fitted.from}），未做裁切以免损失构图`);
     }
-    images.push({ url: saveBase64(fitted.base64, `${job.job_id}-${index + 1}.png`) });
+    images.push({ url: saveBase64(fitted.base64, `${job.job_id}-${index + 1}.png`, job.user_id) });
   }
 
   return {

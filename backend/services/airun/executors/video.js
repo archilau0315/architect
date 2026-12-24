@@ -25,7 +25,7 @@ async function run(job, input, provider, apiKey) {
   const videos = [];
   for (const item of result.videos) {
     const buffer = await fetchBinary(item.url, { headers: item.headers });
-    videos.push({ url: saveBuffer(buffer, `${job.job_id}.mp4`) });
+    videos.push({ url: saveBuffer(buffer, `${job.job_id}.mp4`, job.user_id) });
   }
   if (videos.length === 0) {
     throw Object.assign(new Error('上游没有返回视频文件'), { code: 'EMPTY_OUTPUT' });

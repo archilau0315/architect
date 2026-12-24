@@ -136,7 +136,7 @@ async function redraw(job, input, provider, apiKey) {
   const output = await merged.getBufferAsync(JIMP_PNG);
 
   return {
-    images: [{ url: saveBuffer(output, `${job.job_id}-redraw.png`) }],
+    images: [{ url: saveBuffer(output, `${job.job_id}-redraw.png`, job.user_id) }],
     redraw: {
       mode: 'crop-paste',
       region,
