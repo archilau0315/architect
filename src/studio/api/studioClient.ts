@@ -1169,6 +1169,20 @@ export async function fetchDeliverables() {
   return data.deliverables || [];
 }
 
+export interface GalleryImage {
+  url: string;
+  name: string;
+  size: number;
+  mtime: number;
+  jobId: string;
+}
+
+/** 云端生成图列表（按时间倒序） */
+export async function fetchGalleryImages(limit = 120) {
+  const data = await request<{ images: GalleryImage[] }>(`/api/gallery/images?limit=${limit}`);
+  return data.images || [];
+}
+
 export async function createItemDeliverable(itemId: number, type: 'pptx' | 'html') {
   return request<{ id: number; title: string; type: string; fileUrl: string; version: number; slidesSource?: string }>(
     `/api/deliverables/items/${itemId}`,

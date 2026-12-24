@@ -4,7 +4,7 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Monitor, Moon, PackageCheck, Store, Sun, Users, Workflow, X } from 'lucide-react';
+import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Image as ImageIcon, Monitor, Moon, PackageCheck, Store, Sun, Users, Workflow, X } from 'lucide-react';
 import {
   Project,
   StudioProvider,
@@ -25,6 +25,7 @@ import AgentsScreen from './screens/AgentsScreen';
 import ProjectsScreen from './screens/ProjectsScreen';
 import TasksScreen from './screens/TasksScreen';
 import DeliverablesScreen from './screens/DeliverablesScreen';
+import GalleryScreen from './screens/GalleryScreen';
 import UsageScreen from './screens/UsageScreen';
 import FlowScreen from './flow/FlowScreen';
 import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
@@ -45,7 +46,7 @@ const StudioShell: React.FC = () => {
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
-  const [view, setView] = useState<'projects' | 'canvas' | 'flow' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'usage'>('canvas');
+  const [view, setView] = useState<'projects' | 'canvas' | 'flow' | 'knowledge' | 'agents' | 'tasks' | 'deliverables' | 'gallery' | 'usage'>('canvas');
   const [taskFocus, setTaskFocus] = useState<{ briefId?: number; taskId?: number; nonce: number } | null>(null);
   const [skillFocus, setSkillFocus] = useState<{ skillId?: number; nonce: number } | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
@@ -259,6 +260,15 @@ const StudioShell: React.FC = () => {
       }
     },
     {
+      id: 'gallery',
+      label: lang === 'zh' ? '作品' : 'Gallery',
+      icon: <ImageIcon size={18} />,
+      onClick: () => {
+        setView('gallery');
+        setShowMarket(false);
+      }
+    },
+    {
       id: 'usage',
       label: lang === 'zh' ? '用量' : 'Usage',
       icon: <Gauge size={18} />,
@@ -332,6 +342,8 @@ const StudioShell: React.FC = () => {
       ? (lang === 'zh' ? '任务单' : 'Task board')
       : view === 'deliverables'
       ? (lang === 'zh' ? '交付物' : 'Deliverables')
+      : view === 'gallery'
+      ? (lang === 'zh' ? '作品' : 'Gallery')
       : (lang === 'zh' ? 'API 用量' : 'API usage');
 
   return (
@@ -510,6 +522,8 @@ const StudioShell: React.FC = () => {
         <TasksScreen projectId={activeProject?.id || null} onNotify={setStatus} focusBriefId={taskFocus?.briefId ?? null} focusTaskId={taskFocus?.taskId ?? null} focusNonce={taskFocus?.nonce} />
       ) : view === 'deliverables' ? (
         <DeliverablesScreen onNotify={setStatus} />
+      ) : view === 'gallery' ? (
+        <GalleryScreen onNotify={setStatus} />
       ) : (
         <UsageScreen onNotify={setStatus} />
       )}
