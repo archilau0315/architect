@@ -76,6 +76,60 @@
 - 积分 / 套餐计费、用量统计、在线支付
 - Beta 申请审核与独立管理后台
 
+## 🧭 数字工作室（开发中） / Digital Studio (in development)
+
+Studio 是项目制工作台：一个项目包含画布、知识资料、数字员工、任务单与交付物。
+Studio is a project-based workspace: each project holds a canvas, knowledge sources, digital staff, task briefs and deliverables.
+
+### 入口 / Entry
+
+- 默认进入 Studio；经典版保留在 `#/classic`
+- 项目 → 新建项目 / 打开本地文件夹（系统文件夹选择框）
+- 右上角可切换亮色 / 暗色 / 跟随系统
+
+### 模块 / Modules
+
+| 模块 Module | 前端 Frontend | 说明 Description |
+|---|---|---|
+| 项目 Projects | `src/studio/screens/ProjectsScreen.tsx` | 现状地形图、设计条件、本地目录、行业模板 |
+| 画布 Canvas | `src/studio/canvas/*` | tldraw 无限画布，对话 / 图片 / 视频 / PPT / HTML 卡片 |
+| 知识库 Knowledge | `KnowledgeScreen.tsx` | 本地目录导入、PDF/DOCX 解析、切分检索、技能开关、关联图片 |
+| 数字员工 Staff | `AgentsScreen.tsx` | 5 个默认角色（策略 / 视觉 / 分镜 / 版式 / 前端）+ 自定义 |
+| 任务单 Briefs | `TasksScreen.tsx` | 模板或 AI 拆解、看板、执行、审核 |
+| 交付物 Deliverables | `DeliverablesScreen.tsx` | PPTX / HTML 生成、版本、审核、下载 |
+| 用量 Usage | `UsageScreen.tsx` | 按 Key 的用量与阈值报警 |
+
+后端核心：`backend/services/` 下 `projectsService`、`knowledgeService`、`agentService`、`briefService`、`deliverableService`、`visionService`、`templateService`。
+AI 执行内核：`backend/services/airun/`（`index` 总调度 / `input` 输入装配 / `lifecycle` 状态机 / `progress` 进度广播 / `usage` 用量记账 / `executors` 下的 text、image、video、local 四类执行器）；`services/jobRunner.js` 只做排队、并发与超时看门狗。
+Backend core lives in `backend/services/` with the same module names.
+AI runtime kernel: `backend/services/airun/` (`index` orchestration / `input` assembly / `lifecycle` state machine / `progress` SSE / `usage` metering / `executors` for text, image, video, local); `services/jobRunner.js` only handles queueing, concurrency and the timeout watchdog.
+
+### 行业模板 / Industry templates
+
+建筑 / 空间、品牌 / 营销、电商、教育、游戏（文档与提案级）。
+Architecture, brand, e-commerce, education, game (documents and proposals only).
+
+### 开发开关 / Dev switches
+
+```env
+# backend/.env
+DEV_NO_AUTH=true                 # 开发期免登录
+OPENROUTER_API_KEY=sk-or-...     # 识图与免费对话兜底
+STUDIO_PUBLIC_BASE=http://localhost:3001  # 交付物/图片本地地址
+ALLOW_ANY_PATH=true              # 开发期允许所有本地盘；生产删除
+# IMPORT_ROOTS=                  # 或精确限定目录
+```
+
+### 本地启动 / Run locally
+
+1. 双击 `启动.bat`（后端 3001 + 前端 3000 + 自动开浏览器）
+2. 数据库：MySQL 在 WSL Ubuntu-22.04 内，`启动.bat` 会自动启动并保活 WSL
+2. 双击 `停止.bat` 释放端口
+3. 数据库迁移见 `database/*.sql`（可重复执行）
+4. 冒烟检查：`node tools/studio-smoke.mjs`
+5. 回归测试：`node tools/studio-tests.mjs`（面积/平面/总图/大纲/材料/版式/金额校验）
+5. 验收与部署清单：[DOCS/Studio-P5-验收与部署清单.md](DOCS/Studio-P5-验收与部署清单.md)
+
 ## 🛠 技术栈
 
 | 分层 | 技术 |
