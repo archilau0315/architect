@@ -344,3 +344,55 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     onJobEnd?.();
   }
 }
+
+export interface RunRedrawParams {
+  editor: Editor;
+  shapeId: TLShapeId;
+  /** 原图地址：后端按框选区域裁剪、重画、再贴回这张图 */
+  baseImageUrl: string;
+  region: { x: number; y: number; w: number; h: number };
+  prompt: string;
+  providerKey: string;
+  model: StudioModel | null;
+  lang: Lang;
+  projectId?: number | null;
+  onJobStart?: (jobId: string) => void;
+  onJobEnd?: () => void;
+}
+
+/**
+ * 局部重绘：只重画框选那一块，其余像素保持原样。
+ * 不需要模型支持蒙版——后端裁出那块当参考图，生成后缩放贴回并羽化过渡。
+ */
+export async function runRedrawJob(params: RunRedrawParams): Promise<void> {
+  const { editor, shapeId, baseImageUrl, region, prompt, providerKey, model, lang, projectId, onJobStart, onJobEnd } = params;
+  const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
+
+  if (!model) return fail(translate(lang, 'needModel'));
+  if (!(model.capabilities as string[]).includes('image')) return fail(translate(lang, 'noCapability'));
+
+  try {
+    const res = await createJob({
+      type: 'redraw',
+      providerKey,
+      model: model.id,
+      input: {
+        projectId: projectId || undefined,
+        prompt,
+        region,
+        baseImageUrl
+      }
+    });
+    updateCard(editor, shapeId, { jobId: res.jobId });
+    onJobStart?.(res.jobId);
+
+    const job = await waitJob(res.jobId);
+    const url = job.output?.images?.[0]?.url || '';
+    if (!url) throw new Error('没有拿到重绘结果');
+    updateCard(editor, shapeId, { status: 'succeeded', imagesJson: JSON.stringify([{ url }]), text: prompt });
+  } catch (err: any) {
+    fail(err?.message || '局部重绘失败');
+  } finally {
+    onJobEnd?.();
+  }
+}

@@ -111,6 +111,17 @@ router.post('/', requireStudioUser, async (req, res) => {
   if ((type === 'image' || type === 'video') && !String(input.prompt || '').trim()) {
     return fail(res, 400, 'PROMPT_REQUIRED', '提示词不能为空');
   }
+  if (type === 'redraw') {
+    if (!String(input.prompt || '').trim()) return fail(res, 400, 'PROMPT_REQUIRED', '请写清楚这一块要怎么改');
+    if (!String(input.baseImageUrl || input.imageUrl || '').trim()) {
+      return fail(res, 400, 'IMAGE_REQUIRED', '缺少原图地址');
+    }
+    const region = input.region || {};
+    const ok = ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(Number(region[k])));
+    if (!ok || Number(region.w) < 0.02 || Number(region.h) < 0.02) {
+      return fail(res, 400, 'REGION_REQUIRED', '请先在图上框出要改的区域');
+    }
+  }
   if (type === 'knowledge_import' && !String(input.path || '').trim()) {
     return fail(res, 400, 'PATH_REQUIRED', '请填写要导入的目录');
   }

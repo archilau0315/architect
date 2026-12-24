@@ -27,6 +27,7 @@ let running = 0;
 const JOB_TIMEOUTS = {
   chat: 10 * 60 * 1000,
   image: 10 * 60 * 1000,
+  redraw: 10 * 60 * 1000,
   video: 45 * 60 * 1000,
   ppt: 5 * 60 * 1000,
   html: 5 * 60 * 1000,

@@ -12,10 +12,10 @@ import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
-import { collectLinkedInput, runCardJob } from './cardJobs';
+import { collectLinkedInput, runCardJob, runRedrawJob } from './cardJobs';
 import { rerunImageShape } from './mediaRerun';
 import ComposerBar from './ComposerBar';
-import ImageLightbox, { LIGHTBOX_EVENT, LightboxRequest } from '../cards/ImageLightbox';
+import ImageLightbox, { LIGHTBOX_EVENT, LightboxRequest, RedrawRequest } from '../cards/ImageLightbox';
 import { ComposerAttachment, ComposerSettings, loadSettings, saveSettings } from './composer';
 
 const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
@@ -542,6 +542,54 @@ const StudioCanvas: React.FC<Props> = ({
       .finally(() => setAttachments([]));
   };
 
+  /**
+   * 灯箱里框选后提交局部重绘：原图不动，在它下方新建一张结果卡。
+   * 未框选区域由后端保证像素不变（裁剪→重画→羽化贴回）。
+   */
+  const handleRedraw = async (payload: RedrawRequest) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!model) {
+      report(t('needModel'));
+      return;
+    }
+    const source = editor.getCurrentPageShapes().find((shape) => {
+      if (shape.type !== 'studio-card') return false;
+      const data = toCardData((shape as { props: StudioCardProps }).props);
+      return data.images?.[0]?.url === payload.url;
+    });
+    const size = CARD_SIZES.image;
+    const id = createShapeId();
+    const x = source ? source.x : editor.getViewportPageBounds().center.x - size.w / 2;
+    const y = source
+      ? source.y + Number((source as { props: { h?: number } }).props.h || size.h) + 80
+      : editor.getViewportPageBounds().center.y - size.h / 2;
+    const title = lang === 'en' ? 'Local redraw' : '局部重绘';
+    editor.createShape({
+      id,
+      type: 'studio-card',
+      x,
+      y,
+      props: createCardProps('image', payload.prompt, title)
+    });
+    editor.select(id);
+    report(lang === 'en' ? 'Redrawing the selected area…' : '正在重绘框选区域…');
+
+    runRedrawJob({
+      editor,
+      shapeId: id,
+      baseImageUrl: payload.url,
+      region: payload.region,
+      prompt: payload.prompt,
+      providerKey,
+      model,
+      lang,
+      projectId: projectId || undefined,
+      onJobStart: (jobId) => setBusyJobId(jobId),
+      onJobEnd: () => setBusyJobId(null)
+    }).catch((err) => report(err?.message || (lang === 'en' ? 'Redraw failed' : '局部重绘失败')));
+  };
+
   return (
     <div
       className={`studio-canvas relative h-full w-full overflow-hidden rounded-[16px] border s-sunken ${p.outline}`}
@@ -562,7 +610,13 @@ const StudioCanvas: React.FC<Props> = ({
       />
 
       {lightbox ? (
-        <ImageLightbox items={lightbox.items} startIndex={lightbox.index} lang={lang} onClose={() => setLightbox(null)} />
+        <ImageLightbox
+          items={lightbox.items}
+          startIndex={lightbox.index}
+          lang={lang}
+          onClose={() => setLightbox(null)}
+          onRedraw={handleRedraw}
+        />
       ) : null}
 
       {/* 底部输入条：一处输入，五类产出；带附件上传、参数设置与停止 */}

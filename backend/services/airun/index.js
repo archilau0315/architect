@@ -22,10 +22,11 @@ const textExecutor = require('./executors/text');
 const imageExecutor = require('./executors/image');
 const videoExecutor = require('./executors/video');
 const localExecutor = require('./executors/local');
+const redrawExecutor = require('./executors/redraw');
 
 const LOCAL_TYPES = ['ppt', 'html', 'video_merge'];
-const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'video_merge', 'knowledge_import'];
-const EXECUTORS = { chat: textExecutor, image: imageExecutor, video: videoExecutor };
+const SUPPORTED_TYPES = ['chat', 'image', 'video', 'ppt', 'html', 'video_merge', 'knowledge_import', 'redraw'];
+const EXECUTORS = { chat: textExecutor, image: imageExecutor, video: videoExecutor, redraw: redrawExecutor };
 
 /** 平台试用厂商（如 Agnes）用服务器 Key；OpenRouter 允许 env 兜底 */
 async function resolveApiKey(job, input, provider) {
