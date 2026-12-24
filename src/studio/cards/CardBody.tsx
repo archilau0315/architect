@@ -9,7 +9,7 @@ import { Code2, Image as ImageIcon, Maximize2, MessageSquare, Music, Presentatio
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { StudioCardData, StudioCardKind, toCardData } from './types';
-import ImageLightbox, { LightboxItem } from './ImageLightbox';
+import { LIGHTBOX_EVENT, LightboxItem } from './ImageLightbox';
 
 const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
   chat: <MessageSquare size={12} />,
@@ -24,13 +24,16 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
   const { lang, t } = useStudioUi();
   const editor = useEditor();
   const [hoverImage, setHoverImage] = useState(false);
-  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null);
   const imageUrl =
     data.images?.[0]?.url ||
     (data.images?.[0]?.b64 ? `data:image/png;base64,${data.images[0].b64}` : '');
   const kind = (data.kind || 'chat') as StudioCardKind;
 
-  /** 收集当前页所有图片卡，按"从上到下、从左到右"排，供灯箱左右切换 */
+  /**
+   * 收集当前页所有图片卡，按"从上到下、从左到右"排，供灯箱左右切换。
+   * 灯箱本身挂到画布外层（StudioCanvas），卡片只负责发事件——画布内的按钮点击容易被
+   * tldraw 的选择/拖拽逻辑吃掉，把渲染和状态放到外面最稳。
+   */
   const openLightbox = () => {
     const cards = editor
       .getCurrentPageShapes()
@@ -44,7 +47,11 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
     cards.sort((a, b) => (Math.abs(a.y - b.y) > 60 ? a.y - b.y : a.x - b.x));
     const items: LightboxItem[] = cards.map(({ url, title, prompt }) => ({ url, title, prompt }));
     if (items.length === 0) return;
-    setLightbox({ items, index: Math.max(items.findIndex((item) => item.url === imageUrl), 0) });
+    window.dispatchEvent(
+      new CustomEvent(LIGHTBOX_EVENT, {
+        detail: { items, index: Math.max(items.findIndex((item) => item.url === imageUrl), 0) }
+      })
+    );
   };
 
   const dotClass =
@@ -105,6 +112,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
           <div
             onMouseEnter={() => setHoverImage(true)}
             onMouseLeave={() => setHoverImage(false)}
+            onPointerDown={(event) => event.stopPropagation()}
             style={{ position: 'relative', marginTop: 8, height: 'calc(100% - 18px)', display: 'grid', placeItems: 'center', borderRadius: 8, background: 'var(--kb-surface-2)', overflow: 'hidden', cursor: 'zoom-in' }}
           >
             <img
@@ -115,6 +123,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
             />
             <button
               type="button"
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={openLightbox}
               title={lang === 'en' ? 'View full size' : '放大查看'}
               style={{
@@ -196,14 +205,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
     </div>
   );
 
-  return (
-    <>
-      {card}
-      {lightbox ? (
-        <ImageLightbox items={lightbox.items} startIndex={lightbox.index} lang={lang} onClose={() => setLightbox(null)} />
-      ) : null}
-    </>
-  );
+  return card;
 };
 
 export default CardBody;

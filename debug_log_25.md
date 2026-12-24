@@ -17,3 +17,21 @@
 - 备注：
   1. 只做只读展示，不改任务数据、不改接口、不动画布快照结构；`CardBody` 从 `StudioCardShape` 内部使用 `useEditor()` 读取同页图片卡，未引入新的全局状态。
   2. 灯箱与卡片同一 React 树，关闭即卸载，无残留监听（`useEffect` 内已解绑 keydown）。
+
+## 2026-12-24｜灯箱点击无效的修复（同日追加）
+
+- 现象：卡片上点图片 / 点「放大」，灯箱不出现，控制台无报错。
+- 定位手段：浏览器自动化子代理不可用（报 "does not support browser subagent isolation"），改为**用 CDP 直连无头 Chromium**做真机验证：
+  1. `document.querySelector('.tl-html-container img').click()` → 灯箱**能**弹出，说明组件与渲染没问题；
+  2. `Input.dispatchMouseEvent` 真实鼠标按下/抬起 → 旧版本不弹，说明点击在 tldraw 的画布事件层被吃掉（形状内部按钮的 pointerdown 会先被选择/拖拽逻辑接管）。
+- 修复：
+  1. 图片区容器与按钮都加 `onPointerDown` 阻止冒泡，避免被 tldraw 当成拖拽起手；
+  2. 灯箱渲染位置从"卡片内部"上移到 `StudioCanvas`：卡片只 `window.dispatchEvent('studio:lightbox')`，画布统一 `setState` 并渲染 `<ImageLightbox/>`，卡片里不再持有灯箱状态，也不再受形状重渲染影响。
+  3. 灯箱根节点加 `data-studio-lightbox="1"`，便于自动化验证。
+- 验证结果（无头 Chromium 真机点击）：
+  - 真实鼠标点击图片 → `REAL_CLICK_OPENED = true`
+  - 顶部计数显示「masterplan-birdseye · #17 · 4 / 9」，说明 9 张图已收集
+  - 点「下一张」→ 图片 src 变化（`CHANGED = true`）
+  - Esc → 关闭（`ESC_CLOSED = true`）
+  - 控制台无报错
+- 备注：`tsc` 无新增报错；`npm run build` 成功（14.68s）。

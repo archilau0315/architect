@@ -9,6 +9,10 @@ import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 
 export type LightboxItem = { url: string; title?: string; prompt?: string };
 
+/** 卡片内只发事件，灯箱统一挂在画布外层渲染（避开 tldraw 的事件与层级干扰） */
+export const LIGHTBOX_EVENT = 'studio:lightbox';
+export type LightboxRequest = { items: LightboxItem[]; index: number };
+
 type Props = {
   items: LightboxItem[];
   startIndex: number;
@@ -56,6 +60,7 @@ const ImageLightbox: React.FC<Props> = ({ items, startIndex, lang, onClose }) =>
 
   return createPortal(
     <div
+      data-studio-lightbox="1"
       onClick={onClose}
       style={{
         position: 'fixed',

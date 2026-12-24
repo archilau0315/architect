@@ -15,6 +15,7 @@ import { useStudioUi } from '../ui/theme';
 import { collectLinkedInput, runCardJob } from './cardJobs';
 import { rerunImageShape } from './mediaRerun';
 import ComposerBar from './ComposerBar';
+import ImageLightbox, { LIGHTBOX_EVENT, LightboxRequest } from '../cards/ImageLightbox';
 import { ComposerAttachment, ComposerSettings, loadSettings, saveSettings } from './composer';
 
 const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
@@ -95,6 +96,8 @@ const StudioCanvas: React.FC<Props> = ({
   const [saving, setSaving] = useState(false);
   // 发送失败的原因必须肉眼可见：little toast 贴在输入条上方
   const [notice, setNotice] = useState('');
+  // 图片灯箱：卡片发事件，这里统一渲染
+  const [lightbox, setLightbox] = useState<LightboxRequest | null>(null);
 
   const patchSettings = (next: ComposerSettings) => {
     setSettings(next);
@@ -122,6 +125,16 @@ const StudioCanvas: React.FC<Props> = ({
     const timer = setTimeout(() => setNotice(''), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // 监听卡片发来的"打开灯箱"事件
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<LightboxRequest>).detail;
+      if (detail && Array.isArray(detail.items) && detail.items.length > 0) setLightbox(detail);
+    };
+    window.addEventListener(LIGHTBOX_EVENT, onOpen);
+    return () => window.removeEventListener(LIGHTBOX_EVENT, onOpen);
+  }, []);
 
   // 默认停在「对话」档，但若当前模型只支持出图/出片，自动挪到它支持的档位，
   // 否则用户输入完点发送会被能力校验拦下、看起来像"没反应"
@@ -547,6 +560,10 @@ const StudioCanvas: React.FC<Props> = ({
         overrides={UI_OVERRIDES}
         assetUrls={ASSET_URLS}
       />
+
+      {lightbox ? (
+        <ImageLightbox items={lightbox.items} startIndex={lightbox.index} lang={lang} onClose={() => setLightbox(null)} />
+      ) : null}
 
       {/* 底部输入条：一处输入，五类产出；带附件上传、参数设置与停止 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex flex-col items-center gap-2 px-4">
