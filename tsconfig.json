@@ -42,7 +42,6 @@
     "node_modules",
     "dist",
     "backend",
-    "architect",
     "database",
     "deploy",
     "tests",
