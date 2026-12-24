@@ -48,3 +48,4 @@
   1. 只改类型与传参，不改任何运行时逻辑；`Chip` 加 `style` 后原来被丢弃的内联样式现在真的生效（字号、外边距会有细微视觉变化，属预期）
   2. `ConversationView.tsx` 同时带有前序未提交的字号类名迁移（`text-[13px]` → `kb-fs-14` 等），一并入库
   3. 本轮未改后端代码，无需重启 pm2
+  4. 前端已部署：`dist` 打包上传 → 解压覆盖 `/www/wwwroot/kbitai.com.cn/aitools/architect`，旧 `assets` 已清理；首页与 `assets/index-CnSO2NtY.js` 均返回 200；旧版本备份在 `/tmp/kb_dist_bak_202612241652`
