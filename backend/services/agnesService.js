@@ -9,6 +9,10 @@ const { logger } = require('./loggerService');
 const keyPool = require('./agnesKeyPool');
 
 const BASE_URL = (process.env.AGNES_BASE_URL || 'https://apihub.agnes-ai.com/v1').replace(/\/+$/, '');
+// 出图结果图片在 platform-outputs.agnes-ai.space，服务器同样可能出不了海；
+// 配置 AGNES_ASSET_BASE 后统一走中转前缀（留空则保持原始地址）
+const ASSET_BASE = (process.env.AGNES_ASSET_BASE || '').replace(/\/+$/, '');
+const ASSET_HOSTS = ['https://platform-outputs.agnes-ai.space'];
 const DEFAULT_IMAGE_MODEL = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.5-flash';
 const DEFAULT_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
 const TIMEOUT_MS = Number(process.env.AGNES_TIMEOUT_MS || 120000);
@@ -167,10 +171,20 @@ function mapUpstreamError(error) {
  * 浏览器 fetch 会被拦、canvas 加水印会被污染。
  * 因此服务端先下载并内联为 base64，前端拿到 data URL 直接可用。
  */
+/** 图片地址按配置换到中转前缀；未配置则原样返回 */
+function rewriteAssetUrl(url) {
+  const raw = String(url || '');
+  if (!ASSET_BASE || !raw) return raw;
+  for (const host of ASSET_HOSTS) {
+    if (raw.startsWith(host)) return ASSET_BASE + raw.slice(host.length);
+  }
+  return raw;
+}
+
 async function inlineImageBase64(item) {
   if (!item.url || item.b64_json) return item;
   try {
-    const res = await axios.get(item.url, {
+    const res = await axios.get(rewriteAssetUrl(item.url), {
       responseType: 'arraybuffer',
       timeout: 30000,
       maxContentLength: 25 * 1024 * 1024
