@@ -8,11 +8,11 @@ const Jimp = require('jimp');
 const adapters = require('../../../providers');
 const { fetchBinary } = require('../../../providers/http');
 const { saveBuffer } = require('../../studioAssets');
+const sizing = require('./sizing');
 
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024; // 原图上限，太大先截图
 const MIN_REGION = 0.02; // 最小框选比例，太小的框贴回去没有意义
 const FEATHER_PX = 6; // 边缘羽化像素，避免硬边
-const SIZE_CHOICES = ['1024x1024', '1536x1024', '1024x1536'];
 
 function fail(message, code) {
   return Object.assign(new Error(message), { code });
@@ -40,21 +40,7 @@ function boxOf(region, width, height) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** 按区域宽高比挑最接近的出图尺寸，减少后续缩放变形 */
-function pickSize(width, height) {
-  const ratio = width / Math.max(1, height);
-  let best = SIZE_CHOICES[0];
-  let bestGap = Infinity;
-  for (const choice of SIZE_CHOICES) {
-    const [w, h] = choice.split('x').map(Number);
-    const gap = Math.abs(w / h - ratio);
-    if (gap < bestGap) {
-      bestGap = gap;
-      best = choice;
-    }
-  }
-  return best;
-}
+/** 按区域宽高比挑模型真实支持的尺寸，减少后续缩放变形 */
 
 /** 读原图：支持 http(s)、data URI，也支持后端本地静态地址 */
 async function readSource(url) {
@@ -121,7 +107,7 @@ async function redraw(job, input, provider, apiKey) {
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt: fullPrompt,
-    size: pickSize(box.w, box.h),
+    size: sizing.pickSizeByRatio(box.w / Math.max(1, box.h), sizing.supportedSizes(provider.key, job.model)),
     n: 1,
     imageUrl: `data:image/png;base64,${refBuffer.toString('base64')}`
   });
@@ -161,4 +147,4 @@ async function run(job, input, provider, apiKey) {
   return { output, usage: result.usage || null };
 }
 
-module.exports = { run, redraw, normRegion, boxOf, pickSize };
+module.exports = { run, redraw, normRegion, boxOf };

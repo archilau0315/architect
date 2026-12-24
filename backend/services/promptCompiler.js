@@ -199,7 +199,9 @@ function referenceSection(plan) {
   return plan
     .map((item) => {
       const action = item.delivery === 'inline' ? '已作为图生图输入，按此图取形体与构图' : '无法直传，请严格按此描述执行';
-      return `参考图 ${item.position}（${ROLE_LABEL[item.role]}｜${item.label}）：${action}`;
+      const roleLabel = ROLE_LABEL[item.role];
+      const head = item.label && item.label !== roleLabel ? `${roleLabel}｜${item.label}` : roleLabel;
+      return `参考图 ${item.position}（${head}）：${action}`;
     })
     .join('\n');
 }

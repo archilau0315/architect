@@ -254,7 +254,7 @@ const ComposerBar: React.FC<Props> = ({
               <>
                 <Group label={t('imageSize')}>
                   {IMAGE_SIZES.map((size) => (
-                    <Pill key={size} active={settings.size === size} onClick={() => patch({ size })} label={size} />
+                    <Pill key={size} active={settings.size === size} onClick={() => patch({ size })} label={size === 'auto' ? (lang === 'en' ? 'Match sketch' : '跟随底图') : size} />
                   ))}
                 </Group>
                 <Group label={t('imageCount')}>

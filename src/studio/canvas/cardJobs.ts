@@ -234,7 +234,10 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
           useDesignLanguage: projectId ? true : undefined,
           useReferenceAssets: projectId ? true : undefined,
           prompt: prompt + contextText + attachText + extraImageNote,
-          size: settings.size,
+          size: settings.size === 'auto' ? undefined : settings.size,
+          // 有底图时：尺寸交给后端按底图宽高比选，并锁住轮廓只看材质光影
+          controlStrength: primaryImage ? 25 : undefined,
+          references: primaryImage ? [{ url: primaryImage, role: 'structure' }] : undefined,
           n: settings.n,
           imageUrl: primaryImage
         }

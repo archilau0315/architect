@@ -42,7 +42,7 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_TEXT_CHARS = 8000;
 
 export const DEFAULT_SETTINGS: ComposerSettings = {
-  size: '1024x1024',
+  size: 'auto',
   n: 1,
   aspectRatio: '16:9',
   durationSeconds: 4,
@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: ComposerSettings = {
   useKnowledge: true
 };
 
-export const IMAGE_SIZES = ['1024x1024', '1536x1024', '1024x1536'];
+export const IMAGE_SIZES = ['auto', '1024x1024', '1536x1024', '1024x1536'];
 export const IMAGE_COUNTS = [1, 2, 3, 4];
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'];
 export const DURATIONS = [4, 8, 12];

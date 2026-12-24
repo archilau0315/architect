@@ -8,6 +8,7 @@ const promptCompiler = require('../../promptCompiler');
 const capabilityMatrix = require('../../../providers/capability');
 const { saveBase64 } = require('../../studioAssets');
 const { shouldCompile } = require('../input');
+const sizing = require('./sizing');
 
 function isPrivateHost(hostname) {
   return ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'].includes(hostname)
@@ -79,10 +80,16 @@ async function generate(job, input, provider, apiKey) {
   // 内网/本地地址先内联，否则上游拉不到图
   imageUrl = await inlinePrivateUrl(imageUrl);
 
+  // 没手选尺寸时按底图宽高比选一档：比例一致，轮廓才不会被模型重排
+  let size = limits.patch.size != null ? limits.patch.size : input.size;
+  if (!size) {
+    size = await sizing.sizeForImage(provider.key, job.model, imageUrl || (compiled && compiled.referencePlan[0] && compiled.referencePlan[0].url));
+  }
+
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt,
-    size: limits.patch.size != null ? limits.patch.size : input.size,
+    size,
     n: limits.patch.n != null ? limits.patch.n : input.n,
     aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
     imageUrl,
