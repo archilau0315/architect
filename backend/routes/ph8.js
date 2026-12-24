@@ -16,11 +16,11 @@ const LOG_RESPONSE_BODY = !isProduction || process.env.PH8_LOG_RESPONSE === 'tru
 // PH8 API Key - 从环境变量获取
 const PH8_API_KEY = process.env.PH8_API_KEY;
 
-// 计费逻辑统一由 services/ph8BillingService.js / ph8VideoBillingService.js 提供
+// 计费逻辑统一由 services/ph8BillingService.js 提供（视频计费已随经典版下线移除）
 // Billing logic lives in dedicated services; routes only orchestrate.
 const ph8BillingService = require('../services/ph8BillingService');
 const ph8ResponseBillingService = require('../services/ph8ResponseBillingService');
-const ph8VideoBillingService = require('../services/ph8VideoBillingService');
+// 视频计费已随经典版视频工作台下线移除（视频任务表已归档至 database/legacy/）
 const { getUserInfo } = ph8BillingService;
 
 const {
@@ -574,31 +574,11 @@ router.all('/*', requireAuth, async (req, res) => {
         const isVideoGetRequest = fullPath.includes('/videos') && req.method === 'GET';
         const isVideoPostRequest = fullPath.includes('/videos') && req.method === 'POST';
 
-        if (isVideoPostRequest && !isBinaryContent && proxyRes.statusCode === 200) {
-          // 视频 POST（任务创建）：成功创建任务时立即计费
-          try {
-            const videoResp = JSON.parse(data);
-            if (videoResp.id && (videoResp.status === 'queued' || videoResp.status === 'in_progress' || videoResp.status === 'completed')) {
-              await ph8VideoBillingService.billVideoTaskCreated({
-                requestId,
-                bodyData,
-                model,
-                userId,
-                fullPath,
-                responseTime,
-                ipAddress: req.ip || req.connection.remoteAddress,
-                clientRequestIdHeader: req.headers['x-client-request-id'] || null,
-                videoResp
-              });
-            }
-          } catch (e) {
-            ph8Log.error('视频POST计费异常', { error: e.message, requestId });
-          }
-          // 视频 POST 已单独计费，不再进入通用 JSON 记账，避免重复记录
+        if (isVideoPostRequest && !isBinaryContent) {
+          // 经典版视频计费已下线：不再写视频任务表，也不再进入通用 JSON 记账
           return;
         } else if (isVideoGetRequest && !isBinaryContent) {
-          // 视频 GET（轮询完成）：按任务幂等结算（只补差额/退款）
-          await ph8VideoBillingService.settleVideoCompletion({ requestId, fullPath, data, model, userId });
+          // 同上：视频轮询结算已移除
           return;
         } else if (isVideoGetRequest && isBinaryContent) {
           ph8Log.debug('跳过视频二进制下载记账', { requestId });

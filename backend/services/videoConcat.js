@@ -1,7 +1,7 @@
 /**
  * 视频合并（纯本地 FFmpeg，供流程「成果输出」使用）
  * 流程：逐段下载 -> 统一 1280x720 / 30fps / AAC -> concat 拷贝封装 -> 落盘到 uploads/studio
- * 与导出中心（videoExportJobService）不同：不走导出配额、不加水印，产物地址可直接播放。
+ * 与已下线的经典版导出中心不同：不走导出配额、不加水印，产物地址可直接播放。
  */
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
