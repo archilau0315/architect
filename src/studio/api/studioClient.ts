@@ -382,19 +382,28 @@ export interface KnowledgeSkill {
   updatedAt: string;
 }
 
-/** 上传图片到可复用资产目录，返回公网可访问地址（参考图 / 识图用） */
+/** 上传图片到可复用资产目录，返回公网可访问地址（参考图 / 识图用）
+ *  优先走持久目录 /api/upload/asset；部分环境（线上旧版本）还没有这个路由，退回老的 /api/upload/image */
 export async function uploadImageAsset(dataUrl: string) {
   const token = requestToken();
-  const response = await fetch(`${apiBase()}/api/upload/asset`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Session-Token': token },
-    body: JSON.stringify({ data: dataUrl })
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || `图片上传失败（${response.status}）`);
+  const endpoints = ['/api/upload/asset', '/api/upload/image'];
+  let message = '图片上传失败';
+
+  for (const endpoint of endpoints) {
+    const response = await fetch(`${apiBase()}${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Session-Token': token },
+      body: JSON.stringify({ data: dataUrl })
+    });
+    const data = await response.json().catch(() => null);
+    if (response.ok) {
+      const url = String(data?.url || '');
+      if (url) return url;
+    }
+    message = data?.error?.message || data?.error || `图片上传失败（${response.status}）`;
+    if (response.status !== 404) break;
   }
-  return String(data?.url || '');
+  throw new StudioError('UPLOAD_FAILED', message);
 }
 
 export async function uploadKnowledgeFile(file: File, projectId?: number | null) {
