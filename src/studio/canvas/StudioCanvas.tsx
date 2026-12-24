@@ -33,6 +33,16 @@ const parseMediaSlash = (text: string) => {
 };
 const DOC_KEY = 'studio-last-document-id';
 
+// tldraw 自带的 zh-cn 词条缺这两条，控制台会刷警告；这里补齐（英文原文：Toggle tooltips / Show tooltips）
+const UI_OVERRIDES = {
+  translations: {
+    'zh-cn': {
+      'action.toggle-tooltips': '切换提示显示',
+      'action.toggle-tooltips.menu': '显示提示'
+    }
+  }
+};
+
 interface Props {
   providerKey: string;
   model: StudioModel | null;
@@ -501,7 +511,7 @@ const StudioCanvas: React.FC<Props> = ({
         } as React.CSSProperties
       }
     >
-      <Tldraw shapeUtils={[StudioCardShapeUtil]} onMount={handleMount} />
+      <Tldraw shapeUtils={[StudioCardShapeUtil]} onMount={handleMount} overrides={UI_OVERRIDES} />
 
       {/* 底部输入条：一处输入，五类产出；带附件上传、参数设置与停止 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex justify-center px-4">

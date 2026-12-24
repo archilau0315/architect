@@ -300,13 +300,39 @@ export default defineConfig(({ mode }) => {
         'process.env.GEMINI_API_KEY': JSON.stringify('')
       },
       optimizeDeps: {
-        exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/core', '@ffmpeg/util']
+        exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/core', '@ffmpeg/util'],
+        // tldraw 与其子包一起预构建，共享同一份 chunk；
+        // 否则 tldraw 内部内联一份 @tldraw/store，StudioCardShape 直连 @tldraw/editor 又出一份，控制台会报"多实例"
+        include: [
+          'tldraw',
+          '@tldraw/editor',
+          '@tldraw/state',
+          '@tldraw/state-react',
+          '@tldraw/store',
+          '@tldraw/tlschema',
+          '@tldraw/utils',
+          '@tldraw/validate'
+        ]
       },
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
         },
-        dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'use-sync-external-store']
+        dedupe: [
+          'react',
+          'react-dom',
+          'react/jsx-runtime',
+          'react/jsx-dev-runtime',
+          'use-sync-external-store',
+          'tldraw',
+          '@tldraw/editor',
+          '@tldraw/state',
+          '@tldraw/state-react',
+          '@tldraw/store',
+          '@tldraw/tlschema',
+          '@tldraw/utils',
+          '@tldraw/validate'
+        ]
       },
       build: {
         outDir: 'dist',
