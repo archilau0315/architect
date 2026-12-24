@@ -383,10 +383,15 @@ export interface KnowledgeSkill {
 }
 
 /** 上传图片到可复用资产目录，返回公网可访问地址（参考图 / 识图用）
- *  优先走持久目录 /api/upload/asset；部分环境（线上旧版本）还没有这个路由，退回老的 /api/upload/image */
+ *  优先走持久目录 /api/upload/asset；部分环境（线上旧版本）还没有这个路由，退回老的 /api/upload/image。
+ *  探明过一次就记住，之后不再重复撞 404 */
 export async function uploadImageAsset(dataUrl: string) {
   const token = requestToken();
-  const endpoints = ['/api/upload/asset', '/api/upload/image'];
+  const ENDPOINT_KEY = 'studio-upload-endpoint';
+  const preferred = localStorage.getItem(ENDPOINT_KEY);
+  const endpoints = preferred
+    ? [preferred]
+    : ['/api/upload/asset', '/api/upload/image'];
   let message = '图片上传失败';
 
   for (const endpoint of endpoints) {
@@ -398,7 +403,10 @@ export async function uploadImageAsset(dataUrl: string) {
     const data = await response.json().catch(() => null);
     if (response.ok) {
       const url = String(data?.url || '');
-      if (url) return url;
+      if (url) {
+        localStorage.setItem(ENDPOINT_KEY, endpoint);
+        return url;
+      }
     }
     message = data?.error?.message || data?.error || `图片上传失败（${response.status}）`;
     if (response.status !== 404) break;
