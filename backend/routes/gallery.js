@@ -10,6 +10,7 @@ const { requireStudioUser } = require('../services/studioAuth');
 const router = express.Router();
 const STUDIO_DIR = path.join(__dirname, '../uploads/studio');
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 
 function readImages(limit) {
   if (!fs.existsSync(STUDIO_DIR)) return [];
@@ -44,6 +45,28 @@ router.get('/images', requireStudioUser, (req, res) => {
     res.json({ success: true, total: images.length, images });
   } catch (err) {
     res.status(500).json({ error: { code: 'GALLERY_FAILED', message: err.message } });
+  }
+});
+
+// DELETE /api/gallery/images/:name
+router.delete('/images/:name', requireStudioUser, (req, res) => {
+  const name = String(req.params.name || '');
+  // 只允许纯文件名，挡住 ../ 之类的路径穿越
+  if (!SAFE_NAME.test(name) || !IMAGE_EXT.test(name)) {
+    return res.status(400).json({ error: { code: 'BAD_NAME', message: '文件名不合法' } });
+  }
+  const target = path.join(STUDIO_DIR, name);
+  if (!target.startsWith(STUDIO_DIR)) {
+    return res.status(400).json({ error: { code: 'BAD_NAME', message: '文件名不合法' } });
+  }
+  try {
+    if (!fs.existsSync(target)) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: '文件不存在' } });
+    }
+    fs.unlinkSync(target);
+    res.json({ success: true, name });
+  } catch (err) {
+    res.status(500).json({ error: { code: 'DELETE_FAILED', message: err.message } });
   }
 });
 

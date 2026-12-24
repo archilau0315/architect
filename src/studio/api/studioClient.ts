@@ -1183,6 +1183,11 @@ export async function fetchGalleryImages(limit = 120) {
   return data.images || [];
 }
 
+/** 删除一张云端生成图 */
+export async function deleteGalleryImage(name: string) {
+  await request<{ success: boolean }>(`/api/gallery/images/${encodeURIComponent(name)}`, { method: 'DELETE' });
+}
+
 export async function createItemDeliverable(itemId: number, type: 'pptx' | 'html') {
   return request<{ id: number; title: string; type: string; fileUrl: string; version: number; slidesSource?: string }>(
     `/api/deliverables/items/${itemId}`,

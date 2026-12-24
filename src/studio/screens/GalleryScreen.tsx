@@ -3,10 +3,10 @@
  * 数据来自 /api/gallery/images（只读扫描 uploads/studio）
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, ImageOff, Loader2, RefreshCw } from 'lucide-react';
+import { Download, ImageOff, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { ScreenHeader } from './ScreenHeader';
 import ImageLightbox from '../cards/ImageLightbox';
-import { fetchGalleryImages, GalleryImage } from '../api/studioClient';
+import { deleteGalleryImage, fetchGalleryImages, GalleryImage } from '../api/studioClient';
 import { useStudioUi } from '../ui/theme';
 
 const GalleryScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
@@ -32,6 +32,18 @@ const GalleryScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotif
 
   const sizeText = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   const timeText = (ms: number) => new Date(ms).toLocaleString().replace(/\//g, '-');
+
+  const remove = async (item: GalleryImage) => {
+    const ask = lang === 'en' ? `Delete this image? This cannot be undone.` : '确定删除这张图？删除后无法恢复。';
+    if (!window.confirm(ask)) return;
+    try {
+      await deleteGalleryImage(item.name);
+      setItems((prev) => prev.filter((one) => one.name !== item.name));
+      onNotify?.(lang === 'en' ? 'Deleted' : '已删除');
+    } catch (err: any) {
+      onNotify?.(err?.message || (lang === 'en' ? 'Delete failed' : '删除失败'));
+    }
+  };
 
   return (
     <div className="h-full overflow-auto px-5 py-4">
@@ -78,6 +90,14 @@ const GalleryScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotif
                 >
                   <Download size={13} />
                 </a>
+                <button
+                  onClick={() => void remove(item)}
+                  title={lang === 'en' ? 'Delete' : '删除'}
+                  aria-label={lang === 'en' ? 'Delete' : '删除'}
+                  className={`shrink-0 rounded p-1 ${p.textTertiary} ${p.hover} hover:text-red-400`}
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
             </div>
           ))}
