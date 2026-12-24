@@ -48,6 +48,9 @@ export interface StudioJob {
   usage?: { promptTokens?: number; completionTokens?: number; totalTokens?: number } | null;
   error?: { code: string; message: string } | null;
   createdAt?: string;
+  /** 变体组：同组图片可并排对比；为空表示这张图暂时没有其他版本 */
+  variantGroupId?: string | null;
+  parentJobId?: string | null;
 }
 
 export class StudioError extends Error {
@@ -188,6 +191,44 @@ export async function getJob(jobId: string): Promise<StudioJob> {
 export async function listJobs(limit = 10): Promise<StudioJob[]> {
   const data = await request<{ jobs: StudioJob[] }>(`/api/jobs?limit=${limit}`);
   return data.jobs || [];
+}
+
+// ---------- 变体对比（E4） ----------
+
+/** diff.ok=true：pixelDiff 为 0-100 像素差异（越大差得越多），structureScore 为 0-100 结构相似度（null=画面太均匀无法比） */
+export type VariantDiff =
+  | { ok: true; pixelDiff: number; structureScore: number | null; baseline?: boolean; note?: string }
+  | { ok: false; reason: string; note?: string };
+
+export interface VariantItem {
+  jobId: string;
+  parentJobId?: string | null;
+  caption: string;
+  status?: string;
+  createdAt?: string;
+  imageUrl?: string | null;
+  diff: VariantDiff;
+}
+
+export interface VariantGroup {
+  groupId: string;
+  baselineJobId: string;
+  baselineInScope?: boolean;
+  variants: VariantItem[];
+  /** 后端给的口径声明：只用于方案方向比较，不能当工程校核依据 */
+  note: string;
+}
+
+/** 取同组变体；baseline 指定基准版本，ids 只取指定几张（最多 4 张） */
+export async function fetchVariants(
+  groupId: string,
+  opts: { baseline?: string; ids?: string[] } = {}
+): Promise<VariantGroup> {
+  const params = new URLSearchParams();
+  if (opts.baseline) params.set('baseline', opts.baseline);
+  if (opts.ids && opts.ids.length > 0) params.set('ids', opts.ids.join(','));
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  return request<VariantGroup>(`/api/jobs/variants/${encodeURIComponent(groupId)}${suffix}`);
 }
 
 const JOB_ERROR_HINTS: Record<string, string> = {

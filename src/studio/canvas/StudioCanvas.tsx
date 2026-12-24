@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
-import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia, cancelJob } from '../api/studioClient';
+import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia, cancelJob, getJob, fetchVariants, VariantGroup } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
@@ -16,6 +16,7 @@ import { collectLinkedInput, runCardJob, runRedrawJob } from './cardJobs';
 import { rerunImageShape } from './mediaRerun';
 import ComposerBar from './ComposerBar';
 import ImageLightbox, { LIGHTBOX_EVENT, LightboxRequest, RedrawRequest } from '../cards/ImageLightbox';
+import CompareOverlay, { COMPARE_EVENT, VARIANT_EVENT, CompareRequest, VariantRequest } from '../cards/CompareOverlay';
 import { ComposerAttachment, ComposerSettings, loadSettings, saveSettings } from './composer';
 
 const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
@@ -71,6 +72,15 @@ interface Props {
 const capabilityOf = (kind: StudioCardKind) =>
   kind === 'image' ? 'image' : kind === 'video' ? 'video' : 'chat';
 
+/** 变体对比浮层的状态：groupId 为空表示还没解析出变体组 */
+type CompareState = {
+  groupId: string;
+  baselineId: string;
+  group: VariantGroup | null;
+  loading: boolean;
+  error: { code?: string; message: string } | null;
+};
+
 const StudioCanvas: React.FC<Props> = ({
   providerKey,
   model,
@@ -98,6 +108,8 @@ const StudioCanvas: React.FC<Props> = ({
   const [notice, setNotice] = useState('');
   // 图片灯箱：卡片发事件，这里统一渲染
   const [lightbox, setLightbox] = useState<LightboxRequest | null>(null);
+  // 变体对比浮层：同上，数据也在这里拉
+  const [compare, setCompare] = useState<CompareState | null>(null);
 
   const patchSettings = (next: ComposerSettings) => {
     setSettings(next);
@@ -590,6 +602,117 @@ const StudioCanvas: React.FC<Props> = ({
     }).catch((err) => report(err?.message || (lang === 'en' ? 'Redraw failed' : '局部重绘失败')));
   };
 
+  /** 打开对比浮层：先用 jobId 找回变体组，再拉同组版本与差异度 */
+  const openCompare = async (jobId: string) => {
+    setCompare({ groupId: '', baselineId: jobId, group: null, loading: true, error: null });
+    try {
+      const job = await getJob(jobId);
+      const groupId = job.variantGroupId || '';
+      if (!groupId) {
+        setCompare(null);
+        report(
+          lang === 'en'
+            ? 'No other versions yet — use "New version" on the card to create one.'
+            : '这张图还没有其他版本，点卡片上的「新版」生成一个'
+        );
+        return;
+      }
+      const group = await fetchVariants(groupId, { baseline: jobId });
+      setCompare({ groupId, baselineId: jobId, group, loading: false, error: null });
+    } catch (err: any) {
+      setCompare({
+        groupId: '',
+        baselineId: jobId,
+        group: null,
+        loading: false,
+        error: { code: err?.code, message: err?.message || (lang === 'en' ? 'Failed to load comparison' : '对比数据加载失败') }
+      });
+    }
+  };
+
+  /** 换基准：数字交给后端按新基准重算 */
+  const pickBaseline = async (jobId: string) => {
+    const current = compareRef.current;
+    if (!current?.groupId) return;
+    setCompare({ ...current, baselineId: jobId, loading: true, error: null });
+    try {
+      const group = await fetchVariants(current.groupId, { baseline: jobId });
+      setCompare({ groupId: current.groupId, baselineId: jobId, group, loading: false, error: null });
+    } catch (err: any) {
+      setCompare({
+        groupId: current.groupId,
+        baselineId: jobId,
+        group: null,
+        loading: false,
+        error: { code: err?.code, message: err?.message || '对比数据加载失败' }
+      });
+    }
+  };
+
+  /** 用同一要求再生成一个版本：新卡片放在原卡片下方，归到同一变体组 */
+  const newVariant = async (detail: VariantRequest) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!model) {
+      report(t('needModel'));
+      return;
+    }
+    const source = editor.getCurrentPageShapes().find((shape) => {
+      if (shape.type !== 'studio-card') return false;
+      return (shape.props as unknown as StudioCardProps).jobId === detail.jobId;
+    });
+    const size = CARD_SIZES.image;
+    const x = source ? source.x : editor.getViewportPageBounds().center.x - size.w / 2;
+    const y = source
+      ? source.y + Number((source as { props: { h?: number } }).props.h || size.h) + 80
+      : editor.getViewportPageBounds().center.y - size.h / 2;
+    const prompt = detail.prompt || detail.title || '';
+    const title = `${detail.title || (lang === 'en' ? 'Image' : '图片')} · ${lang === 'en' ? 'variant' : '新版本'}`;
+    const id = createShapeId();
+    editor.createShape({ id, type: 'studio-card', x, y, props: createCardProps('image', prompt, title) });
+    editor.select(id);
+    report(lang === 'en' ? 'Generating another version…' : '正在用同一要求生成新版本…');
+    runCardJob({
+      editor,
+      shapeId: id,
+      kind: 'image',
+      prompt,
+      providerKey,
+      model,
+      linked: { text: '', imageUrl: '' },
+      lang,
+      projectId: projectId || undefined,
+      parentJobId: detail.jobId,
+      onJobStart: (jobId) => setBusyJobId(jobId),
+      onJobEnd: () => setBusyJobId(null)
+    }).catch((err) => report(err?.message || '生成失败'));
+  };
+
+  const compareRef = useRef<CompareState | null>(null);
+  compareRef.current = compare;
+  const openCompareRef = useRef(openCompare);
+  openCompareRef.current = openCompare;
+  const newVariantRef = useRef(newVariant);
+  newVariantRef.current = newVariant;
+
+  // 监听卡片发来的"对比版本 / 再生成一版"事件（挂一次，回调走 ref 取最新）
+  useEffect(() => {
+    const onCompare = (event: Event) => {
+      const detail = (event as CustomEvent<CompareRequest>).detail;
+      if (detail?.jobId) void openCompareRef.current(detail.jobId);
+    };
+    const onVariant = (event: Event) => {
+      const detail = (event as CustomEvent<VariantRequest>).detail;
+      if (detail?.jobId) void newVariantRef.current(detail);
+    };
+    window.addEventListener(COMPARE_EVENT, onCompare);
+    window.addEventListener(VARIANT_EVENT, onVariant);
+    return () => {
+      window.removeEventListener(COMPARE_EVENT, onCompare);
+      window.removeEventListener(VARIANT_EVENT, onVariant);
+    };
+  }, []);
+
   return (
     <div
       className={`studio-canvas relative h-full w-full overflow-hidden rounded-[16px] border s-sunken ${p.outline}`}
@@ -616,6 +739,22 @@ const StudioCanvas: React.FC<Props> = ({
           lang={lang}
           onClose={() => setLightbox(null)}
           onRedraw={handleRedraw}
+        />
+      ) : null}
+
+      {compare ? (
+        <CompareOverlay
+          lang={lang}
+          group={compare.group}
+          baselineId={compare.baselineId}
+          loading={compare.loading}
+          error={compare.error}
+          onPickBaseline={(jobId) => void pickBaseline(jobId)}
+          onRetry={() => {
+            if (compare.groupId) void pickBaseline(compare.baselineId);
+            else void openCompare(compare.baselineId);
+          }}
+          onClose={() => setCompare(null)}
         />
       ) : null}
 

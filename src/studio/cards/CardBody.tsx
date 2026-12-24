@@ -5,11 +5,12 @@
  */
 import React, { useState } from 'react';
 import { useEditor } from 'tldraw';
-import { Code2, Image as ImageIcon, Maximize2, MessageSquare, Music, Presentation, Video } from 'lucide-react';
+import { Code2, CopyPlus, GitCompare, Image as ImageIcon, Maximize2, MessageSquare, Music, Presentation, Video } from 'lucide-react';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { StudioCardData, StudioCardKind, StudioCardProps, toCardData } from './types';
 import { LIGHTBOX_EVENT, LightboxItem } from './ImageLightbox';
+import { COMPARE_EVENT, VARIANT_EVENT } from './CompareOverlay';
 
 const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
   chat: <MessageSquare size={12} />,
@@ -56,6 +57,39 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
 
   const dotClass =
     data.status === 'running' ? 'kb-dot kb-dot--warn' : data.status === 'failed' ? 'kb-dot kb-dot--err' : 'kb-dot kb-dot--ok';
+
+  /** 图片相关的浮层同样交给画布外层处理：对比面板、生成新版本 */
+  const openCompare = () => {
+    if (!data.jobId) return;
+    window.dispatchEvent(new CustomEvent(COMPARE_EVENT, { detail: { jobId: data.jobId } }));
+  };
+  const newVariant = () => {
+    if (!data.jobId) return;
+    window.dispatchEvent(
+      new CustomEvent(VARIANT_EVENT, {
+        detail: { jobId: data.jobId, prompt: data.prompt, title: data.title }
+      })
+    );
+  };
+
+  /** 图片右上角的悬浮按钮样式：位置各自定，其余共用 */
+  const hoverBtn: React.CSSProperties = {
+    position: 'absolute',
+    right: 6,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    padding: '4px 8px',
+    borderRadius: 6,
+    border: '1px solid var(--kb-line)',
+    background: 'var(--kb-surface)',
+    color: 'var(--kb-text-2)',
+    fontSize: 11,
+    cursor: 'pointer',
+    opacity: hoverImage ? 1 : 0,
+    transition: 'opacity 120ms',
+    pointerEvents: hoverImage ? 'auto' : 'none'
+  };
 
   const card = (
     <div
@@ -126,28 +160,37 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
               onPointerDown={(event) => event.stopPropagation()}
               onClick={openLightbox}
               title={lang === 'en' ? 'View full size' : '放大查看'}
-              style={{
-                position: 'absolute',
-                top: 6,
-                right: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '4px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--kb-line)',
-                background: 'var(--kb-surface)',
-                color: 'var(--kb-text-2)',
-                fontSize: 11,
-                cursor: 'pointer',
-                opacity: hoverImage ? 1 : 0,
-                transition: 'opacity 120ms',
-                pointerEvents: hoverImage ? 'auto' : 'none'
-              }}
+              style={{ ...hoverBtn, top: 6 }}
             >
               <Maximize2 size={11} />
               {lang === 'en' ? 'Full size' : '放大'}
             </button>
+
+            {/* 有任务记录才谈得上对比/再生成：对比看同组版本，新版会归到同一变体组 */}
+            {data.jobId ? (
+              <>
+                <button
+                  type="button"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={openCompare}
+                  title={lang === 'en' ? 'Compare versions' : '对比同组版本'}
+                  style={{ ...hoverBtn, top: 36 }}
+                >
+                  <GitCompare size={11} />
+                  {lang === 'en' ? 'Compare' : '对比'}
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={newVariant}
+                  title={lang === 'en' ? 'Generate another version' : '用同一要求再生成一个版本'}
+                  style={{ ...hoverBtn, top: 66 }}
+                >
+                  <CopyPlus size={11} />
+                  {lang === 'en' ? 'New version' : '新版'}
+                </button>
+              </>
+            ) : null}
           </div>
         )}
 

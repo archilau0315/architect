@@ -148,6 +148,8 @@ export interface RunCardParams {
   onJobStart?: (jobId: string) => void;
   /** 任务结束（成功或失败）回调，用于复位运行状态 */
   onJobEnd?: () => void;
+  /** 变体分叉：填了就归到同一变体组，方便并排对比 */
+  parentJobId?: string;
 }
 
 export async function runCardJob(params: RunCardParams): Promise<void> {
@@ -164,7 +166,8 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     attachments = [],
     settings = DEFAULT_SETTINGS,
     onJobStart,
-    onJobEnd
+    onJobEnd,
+    parentJobId
   } = params;
 
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
@@ -241,6 +244,8 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         input: {
           projectId: projectId || undefined,
           useKnowledge,
+          // 变体分叉：后端会把它归到同一变体组，对比面板才有第二张可比
+          parentJobId: parentJobId || undefined,
           useDesignLanguage: projectId ? true : undefined,
           useReferenceAssets: projectId ? true : undefined,
           prompt: prompt + contextText + attachText,
