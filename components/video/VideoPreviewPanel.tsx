@@ -13,7 +13,7 @@ export interface VideoPreviewPanelProps {
   onGenerate: () => void;
   videoUrl: string | null;
   previewVideoSrc: string;
-  videoRef: React.RefObject<HTMLVideoElement>;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
   aspectRatio: string;
   isDeveloper: boolean;
   shouldShowWatermarkOverlay: boolean;

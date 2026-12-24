@@ -88,7 +88,7 @@ const ArtifactsPanel: React.FC<{ projectId: number; onNotify?: (msg: string) => 
                     {version.fileUrl && <a className="kb-caption" href={version.fileUrl} target="_blank" rel="noreferrer">查看文件</a>}
                     {!version.adopted && <Button size="sm" variant="ghost" loading={busy} style={{ height: 24, marginLeft: 'auto' }} onClick={() => adopt(version.id)}>设为当前</Button>}
                     <div className="kb-caption" style={{ flexBasis: '100%' }}>{String(version.prompt || '').slice(0, 120)}</div>
-                    {version.links?.length > 0 && <div className="kb-caption" style={{ flexBasis: '100%' }}>来源：{version.links.map((l) => `${l.refType}#${l.refId}`).join('、')}</div>}
+                    {(version.links?.length ?? 0) > 0 && <div className="kb-caption" style={{ flexBasis: '100%' }}>来源：{(version.links || []).map((l) => `${l.refType}#${l.refId}`).join('、')}</div>}
                   </div>
                 ))}
               </div>

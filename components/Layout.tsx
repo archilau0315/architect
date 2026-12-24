@@ -421,13 +421,13 @@ const Layout: React.FC<LayoutProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px' }}>
             <Sparkles size={14} style={{ color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-3)' }} />
             <span style={{ fontSize: 12, color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-2)' }}>
-              {preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+              {preferences?.language === 'en-US' ? 'Magic School' : '魔法学校'}
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={magicSchoolEnabled}
-              aria-label={preferences?.language === 'en' ? 'Magic School' : '魔法学校'}
+              aria-label={preferences?.language === 'en-US' ? 'Magic School' : '魔法学校'}
               onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
               style={{
                 marginLeft: 'auto', width: 34, height: 18, borderRadius: 999, border: 0, cursor: 'pointer',

@@ -167,7 +167,7 @@ const App: React.FC = () => {
         const savedPromptEnhance = localStorage.getItem(PROMPT_ENHANCE_KEY);
         if (savedPromptEnhance) setUsePromptEnhance(savedPromptEnhance === 'true');
 
-        GeminiService.setTokenReportHandler((usage) => {
+        GeminiService.setTokenReportHandler((usage: any) => {
           setLastOpTokens({
             prompt: usage.promptTokens,
             completion: usage.completionTokens,

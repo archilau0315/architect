@@ -64,7 +64,11 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [skills, setSkills] = useState<KnowledgeSkill[]>([]);
   const [governanceEnabled, setGovernanceEnabled] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [detail, setDetail] = useState<{ source: KnowledgeSource; chunks: KnowledgeChunk[] } | null>(null);
+  const [detail, setDetail] = useState<{
+    source: KnowledgeSource;
+    chunks: KnowledgeChunk[];
+    assets?: Array<{ id: number; name: string; mime: string; sizeBytes: number; caption: string | null }>;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);

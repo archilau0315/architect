@@ -245,7 +245,7 @@ export async function generateVideo(prompt: string, assets: string[], aspectRati
 
       console.log(`[Video Gateway] Request body:`, JSON.stringify({
         model: requestBody.model,
-        prompt: requestBody.prompt?.substring(0, 50),
+        prompt: String(requestBody.prompt || '').substring(0, 50),
         duration: requestBody.duration,
         resolution: requestBody.resolution,
         ratio: requestBody.ratio,

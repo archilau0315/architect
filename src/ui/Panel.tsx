@@ -1,7 +1,7 @@
 import React from 'react';
 import './tokens.css';
 
-export interface PanelProps extends React.HTMLAttributes<HTMLElement> {
+export interface PanelProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
   title?: React.ReactNode;
   actions?: React.ReactNode;
   footer?: React.ReactNode;

@@ -442,7 +442,11 @@ export async function fetchKnowledgeSources(projectId?: number | null) {
 }
 
 export async function getKnowledgeSource(id: number) {
-  return request<{ source: KnowledgeSource; chunks: KnowledgeChunk[] }>(`/api/knowledge/sources/${id}`);
+  return request<{
+    source: KnowledgeSource;
+    chunks: KnowledgeChunk[];
+    assets: Array<{ id: number; name: string; mime: string; sizeBytes: number; caption: string | null }>;
+  }>(`/api/knowledge/sources/${id}`);
 }
 
 export function knowledgeAssetUrl(id: number) {
@@ -809,7 +813,7 @@ export async function fetchBriefs() {
   return data.briefs || [];
 }
 
-export async function createBrief(payload: { title: string; industry?: string; rawInput?: string; deliverables?: string[] }) {
+export async function createBrief(payload: { title: string; industry?: string; rawInput?: string; deliverables?: string[]; projectId?: number }) {
   return request<{ id: number }>('/api/briefs', { method: 'POST', body: JSON.stringify(payload) });
 }
 
@@ -1482,6 +1486,7 @@ export interface Project {
   description: string;
   designConditions: string;
   rootPath?: string | null;
+  templateName?: string | null;
   siteAnalysis?: string | null;
   siteAnalysisAt?: string | null;
   masterPlanUrl?: string | null;

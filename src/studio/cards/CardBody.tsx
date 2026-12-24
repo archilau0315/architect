@@ -8,7 +8,7 @@ import { useEditor } from 'tldraw';
 import { Code2, Image as ImageIcon, Maximize2, MessageSquare, Music, Presentation, Video } from 'lucide-react';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
-import { StudioCardData, StudioCardKind, toCardData } from './types';
+import { StudioCardData, StudioCardKind, StudioCardProps, toCardData } from './types';
 import { LIGHTBOX_EVENT, LightboxItem } from './ImageLightbox';
 
 const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
@@ -39,7 +39,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
       .getCurrentPageShapes()
       .filter((shape) => shape.type === 'studio-card')
       .map((shape) => {
-        const item = toCardData((shape as { props: never }).props);
+        const item = toCardData((shape as unknown as { props: StudioCardProps }).props);
         const url = item.images?.[0]?.url || (item.images?.[0]?.b64 ? `data:image/png;base64,${item.images[0].b64}` : '');
         return { url, title: item.title, prompt: item.prompt, y: shape.y, x: shape.x };
       })

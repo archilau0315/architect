@@ -24,6 +24,9 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@tldraw/tlschema": [
+        "./node_modules/@tldraw/tlschema/dist-cjs/index.d.ts"
       ]
     },
     "allowImportingTsExtensions": true,

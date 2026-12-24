@@ -23,10 +23,10 @@ async function watermarkIfNeeded(url: string): Promise<string> {
 
 
 // ─── Mode Icons ────────────────────────────────────────────────────────────────
-const MODE_ICONS: Record<ConversationMode, React.FC<{ className?: string }>> = {
-  chat:      ({ className = "w-4 h-4" }) => <MessageCircle className={className} />,
-  architect: ({ className = "w-4 h-4" }) => <Image className={className} />,
-  video:     ({ className = "w-4 h-4" }) => <Video className={className} />,
+const MODE_ICONS: Record<ConversationMode, React.FC<{ className?: string; style?: React.CSSProperties }>> = {
+  chat:      ({ className = "w-4 h-4", style }) => <MessageCircle className={className} style={style} />,
+  architect: ({ className = "w-4 h-4", style }) => <Image className={className} style={style} />,
+  video:     ({ className = "w-4 h-4", style }) => <Video className={className} style={style} />,
 };
 
 
@@ -104,17 +104,17 @@ const renderTextWithCode = (text: string, isError: boolean, copyLabel = 'Copy', 
             backgroundColor: 'var(--bg-tertiary)',
             borderColor: 'var(--border-color)'
           }}>
-            <span className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{lang}</span>
+            <span className="kb-fs-10 font-mono uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{lang}</span>
             <button
               onClick={() => navigator.clipboard.writeText(code)}
-              className="flex items-center gap-1 rounded px-2 py-0.5 text-[10px] transition-colors hover:bg-white/[0.06]"
+              className="flex items-center gap-1 rounded px-2 py-0.5 kb-fs-10 transition-colors hover:bg-white/[0.06]"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Copy className="w-3 h-3" strokeWidth={2} />
               {copyLabel}
             </button>
           </div>
-          <pre className="p-3 text-[12px] overflow-x-auto font-mono leading-relaxed custom-scrollbar"
+          <pre className="p-3 kb-fs-12 overflow-x-auto font-mono leading-relaxed custom-scrollbar"
             style={{ color: 'var(--text-primary)' }}>{code}</pre>
         </div>
       );
@@ -208,7 +208,7 @@ const ImageBubble: React.FC<{
       {/* 层2：操作栏 */}
       <div className="flex items-center gap-2 pt-2.5 pb-1.5 border-t flex-wrap" style={{ borderColor: 'var(--border-color)' }}>
         {/* 左侧：图片计数 */}
-        <span className="text-[11px] mr-2 shrink-0" style={{ color: 'var(--text-tertiary)' }}>{t.buttons.imageCount} {safeIdx + 1}/{images.length}</span>
+        <span className="kb-fs-11 mr-2 shrink-0" style={{ color: 'var(--text-tertiary)' }}>{t.buttons.imageCount} {safeIdx + 1}/{images.length}</span>
 
         {/* Seed显示：随图切换，可点击复制；点击图标切换锁定状态 */}
         {seeds.length > 0 && seeds[safeIdx] != null && (
@@ -224,7 +224,7 @@ const ImageBubble: React.FC<{
               navigator.clipboard.writeText(String(seeds[safeIdx]));
             }}
             title={`${seedLocked ? t.parameters.unlockSeed : t.parameters.lockSeed}\n${t.parameters.seed}: ${seeds[safeIdx]}`}
-            className={`flex items-center gap-1 min-h-[28px] px-2 py-1 rounded-md text-[11px] font-mono transition-all btn-scale ${
+            className={`flex items-center gap-1 min-h-[28px] px-2 py-1 rounded-md kb-fs-11 font-mono transition-all btn-scale ${
               seedLocked ? 'ring-1 ring-offset-1' : ''
             }`}
             style={{
@@ -288,7 +288,7 @@ const ImageBubble: React.FC<{
                 value={rerunCount} 
                 onChange={e => setRerunCount(Number(e.target.value))}
                 title={t.buttons.imageCount}
-                className="min-h-[44px] w-14 px-2 py-2 rounded-lg border text-[12px] font-medium focus:outline-none cursor-pointer"
+                className="min-h-[44px] w-14 px-2 py-2 rounded-lg border kb-fs-12 font-medium focus:outline-none cursor-pointer"
                 style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
                 {[1,2,3,4].map(n => <option key={n} value={n} style={{ backgroundColor: 'var(--bg-tertiary)' }}>x{n}</option>)}
               </select>
@@ -386,7 +386,7 @@ const ImageBubble: React.FC<{
             <div key={idx} onClick={() => setActiveIdx(idx)}
               className={`relative cursor-pointer rounded-lg overflow-hidden transition-all duration-200 ${safeIdx === idx ? 'ring-2 ring-indigo-400 scale-110' : 'ring-1 ring-white/20 opacity-50 hover:opacity-90'}`}>
               <img src={src} className="w-16 h-16 object-cover" />
-              <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center text-[10px] font-bold ${safeIdx === idx ? 'bg-indigo-600 text-white' : 'bg-black/60 text-white/60'}`}>
+              <div className={`absolute bottom-0 inset-x-0 py-0.5 text-center kb-fs-10 font-bold ${safeIdx === idx ? 'bg-indigo-600 text-white' : 'bg-black/60 text-white/60'}`}>
                 {safeIdx === idx ? `▶ ${idx+1}` : idx+1}
               </div>
             </div>
@@ -424,20 +424,20 @@ const ImageBubble: React.FC<{
           {/* 底部操作栏 */}
           <div className="absolute bottom-0 left-0 right-0 flex justify-center pb-5 pt-4 bg-gradient-to-t from-black/80 to-transparent" onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-4 bg-white/10 backdrop-blur-2xl border border-white/15 rounded-2xl px-6 py-3 shadow-2xl">
-              <span className="text-[13px] text-white/70 font-medium tabular-nums min-w-[60px] text-center">{fsIdx+1} / {images.length}</span>
+              <span className="kb-fs-14 text-white/70 font-medium tabular-nums min-w-[60px] text-center">{fsIdx+1} / {images.length}</span>
               <div className="w-px h-6 bg-white/15" />
               <button onClick={() => { const a = document.createElement('a'); a.href = watermarkedImages[fsIdx] || images[fsIdx]; a.download = `Creative_STD_${Date.now()}.png`; a.click(); }}
-                className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white/[0.08] text-white/80 text-[13px] hover:bg-white/[0.16] hover:text-white transition-all btn-scale font-medium">
+                className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white/[0.08] text-white/80 kb-fs-14 hover:bg-white/[0.16] hover:text-white transition-all btn-scale font-medium">
                 <Download className="w-4 h-4" strokeWidth={2} />下载
               </button>
               <button onClick={() => setFullscreen(false)}
-                className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white/[0.08] text-white/80 text-[13px] hover:bg-white/[0.16] hover:text-white transition-all btn-scale font-medium">
+                className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-white/[0.08] text-white/80 kb-fs-14 hover:bg-white/[0.16] hover:text-white transition-all btn-scale font-medium">
                 <X className="w-4 h-4" />关闭 (Esc)
               </button>
             </div>
           </div>
 
-          <div className="absolute top-5 right-5 text-white/30 text-[11px] pointer-events-none select-none">按 Esc 退出</div>
+          <div className="absolute top-5 right-5 text-white/30 kb-fs-11 pointer-events-none select-none">按 Esc 退出</div>
         </div>,
         document.body
       )}
@@ -479,7 +479,7 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
 
   return (
     <>
-    <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'} items-end mb-4`}>
+    <div className={`flex gap-3 ${isUser ? 'flex-row-reverse items-end' : 'items-start'} mb-5`}>
       {/* avatar */}
       <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden border"
         style={{
@@ -503,17 +503,27 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
         )}
       </div>
 
-      {/* bubble */}
-      <div className={`max-w-[75%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-[1.65] transition-colors
-        ${isUser ? 'rounded-tr-[4px]' : 'rounded-tl-[4px]'}`}
-        style={{
-          backgroundColor: isUser
-            ? 'color-mix(in srgb, var(--theme-primary) 12%, var(--bg-secondary))'
-            : 'var(--bg-card)',
-          color: 'var(--text-primary)',
-          border: '1px solid var(--border-color)',
-          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.22)'
-        }}>
+      {/* 用户用气泡；助手直接铺开成正文，不再套卡片 */}
+      <div
+        className={
+          isUser
+            ? 'max-w-[75%] rounded-[14px] rounded-tr-[4px] px-3.5 py-2.5 kb-fs-14 leading-[1.65]'
+            : 'flex-1 min-w-0 max-w-[760px] py-0.5 kb-fs-14 leading-[1.7]'
+        }
+        style={
+          isUser
+            ? {
+                backgroundColor: 'color-mix(in srgb, var(--theme-primary) 12%, var(--bg-secondary))',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-color)'
+              }
+            : { background: 'transparent', color: 'var(--text-primary)' }
+        }>
+        {!isUser && (
+          <div className="kb-caption" style={{ marginBottom: 6, fontWeight: 500, color: 'var(--kb-text-3)' }}>
+            KBITAI
+          </div>
+        )}
 
         {/* thinking */}
         {msg.type === 'thinking' && (
@@ -524,7 +534,7 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
                   style={{ backgroundColor: 'var(--theme-primary)', animationDelay: `${i*0.18}s`, opacity: 0.7 }} />
               ))}
             </span>
-            <span className="text-[11px] tracking-wide">{msg.text || t.buttons.thinkingText}</span>
+            <span className="kb-fs-11 tracking-wide">{msg.text || t.buttons.thinkingText}</span>
           </div>
         )}
 
@@ -608,15 +618,15 @@ const Bubble = React.memo(({ msg, onInpaint, onRerun, onUpscale, updateLast, lan
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.04]">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shadow-[0_0_8px_rgba(59,130,246,0.8)] ring-1 ring-blue-400/50" />
-              <span className="text-[10px] text-white/30">人工智能KbitAI生成</span>
+              <span className="kb-fs-10 text-white/30">人工智能KbitAI生成</span>
             </div>
-            <span className="text-[10px] text-white/25">
+            <span className="kb-fs-10 text-white/25">
               {new Date(msg.timestamp).toLocaleString('zh', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
         )}
         {isUser && (
-          <p className="text-[10px] opacity-20 mt-1 text-right">
+          <p className="kb-fs-10 opacity-20 mt-1 text-right">
             {new Date(msg.timestamp).toLocaleString('zh', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
           </p>
         )}
@@ -1048,30 +1058,23 @@ const ConversationView: React.FC<ConversationViewProps> = ({
       {/* ── messages ── */}
       <div className="flex-1 overflow-y-auto custom-scrollbar px-4 py-6">
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full gap-6 text-center select-none px-4">
-            {/* logo：去掉光晕，改为一块安静的标识 */}
-            <div className="w-14 h-14 rounded-[14px] overflow-hidden border" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-secondary)' }}>
-              <img src="/public/archi01.png" className="w-full h-full object-cover" alt="Kbit" />
-            </div>
-            {/* 文字 */}
-            <div className="space-y-1.5">
-              <p className="text-[20px] font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t.main.welcome}</p>
-              <p className="text-[13px] max-w-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{t.main.welcomeMessage}</p>
-            </div>
-            {/* 模式按钮 */}
-            <div className="flex gap-2 flex-wrap justify-center">
+          <div className="mx-auto w-full max-w-[760px] px-2 pt-[8vh]">
+            <h1 className="kb-display" style={{ margin: 0, fontSize: 24 }}>{t.main.welcome}</h1>
+            <p className="kb-body" style={{ margin: '8px 0 0', color: 'var(--kb-text-2)' }}>{t.main.welcomeMessage}</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, marginTop: 24 }}>
               {[
-                { icon: 'chat',      text: t.tabs.chat,      mode: 'chat'      as ConversationMode },
-                { icon: 'architect', text: t.tabs.imageGen,  mode: 'architect' as ConversationMode },
-                { icon: 'video',     text: t.tabs.video,     mode: 'video'     as ConversationMode },
+                { icon: 'chat',      title: t.tabs.chat,     desc: '梳理思路、写文案与方案', mode: 'chat'      as ConversationMode },
+                { icon: 'architect', title: t.tabs.imageGen, desc: '主视觉、局部重绘与风格迁移', mode: 'architect' as ConversationMode },
+                { icon: 'video',     title: t.tabs.video,    desc: '分镜、短片与漫游视频', mode: 'video'     as ConversationMode },
               ].map(s => {
                 const Icon = MODE_ICONS[s.icon as ConversationMode];
                 return (
                   <button key={s.mode} onClick={() => handleModeChange(s.mode)}
-                    className="flex items-center gap-2 h-9 px-3.5 rounded-[10px] border text-[12.5px] font-medium transition-colors hover:border-white/20 hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--theme-primary)]"
-                    style={{ backgroundColor: 'transparent', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
-                    <Icon className="w-4 h-4" />
-                    <span>{s.text}</span>
+                    className="kb-card kb-card--hover"
+                    style={{ textAlign: 'left', cursor: 'pointer', padding: 14, display: 'block' }}>
+                    <Icon className="w-[18px] h-[18px]" style={{ color: 'var(--kb-accent)' }} />
+                    <div className="kb-subtitle" style={{ fontSize: 13, marginTop: 10 }}>{s.title}</div>
+                    <div className="kb-caption" style={{ marginTop: 3, lineHeight: 1.5 }}>{s.desc}</div>
                   </button>
                 );
               })}
@@ -1104,7 +1107,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
       {isLoading && (
         <div className="flex justify-center pb-3">
           <button onClick={() => abortRef.current?.abort()}
-            className="flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-300 text-[13px] font-medium hover:bg-white dark:hover:bg-slate-700 transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-rose-500/40 shadow-lg">
+            className="flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-300 kb-fs-14 font-medium hover:bg-white dark:hover:bg-slate-700 transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-rose-500/40 shadow-lg">
             <StopCircle className="w-4 h-4 text-rose-500" strokeWidth={2} />
             {t.buttons.stopGenerate}
           </button>
@@ -1118,7 +1121,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
           <div className="max-w-5xl mx-auto px-4 mb-3">
             <div className="flex flex-wrap gap-2">
               {selectedStyle && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-400 text-[11px] font-medium">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-400 kb-fs-11 font-medium">
                   <Palette className="w-3 h-3" strokeWidth={2} />
                   <span>{selectedStyle.split(' ')[0]}</span>
                   <button onClick={() => setSelectedStyle('')}
@@ -1128,7 +1131,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
                 </div>
               )}
               {selectedPresets.map(preset => (
-                <div key={preset} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-white/50 text-[11px] font-medium">
+                <div key={preset} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-white/50 kb-fs-11 font-medium">
                   <span>{preset}</span>
                   <button onClick={() => setSelectedPresets(prev => prev.filter(p => p !== preset))}
                     className="w-3.5 h-3.5 flex items-center justify-center rounded hover:bg-white/20 transition-all">
@@ -1158,7 +1161,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
             <div className="px-6 py-4 space-y-6">
               {/* masterStyles */}
               <div>
-                <p className="text-[11px] font-medium uppercase text-white/30 tracking-widest mb-3">{t.presets.masterStyles}</p>
+                <p className="kb-fs-11 font-medium uppercase text-white/30 tracking-widest mb-3">{t.presets.masterStyles}</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {domainStyles.map(style => (
                     <button key={style.name}
@@ -1166,10 +1169,10 @@ const ConversationView: React.FC<ConversationViewProps> = ({
                         inputRef.current?.appendText(style.logic);
                         onTogglePresetPanel?.();
                       }}
-                      className="min-h-[44px] px-3 py-2 rounded-xl text-left text-[12px] transition-all duration-150 active:scale-95 cursor-pointer bg-white/[0.03] border border-white/[0.06] text-white/50 hover:bg-white/[0.06] hover:text-white/70 hover:border-blue-500/30"
+                      className="min-h-[44px] px-3 py-2 rounded-xl text-left kb-fs-12 transition-all duration-150 active:scale-95 cursor-pointer bg-white/[0.03] border border-white/[0.06] text-white/50 hover:bg-white/[0.06] hover:text-white/70 hover:border-blue-500/30"
                       title="单击插入到输入框">
                       <div className="font-medium truncate">{language === 'zh-CN' ? style.name.split(' ')[0] : style.name.split(' ').slice(1).join(' ').split('(')[0].trim()}</div>
-                      <div className="text-[10px] opacity-50 truncate">{language === 'zh-CN' ? style.name.split(' ').slice(1).join(' ') : style.name.split(' ')[0]}</div>
+                      <div className="kb-fs-10 opacity-50 truncate">{language === 'zh-CN' ? style.name.split(' ').slice(1).join(' ') : style.name.split(' ')[0]}</div>
                     </button>
                   ))}
                 </div>
@@ -1178,7 +1181,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
               {/* 预设标签 */}
               {domainPresets.map(category => (
                 <div key={category.label}>
-                  <p className="text-[11px] font-medium uppercase text-white/30 tracking-widest mb-3">{category.label}</p>
+                  <p className="kb-fs-11 font-medium uppercase text-white/30 tracking-widest mb-3">{category.label}</p>
                   <div className="flex flex-wrap gap-2">
                     {category.tags.map(tag => (
                       <button key={tag}
@@ -1186,7 +1189,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
                           inputRef.current?.appendText(tag);
                           onTogglePresetPanel?.();
                         }}
-                        className="min-h-[36px] px-3 py-1.5 rounded-lg text-[12px] font-medium transition-all duration-150 active:scale-95 cursor-pointer bg-white/[0.03] border border-white/[0.06] text-white/40 hover:bg-white/[0.06] hover:text-white/70 hover:border-blue-500/30"
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg kb-fs-12 font-medium transition-all duration-150 active:scale-95 cursor-pointer bg-white/[0.03] border border-white/[0.06] text-white/40 hover:bg-white/[0.06] hover:text-white/70 hover:border-blue-500/30"
                         title="单击插入到输入框">
                         {tag}
                       </button>
@@ -1214,7 +1217,7 @@ const ConversationView: React.FC<ConversationViewProps> = ({
                 className="flex-1 py-4 bg-indigo-500/20 border border-indigo-500/30 rounded-xl text-white hover:bg-indigo-500/30 transition-all relative">
                 <div className="text-lg font-semibold">4K</div>
                 <div className="text-xs text-white/50 mt-1">4096px</div>
-                <span className="absolute -top-2 -right-2 bg-amber-400 text-black text-[8px] font-bold px-2 py-0.5 rounded-full">推荐</span>
+                <span className="absolute -top-2 -right-2 bg-amber-400 text-black kb-fs-10 font-bold px-2 py-0.5 rounded-full">推荐</span>
               </button>
             </div>
             <button onClick={() => setUpscaleDialog({ show: false, imageUrl: null })}

@@ -198,8 +198,18 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
   const attachText = attached.text ? `\n\n${attached.text}` : '';
   const vision = Array.isArray(model?.capabilities) && (model.capabilities as string[]).includes('vision');
   const useKnowledge = settings.useKnowledge || attached.docNames.length > 0;
-  const primaryImage = attached.imageUrls[0] || linked.imageUrl || undefined;
-  const extraImageNote = attached.imageUrls.length > 1 ? '\n\n（附件含多张图片，生成仅采用第一张作为参考图）' : '';
+  // 参考图：附件里的图全部带上，连线的底图排在最后兜底
+  const referenceImages = attached.imageUrls.length > 0
+    ? attached.imageUrls
+    : linked.imageUrl
+      ? [linked.imageUrl]
+      : [];
+  const primaryImage = referenceImages[0] || undefined;
+  const references = referenceImages.length
+    ? referenceImages.map((url) => ({ url, role: 'structure' as const }))
+    : undefined;
+  // 视频通道只吃一张首帧，这里如实说明；图片通道由后端按能力自动分配直传或转文字
+  const videoImageNote = referenceImages.length > 1 ? '\n\n（视频仅采用第一张作为首帧）' : '';
 
   try {
     if (kind === 'chat') {
@@ -233,11 +243,11 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
           useKnowledge,
           useDesignLanguage: projectId ? true : undefined,
           useReferenceAssets: projectId ? true : undefined,
-          prompt: prompt + contextText + attachText + extraImageNote,
+          prompt: prompt + contextText + attachText,
           size: settings.size === 'auto' ? undefined : settings.size,
           // 有底图时：尺寸交给后端按底图宽高比选，并锁住轮廓只看材质光影
           controlStrength: primaryImage ? settings.controlStrength : undefined,
-          references: primaryImage ? [{ url: primaryImage, role: 'structure' }] : undefined,
+          references,
           n: settings.n,
           imageUrl: primaryImage
         }
@@ -255,7 +265,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         input: {
           projectId: projectId || undefined,
           useKnowledge,
-          prompt: prompt + contextText + attachText + extraImageNote,
+          prompt: prompt + contextText + attachText + videoImageNote,
           imageUrl: primaryImage,
           aspectRatio: settings.aspectRatio,
           durationSeconds: settings.durationSeconds

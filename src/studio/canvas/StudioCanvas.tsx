@@ -500,8 +500,8 @@ const StudioCanvas: React.FC<Props> = ({
       const caps = (model.capabilities || []).join(' / ');
       return report(
         lang === 'en'
-          ? `${model.name} does not support ${label}. Supported: ${caps}`
-          : `${model.name} 不支持「${label}」，它只支持：${caps}。请切换类型或换一个模型`
+          ? `${model.label} does not support ${label}. Supported: ${caps}`
+          : `${model.label} 不支持「${label}」，它只支持：${caps}。请切换类型或换一个模型`
       );
     }
 

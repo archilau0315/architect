@@ -133,7 +133,7 @@ const ProjectsScreen: React.FC<Props> = ({ activeProjectId, onSetActiveProject, 
   };
 
   const openCreate = (prefill?: { name?: string; rootPath?: string }) => {
-    setForm({ name: prefill?.name || '', description: '', rootPath: prefill?.rootPath || '' });
+    setForm({ name: prefill?.name || '', description: '', rootPath: prefill?.rootPath || '', templateKey: '' });
     setCreateOpen(true);
   };
 

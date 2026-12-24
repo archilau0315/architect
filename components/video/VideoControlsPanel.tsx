@@ -24,9 +24,9 @@ export interface VideoControlsPanelProps {
   aspectRatio: string;
   toggleAssetLock: (index: number) => void;
   removeAsset: (index: number) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  videoInputRef: React.RefObject<HTMLInputElement>;
+  videoInputRef: React.RefObject<HTMLInputElement | null>;
   handleVideoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   selectedEngine: string;
   /** 魔法学校开关：开启后冻结引擎选择，统一显示 Magic */
