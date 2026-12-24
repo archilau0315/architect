@@ -119,7 +119,13 @@ app.use('/api/invite', inviteRoutes);
 const paymentRoutes = require('./routes/payment');
 app.use('/api/payment', paymentRoutes);
 app.use('/api/watermark', watermarkRoutes);
-app.use('/api/video-merge', require('./routes/videoMerge'));
+// [下线] 经典版视频工作台已于 2026-12-24 整体下线，合并导出路由不再挂载
+// 表已归档（database/legacy/video_tables_backup_20261224.sql），老请求统一回 410
+app.use('/api/video-merge', (req, res) => res.status(410).json({
+  success: false,
+  error: 'VIDEO_RETIRED',
+  message: '经典版视频合并已下线，请使用数字工作室'
+}));
 app.use('/api/usage', usageRoutes);
 app.use('/api/beta', betaRoutes);
 app.use('/api/plan', planRoutes);
