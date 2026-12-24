@@ -18,6 +18,7 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', role: '', prompt: '' });
+  const [showDisabled, setShowDisabled] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -77,7 +78,7 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
     <div style={{ padding: 20 }}>
       <ScreenHeader
         title="数字员工"
-        desc="每个角色绑定模型与职责；默认 5 个角色，可增删启停"
+        desc="每个角色绑定模型与职责；默认 6 个角色，可增删启停"
         actions={
           <Button size="sm" icon={<Plus size={14} />} onClick={() => setOpen(true)}>
             新建员工
@@ -88,8 +89,21 @@ const AgentsScreen: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify
       {error && <div className="notice notice--warn" style={{ marginBottom: 12 }}>{error}</div>}
       {loading && <div className="kb-caption" style={{ padding: 12 }}>加载中…</div>}
 
+      {agents.some((agent) => !agent.enabled) && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <button
+            type="button"
+            className="kb-caption"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--kb-text-3)' }}
+            onClick={() => setShowDisabled((value) => !value)}
+          >
+            {showDisabled ? '只看启用' : `显示已停用（${agents.filter((agent) => !agent.enabled).length}）`}
+          </button>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-        {agents.map((agent) => (
+        {(showDisabled ? agents : agents.filter((agent) => agent.enabled)).map((agent) => (
           <Card key={agent.id} hover>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{

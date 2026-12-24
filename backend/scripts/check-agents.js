@@ -18,14 +18,14 @@ function check(name, condition, detail) {
   }
 }
 
-// ---- 1. 种子：8 个岗位，key 与 roleKey 不重复 ----
-const expected = ['coordinator', 'researcher', 'site', 'precedent', 'concept', 'visual', 'reviewer', 'editor'];
+// ---- 1. 种子：5 个建筑岗位（原 8 个，重复的已合并），key 与 roleKey 不重复 ----
+const expected = ['researcher', 'concept', 'visual', 'reviewer', 'editor'];
 const roleKeys = ARCH_ROLES.map((role) => role.roleKey);
-check('建筑岗位共 8 个', ARCH_ROLES.length === 8, String(ARCH_ROLES.length));
-check('岗位标识覆盖 8 类', expected.every((key) => roleKeys.includes(key)), roleKeys.join(','));
+check('建筑岗位共 5 个', ARCH_ROLES.length === 5, String(ARCH_ROLES.length));
+check('岗位标识覆盖 5 类', expected.every((key) => roleKeys.includes(key)), roleKeys.join(','));
 check('roleKey 不重复', new Set(roleKeys).size === roleKeys.length);
 check('agent_key 统一 arch_ 前缀且不重复',
-  ARCH_ROLES.every((role) => role.key.startsWith('arch_')) && new Set(ARCH_ROLES.map((r) => r.key)).size === 8);
+  ARCH_ROLES.every((role) => role.key.startsWith('arch_')) && new Set(ARCH_ROLES.map((r) => r.key)).size === 5);
 check('每个岗位都有名称、职责与提示词',
   ARCH_ROLES.every((role) => role.name && role.role && role.prompt && role.prompt.length >= 20));
 check('提示词不写空话提示', ARCH_ROLES.every((role) => !/建议屏幕演示/.test(role.prompt)));

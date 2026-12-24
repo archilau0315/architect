@@ -1,5 +1,7 @@
 /**
- * 数字员工：7 个通用角色 + 8 个建筑岗位 + 用户自定义
+ * 数字员工：6 个岗位（5 个建筑岗 + 1 个分镜师）+ 用户自定义
+ * 早期有 15 个，重复严重（研究员三份、校核员重名、视觉总监与视觉设计员同职责），
+ * 已合并精简；被合并的岗位见 RETIRED_KEYS，统一停用而非删除。
  */
 const db = require('../db');
 const { ARCH_ROLES, deriveRoleKey } = require('./agentSeeds');
@@ -8,59 +10,34 @@ const CUSTOM_AGENT_LIMIT = 12;
 
 const BASE_DEFAULTS = [
   {
-    key: 'strategist',
-    name: '策略顾问',
-    role: '定位与叙事',
-    prompt: '你是品牌策略顾问。先提炼定位、受众与一句主张，再给三条可执行建议；不写空话。',
-    capabilities: ['chat']
-  },
-  {
-    key: 'visual',
-    name: '视觉总监',
-    role: '风格与主视觉',
-    prompt: '你是视觉总监。给出可执行的画面方向：构图、材质、光线、色彩；避免形容词堆砌。',
-    capabilities: ['chat', 'image']
-  },
-  {
     key: 'storyboard',
     name: '分镜师',
     role: '镜头与节奏',
     prompt: '你是分镜师。用 6 个镜头讲清楚一件事，每个镜头写画面、运镜与时长。',
     capabilities: ['chat', 'video']
-  },
-  {
-    key: 'layout',
-    name: '版式设计师',
-    role: 'PPT 结构与排版',
-    prompt: '你是版式设计师。每页只讲一件事，标题不超过 28 字；给出页序与要点。',
-    capabilities: ['chat']
-  },
-  {
-    key: 'frontend',
-    name: '前端工程师',
-    role: '落地页与交互',
-    prompt: '你是前端工程师。输出可直接运行的单文件页面，结构清晰、无外部依赖。',
-    capabilities: ['chat', 'html']
-  },
-  {
-    key: 'researcher',
-    name: '研究员',
-    role: '案例与先例',
-    prompt: '你是研究员。查工作室资料库里的先例，给出可借鉴的做法与出处，不编造。',
-    capabilities: ['chat', 'search']
-  },
-  {
-    key: 'reviewer',
-    name: '校核员',
-    role: '规则与交付校核',
-    prompt: '你是校核员。逐条核对任务书与设计条件，给出响应、偏差与待确认事项；不臆测缺项。',
-    capabilities: ['chat', 'search']
   }
+];
+
+/** 已合并掉的旧岗位：停用保留，历史任务项照常显示名字 */
+const RETIRED_KEYS = [
+  'strategist',
+  'visual',
+  'layout',
+  'frontend',
+  'researcher',
+  'reviewer',
+  'arch_coordinator',
+  'arch_site',
+  'arch_precedent'
 ];
 
 async function ensureDefaults(userId) {
   // 建筑岗位追加在通用角色之后，老用户下次打开员工列表时自动补齐，不动已有数据
   const defaults = [...BASE_DEFAULTS, ...ARCH_ROLES];
+  await db.query(
+    `UPDATE kbit_agents SET enabled = 0 WHERE user_id = ? AND enabled = 1 AND agent_key IN (${RETIRED_KEYS.map(() => '?').join(',')})`,
+    [userId, ...RETIRED_KEYS]
+  );
   const [rows] = await db.query('SELECT agent_key FROM kbit_agents WHERE user_id = ?', [userId]);
   const have = new Set(rows.map((row) => row.agent_key));
   const missing = defaults.filter((agent) => !have.has(agent.key));

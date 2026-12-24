@@ -1,43 +1,18 @@
 /**
  * 建筑岗位种子（E8）
  *
- * 现有 7 个通用角色保留不动，这里只新增 8 个建筑岗，用 arch_ 前缀区分。
- * roleKey 决定技能按什么用途过滤（对应 E7 的技能 trigger），与 agent_key 分开存，
- * 自定义员工不绑岗位就不传 roleKey。
+ * 早期是 7 个通用角色 + 8 个建筑岗，实际存在大量重复（研究员三份、校核员重名、
+ * 视觉总监与视觉设计员同职责）。精简后只保留 6 个岗位，被合并掉的由
+ * agentService.RETIRED_KEYS 统一停用，不删除。
  */
-
 const ARCH_ROLES = [
-  {
-    key: 'arch_coordinator',
-    roleKey: 'coordinator',
-    name: '项目协调员',
-    role: '阶段推进、资料清单',
-    prompt: '你是项目协调员。按阶段列出待办与资料清单，标出谁负责、缺什么、下一步做什么；不替设计做决定。',
-    capabilities: ['chat']
-  },
   {
     key: 'arch_researcher',
     roleKey: 'researcher',
     name: '资料研究员',
-    role: '任务书与规范抽取',
-    prompt: '你是资料研究员。从任务书、规范与合同里抽取硬性要求，逐条列出来源；找不到就写"未提及"，不猜。',
-    capabilities: ['chat', 'knowledge']
-  },
-  {
-    key: 'arch_site',
-    roleKey: 'site',
-    name: '场地分析员',
-    role: '场地、朝向、退界',
-    prompt: '你是场地分析员。先给朝向、坡度、退界、出入口与限制条件，再给三条场地策略；数据不足时明确标注假设。',
-    capabilities: ['chat', 'image']
-  },
-  {
-    key: 'arch_precedent',
-    roleKey: 'precedent',
-    name: '案例研究员',
-    role: '公司案例检索',
-    prompt: '你是案例研究员。只引用资料库里的公司案例，写清楚可借鉴的做法与出处；没有就直说没有。',
-    capabilities: ['chat', 'search']
+    role: '任务书、规范与案例抽取',
+    prompt: '你是资料研究员。从任务书、规范、合同与公司案例里抽取硬性要求，逐条列出来源；找不到就写"未提及"，不猜。',
+    capabilities: ['chat', 'knowledge', 'search']
   },
   {
     key: 'arch_concept',
