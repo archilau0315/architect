@@ -31,6 +31,7 @@ function getCapability(provider, model) {
           controlAxis: Boolean(merged.controlAxis),
           sizes: merged.sizes || null,
           aspectRatios: merged.aspectRatios || null,
+          freeSize: Boolean(merged.freeSize),
           maxN: merged.maxN == null ? null : Number(merged.maxN),
           maxResolution: merged.maxResolution || null
         }
@@ -69,8 +70,10 @@ function clampImageRequest(provider, model, request) {
     adjustments.push(`单次最多 ${image.maxN} 张，已调整`);
   }
 
+  // 只对像素尺寸做收边；16:9 这类画幅由出图执行器换算，不能在这里被改成第一档
   const size = String(input.size || '').trim();
-  if (size && image.sizes && image.sizes.length > 0 && !image.sizes.includes(size)) {
+  const isPixelSize = /^\d{3,4}x\d{3,4}$/i.test(size) || size === 'auto';
+  if (isPixelSize && image.sizes && image.sizes.length > 0 && !image.sizes.includes(size)) {
     patch.size = image.sizes[0];
     adjustments.push(`该模型不支持 ${size}，已改用 ${image.sizes[0]}`);
   }

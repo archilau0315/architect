@@ -81,17 +81,19 @@ async function generate(job, input, provider, apiKey) {
   imageUrl = await inlinePrivateUrl(imageUrl);
 
   // 没手选尺寸时按底图宽高比选一档：比例一致，轮廓才不会被模型重排
-  let size = limits.patch.size != null ? limits.patch.size : input.size;
-  if (!size) {
-    size = await sizing.sizeForImage(provider.key, job.model, imageUrl || (compiled && compiled.referencePlan[0] && compiled.referencePlan[0].url));
-  }
+  const referenceUrl = imageUrl || (compiled && compiled.referencePlan[0] && compiled.referencePlan[0].url);
+  const shape = await sizing.resolveImageShape(provider.key, job.model, {
+    size: limits.patch.size != null ? limits.patch.size : input.size,
+    aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
+    imageUrl: referenceUrl
+  });
 
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt,
-    size,
+    size: shape.size,
     n: limits.patch.n != null ? limits.patch.n : input.n,
-    aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
+    aspectRatio: shape.aspectRatio || (limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio),
     imageUrl,
     mask: input.mask
   });

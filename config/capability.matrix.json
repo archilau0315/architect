@@ -17,12 +17,13 @@
       "image": {
         "multiRef": 1,
         "mask": false,
-        "sizes": ["1024x1024", "1024x768", "768x1024"],
+        "sizes": null,
         "aspectRatios": null,
+        "freeSize": true,
         "maxN": null,
         "maxResolution": null
       },
-      "notes": "试用通道：单张参考图走 images 数组，无蒙版"
+      "notes": "试用通道：单张参考图走 images 数组，无蒙版；2026-12-24 实测传 1536x864 返回 1312x736，上游按比例缩放，故 sizes 置空并标 freeSize，由服务端按底图比例算精确尺寸"
     },
     {
       "provider": "agnes",
@@ -31,12 +32,13 @@
       "image": {
         "multiRef": 1,
         "mask": false,
-        "sizes": ["1024x1024", "1024x768", "768x1024"],
+        "sizes": null,
         "aspectRatios": null,
+        "freeSize": true,
         "maxN": null,
         "maxResolution": null
       },
-      "notes": "同上，旧版试用模型"
+      "notes": "同上，旧版试用模型；实测同样接受任意比例尺寸"
     },
     {
       "provider": "openai",

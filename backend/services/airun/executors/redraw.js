@@ -104,10 +104,15 @@ async function redraw(job, input, provider, apiKey) {
     '不要整幅重画，不要加文字与水印。'
   ].join('');
 
+  // 按框选区域的宽高比出图，贴回时不用大幅缩放，细节才不糊
+  const shape = await sizing.resolveImageShape(provider.key, job.model, {
+    ratio: box.w / Math.max(1, box.h)
+  });
+
   const result = await adapters.image(provider, apiKey, {
     model: job.model,
     prompt: fullPrompt,
-    size: sizing.pickSizeByRatio(box.w / Math.max(1, box.h), sizing.supportedSizes(provider.key, job.model)),
+    size: shape.size,
     n: 1,
     imageUrl: `data:image/png;base64,${refBuffer.toString('base64')}`
   });

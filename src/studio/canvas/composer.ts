@@ -53,7 +53,8 @@ export const DEFAULT_SETTINGS: ComposerSettings = {
   useKnowledge: true
 };
 
-export const IMAGE_SIZES = ['auto', '1024x1024', '1536x1024', '1024x1536'];
+/** 出图画幅：auto = 跟随底图真实比例；其余是画幅档，后端按模型能力换算成像素尺寸 */
+export const IMAGE_SIZES = ['auto', '1:1', '4:3', '3:4', '16:9', '9:16'];
 export const IMAGE_COUNTS = [1, 2, 3, 4];
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'];
 export const DURATIONS = [4, 8, 12];
@@ -167,7 +168,10 @@ export function loadSettings(): ComposerSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    const merged: ComposerSettings = { ...DEFAULT_SETTINGS, ...parsed };
+    // 老版本存的是像素尺寸（如 1024x1024），已不在画幅清单里，回落到跟随底图
+    if (!IMAGE_SIZES.includes(merged.size)) merged.size = DEFAULT_SETTINGS.size;
+    return merged;
   } catch {
     return DEFAULT_SETTINGS;
   }
