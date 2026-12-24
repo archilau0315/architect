@@ -19,7 +19,7 @@ if (fs.existsSync(ph8Path)) {
   for (var i = 0; i < lines.length; i++) {
     if (lines[i].indexOf('extractUsage') !== -1) {
       extractUsageLine = i;
-      console.log('  找到 extractUsage 在第', (i + 1, '行');
+      console.log('  找到 extractUsage 在第', i + 1, '行');
       break;
     }
   }

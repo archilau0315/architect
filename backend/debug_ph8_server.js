@@ -3,9 +3,9 @@ const express = require('express');
 const router = express.Router();
 
 const ph8Log = {
-  error: (msg, data) =&gt; console.error(`❌ [PH8] ${msg}`, data || ''),
-  info: (msg, data) =&gt; console.log(`ℹ️  [PH8] ${msg}`, data || ''),
-  debug: (msg, data) =&gt; console.log(`🔍 [PH8] ${msg}`, data || '')
+  error: (msg, data) => console.error(`❌ [PH8] ${msg}`, data || ''),
+  info: (msg, data) => console.log(`ℹ️  [PH8] ${msg}`, data || ''),
+  debug: (msg, data) => console.log(`🔍 [PH8] ${msg}`, data || '')
 };
 
 console.log('='.repeat(80));
@@ -32,7 +32,7 @@ if (fs.existsSync(ph8Path)) {
   const hasExtractUsage = content.includes('function extractUsage');
   console.log('   - extractUsage 函数:', hasExtractUsage ? '✅ 存在' : '❌ 不存在');
   
-  const returnsObject = content.includes('return {') &amp;&amp; content.includes('cost:');
+  const returnsObject = content.includes('return {') && content.includes('cost:');
   console.log('   - 返回对象:', returnsObject ? '✅ 是' : '❌ 否');
   
   const hasNullReturn = content.includes('return null');
