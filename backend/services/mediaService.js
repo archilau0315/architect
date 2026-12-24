@@ -143,7 +143,7 @@ function sourceBufferBytes(dataUri) {
 
 async function generateViaAgnes({ prompt, n, size, reference, userId, projectId = null, scopeSummary = {} }) {
   if (process.env.AGNES_ENABLED !== 'true') throw Object.assign(new Error('Agnes 未启用'), { code: 'AGNES_DISABLED' });
-  const model = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.5-flash';
+  const model = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.1-flash';
   const gate = await egress.assertEgress(userId, { projectId, purpose: 'image', provider: 'agnes', model, scopeSummary });
   const callId = await egress.startModelCall(userId, { projectId, purpose: 'image', provider: 'agnes', model, consentId: gate.consentId, inputSummary: scopeSummary });
   try {

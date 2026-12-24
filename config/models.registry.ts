@@ -58,9 +58,10 @@ export const MAGIC_SCHOOL_MODELS: Record<'chat' | 'chatPro' | 'image' | 'video',
   },
   image: {
     alias: 'Mage-Image',
-    model: 'agnes-image-2.5-flash',
+    // 线上走 apihub.agnes-ai.cn，该域名下没有 2.5，2.1 为当前可用出图模型
+    model: 'agnes-image-2.1-flash',
     capability: 'image',
-    sizes: ['1024x1024', '1024x768', '768x1024'],
+    sizes: ['auto', '1:1', '4:3', '3:4', '16:9', '9:16'],
   },
   video: {
     alias: 'Mage-Video',

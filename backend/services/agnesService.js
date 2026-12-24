@@ -13,7 +13,7 @@ const BASE_URL = (process.env.AGNES_BASE_URL || 'https://apihub.agnes-ai.com/v1'
 // 配置 AGNES_ASSET_BASE 后统一走中转前缀（留空则保持原始地址）
 const ASSET_BASE = (process.env.AGNES_ASSET_BASE || '').replace(/\/+$/, '');
 const ASSET_HOSTS = ['https://platform-outputs.agnes-ai.space'];
-const DEFAULT_IMAGE_MODEL = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.5-flash';
+const DEFAULT_IMAGE_MODEL = process.env.AGNES_IMAGE_MODEL || 'agnes-image-2.1-flash';
 const DEFAULT_VIDEO_MODEL = process.env.AGNES_VIDEO_MODEL || 'agnes-video-2.5-flash';
 const TIMEOUT_MS = Number(process.env.AGNES_TIMEOUT_MS || 120000);
 const API_ORIGIN = new URL(BASE_URL).origin;
