@@ -61,3 +61,10 @@ DOCS/images/_originals/
 
 # Local backups / restore points
 backend/backups/
+
+# 本地运行数据：用户上传与生成结果，体积大，不入库
+backend/uploads/
+
+# 本地临时脚本与测试产物
+backend/.tmp-*
+/output/
