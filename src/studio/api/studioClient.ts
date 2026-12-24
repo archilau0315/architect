@@ -88,6 +88,8 @@ async function request<T>(path: string, options: RequestInit = {}, consentRetry 
   try {
     response = await fetch(`${apiBase()}${path}`, {
       ...options,
+      // 关掉条件请求：304 会让 response.ok 为 false，导致任务轮询兜底静默失效（表现为一直转圈）
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         'X-Session-Token': token,

@@ -16,8 +16,8 @@ const BUILTIN_PROVIDERS = [
     docsUrl: 'https://apihub.agnes-ai.com',
     platform: true,
     models: [
-      { id: 'agnes-image-2.5-flash', label: 'Agnes Image 2.5 Flash', capabilities: ['image'] },
       { id: 'agnes-image-2.1-flash', label: 'Agnes Image 2.1 Flash', capabilities: ['image'] },
+      { id: 'agnes-image-2.5-flash', label: 'Agnes Image 2.5 Flash', capabilities: ['image'] },
       { id: 'agnes-video-2.5-flash', label: 'Agnes Video 2.5 Flash', capabilities: ['video'] }
     ]
   },
