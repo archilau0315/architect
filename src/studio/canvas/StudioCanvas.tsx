@@ -7,16 +7,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tldraw, Editor, createShapeId } from 'tldraw';
 import 'tldraw/tldraw.css';
 import '../ui/studio.css';
-import { ArrowUp, Code2, Image as ImageIcon, MessageSquare, Music, Presentation, Video } from 'lucide-react';
-import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia } from '../api/studioClient';
+import { StudioModel, saveDocument, fetchProjectMedia, fetchProject, generateMedia, fetchProjectIgnored, ignoreProjectMedia, cancelJob } from '../api/studioClient';
 import { StudioCardShapeUtil } from '../cards/StudioCardShape';
 import { CARD_SIZES, StudioCardKind, StudioCardProps, createCardProps, toCardData } from '../cards/types';
 import { cardLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { collectLinkedInput, runCardJob } from './cardJobs';
 import { rerunImageShape } from './mediaRerun';
+import ComposerBar from './ComposerBar';
+import { ComposerAttachment, ComposerSettings, loadSettings, saveSettings } from './composer';
 
-const KINDS: StudioCardKind[] = ['chat', 'image', 'video', 'ppt', 'html'];
 const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
   { prefix: '/鸟瞰', operation: 'masterplan-birdseye', title: '总平转鸟瞰' },
   { prefix: '/上色', operation: 'masterplan-color', title: '总平上色' },
@@ -32,15 +32,6 @@ const parseMediaSlash = (text: string) => {
   return hit ? { ...hit, prompt: text.slice(hit.prefix.length).trim() } : null;
 };
 const DOC_KEY = 'studio-last-document-id';
-
-const KIND_ICON: Record<StudioCardKind, React.ReactNode> = {
-  chat: <MessageSquare size={13} />,
-  image: <ImageIcon size={13} />,
-  video: <Video size={13} />,
-  ppt: <Presentation size={13} />,
-  html: <Code2 size={13} />,
-  audio: <Music size={13} />
-};
 
 interface Props {
   providerKey: string;
@@ -83,7 +74,25 @@ const StudioCanvas: React.FC<Props> = ({
   docIdRef.current = docId;
   const [prompt, setPrompt] = useState('');
   const [kind, setKind] = useState<StudioCardKind>('chat');
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
+  const [settings, setSettings] = useState<ComposerSettings>(loadSettings);
+  const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const patchSettings = (next: ComposerSettings) => {
+    setSettings(next);
+    saveSettings(next);
+  };
+
+  const stopCurrent = async () => {
+    if (!busyJobId) return;
+    try {
+      await cancelJob(busyJobId);
+      report(t('stop'));
+    } catch (err: any) {
+      report(err?.message || '取消失败');
+    }
+  };
 
   const report = (message: string) => {
     onStatus?.(message);
@@ -387,8 +396,10 @@ const StudioCanvas: React.FC<Props> = ({
 
   const createCard = () => {
     const editor = editorRef.current;
-    if (!editor) return;
-    const text = prompt.trim();
+    if (!editor || busyJobId) return;
+    // 只传附件不写文字时，给一句默认指令，避免"传了文件却发不出去"
+    const fallback = lang === 'en' ? 'Review the attached files and reply.' : '请阅读附件内容并给出结论。';
+    const text = prompt.trim() || (attachments.length > 0 ? fallback : '');
     const label = cardLabel(lang, kind);
     if (!text) return report(t('needPrompt'));
 
@@ -458,9 +469,24 @@ const StudioCanvas: React.FC<Props> = ({
     setPrompt('');
     report(t('cardCreated', { kind: label }));
 
-    runCardJob({ editor, shapeId: id, kind, prompt: text, providerKey, model, linked, lang, projectId: projectId || undefined })
+    runCardJob({
+      editor,
+      shapeId: id,
+      kind,
+      prompt: text,
+      providerKey,
+      model,
+      linked,
+      lang,
+      projectId: projectId || undefined,
+      attachments,
+      settings,
+      onJobStart: (jobId) => setBusyJobId(jobId),
+      onJobEnd: () => setBusyJobId(null)
+    })
       .then(() => report(t('taskEnded', { kind: label })))
-      .catch((err) => report(err?.message || t('taskFailed')));
+      .catch((err) => report(err?.message || t('taskFailed')))
+      .finally(() => setAttachments([]));
   };
 
   return (
@@ -477,57 +503,24 @@ const StudioCanvas: React.FC<Props> = ({
     >
       <Tldraw shapeUtils={[StudioCardShapeUtil]} onMount={handleMount} />
 
-      {/* 底部输入条：一处输入，五类产出 */}
+      {/* 底部输入条：一处输入，五类产出；带附件上传、参数设置与停止 */}
       <div className="pointer-events-none absolute inset-x-0 bottom-6 z-30 flex justify-center px-4">
-        <div
-          className={`pointer-events-auto w-[720px] max-w-full rounded-[18px] border p-2 ${p.surface} ${p.outline} ${p.shadow} ${p.composerFocus}`}
-        >
-          <div className="flex items-center gap-1 px-1 pb-1 pt-0.5">
-            {KINDS.map((item) => (
-              <button
-                key={item}
-                onClick={() => setKind(item)}
-                className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 kb-fs-11 transition-colors ${
-                  kind === item ? p.tonal : `${p.textTertiary} ${p.hover}`
-                }`}
-              >
-                {KIND_ICON[item]}
-                {cardLabel(lang, item)}
-              </button>
-            ))}
-            <span className={`ml-auto truncate pl-2 kb-fs-10 tracking-wide ${p.textTertiary}`}>
-              {model?.label || '—'}
-            </span>
-          </div>
-
-          <div className="flex items-end gap-2">
-            <textarea
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  createCard();
-                }
-              }}
-              rows={2}
-              placeholder={t('composerPlaceholder')}
-              className={`max-h-32 min-h-[46px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 kb-fs-14 leading-relaxed outline-none ${p.text}`}
-            />
-            <button
-              onClick={createCard}
-              title={t('send')}
-              aria-label={t('send')}
-              className={`s-focus mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${p.primaryButton}`}
-            >
-              <ArrowUp size={17} />
-            </button>
-          </div>
-
-          <div className={`px-2 pb-0.5 pt-1 kb-fs-10 ${p.textTertiary}`}>
-            {t('referenceHint')} · {t('byokNote')}
-          </div>
-        </div>
+        <ComposerBar
+          kind={kind}
+          onKindChange={setKind}
+          prompt={prompt}
+          onPromptChange={setPrompt}
+          onSubmit={createCard}
+          busy={Boolean(busyJobId)}
+          onStop={stopCurrent}
+          model={model}
+          attachments={attachments}
+          onAttachmentsChange={setAttachments}
+          settings={settings}
+          onSettingsChange={patchSettings}
+          projectId={projectId || null}
+          onStatus={report}
+        />
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import {
 import { STUDIO_CARD_TYPE, StudioCardShape } from '../cards/StudioCardShape';
 import { StudioCardKind, StudioCardProps } from '../cards/types';
 import { Lang, translate } from '../ui/i18n';
+import { ComposerAttachment, ComposerSettings, DEFAULT_SETTINGS, attachmentContext, chatContent } from './composer';
 
 export interface LinkedInput {
   text: string;
@@ -139,10 +140,32 @@ export interface RunCardParams {
   linked: LinkedInput;
   lang: Lang;
   projectId?: number | null;
+  /** 对话栏附件（图片作参考图 / 文本并入提示词 / 文档已入库） */
+  attachments?: ComposerAttachment[];
+  /** 对话栏参数（尺寸、张数、比例、时长、温度、知识库开关） */
+  settings?: ComposerSettings;
+  /** 任务创建后回传 jobId，供界面的"停止"使用 */
+  onJobStart?: (jobId: string) => void;
+  /** 任务结束（成功或失败）回调，用于复位运行状态 */
+  onJobEnd?: () => void;
 }
 
 export async function runCardJob(params: RunCardParams): Promise<void> {
-  const { editor, shapeId, kind, prompt, providerKey, model, linked, lang, projectId } = params;
+  const {
+    editor,
+    shapeId,
+    kind,
+    prompt,
+    providerKey,
+    model,
+    linked,
+    lang,
+    projectId,
+    attachments = [],
+    settings = DEFAULT_SETTINGS,
+    onJobStart,
+    onJobEnd
+  } = params;
 
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
   const succeed = (patch: Partial<StudioCardProps>) =>
@@ -150,6 +173,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
   const startJob = async (payload: Parameters<typeof createJob>[0]) => {
     const res = await createJob(payload);
     updateCard(editor, shapeId, { jobId: res.jobId });
+    onJobStart?.(res.jobId);
     // B-07：在 meta 记录后端事实引用（不新增 shape props，兼容旧快照）
     try {
       const shape = editor.getShape(shapeId);
@@ -169,6 +193,13 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
   }
 
   const contextText = linked.text ? `\n\n参考内容：\n${linked.text.slice(0, 6000)}` : '';
+  // 附件：文本类并入提示词，图片类走参考图 / 识图，文档类已在知识库里自动检索
+  const attached = attachmentContext(attachments);
+  const attachText = attached.text ? `\n\n${attached.text}` : '';
+  const vision = Array.isArray(model?.capabilities) && (model.capabilities as string[]).includes('vision');
+  const useKnowledge = settings.useKnowledge || attached.docNames.length > 0;
+  const primaryImage = attached.imageUrls[0] || linked.imageUrl || undefined;
+  const extraImageNote = attached.imageUrls.length > 1 ? '\n\n（附件含多张图片，生成仅采用第一张作为参考图）' : '';
 
   try {
     if (kind === 'chat') {
@@ -178,12 +209,12 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         model: model.id,
         input: {
           projectId: projectId || undefined,
-          useKnowledge: true,
+          useKnowledge,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
-            { role: 'user', content: prompt + contextText }
+            { role: 'user', content: chatContent(prompt + contextText + attachText, attached.imageUrls, vision) }
           ],
-          temperature: 0.7,
+          temperature: settings.temperature,
           maxTokens: 2048
         }
       });
@@ -199,13 +230,13 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         model: model.id,
         input: {
           projectId: projectId || undefined,
-          useKnowledge: true,
+          useKnowledge,
           useDesignLanguage: projectId ? true : undefined,
           useReferenceAssets: projectId ? true : undefined,
-          prompt: prompt + contextText,
-          size: '1024x1024',
-          n: 1,
-          imageUrl: linked.imageUrl || undefined
+          prompt: prompt + contextText + attachText + extraImageNote,
+          size: settings.size,
+          n: settings.n,
+          imageUrl: primaryImage
         }
       });
       const job = await waitJob(jobId);
@@ -220,11 +251,11 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         model: model.id,
         input: {
           projectId: projectId || undefined,
-          useKnowledge: true,
-          prompt: prompt + contextText,
-          imageUrl: linked.imageUrl || undefined,
-          aspectRatio: '16:9',
-          durationSeconds: 4
+          useKnowledge,
+          prompt: prompt + contextText + attachText + extraImageNote,
+          imageUrl: primaryImage,
+          aspectRatio: settings.aspectRatio,
+          durationSeconds: settings.durationSeconds
         }
       });
       const job = await waitJob(jobId);
@@ -241,16 +272,16 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
         model: model.id,
         input: {
           projectId: projectId || undefined,
-          useKnowledge: true,
+          useKnowledge,
           knowledgeProfile: 'ppt',
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             {
               role: 'user',
-              content: `请为主题「${prompt}」编写演示大纲${contextText}\n只返回 JSON，不要解释：{"slides":[{"title":"页标题","bullets":["要点1","要点2"]}]}，共 6-10 页。`
+              content: `请为主题「${prompt}」编写演示大纲${contextText}${attachText}\n只返回 JSON，不要解释：{"slides":[{"title":"页标题","bullets":["要点1","要点2"]}]}，共 6-10 页。`
             }
           ],
-          temperature: 0.5,
+          temperature: settings.temperature,
           maxTokens: 2048,
           jsonMode: true
         }
@@ -279,16 +310,16 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       model: model.id,
       input: {
         projectId: projectId || undefined,
-        useKnowledge: true,
+        useKnowledge,
         knowledgeProfile: 'html',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {
             role: 'user',
-            content: `请输出一个完整的单文件 HTML 页面，主题：${prompt}${contextText}\n要求：内联 CSS、可直接打开、不要外部依赖；只输出 HTML 代码。`
+            content: `请输出一个完整的单文件 HTML 页面，主题：${prompt}${contextText}${attachText}\n要求：内联 CSS、可直接打开、不要外部依赖；只输出 HTML 代码。`
           }
         ],
-        temperature: 0.6,
+        temperature: settings.temperature,
         maxTokens: 4096
       }
     });
@@ -309,5 +340,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     succeed({ fileUrl });
   } catch (err: any) {
     fail(err?.message || '生成失败');
+  } finally {
+    onJobEnd?.();
   }
 }

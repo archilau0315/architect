@@ -382,6 +382,21 @@ export interface KnowledgeSkill {
   updatedAt: string;
 }
 
+/** 上传图片到可复用资产目录，返回公网可访问地址（参考图 / 识图用） */
+export async function uploadImageAsset(dataUrl: string) {
+  const token = requestToken();
+  const response = await fetch(`${apiBase()}/api/upload/asset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Session-Token': token },
+    body: JSON.stringify({ data: dataUrl })
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || `图片上传失败（${response.status}）`);
+  }
+  return String(data?.url || '');
+}
+
 export async function uploadKnowledgeFile(file: File, projectId?: number | null) {
   const token = requestToken();
   const form = new FormData();
