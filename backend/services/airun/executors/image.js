@@ -99,12 +99,23 @@ async function generate(job, input, provider, apiKey) {
   });
 
   // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
-  const images = result.images.map((item, index) => {
-    if (item.b64) {
-      return { url: saveBase64(item.b64, `${job.job_id}-${index + 1}.png`) };
+  const adjustments = limits.adjustments;
+  const images = [];
+  for (let index = 0; index < result.images.length; index += 1) {
+    const item = result.images[index];
+    if (!item.b64) {
+      images.push({ url: item.url || null });
+      continue;
     }
-    return { url: item.url || null };
-  });
+    // 交付侧比例归一：上游回的尺寸常是近似值，这里裁到与底图/画幅完全一致
+    const fitted = await sizing.fitBase64ToRatio(item.b64, shape.ratio);
+    if (fitted.applied) {
+      adjustments.push(`画面比例由 ${fitted.from} 校正为 ${fitted.to}`);
+    } else if (fitted.skipped === 'TOO_FAR') {
+      adjustments.push(`模型未按 ${shape.ratio ? shape.ratio.toFixed(3) : '目标'} 比例出图（实际 ${fitted.from}），未做裁切以免损失构图`);
+    }
+    images.push({ url: saveBase64(fitted.base64, `${job.job_id}-${index + 1}.png`) });
+  }
 
   return {
     images,
@@ -112,7 +123,7 @@ async function generate(job, input, provider, apiKey) {
     compile: compiled ? promptCompiler.toStorable(compiled) : null,
     designLanguage: input.designLanguage || null,
     referenceAssets: Array.isArray(input.referenceAssets) ? input.referenceAssets : null,
-    adjustments: limits.adjustments,
+    adjustments,
     masked: Boolean(input.mask)
   };
 }

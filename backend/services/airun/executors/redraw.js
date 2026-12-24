@@ -4,7 +4,10 @@
  * 思路：框选区域裁出来 → 以裁剪块为参考图让模型重画这一块 → 缩放到原尺寸 → 羽化贴回原图副本。
  * 关键点：未框选的像素一个都不动；不依赖模型支持蒙版（当前厂商没有蒙版能力）。
  */
-const Jimp = require('jimp');
+const JimpPkg = require('jimp');
+// 兼容 jimp v0 与 v1：v1 需要取 .Jimp，MIME 常量在 JimpMime 上
+const Jimp = JimpPkg.Jimp || JimpPkg;
+const JIMP_PNG = (JimpPkg.JimpMime && JimpPkg.JimpMime.png) || Jimp.MIME_PNG || 'image/png';
 const adapters = require('../../../providers');
 const { fetchBinary } = require('../../../providers/http');
 const { saveBuffer } = require('../../studioAssets');
@@ -95,7 +98,7 @@ async function redraw(job, input, provider, apiKey) {
 
   const box = boxOf(region, base.bitmap.width, base.bitmap.height);
   const crop = base.clone().crop(box.x, box.y, box.w, box.h);
-  const refBuffer = await crop.getBufferAsync(Jimp.MIME_PNG);
+  const refBuffer = await crop.getBufferAsync(JIMP_PNG);
 
   // 让模型看到"这一块原本长什么样"，再按描述重画，衔接才自然
   const fullPrompt = [
@@ -130,7 +133,7 @@ async function redraw(job, input, provider, apiKey) {
 
   const patch = feather((await Jimp.read(patchBuffer)).resize(box.w, box.h), FEATHER_PX);
   const merged = base.clone().composite(patch, box.x, box.y);
-  const output = await merged.getBufferAsync(Jimp.MIME_PNG);
+  const output = await merged.getBufferAsync(JIMP_PNG);
 
   return {
     images: [{ url: saveBuffer(output, `${job.job_id}-redraw.png`) }],

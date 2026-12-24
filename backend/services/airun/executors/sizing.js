@@ -2,7 +2,10 @@
  * 出图尺寸：一律以能力矩阵里该模型真实支持的尺寸为准，按底图/框的宽高比挑最接近的一档。
  * 好处：比例不变形（不再把 16:9 的底图塞进 1:1），也不会把模型不支持的尺寸发出去。
  */
-const Jimp = require('jimp');
+const JimpPkg = require('jimp');
+// 兼容 jimp v0（Jimp.MIME_PNG / 直接 require）与 v1（JimpMime / 需要取 .Jimp）
+const Jimp = JimpPkg.Jimp || JimpPkg;
+const JIMP_PNG = (JimpPkg.JimpMime && JimpPkg.JimpMime.png) || Jimp.MIME_PNG || 'image/png';
 const { fetchBinary } = require('../../../providers/http');
 const capabilityMatrix = require('../../../providers/capability');
 
@@ -161,8 +164,8 @@ async function resolveImageShape(providerKey, model, options = {}) {
 
   // 1) 用户明确指定了像素尺寸：白名单内直接用，白名单外按比例近似
   if (isPixelSize(wanted)) {
-    if (!sizes || sizes.includes(wanted)) return { size: wanted, aspectRatio: null };
-    return { size: pickSizeByRatio(ratioOfSize(wanted) || 1, sizes), aspectRatio: null };
+    const size = !sizes || sizes.includes(wanted) ? wanted : pickSizeByRatio(ratioOfSize(wanted) || 1, sizes);
+    return { size, aspectRatio: null, ratio: ratioOfSize(size) };
   }
 
   // 2) 目标比例：用户选的画幅 > 显式 aspectRatio > 调用方给的比例 > 底图实测比例
@@ -172,20 +175,72 @@ async function resolveImageShape(providerKey, model, options = {}) {
   if (ratio == null) ratio = await ratioOf(options.imageUrl);
 
   if (ratio == null) {
-    return { size: sizes ? sizes[0] : DEFAULT_SIZE, aspectRatio: ratios ? ratios[0] : null };
+    return { size: sizes ? sizes[0] : DEFAULT_SIZE, aspectRatio: ratios ? ratios[0] : null, ratio: null };
   }
 
   // 3) 只认画幅的模型（Google / Imagen 系）
-  if (ratios) return { size: null, aspectRatio: nearestRatioToken(ratio, ratios) };
+  if (ratios) return { size: null, aspectRatio: nearestRatioToken(ratio, ratios), ratio };
 
   // 4) 有尺寸白名单的模型（OpenAI 系）
-  if (sizes) return { size: pickSizeByRatio(ratio, sizes), aspectRatio: null };
+  if (sizes) return { size: pickSizeByRatio(ratio, sizes), aspectRatio: null, ratio };
 
   // 5) 实测支持任意比例的模型（Agnes 试用通道）
-  if (freeSize) return { size: sizeFromRatio(ratio), aspectRatio: null };
+  if (freeSize) return { size: sizeFromRatio(ratio), aspectRatio: null, ratio };
 
   // 6) 能力未知：保守三档
-  return { size: pickSizeByRatio(ratio, FALLBACK_SIZES), aspectRatio: null };
+  return { size: pickSizeByRatio(ratio, FALLBACK_SIZES), aspectRatio: null, ratio };
+}
+
+/**
+ * 交付侧比例归一：上游即便接受目标尺寸，也可能回 1538x863 这种近似值。
+ * 偏差在 0.5%~5% 之间时居中裁到目标比例（几乎不损失画面）；
+ * 超过 5% 说明模型没按要求出图，硬裁会毁构图，只记录不处理。
+ */
+const RATIO_TOLERANCE = 0.002;
+const RATIO_MAX_CROP = 0.05;
+
+async function fitBase64ToRatio(base64, ratio) {
+  const target = Number(ratio);
+  const passthrough = (extra) => ({ base64, applied: false, ...extra });
+  if (!Number.isFinite(target) || target <= 0) return passthrough({ skipped: 'NO_TARGET' });
+
+  let image;
+  try {
+    image = await Jimp.read(Buffer.from(String(base64 || ''), 'base64'));
+  } catch {
+    return passthrough({ skipped: 'NOT_BITMAP' });
+  }
+
+  const width = image.bitmap.width;
+  const height = image.bitmap.height;
+  if (!width || !height) return passthrough({ skipped: 'NOT_BITMAP' });
+
+  const current = width / height;
+  const gap = Math.abs(current - target) / target;
+  const from = `${width}x${height}`;
+  if (gap <= RATIO_TOLERANCE) return passthrough({ from });
+  if (gap > RATIO_MAX_CROP) return passthrough({ from, skipped: 'TOO_FAR' });
+
+  // cover 裁切：保留最大可用画面，只砍掉多出来的一条边
+  let cropW = width;
+  let cropH = height;
+  if (current > target) cropW = Math.max(1, Math.round(height * target));
+  else cropH = Math.max(1, Math.round(width / target));
+
+  const x = Math.round((width - cropW) / 2);
+  const y = Math.round((height - cropH) / 2);
+  const cropped = image.clone().crop(x, y, cropW, cropH);
+  const buffer = typeof cropped.getBufferAsync === 'function'
+    ? await cropped.getBufferAsync(JIMP_PNG)
+    : await cropped.getBuffer(JIMP_PNG);
+
+  return {
+    base64: buffer.toString('base64'),
+    applied: true,
+    from,
+    to: `${cropW}x${cropH}`,
+    ratio: cropW / cropH
+  };
 }
 
 module.exports = {
@@ -194,6 +249,7 @@ module.exports = {
   ratioOf,
   sizeForImage,
   resolveImageShape,
+  fitBase64ToRatio,
   sizeFromRatio,
   nearestRatioToken,
   isPixelSize,
