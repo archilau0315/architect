@@ -271,7 +271,7 @@ const ComposerBar: React.FC<Props> = ({
                 </Group>
                 {/* 有底图时才生效：调低锁轮廓，调高允许改形 */}
                 <div className="flex w-full items-center gap-2">
-                  <span className="shrink-0 text-[11px] opacity-70">{lang === 'en' ? 'Sketch fidelity' : '草图遵循'}</span>
+                  <span className="shrink-0 kb-fs-11 opacity-70">{lang === 'en' ? 'Sketch fidelity' : '草图遵循'}</span>
                   <input
                     type="range"
                     min={0}
@@ -282,7 +282,7 @@ const ComposerBar: React.FC<Props> = ({
                     className="h-1 flex-1 cursor-pointer accent-current"
                     aria-label={lang === 'en' ? 'Sketch fidelity' : '草图遵循强度'}
                   />
-                  <span className="w-28 shrink-0 text-[11px] tabular-nums opacity-70">
+                  <span className="w-28 shrink-0 kb-fs-11 tabular-nums opacity-70">
                     {tierLabel(controlTier(settings.controlStrength), lang)} · {settings.controlStrength}
                   </span>
                 </div>

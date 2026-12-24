@@ -273,7 +273,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
   const activeColor = 'text-blue-400 border-blue-500/30 bg-blue-500/10';
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4">
+    <div className="w-full max-w-3xl mx-auto px-4">
       <div
         className="relative rounded-[16px] border transition-colors duration-200 focus-within:border-[color:var(--theme-primary)]"
         style={{ backgroundColor: 'var(--bg-secondary)', borderColor: 'var(--border-color)', boxShadow: '0 1px 2px rgba(0,0,0,0.35)' }}
@@ -295,16 +295,16 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
                       : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                     }
                   </svg>
-                  <span className="text-[11px] truncate" style={{ color: 'var(--text-primary)' }}>{img.name}</span>
+                  <span className="kb-fs-11 truncate" style={{ color: 'var(--text-primary)' }}>{img.name}</span>
                   <button onClick={() => setImages(prev => prev.filter((_, j) => j !== i))}
-                    className="shrink-0 w-4 h-4 flex items-center justify-center rounded text-[12px] transition-all hover:text-rose-500" style={{ color: 'var(--text-tertiary)' }}>×</button>
+                    className="shrink-0 w-4 h-4 flex items-center justify-center rounded kb-fs-12 transition-all hover:text-rose-500" style={{ color: 'var(--text-tertiary)' }}>×</button>
                 </div>
               ) : (
                 // 图片：原有预览
                 <div key={i} className="relative group w-20 h-20 rounded-xl overflow-hidden shadow-sm" style={{ borderColor: 'var(--border-color)' }}>
                   <img src={img.data} className="w-full h-full object-cover" />
                   {img.role && (
-                    <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-white ${img.role === 'donor' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
+                    <div className={`absolute top-1 left-1 px-1.5 py-0.5 rounded kb-fs-10 font-bold text-white ${img.role === 'donor' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
                       {img.role === 'donor' ? '供' : '受'}
                     </div>
                   )}
@@ -323,7 +323,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
                       else { if (img.detectedRatio) setAspectRatio(img.detectedRatio); setLockRatio(key); }
                     }}
                       title={`锁定此图比例${img.detectedRatio ? ' (' + img.detectedRatio + ')' : ''}`}
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-[13px] transition-all ${lockRatio === String(i) ? 'bg-blue-500/20 text-blue-400' : ''}`} style={lockRatio !== String(i) ? { backgroundColor: 'rgba(255,255,255,0.2)', color: 'white' } : undefined}>
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center kb-fs-14 transition-all ${lockRatio === String(i) ? 'bg-blue-500/20 text-blue-400' : ''}`} style={lockRatio !== String(i) ? { backgroundColor: 'rgba(255,255,255,0.2)', color: 'white' } : undefined}>
                       {lockRatio === String(i)
                         ? <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                         : <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2.5} d="M8 11V7a4 4 0 0 1 8 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" /></svg>
@@ -342,14 +342,14 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
         {/* 快捷动作：仅在 chat 模式且有图片时显示 */}
         {mode === 'chat' && images.some(img => img.fileCategory === 'image') && (
           <div className="flex items-center gap-2 px-4 pt-2 pb-1 flex-wrap">
-            <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{language === 'zh-CN' ? '快捷操作:' : 'Quick Actions:'}</span>
+            <span className="kb-fs-10 uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>{language === 'zh-CN' ? '快捷操作:' : 'Quick Actions:'}</span>
             {[
               { action: 'analyze' as const,       label: language === 'zh-CN' ? '解析图片' : 'Analyze',   icon: <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0" /></svg> },
               { action: 'reverse' as const,        label: language === 'zh-CN' ? '反推提示词' : 'Reverse Prompt', icon: <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg> },
               { action: 'reverse_json' as const,   label: language === 'zh-CN' ? 'JSON提示词' : 'JSON Prompt', icon: <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg> },
             ].map(({ action, label, icon }) => (
               <button key={action} onClick={() => handleQuickAction(action)} disabled={isLoading}
-                className="flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border text-[12px] font-medium transition-all duration-150 btn-scale disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-500/15 hover:border-indigo-500/30 hover:text-indigo-300" style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+                className="flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border kb-fs-12 font-medium transition-all duration-150 btn-scale disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-500/15 hover:border-indigo-500/30 hover:text-indigo-300" style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
                 <span className="flex items-center justify-center">{icon}</span>
                 <span>{label}</span>
               </button>
@@ -364,7 +364,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
               <select
                 value={lockRatio !== null ? 'custom' : aspectRatio}
                 onChange={e => { setLockRatio(null); setAspectRatio(e.target.value); }}
-                className="h-8 px-2 rounded-lg border text-[12px] cursor-pointer focus:outline-none transition-colors"
+                className="h-8 px-2 rounded-lg border kb-fs-12 cursor-pointer focus:outline-none transition-colors"
                 style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
                 <option value="1:1" style={{ backgroundColor: 'var(--bg-tertiary)' }}>1:1</option>
                 <option value="3:4" style={{ backgroundColor: 'var(--bg-tertiary)' }}>3:4</option>
@@ -375,13 +375,13 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
               {(aspectRatio === 'custom' && lockRatio === null) && (
                 <input value={customRatio} onChange={e => setCustomRatio(e.target.value)}
                   placeholder="w:h"
-                  className="h-8 w-16 px-2 rounded-lg border text-[12px] focus:outline-none"
+                  className="h-8 w-16 px-2 rounded-lg border kb-fs-12 focus:outline-none"
                   style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }} />
               )}
 
               {/* 尺寸 */}
               <select value={imageSize} onChange={e => setImageSize(e.target.value as any)}
-                className="h-8 px-2 rounded-lg border text-[12px] cursor-pointer focus:outline-none transition-colors"
+                className="h-8 px-2 rounded-lg border kb-fs-12 cursor-pointer focus:outline-none transition-colors"
                 style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
                 <option value="1K" style={{ backgroundColor: 'var(--bg-tertiary)' }}>1K</option>
                 <option value="2K" style={{ backgroundColor: 'var(--bg-tertiary)' }}>2K</option>
@@ -390,7 +390,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
 
               {/* 质量 */}
               <select value={modelTier} onChange={e => setModelTier(e.target.value as any)}
-                className="h-8 px-2 rounded-lg border text-[12px] cursor-pointer focus:outline-none transition-colors"
+                className="h-8 px-2 rounded-lg border kb-fs-12 cursor-pointer focus:outline-none transition-colors"
                 style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
                 <option value="FAST" style={{ backgroundColor: 'var(--bg-tertiary)' }}>{t.parameters.fast}</option>
                 <option value="QUALITY" style={{ backgroundColor: 'var(--bg-tertiary)' }}>{t.parameters.highQuality}</option>
@@ -398,7 +398,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
 
               {/* 数量 */}
               <select value={imageCount} onChange={e => setImageCount(Number(e.target.value))}
-                className="h-8 px-2 rounded-lg border text-[12px] focus:outline-none transition-colors cursor-pointer"
+                className="h-8 px-2 rounded-lg border kb-fs-12 focus:outline-none transition-colors cursor-pointer"
                 style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
                 {[1,2,3,4].map(n => <option key={n} value={n} style={{ backgroundColor: 'var(--bg-tertiary)' }}>×{n}</option>)}
               </select>
@@ -407,7 +407,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
               {onUpscale && (
                 <button onClick={() => onUpscale(null, images.find(i => i.fileCategory === 'image')?.data)} disabled={isLoading}
                   aria-label="高清放大"
-                  className="min-h-[40px] px-3 rounded-lg border text-[12px] transition-all btn-scale disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1.5 hover:bg-blue-500/10"
+                  className="min-h-[40px] px-3 rounded-lg border kb-fs-12 transition-all btn-scale disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1.5 hover:bg-blue-500/10"
                   style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0m4 0h-4m2 2v-4" /></svg>HD
                 </button>
@@ -415,7 +415,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
 
               {/* 高级参数展开 */}
               <button onClick={() => setShowAdvanced(p => !p)}
-                className="min-h-[40px] px-3 rounded-lg border text-[12px] transition-all btn-scale flex items-center gap-1.5"
+                className="min-h-[40px] px-3 rounded-lg border kb-fs-12 transition-all btn-scale flex items-center gap-1.5"
                 style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)' }}>
                 <svg className={`w-3 h-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 {t.parameters.advanced}
@@ -426,18 +426,18 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
             {showAdvanced && (
               <div className="flex flex-wrap items-center gap-4 pt-2 mt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{t.parameters.temperature}</span>
+                  <span className="kb-fs-11" style={{ color: 'var(--text-tertiary)' }}>{t.parameters.temperature}</span>
                   <input type="range" min="0" max="2" step="0.05" value={temperature}
                     onChange={e => setTemperature(parseFloat(e.target.value))}
                     className="w-20 h-1.5 accent-theme" />
-                  <span className="text-[11px] font-mono w-8" style={{ color: 'var(--text-secondary)' }}>{temperature.toFixed(2)}</span>
+                  <span className="kb-fs-11 font-mono w-8" style={{ color: 'var(--text-secondary)' }}>{temperature.toFixed(2)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>{t.parameters.topP}</span>
+                  <span className="kb-fs-11" style={{ color: 'var(--text-tertiary)' }}>{t.parameters.topP}</span>
                   <input type="range" min="0" max="1" step="0.01" value={topP}
                     onChange={e => setTopP(parseFloat(e.target.value))}
                     className="w-20 h-1.5 accent-theme" />
-                  <span className="text-[11px] font-mono w-8" style={{ color: 'var(--text-secondary)' }}>{topP.toFixed(2)}</span>
+                  <span className="kb-fs-11 font-mono w-8" style={{ color: 'var(--text-secondary)' }}>{topP.toFixed(2)}</span>
                 </div>
               </div>
             )}
@@ -448,16 +448,16 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
         {mode === 'video' && (
           <div className="px-4 pt-2 pb-2 border-b flex items-center gap-2 flex-wrap" style={{ borderColor: 'var(--border-color)' }}>
             <select value={videoModel} onChange={e => { const m = VIDEO_MODELS.find(x => x.id === e.target.value)!; setVideoModel(m.id); if (!m.ratios.includes(videoRatio)) setVideoRatio(m.ratios[0]); }}
-              className="h-8 px-2 rounded-lg border text-[12px] cursor-pointer focus:outline-none transition-colors"
+              className="h-8 px-2 rounded-lg border kb-fs-12 cursor-pointer focus:outline-none transition-colors"
               style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
               {VIDEO_MODELS.map(m => <option key={m.id} value={m.id} style={{ backgroundColor: 'var(--bg-tertiary)' }}>{m.label}</option>)}
             </select>
             <select value={videoRatio} onChange={e => setVideoRatio(e.target.value)}
-              className="h-8 px-2 rounded-lg border text-[12px] cursor-pointer focus:outline-none transition-colors"
+              className="h-8 px-2 rounded-lg border kb-fs-12 cursor-pointer focus:outline-none transition-colors"
               style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
               {currentVideoModel.ratios.map(r => <option key={r} value={r} style={{ backgroundColor: 'var(--bg-tertiary)' }}>{r}</option>)}
             </select>
-            <span className="text-[11px] truncate" style={{ color: 'var(--text-tertiary)' }}>
+            <span className="kb-fs-11 truncate" style={{ color: 'var(--text-tertiary)' }}>
               {currentVideoModel.images}底图 · 时长: {currentVideoModel.duration}{currentVideoModel.supportsVideo ? ' · 支持参考视频' : ''}
             </span>
           </div>
@@ -473,10 +473,10 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
             placeholder={placeholder ?? cfg.placeholder}
             rows={1}
             style={{ color: 'var(--text-primary)' }}
-            className="w-full bg-transparent resize-none outline-none text-[15px] leading-relaxed px-4 pt-4 pb-2 min-h-[56px] max-h-[200px] custom-scrollbar"
+            className="w-full bg-transparent resize-none outline-none kb-fs-14 leading-relaxed px-3.5 pt-3 pb-1.5 min-h-[44px] max-h-[180px] custom-scrollbar"
           />
           {text && (
-            <button onClick={() => setText('')} style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-tertiary)' }} className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full transition-all btn-scale hover:bg-red-500/20 hover:text-red-400 text-[14px]" title="清空">×</button>
+            <button onClick={() => setText('')} style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-tertiary)' }} className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full transition-all btn-scale hover:bg-red-500/20 hover:text-red-400 kb-fs-14" title="清空">×</button>
           )}
         </div>
 
@@ -487,7 +487,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
           <div className="relative">
             <button
               onClick={() => setShowModeMenu(p => !p)}
-              className="flex items-center gap-2 min-h-[44px] px-3 py-2 rounded-xl border text-[13px] font-semibold transition-all duration-150 active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-0"
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-full border kb-fs-12 font-medium transition-colors focus:outline-none"
               style={{ backgroundColor: 'var(--bg-tertiary)', borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}
             >
               <span className="flex items-center justify-center">{(() => { const I = MODE_ICONS[mode]; return <I />; })()}</span>
@@ -504,7 +504,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
                     <button
                       key={m}
                       onClick={() => { onModeChange(m); setShowModeMenu(false); }}
-                      className={`w-full flex items-center gap-3 min-h-[48px] px-4 py-2.5 text-[13px] font-semibold transition-all duration-150 focus:outline-none ${mode === m ? 'text-blue-400 bg-blue-500/10' : ''}`}
+                      className={`w-full flex items-center gap-3 min-h-[48px] px-4 py-2.5 kb-fs-14 font-semibold transition-all duration-150 focus:outline-none ${mode === m ? 'text-blue-400 bg-blue-500/10' : ''}`}
                       style={mode !== m ? { color: 'var(--text-secondary)' } : undefined}
                     >
                       <Icon />
@@ -548,7 +548,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
 
           {/* char count */}
           {text.length > 0 && (
-            <span className="text-[10px] font-mono" style={{ color: 'var(--text-tertiary)' }}>{text.length}</span>
+            <span className="kb-fs-10 font-mono" style={{ color: 'var(--text-tertiary)' }}>{text.length}</span>
           )}
 
           {/* search button - only in chat mode */}
@@ -594,7 +594,7 @@ const UnifiedInput = React.forwardRef<UnifiedInputRef, UnifiedInputProps>(({ mod
       </div>
 
       {/* hint */}
-      <p className="text-center text-[10px] mt-2" style={{ color: 'var(--text-tertiary)' }}>
+      <p className="text-center kb-fs-10 mt-2" style={{ color: 'var(--text-tertiary)' }}>
         {language === 'zh-CN'
           ? 'Enter 发送 · Shift+Enter 换行 · 拖拽图片上传'
           : 'Enter to send · Shift+Enter for new line · Drag to upload'}
