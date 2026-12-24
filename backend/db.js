@@ -43,29 +43,33 @@ const poolStats = {
 // 慢查询阈值（毫秒）
 const SLOW_QUERY_THRESHOLD = 1000;
 
+// 连接级日志默认静默：每条连接都打印会让 out.log 迅速膨胀，把真正的报错淹没
+// 排查连接池问题时用环境变量 DB_DEBUG=true 打开
+const debugLog = process.env.DB_DEBUG === 'true' ? console.log : () => {};
+
 // 监听连接获取
 pool.on('acquire', function (connection) {
   poolStats.activeConnections++;
   poolStats.totalQueries++;
-  console.log(`[DB] Connection ${connection.threadId} acquired. Active: ${poolStats.activeConnections}`);
+  debugLog(`[DB] Connection ${connection.threadId} acquired. Active: ${poolStats.activeConnections}`);
 });
 
 // 监听连接释放
 pool.on('release', function (connection) {
   poolStats.activeConnections--;
-  console.log(`[DB] Connection ${connection.threadId} released. Active: ${poolStats.activeConnections}`);
+  debugLog(`[DB] Connection ${connection.threadId} released. Active: ${poolStats.activeConnections}`);
 });
 
 // 监听连接排队
 pool.on('enqueue', function () {
   poolStats.queuedRequests++;
-  console.log(`[DB] Waiting for available connection slot. Queue: ${poolStats.queuedRequests}`);
+  debugLog(`[DB] Waiting for available connection slot. Queue: ${poolStats.queuedRequests}`);
 });
 
 // 监听连接创建
 pool.on('connection', function (connection) {
   poolStats.totalConnections++;
-  console.log(`[DB] New connection ${connection.threadId} created. Total: ${poolStats.totalConnections}`);
+  debugLog(`[DB] New connection ${connection.threadId} created. Total: ${poolStats.totalConnections}`);
 });
 
 // 包装查询方法以添加监控
