@@ -50,7 +50,7 @@ check('没传岗位时 system 与原来一致', plain.system.length < compiled.s
 // ---- 4. 静态契约：链路与上限 ----
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const service = read('services/agentService.js');
-const runner = read('services/jobRunner.js');
+const runner = require('./lib/runnerSource')();
 const routes = read('routes/jobs.js');
 const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'database', 'p1_agents_arch.sql'), 'utf8');
 

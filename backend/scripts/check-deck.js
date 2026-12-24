@@ -150,7 +150,7 @@ const deckInput = (images, templateKey) => ({
 
   // ---- 8. 静态契约：任务链路与接口校验已接好 ----
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const runner = read('services/jobRunner.js');
+  const runner = require('./lib/runnerSource')();
   const routes = read('routes/jobs.js');
   check('ppt 任务支持 deck 分支', runner.includes('input.deck && typeof input.deck') && runner.includes('buildDeck('));
   check('方案册同时产出 PPTX 与 HTML', runner.includes("kind: 'pptx'") && runner.includes("kind: 'html'"));

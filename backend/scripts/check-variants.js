@@ -73,7 +73,7 @@ async function stripes(file, vertical) {
 
   // ---- 6. 静态契约：字段、接口、迁移脚本都已接好 ----
   const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const runner = read('services/jobRunner.js');
+  const runner = require('./lib/runnerSource')();
   const routes = read('routes/jobs.js');
   const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'database', 'variants.sql'), 'utf8');
 

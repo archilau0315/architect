@@ -1,0 +1,87 @@
+/**
+ * airun · 图像执行器（image）
+ * 蒙版先校验能力再调用；参数按模型能力收边；结构化输入才编译提示词
+ */
+const adapters = require('../../../providers');
+const promptCompiler = require('../../promptCompiler');
+const capabilityMatrix = require('../../../providers/capability');
+const { saveBase64 } = require('../../studioAssets');
+const { shouldCompile } = require('../input');
+
+async function generate(job, input, provider, apiKey) {
+  let compiled = null;
+  let prompt = input.prompt;
+  let imageUrl = input.imageUrl;
+
+  // 蒙版必须先确认模型支持，不支持就明确拒绝，绝不"整图重生成再贴回"
+  if (input.mask) {
+    const maskCheck = capabilityMatrix.checkMask(provider.key, job.model);
+    if (!maskCheck.supported) {
+      throw Object.assign(new Error(maskCheck.reason), { code: 'MASK_UNSUPPORTED' });
+    }
+  }
+
+  // 能力矩阵：把参数收进模型真实支持的范围，换模型不再报错或出废图
+  const capability = capabilityMatrix.getCapability(provider.key, job.model);
+  const limits = capabilityMatrix.clampImageRequest(provider.key, job.model, input);
+
+  if (shouldCompile(input)) {
+    compiled = promptCompiler.compile({
+      prompt,
+      note: input.note,
+      brief: input.brief,
+      skills: input.skills,
+      style: input.style,
+      references: input.references,
+      controlStrength: input.controlStrength,
+      protocol: provider.protocol,
+      systemBase: input.agentSystem,
+      inlineLimit: capability && capability.image ? capability.image.multiRef : undefined
+    });
+    prompt = compiled.prompt;
+    if (!imageUrl) {
+      const primary = compiled.referencePlan.find((item) => item.delivery === 'inline');
+      if (primary) imageUrl = primary.url;
+    }
+  }
+
+  const result = await adapters.image(provider, apiKey, {
+    model: job.model,
+    prompt,
+    size: limits.patch.size != null ? limits.patch.size : input.size,
+    n: limits.patch.n != null ? limits.patch.n : input.n,
+    aspectRatio: limits.patch.aspectRatio != null ? limits.patch.aspectRatio : input.aspectRatio,
+    imageUrl,
+    mask: input.mask
+  });
+
+  // 图片落盘成固定地址，避免 base64 撑大任务表与画布快照
+  const images = result.images.map((item, index) => {
+    if (item.b64) {
+      return { url: saveBase64(item.b64, `${job.job_id}-${index + 1}.png`) };
+    }
+    return { url: item.url || null };
+  });
+
+  return {
+    images,
+    usage: result.usage || null,
+    compile: compiled ? promptCompiler.toStorable(compiled) : null,
+    designLanguage: input.designLanguage || null,
+    referenceAssets: Array.isArray(input.referenceAssets) ? input.referenceAssets : null,
+    adjustments: limits.adjustments,
+    masked: Boolean(input.mask)
+  };
+}
+
+async function run(job, input, provider, apiKey) {
+  const result = await generate(job, input, provider, apiKey);
+  const output = { images: result.images };
+  // 编译结果随成果落库：这张图当时用了什么提示词、参考资产与控制强度，可回溯
+  if (result.compile) output.compile = result.compile;
+  if (result.adjustments && result.adjustments.length > 0) output.adjustments = result.adjustments;
+  if (result.masked) output.masked = true;
+  return { output, usage: result.usage || null };
+}
+
+module.exports = { generate, run };

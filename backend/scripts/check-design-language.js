@@ -135,7 +135,7 @@ const serviceSrc = read('services/designLanguageService.js');
 check('服务声明了缺表降级', serviceSrc.includes('isMissing') && serviceSrc.includes('ER_NO_SUCH_TABLE'), '');
 check('服务导出 resolve/前缀/清单', ['resolve,', 'toPromptPrefix', 'toChecklist', 'applyChecklist'].every((key) => serviceSrc.includes(key)), '');
 
-const runnerSrc = read('services/jobRunner.js');
+const runnerSrc = require('./lib/runnerSource')();
 check('出图链路调用设计语言', runnerSrc.includes('applyDesignLanguage(job, await applyAgent(job, parsedInput))'), '');
 check('设计语言只在显式开启时注入', runnerSrc.includes('useDesignLanguage === true'), '');
 

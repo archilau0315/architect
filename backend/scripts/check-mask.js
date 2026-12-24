@@ -46,7 +46,7 @@ check('Google 不支持蒙版时明确报错', google.includes('MASK_UNSUPPORTED
 check('Agnes 不支持蒙版时明确报错', agnes.includes('MASK_UNSUPPORTED'));
 
 // ---- 3. 任务链路 ----
-const runner = fs.readFileSync(path.join(__dirname, '..', 'services', 'jobRunner.js'), 'utf8');
+const runner = require('./lib/runnerSource')();
 check('任务链路透传 mask 给适配器', runner.includes('mask: input.mask'));
 check('先校验能力再调用上游', runner.indexOf('checkMask') > 0 && runner.indexOf('checkMask') < runner.indexOf('mask: input.mask'));
 check('蒙版任务在 output 留痕', runner.includes('output.masked = true'));

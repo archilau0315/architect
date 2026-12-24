@@ -134,7 +134,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
   check('空地址在落库前就报错', urlError && urlError.code === 'URL_REQUIRED', String(urlError && urlError.code));
 
   // ---- 7. 接线契约 ----
-  const runnerSrc = read('services/jobRunner.js');
+  const runnerSrc = require('./lib/runnerSource')();
   check(
     '出图链路调用参考资产',
     runnerSrc.includes('applyReferenceAssets(job, await applyDesignLanguage(job, await applyAgent(job, parsedInput)))'),
