@@ -449,6 +449,8 @@ async function createVideo(options = {}) {
   const startedAt = Date.now();
   const maxAttempts = Math.max(1, keyPool.size());
   let lastError = null;
+  // 免费通道排队满时延后重试一次：上游排队释放以分钟计，不重试等于直接失败
+  let queueWaited = false;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const key = await keyPool.acquireKey();
@@ -484,6 +486,19 @@ async function createVideo(options = {}) {
       };
     } catch (error) {
       const mapped = mapUpstreamError(error);
+
+      // 排队满只是暂时状态，不当成失败：等一段时间再试一次（AGNES_VIDEO_QUEUE_RETRY_MS=0 可关闭）
+      if (mapped.code === 'AGNES_VIDEO_QUEUE_FULL' && !queueWaited) {
+        const delayMs = Number(process.env.AGNES_VIDEO_QUEUE_RETRY_MS || 60000);
+        if (delayMs > 0) {
+          queueWaited = true;
+          lastError = mapped;
+          logger.warn('[Agnes] 免费视频排队已满，延后重试', { delayMs, attempt: attempt + 1 });
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          attempt -= 1;
+          continue;
+        }
+      }
 
       if (mapped.code === 'AGNES_RATE_LIMITED') {
         keyPool.reportRateLimit(key);

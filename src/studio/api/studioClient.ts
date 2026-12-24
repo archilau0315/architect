@@ -241,7 +241,17 @@ const JOB_ERROR_HINTS: Record<string, string> = {
   NETWORK_ERROR: '无法连接后端，请运行「启动.bat」',
   PATH_NOT_FOUND: '目录不存在，请重新选择',
   PATH_NOT_ALLOWED: '目录不在允许范围内',
-  LOCAL_FS_DISABLED: '本地目录功能仅限本机使用'
+  LOCAL_FS_DISABLED: '本地目录功能仅限本机使用',
+  // 免费视频通道：排队/限流是常态，给出能照做的动作，而不是一句“失败”
+  AGNES_VIDEO_QUEUE_FULL: '免费视频排队已满，已自动等待重试仍未排上，请过几分钟再试一次',
+  AGNES_RATE_LIMITED: '免费通道请求太频繁，等一会儿再试',
+  AGNES_BUSY: '免费通道繁忙，稍后重试',
+  AGNES_TIMEOUT: '免费通道响应超时，稍后重试',
+  AGNES_AUTH_FAILED: '免费通道鉴权失败，请联系管理员',
+  AGNES_UPSTREAM_ERROR: '免费通道调用失败，稍后重试',
+  AGNES_EMPTY_RESULT: '免费通道没有返回视频任务，稍后重试',
+  VIDEO_FRAME_REQUIRED: '首尾帧模式至少要接一张首帧或尾帧图片',
+  MODEL_NOT_ALLOWED: '该视频模型不在免费通道白名单内，请换一个'
 };
 
 export function describeJobError(job: StudioJob): string {
