@@ -51,3 +51,24 @@
   1. 旧的 `agnes-image-2.5-flash` 矩阵条目保留（`.com` 环境仍可用），只是不再是默认
   2. `AGNES_ASSET_BASE` 保持为空，图片域名本身可达
   3. 回滚：`/tmp/kb_env_20261224143520.bak`、`/tmp/kb_agnes_*.js`、`/tmp/kb_media_*.js`
+
+### 追加：图生图实测 + jimp v1 的 crop/resize 兼容
+
+线上走 `agnesService.generateImage` 真实图生图（16:9 底图 + `size=1536x864`）：
+
+| 项 | 结果 |
+|---|---|
+| 耗时 | 9.8s（首次 12.1s） |
+| 返回 | `https://platform-outputs.agnes-ai.space/images/i2i/task_xxx/output.png` |
+| 回源下载 | 299,180 字节，200 |
+| 输出尺寸 | 1538×863，比例 1.7822，误差 0.25% |
+| 归一后 | 1534×863，误差 **0.014%** |
+
+过程中发现并修掉一个会直接炸掉线上比例归一的坑：**jimp v1 的 `crop()` / `resize()` 只接受对象参数**，传 `(x,y,w,h)` 会被 zod 校验拦下并抛出 `Expected object, received number`。
+
+- `sizing.js` 新增 `JIMP_V1` 判定与 `cropCompat` / `resizeCompat`：v1 传对象、v0 传数字，两者都正常
+- `fitBase64ToRatio` 的裁切、`redraw.js` 的框选裁剪与贴回缩放全部改走这两个兼容函数
+- 线上验证：`1538x863` 对 16:9 → `applied=true, to=1534x863, 误差 0.014%`；`1538x863` 对 4:3（偏差 33%）→ `applied=false, skipped=TOO_FAR`
+- 顺带确认：v1 实例只有 `getBuffer`（无 `getBufferAsync`），`sizing.js` 原有的 fallback 分支正好覆盖
+- pm2 重启后 online（pid 368946）
+

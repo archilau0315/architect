@@ -97,7 +97,7 @@ async function redraw(job, input, provider, apiKey) {
   }
 
   const box = boxOf(region, base.bitmap.width, base.bitmap.height);
-  const crop = base.clone().crop(box.x, box.y, box.w, box.h);
+  const crop = sizing.cropCompat(base.clone(), box.x, box.y, box.w, box.h);
   const refBuffer = await crop.getBufferAsync(JIMP_PNG);
 
   // 让模型看到"这一块原本长什么样"，再按描述重画，衔接才自然
@@ -131,7 +131,7 @@ async function redraw(job, input, provider, apiKey) {
     throw fail('上游没有返回重绘结果', 'EMPTY_OUTPUT');
   }
 
-  const patch = feather((await Jimp.read(patchBuffer)).resize(box.w, box.h), FEATHER_PX);
+  const patch = feather(sizing.resizeCompat(await Jimp.read(patchBuffer), box.w, box.h), FEATHER_PX);
   const merged = base.clone().composite(patch, box.x, box.y);
   const output = await merged.getBufferAsync(JIMP_PNG);
 

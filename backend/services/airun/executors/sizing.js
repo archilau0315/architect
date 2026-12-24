@@ -6,6 +6,10 @@ const JimpPkg = require('jimp');
 // 兼容 jimp v0（Jimp.MIME_PNG / 直接 require）与 v1（JimpMime / 需要取 .Jimp）
 const Jimp = JimpPkg.Jimp || JimpPkg;
 const JIMP_PNG = (JimpPkg.JimpMime && JimpPkg.JimpMime.png) || Jimp.MIME_PNG || 'image/png';
+// jimp v1 的 crop/resize 只接受对象参数，传数字会被 zod 拦下（Expected object, received number）
+const JIMP_V1 = Boolean(JimpPkg.JimpMime);
+const cropCompat = (img, x, y, w, h) => (JIMP_V1 ? img.crop({ x, y, w, h }) : img.crop(x, y, w, h));
+const resizeCompat = (img, w, h) => (JIMP_V1 ? img.resize({ w, h }) : img.resize(w, h));
 const { fetchBinary } = require('../../../providers/http');
 const capabilityMatrix = require('../../../providers/capability');
 
@@ -229,7 +233,7 @@ async function fitBase64ToRatio(base64, ratio) {
 
   const x = Math.round((width - cropW) / 2);
   const y = Math.round((height - cropH) / 2);
-  const cropped = image.clone().crop(x, y, cropW, cropH);
+  const cropped = cropCompat(image.clone(), x, y, cropW, cropH);
   const buffer = typeof cropped.getBufferAsync === 'function'
     ? await cropped.getBufferAsync(JIMP_PNG)
     : await cropped.getBuffer(JIMP_PNG);
@@ -251,6 +255,8 @@ module.exports = {
   resolveImageShape,
   fitBase64ToRatio,
   sizeFromRatio,
+  cropCompat,
+  resizeCompat,
   nearestRatioToken,
   isPixelSize,
   isRatioToken,
