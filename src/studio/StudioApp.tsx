@@ -4,7 +4,7 @@
  * 访问：#/studio；中英双语，暗色默认，可切亮色 / 跟随系统。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Image as ImageIcon, Monitor, Moon, PackageCheck, Store, Sun, Users, Workflow, X } from 'lucide-react';
+import { BookOpen, ClipboardList, FolderKanban, Frame, Gauge, Image as ImageIcon, Moon, PackageCheck, Store, Sun, Users, Workflow, X } from 'lucide-react';
 import {
   Project,
   StudioProvider,
@@ -28,13 +28,13 @@ import DeliverablesScreen from './screens/DeliverablesScreen';
 import GalleryScreen from './screens/GalleryScreen';
 import UsageScreen from './screens/UsageScreen';
 import FlowScreen from './flow/FlowScreen';
-import { STUDIO_FONT, StudioUiProvider, ThemeMode, useStudioUi } from './ui/theme';
+import { STUDIO_FONT, StudioUiProvider, useStudioUi } from './ui/theme';
+import RailBrand from '../shell/RailBrand';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
-const THEME_CYCLE: ThemeMode[] = ['dark', 'light', 'system'];
 
 const StudioShell: React.FC = () => {
-  const { t, p, lang, setLang, themeMode, setThemeMode, isDark } = useStudioUi();
+  const { t, p, lang, setLang, setThemeMode, isDark } = useStudioUi();
   const [providers, setProviders] = useState<StudioProvider[]>([]);
   const [providerKey, setProviderKey] = useState('');
   const [modelId, setModelId] = useState('');
@@ -190,10 +190,10 @@ const StudioShell: React.FC = () => {
     return () => clearTimeout(timer);
   }, [status]);
 
-  const themeIcon =
-    themeMode === 'light' ? <Sun size={17} /> : themeMode === 'dark' ? <Moon size={17} /> : <Monitor size={17} />;
-  const themeTitle = t(themeMode === 'light' ? 'themeLight' : themeMode === 'dark' ? 'themeDark' : 'themeSystem');
-  const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(themeMode) + 1) % THEME_CYCLE.length];
+  // 只有亮/暗两态：旧的「跟随系统」存档值按当前实际明暗归入其中一态
+  const themeIcon = isDark ? <Moon size={17} /> : <Sun size={17} />;
+  const themeTitle = t(isDark ? 'themeDark' : 'themeLight');
+  const nextTheme = isDark ? 'light' : 'dark';
 
   const nav = [
     {
@@ -302,7 +302,6 @@ const StudioShell: React.FC = () => {
       >
         <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.4 }}>{lang === 'zh' ? 'EN' : '中'}</span>
       </button>
-      <div className="app-rail__avatar" title="Kbitai">M</div>
     </>
   );
 
@@ -353,6 +352,7 @@ const StudioShell: React.FC = () => {
       nav={nav}
       activeNav={view === 'canvas' ? (showMarket ? 'market' : 'canvas') : view}
       railFooter={railFooter}
+      railBrand={<RailBrand lang={lang === 'zh' ? 'zh' : 'en'} />}
       railExpanded={railExpanded}
       onToggleRail={toggleRail}
       title={viewTitle}

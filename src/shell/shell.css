@@ -34,7 +34,51 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  border: 0;
+  padding: 0;
 }
+/* 品牌位可点击自定义：默认字母 K / 自定义图片 */
+button.app-rail__brand { cursor: pointer; }
+.app-rail__brand-wrap { position: relative; margin-bottom: 14px; }
+.app-rail__brand-wrap .app-rail__brand { margin-bottom: 0; }
+.app-rail__brand--image {
+  background: var(--kb-surface-2);
+  border: 1px solid var(--kb-line);
+  overflow: hidden;
+}
+.app-rail__brand--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 7px;
+  display: block;
+}
+.app-rail__brand-menu {
+  position: absolute;
+  left: 36px;
+  top: 0;
+  z-index: 60;
+  min-width: 128px;
+  padding: 4px;
+  display: grid;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--kb-surface);
+  border: 1px solid var(--kb-line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.app-rail__brand-menu button {
+  border: 0;
+  background: transparent;
+  color: var(--kb-text);
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.app-rail__brand-menu button:hover:not(:disabled) { background: var(--kb-surface-2); }
+.app-rail__brand-menu button:disabled { opacity: 0.45; cursor: default; }
 .app-rail__item {
   position: relative;
   width: 40px;
@@ -85,6 +129,7 @@
   padding: 12px 8px;
 }
 .app-shell--rail-expanded .app-rail__brand { margin-left: 6px; }
+.app-shell--rail-expanded .app-rail__brand-wrap { align-self: flex-start; margin-left: 6px; }
 .app-shell--rail-expanded .app-rail__avatar { align-self: flex-start; margin-left: 6px; }
 .app-shell--rail-expanded .app-rail__item {
   width: 100%;

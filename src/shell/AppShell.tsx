@@ -21,6 +21,8 @@ export interface AppShellProps {
   railExpanded?: boolean;
   onToggleRail?: () => void;
   brandLabel?: string;
+  /** 自定义品牌位（如可上传 Logo），传入后取代默认的字母方块 */
+  railBrand?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   center?: React.ReactNode;
@@ -48,6 +50,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   railExpanded,
   onToggleRail,
   brandLabel = 'K',
+  railBrand,
   title,
   subtitle,
   center,
@@ -67,7 +70,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     style={{ background: 'var(--kb-bg)' }}
   >
     <aside className="app-rail" aria-label="主导航">
-      <div className="app-rail__brand">{brandLabel}</div>
+      {railBrand ?? <div className="app-rail__brand">{brandLabel}</div>}
       {onToggleRail && (
         <button
           className="app-rail__item app-rail__item--toggle"
