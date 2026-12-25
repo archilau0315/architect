@@ -58,3 +58,12 @@
 
 - `npx tsc --noEmit`、`node --check` 均通过
 - 部署需同时更新前端 dist 与后端两个 js，并在服务器执行 `npm i pdf-parse`、`pm2 restart kbitai-api`
+
+### 部署记录（2026-12-25 15:46）
+
+- 前端：本地 `npm run build` → `dist` 打包上传，解压到 `/www/wwwroot/kbitai.com.cn/aitools/architect`，新包 `StudioApp-CNjXYyrO.js`
+- 后端：`knowledgeService.js`、`routes/knowledge.js` 覆盖到 `/www/wwwroot/api.kbitai.com.cn`，`pm2 restart kbitai-api` 成功
+- 服务器核实：`pdf-parse@1.1.1`、`mammoth@1.8.0` 本就已安装，本次补进 `package.json` 依赖，防止以后 npm install 丢失
+- 属主：新文件统一 `www:www`
+- 备份：`/tmp/backup-fe-12251546.tgz`、`/tmp/backup-knowledgeService-12251546.js`、`/tmp/backup-knowledge-route-12251546.js`
+- 健康检查：`api.kbitai.com.cn/api/health` 200，站点 200，pm2 online
