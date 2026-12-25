@@ -1,8 +1,25 @@
 import React from 'react';
+import { currentLang } from '../studio/ui/theme';
 
 interface State {
   error: Error | null;
 }
+
+/** 兜底页文案（中英双语）；错误页可能渲染在 Provider 之外，故用 currentLang() */
+const TEXT = {
+  zh: {
+    title: '界面出错了',
+    desc: '这一屏渲染失败，不是你操作的问题。把下面这段信息发给小M 就能定位。',
+    reload: '重新加载',
+    clearAndReload: '清除画布缓存并重载'
+  },
+  en: {
+    title: 'Something went wrong',
+    desc: 'This screen failed to render, and it was not caused by you. Send the details below to support and we can trace it.',
+    reload: 'Reload',
+    clearAndReload: 'Clear canvas cache & reload'
+  }
+};
 
 /** 防止运行时异常导致整页黑屏：显示错误信息与重载入口 */
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
@@ -18,12 +35,13 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State
 
   render() {
     if (this.state.error) {
+      const s = TEXT[currentLang() === 'en' ? 'en' : 'zh'];
       return (
         <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#f6f7f9', padding: 24 }}>
           <div style={{ maxWidth: 640, background: '#fff', border: '1px solid #e3e6ea', borderRadius: 12, padding: 24 }}>
-            <h2 style={{ margin: 0, fontSize: 18, color: '#1f2328' }}>界面出错了</h2>
+            <h2 style={{ margin: 0, fontSize: 18, color: '#1f2328' }}>{s.title}</h2>
             <p style={{ color: '#5b6470', fontSize: 13, lineHeight: 1.7 }}>
-              这一屏渲染失败，不是你操作的问题。把下面这段信息发给小M 就能定位。
+              {s.desc}
             </p>
             <pre style={{
               whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: '#f6f7f9',
@@ -36,13 +54,13 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State
                 onClick={() => window.location.reload()}
                 style={{ height: 34, padding: '0 14px', border: 0, borderRadius: 8, background: '#0B57D0', color: '#fff', cursor: 'pointer' }}
               >
-                重新加载
+                {s.reload}
               </button>
               <button
                 onClick={() => { localStorage.removeItem('studio-last-document-id'); window.location.reload(); }}
                 style={{ height: 34, padding: '0 14px', border: '1px solid #d7dbe0', borderRadius: 8, background: '#fff', cursor: 'pointer' }}
               >
-                清除画布缓存并重载
+                {s.clearAndReload}
               </button>
             </div>
           </div>

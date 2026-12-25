@@ -9,6 +9,8 @@ import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import { ScreenHeader } from './ScreenHeader';
 import TaskRunPanel from '../panels/TaskRunPanel';
+import { useStudioUi } from '../ui/theme';
+import { TEXT } from './tasksText';
 import {
   BriefDetail,
   BriefItem,
@@ -33,23 +35,49 @@ import {
   describeError
 } from '../api/studioClient';
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: '草稿',
-  planned: '已拆解',
-  running: '执行中',
-  review: '待审核',
-  done: '完成',
-  cancelled: '已取消'
+/** 任务单状态 → 文案 */
+const STATUS_LABEL: { zh: Record<string, string>; en: Record<string, string> } = {
+  zh: {
+    draft: '草稿',
+    planned: '已拆解',
+    running: '执行中',
+    review: '待审核',
+    done: '完成',
+    cancelled: '已取消'
+  },
+  en: {
+    draft: 'Draft',
+    planned: 'Planned',
+    running: 'Running',
+    review: 'In review',
+    done: 'Done',
+    cancelled: 'Cancelled'
+  }
 };
 
-const COLUMNS: Array<{ id: BriefItem['status']; title: string }> = [
-  { id: 'todo', title: '待开始' },
-  { id: 'running', title: '进行中' },
-  { id: 'review', title: '待审核' },
-  { id: 'done', title: '已完成' }
+/** 运行队列状态 → 文案 */
+const JOB_STATUS: { zh: Record<string, string>; en: Record<string, string> } = {
+  zh: { queued: '排队', running: '执行中', succeeded: '完成', failed: '失败', cancelled: '已取消' },
+  en: { queued: 'Queued', running: 'Running', succeeded: 'Done', failed: 'Failed', cancelled: 'Cancelled' }
+};
+
+/** 看板列 → 文案 */
+const COLUMN_LABEL: { zh: Record<string, string>; en: Record<string, string> } = {
+  zh: { todo: '待开始', running: '进行中', review: '待审核', done: '已完成' },
+  en: { todo: 'To do', running: 'In progress', review: 'In review', done: 'Done' }
+};
+
+const COLUMNS: Array<{ id: BriefItem['status'] }> = [
+  { id: 'todo' },
+  { id: 'running' },
+  { id: 'review' },
+  { id: 'done' }
 ];
 
 const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: number | null; focusBriefId?: number | null; focusTaskId?: number | null; focusNonce?: number }> = ({ onNotify, projectId, focusBriefId, focusTaskId, focusNonce }) => {
+  const { lang } = useStudioUi();
+  const zh = lang === 'zh';
+  const s = TEXT[zh ? 'zh' : 'en'];
   const [briefs, setBriefs] = useState<BriefSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<BriefDetail | null>(null);
@@ -71,7 +99,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     try {
       await proposeDirection(selectedId);
       setDetail(await fetchBrief(selectedId));
-      onNotify?.('已生成方向建议，请确认后执行');
+      onNotify?.(s.dirProposedNotice);
     } catch (err: any) {
       onNotify?.(describeError(err));
     } finally {
@@ -85,7 +113,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     try {
       await decideDirection(selectedId, approve ? 'approved' : 'rejected');
       setDetail(await fetchBrief(selectedId));
-      onNotify?.(approve ? '方向已确认，可以执行' : '已退回方向建议');
+      onNotify?.(approve ? s.dirApprovedNotice : s.dirRejectedNotice);
     } catch (err: any) {
       onNotify?.(describeError(err));
     } finally {
@@ -99,7 +127,9 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     try {
       const result = await runBriefAll(selectedId);
       const failed = result.results.filter((r) => r.status !== 'done' && r.status !== 'succeeded');
-      onNotify?.(failed.length ? `执行完成，${failed.length} 项未成功` : '全部任务项已执行');
+      onNotify?.(failed.length
+        ? (zh ? `执行完成，${failed.length} 项未成功` : `Run finished, ${failed.length} item(s) did not succeed`)
+        : s.allDone);
       setDetail(await fetchBrief(selectedId));
     } catch (err: any) {
       onNotify?.(describeError(err));
@@ -141,7 +171,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   const stopJob = async (job: StudioJob) => {
     try {
       await cancelJob(job.jobId);
-      onNotify?.('已请求取消任务');
+      onNotify?.(s.cancelRequested);
       loadJobs();
     } catch (err: any) {
       onNotify?.(describeError(err));
@@ -151,7 +181,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   const againJob = async (job: StudioJob) => {
     try {
       await retryJob(job.jobId);
-      onNotify?.('已重新提交');
+      onNotify?.(s.resubmitted);
       loadJobs();
     } catch (err: any) {
       onNotify?.(describeError(err));
@@ -182,7 +212,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       if (nextId) setDetail(await fetchBrief(nextId));
       else setDetail(null);
     } catch (err: any) {
-      setError(err?.message || '任务单加载失败');
+      setError(err?.message || s.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -209,7 +239,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     try {
       setDetail(await fetchBrief(id));
     } catch (err: any) {
-      onNotify?.(err?.message || '读取失败');
+      onNotify?.(err?.message || s.readFailed);
     }
   };
 
@@ -223,10 +253,10 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       });
       setOpen(false);
       setForm({ title: '', industry: '', rawInput: '' });
-      onNotify?.('任务单已创建');
+      onNotify?.(s.briefCreated);
       await loadBriefs(id);
     } catch (err: any) {
-      onNotify?.(err?.message || '创建失败');
+      onNotify?.(err?.message || s.createFailed);
     }
   };
 
@@ -237,11 +267,11 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
       const result = await planBrief(selectedId);
       setDetail(result);
       onNotify?.(result.planSource === 'ai'
-        ? `AI 拆解 ${result.items.length} 项`
-        : `已用模板拆解 ${result.items.length} 项`);
+        ? (zh ? `AI 拆解 ${result.items.length} 项` : `AI broke it down into ${result.items.length} items`)
+        : (zh ? `已用模板拆解 ${result.items.length} 项` : `Template broke it down into ${result.items.length} items`));
       await loadBriefs(selectedId);
     } catch (err: any) {
-      onNotify?.(err?.message || '拆解失败');
+      onNotify?.(err?.message || s.planFailed);
     } finally {
       setPlanning(false);
     }
@@ -257,7 +287,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
           : b));
       }
     } catch (err: any) {
-      onNotify?.(err?.message || '更新失败');
+      onNotify?.(err?.message || s.updateFailed);
     }
   };
 
@@ -265,9 +295,9 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     setGenItem(item.id);
     try {
       const result = await createItemDeliverable(item.id, type);
-      onNotify?.(`已生成 ${type.toUpperCase()} · v${result.version}`);
+      onNotify?.(zh ? `已生成 ${type.toUpperCase()} · v${result.version}` : `Generated ${type.toUpperCase()} · v${result.version}`);
     } catch (err: any) {
-      onNotify?.(err?.message || '生成失败');
+      onNotify?.(err?.message || s.genFailed);
     } finally {
       setGenItem(null);
     }
@@ -277,7 +307,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
     try {
       await runBriefItem(item.id);
       if (selectedId) setDetail(await fetchBrief(selectedId));
-      onNotify?.('已提交执行，完成后自动进入待审核');
+      onNotify?.(s.submitted);
     } catch (err: any) {
       onNotify?.(describeError(err));
     }
@@ -291,39 +321,39 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
         <Chip>{item.kind}</Chip>
         <Select
           className="ml-auto"
-          aria-label="分派员工"
-          title="分派员工"
+          aria-label={s.assign}
+          title={s.assign}
           style={{ height: 26, maxWidth: 170 }}
           value={item.agentId || ''}
           onChange={(e) => move(item, { agentId: e.target.value ? Number(e.target.value) : null })}
         >
-          <option value="">未分派</option>
+          <option value="">{s.unassigned}</option>
           {employeeAgents.map((agent) => (
-            <option key={agent.id} value={agent.id}>{agent.name}（{agent.employeeName}）</option>
+            <option key={agent.id} value={agent.id}>{zh ? `${agent.name}（${agent.employeeName}）` : `${agent.name} (${agent.employeeName})`}</option>
           ))}
         </Select>
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
         {item.status === 'todo' && (
-          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Sparkles size={12} />} onClick={() => start(item)}>开始执行</Button>
+          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Sparkles size={12} />} onClick={() => start(item)}>{s.startBtn}</Button>
         )}
         {item.status === 'running' && (
-          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Send size={12} />} onClick={() => move(item, { status: 'review' })}>提交审核</Button>
+          <Button size="sm" variant="tonal" style={{ height: 28, padding: '0 10px' }} icon={<Send size={12} />} onClick={() => move(item, { status: 'review' })}>{s.submitReview}</Button>
         )}
         {item.status === 'review' && (
           <>
-            <Button size="sm" style={{ height: 28, padding: '0 10px' }} icon={<Check size={12} />} onClick={() => move(item, { status: 'done', reviewStatus: 'passed' })}>通过</Button>
-            <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 10px' }} icon={<RotateCcw size={12} />} onClick={() => move(item, { status: 'todo', reviewStatus: 'rejected' })}>退回</Button>
+            <Button size="sm" style={{ height: 28, padding: '0 10px' }} icon={<Check size={12} />} onClick={() => move(item, { status: 'done', reviewStatus: 'passed' })}>{s.approve}</Button>
+            <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 10px' }} icon={<RotateCcw size={12} />} onClick={() => move(item, { status: 'todo', reviewStatus: 'rejected' })}>{s.reject}</Button>
           </>
         )}
         {item.status === 'done' && (
           <Chip tone={item.reviewStatus === 'rejected' ? 'warn' : 'ok'} dot>
-            {item.reviewStatus === 'rejected' ? '已退回' : '已完成'}
+            {item.reviewStatus === 'rejected' ? s.rejected : s.completed}
           </Chip>
         )}
-        {item.status === 'failed' && <Chip tone="err" dot>执行失败</Chip>}
+        {item.status === 'failed' && <Chip tone="err" dot>{s.runFailed}</Chip>}
         {item.output && (
-          <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 8px' }} onClick={() => setOutputItem(item)}>查看产物</Button>
+          <Button size="sm" variant="ghost" style={{ height: 28, padding: '0 8px' }} onClick={() => setOutputItem(item)}>{s.viewOutput}</Button>
         )}
         {item.output && (item.status === 'review' || item.status === 'done') && (
           <>
@@ -339,10 +369,10 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
   return (
     <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
       <ScreenHeader
-        title="任务单"
-        desc="拆解、分派、审核；先确认范围，再进入执行"
+        title={s.title}
+        desc={s.desc}
         actions={
-          <Button size="sm" icon={<Plus size={14} />} onClick={() => setOpen(true)}>新建任务单</Button>
+          <Button size="sm" icon={<Plus size={14} />} onClick={() => setOpen(true)}>{s.newBrief}</Button>
         }
       />
 
@@ -350,13 +380,13 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
 
       <Card style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <span className="kb-subtitle" style={{ fontSize: 13.5 }}>运行队列</span>
-          <span className="kb-caption">{jobs.length} 个最近任务</span>
-          <Button size="sm" variant="ghost" style={{ height: 26, padding: '0 8px', marginLeft: 'auto' }} onClick={loadJobs}>刷新</Button>
+          <span className="kb-subtitle" style={{ fontSize: 13.5 }}>{s.queue}</span>
+          <span className="kb-caption">{zh ? `${jobs.length} 个最近任务` : `${jobs.length} recent jobs`}</span>
+          <Button size="sm" variant="ghost" style={{ height: 26, padding: '0 8px', marginLeft: 'auto' }} onClick={loadJobs}>{s.refresh}</Button>
         </div>
-        {jobs.length === 0 && <span className="kb-caption">队列为空，执行任务后会出现在这里。</span>}
+        {jobs.length === 0 && <span className="kb-caption">{s.queueEmpty}</span>}
         {jobs.slice(0, 5).map((job) => {
-          const statusText = job.status === 'queued' ? '排队' : job.status === 'running' ? '执行中' : job.status === 'succeeded' ? '完成' : job.status === 'failed' ? '失败' : '已取消';
+          const statusText = JOB_STATUS[zh ? 'zh' : 'en'][job.status] || job.status;
           const tone = job.status === 'failed' ? 'err' : job.status === 'succeeded' ? 'ok' : job.status === 'cancelled' ? 'warn' : 'accent';
           return (
             <div key={job.jobId} style={{ padding: '8px 0', borderTop: '1px solid var(--kb-line)' }}>
@@ -368,10 +398,10 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
                 </span>
                 <span className="kb-caption" style={{ marginLeft: 'auto' }}>{job.progress || 0}%</span>
                 {(job.status === 'running' || job.status === 'queued') && (
-                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => stopJob(job)}>取消</Button>
+                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => stopJob(job)}>{s.cancelJob}</Button>
                 )}
                 {job.status === 'failed' && (
-                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => againJob(job)}>重试</Button>
+                  <Button size="sm" variant="ghost" style={{ height: 24, padding: '0 6px' }} onClick={() => againJob(job)}>{s.retryJob}</Button>
                 )}
               </div>
               {(job.status === 'running' || job.status === 'queued') && (
@@ -395,7 +425,7 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
             {brief.title}
           </button>
         ))}
-        {!loading && briefs.length === 0 && <span className="kb-caption">还没有任务单，先新建一个。</span>}
+        {!loading && briefs.length === 0 && <span className="kb-caption">{s.noBriefs}</span>}
       </div>
 
       {detail ? (
@@ -403,12 +433,12 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
           <Card style={{ marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span className="kb-subtitle" style={{ fontSize: 15 }}>{detail.brief.title}</span>
-              <Chip>{detail.brief.industry || '未填行业'}</Chip>
-              <Chip tone="accent">{STATUS_LABEL[detail.brief.status] || detail.brief.status}</Chip>
-              <span className="kb-caption">{detail.items.length} 个任务项</span>
+              <Chip>{detail.brief.industry || s.noIndustry}</Chip>
+              <Chip tone="accent">{STATUS_LABEL[zh ? 'zh' : 'en'][detail.brief.status] || detail.brief.status}</Chip>
+              <span className="kb-caption">{zh ? `${detail.items.length} 个任务项` : `${detail.items.length} items`}</span>
               {detail.items.length === 0 && (
                 <Button size="sm" loading={planning} icon={<Sparkles size={13} />} style={{ marginLeft: 'auto' }} onClick={plan}>
-                  拆解为任务项
+                  {s.planBtn}
                 </Button>
               )}
             </div>
@@ -424,22 +454,22 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
             return (
               <Card style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className="kb-subtitle" style={{ fontSize: 13.5 }}>方向确认</span>
+                  <span className="kb-subtitle" style={{ fontSize: 13.5 }}>{s.direction}</span>
                   <Chip tone={ds === 'approved' ? 'ok' : ds === 'proposed' ? 'warn' : 'accent'}>
-                    {ds === 'approved' ? '已确认' : ds === 'proposed' ? '待确认' : '未开始'}
+                    {ds === 'approved' ? s.dirApproved : ds === 'proposed' ? s.dirProposed : s.dirNone}
                   </Chip>
-                  <span className="kb-caption">确认方向后才会执行；待确认时会拒绝执行</span>
+                  <span className="kb-caption">{s.dirHint}</span>
                   <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
                     {ds !== 'approved' && (
                       <Button size="sm" variant="ghost" loading={directionBusy} onClick={proposeDir}>
-                        {ds === 'proposed' ? '重新生成' : '生成方向建议'}
+                        {ds === 'proposed' ? s.regenerate : s.propose}
                       </Button>
                     )}
                     {ds === 'proposed' && (
-                      <Button size="sm" loading={directionBusy} onClick={() => decideDir(true)}>确认方向</Button>
+                      <Button size="sm" loading={directionBusy} onClick={() => decideDir(true)}>{s.confirmDir}</Button>
                     )}
                     <Button size="sm" variant="tonal" loading={runningAll} disabled={ds === 'proposed'} onClick={runAll}>
-                      一键执行
+                      {s.runAll}
                     </Button>
                   </div>
                 </div>
@@ -459,14 +489,14 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
                 return (
                   <div key={column.id} style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 10px' }}>
-                      <span className="kb-label">{column.title}</span>
+                      <span className="kb-label">{COLUMN_LABEL[zh ? 'zh' : 'en'][column.id]}</span>
                       <Chip>{items.length}</Chip>
                     </div>
                     <div style={{ display: 'grid', gap: 8, overflow: 'auto', paddingRight: 4 }}>
                       {items.map(renderItem)}
                       {items.length === 0 && (
                         <div style={{ border: '1px dashed var(--kb-line)', borderRadius: 12, padding: 16, textAlign: 'center' }}>
-                          <span className="kb-caption">空</span>
+                          <span className="kb-caption">{s.emptyColumn}</span>
                         </div>
                       )}
                     </div>
@@ -475,32 +505,32 @@ const TasksScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: numb
               })}
             </div>
           ) : (
-            <Card><p className="kb-caption" style={{ margin: 0 }}>点“拆解为任务项”，系统会按员工职责生成 7 条任务。</p></Card>
+            <Card><p className="kb-caption" style={{ margin: 0 }}>{s.planHint}</p></Card>
           )}
         </>
       ) : (
-        !loading && <Card><p className="kb-caption" style={{ margin: 0 }}>选择或新建一个任务单开始。</p></Card>
+        !loading && <Card><p className="kb-caption" style={{ margin: 0 }}>{s.selectBrief}</p></Card>
       )}
 
       <Dialog
         open={!!outputItem}
-        title={outputItem ? `产物 · ${outputItem.title}` : '产物'}
+        title={outputItem ? (zh ? `产物 · ${outputItem.title}` : `Output · ${outputItem.title}`) : s.outputTitle}
         onClose={() => setOutputItem(null)}
-        footer={<Button variant="ghost" onClick={() => setOutputItem(null)}>关闭</Button>}
+        footer={<Button variant="ghost" onClick={() => setOutputItem(null)}>{s.close}</Button>}
       >
         <pre style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.7, fontSize: 12.5, fontFamily: 'var(--kb-font)', color: 'var(--kb-text-2)' }}>
-          {outputItem?.output || '暂无产物'}
+          {outputItem?.output || s.noOutput}
         </pre>
       </Dialog>
 
-      <Dialog open={open} title="新建任务单" onClose={() => setOpen(false)} footer={<Button onClick={submit}>创建</Button>}>
+      <Dialog open={open} title={s.newBriefTitle} onClose={() => setOpen(false)} footer={<Button onClick={submit}>{s.createBtn}</Button>}>
         <div style={{ display: 'grid', gap: 12 }}>
-          <TextField label="标题" placeholder="例如：湖畔民宿 · 招商提案" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <TextField label="行业" placeholder="建筑 / 品牌 / 电商 / 教育 / 游戏" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
+          <TextField label={s.titleLabel} placeholder={s.titlePlaceholder} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <TextField label={s.industryLabel} placeholder={s.industryPlaceholder} value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
           <Textarea
-            label="设计条件 / 甲方原文"
+            label={s.rawLabel}
             style={{ height: 110, padding: 10, resize: 'vertical', lineHeight: 1.6 }}
-            placeholder="把甲方要求粘进来，拆解时会作为约束"
+            placeholder={s.rawPlaceholder}
             value={form.rawInput}
             onChange={(e) => setForm({ ...form, rawInput: e.target.value })}
           />

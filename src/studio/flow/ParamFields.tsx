@@ -72,7 +72,7 @@ const ParamFields: React.FC<Props> = ({ params, config, lang, assets, hasProject
             >
               {options.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {lang === 'zh' ? option.label : option.value}
+                  {lang === 'zh' ? option.label : option.labelEn || option.value}
                 </option>
               ))}
             </Select>

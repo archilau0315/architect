@@ -106,7 +106,9 @@ const FlowInspector: React.FC<Props> = ({
             return (
               <div key={port.role} className="flex items-center justify-between py-0.5 kb-fs-11">
                 <span className="s-text-3">
-                  {port.label[lang]}（{DATA_LABEL[port.type][lang]}）
+                  {lang === 'zh'
+                    ? `${port.label.zh}（${DATA_LABEL[port.type][lang]}）`
+                    : `${port.label.en} (${DATA_LABEL[port.type][lang]})`}
                 </span>
                 <b className={`font-medium ${wired ? 's-status-ok-text' : 's-text-4'}`}>
                   {wired

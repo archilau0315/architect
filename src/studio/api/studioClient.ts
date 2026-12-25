@@ -2,6 +2,7 @@
  * Studio BFF 客户端
  * 约定：身份使用现有会话（X-Session-Token），密钥与任务全部经服务端处理。
  */
+import { currentLang } from '../ui/theme';
 
 const SESSION_KEY = 'architect-invite-session';
 
@@ -86,6 +87,7 @@ export const requestToken = (): string => getSessionToken() || DEV_TOKEN;
 
 async function request<T>(path: string, options: RequestInit = {}, consentRetry = false): Promise<T> {
   const token = requestToken();
+  const zh = currentLang() === 'zh';
 
   let response: Response;
   try {
@@ -100,7 +102,10 @@ async function request<T>(path: string, options: RequestInit = {}, consentRetry 
       }
     });
   } catch {
-    throw new StudioError('NETWORK_ERROR', '无法连接后端，请先运行 启动.bat（后端 3001）');
+    throw new StudioError(
+      'NETWORK_ERROR',
+      zh ? '无法连接后端，请先运行 启动.bat（后端 3001）' : 'Cannot reach the backend. Start the local server first (port 3001)'
+    );
   }
 
   const data = await response.json().catch(() => null);
@@ -121,7 +126,11 @@ async function request<T>(path: string, options: RequestInit = {}, consentRetry 
       });
       if (granted) return request<T>(path, options, true);
     }
-    throw new StudioError(error?.code || 'REQUEST_FAILED', error?.message || `请求失败（${response.status}）`, error?.details);
+    throw new StudioError(
+      error?.code || 'REQUEST_FAILED',
+      error?.message || (zh ? `请求失败（${response.status}）` : `Request failed (${response.status})`),
+      error?.details
+    );
   }
   return (data || {}) as T;
 }
@@ -231,37 +240,62 @@ export async function fetchVariants(
   return request<VariantGroup>(`/api/jobs/variants/${encodeURIComponent(groupId)}${suffix}`);
 }
 
-const JOB_ERROR_HINTS: Record<string, string> = {
-  EMPTY_OUTPUT: '模型没有返回内容，可重试或换一个模型',
-  KEY_NOT_CONFIGURED: '请先在「模型」页为该厂商配置 Key',
-  NO_MODEL: '没有可用的对话模型，请先配置 Key',
-  PROVIDER_NOT_FOUND: '模型厂商不存在，请检查配置',
-  RATE_LIMIT: '模型限流，稍后重试',
-  QUOTA_EXCEEDED: '模型额度不足，请检查 Key 余额',
-  NETWORK_ERROR: '无法连接后端，请运行「启动.bat」',
-  PATH_NOT_FOUND: '目录不存在，请重新选择',
-  PATH_NOT_ALLOWED: '目录不在允许范围内',
-  LOCAL_FS_DISABLED: '本地目录功能仅限本机使用',
-  // 免费视频通道：排队/限流是常态，给出能照做的动作，而不是一句“失败”
-  AGNES_VIDEO_QUEUE_FULL: '免费视频排队已满，已自动等待重试仍未排上，请过几分钟再试一次',
-  AGNES_RATE_LIMITED: '免费通道请求太频繁，等一会儿再试',
-  AGNES_BUSY: '免费通道繁忙，稍后重试',
-  AGNES_TIMEOUT: '免费通道响应超时，稍后重试',
-  AGNES_AUTH_FAILED: '免费通道鉴权失败，请联系管理员',
-  AGNES_UPSTREAM_ERROR: '免费通道调用失败，稍后重试',
-  AGNES_EMPTY_RESULT: '免费通道没有返回视频任务，稍后重试',
-  VIDEO_FRAME_REQUIRED: '首尾帧模式至少要接一张首帧或尾帧图片',
-  MODEL_NOT_ALLOWED: '该视频模型不在免费通道白名单内，请换一个'
+const JOB_ERROR_HINTS: Record<'zh' | 'en', Record<string, string>> = {
+  zh: {
+    EMPTY_OUTPUT: '模型没有返回内容，可重试或换一个模型',
+    KEY_NOT_CONFIGURED: '请先在「模型」页为该厂商配置 Key',
+    NO_MODEL: '没有可用的对话模型，请先配置 Key',
+    PROVIDER_NOT_FOUND: '模型厂商不存在，请检查配置',
+    RATE_LIMIT: '模型限流，稍后重试',
+    QUOTA_EXCEEDED: '模型额度不足，请检查 Key 余额',
+    NETWORK_ERROR: '无法连接后端，请运行「启动.bat」',
+    PATH_NOT_FOUND: '目录不存在，请重新选择',
+    PATH_NOT_ALLOWED: '目录不在允许范围内',
+    LOCAL_FS_DISABLED: '本地目录功能仅限本机使用',
+    // 免费视频通道：排队/限流是常态，给出能照做的动作，而不是一句“失败”
+    AGNES_VIDEO_QUEUE_FULL: '免费视频排队已满，已自动等待重试仍未排上，请过几分钟再试一次',
+    AGNES_RATE_LIMITED: '免费通道请求太频繁，等一会儿再试',
+    AGNES_BUSY: '免费通道繁忙，稍后重试',
+    AGNES_TIMEOUT: '免费通道响应超时，稍后重试',
+    AGNES_AUTH_FAILED: '免费通道鉴权失败，请联系管理员',
+    AGNES_UPSTREAM_ERROR: '免费通道调用失败，稍后重试',
+    AGNES_EMPTY_RESULT: '免费通道没有返回视频任务，稍后重试',
+    VIDEO_FRAME_REQUIRED: '首尾帧模式至少要接一张首帧或尾帧图片',
+    MODEL_NOT_ALLOWED: '该视频模型不在免费通道白名单内，请换一个'
+  },
+  en: {
+    EMPTY_OUTPUT: 'The model returned nothing. Retry or pick another model',
+    KEY_NOT_CONFIGURED: 'Add an API key for this provider on the Models page',
+    NO_MODEL: 'No chat model available. Add an API key first',
+    PROVIDER_NOT_FOUND: 'Provider not found. Check your settings',
+    RATE_LIMIT: 'Rate limited by the model. Try again in a moment',
+    QUOTA_EXCEEDED: 'Quota exceeded. Check the key balance',
+    NETWORK_ERROR: 'Cannot reach the backend. Start the local server first',
+    PATH_NOT_FOUND: 'Folder not found. Select another one',
+    PATH_NOT_ALLOWED: 'That folder is outside the allowed scope',
+    LOCAL_FS_DISABLED: 'Local folders are available on this machine only',
+    AGNES_VIDEO_QUEUE_FULL: 'The free video queue is full and the automatic retries gave up. Try again in a few minutes',
+    AGNES_RATE_LIMITED: 'Too many requests on the free channel. Wait a moment and retry',
+    AGNES_BUSY: 'The free channel is busy. Try again shortly',
+    AGNES_TIMEOUT: 'The free channel timed out. Try again shortly',
+    AGNES_AUTH_FAILED: 'Free channel authentication failed. Contact your administrator',
+    AGNES_UPSTREAM_ERROR: 'The free channel call failed. Try again shortly',
+    AGNES_EMPTY_RESULT: 'The free channel returned no video job. Try again shortly',
+    VIDEO_FRAME_REQUIRED: 'First/frame mode needs at least one first or last frame image',
+    MODEL_NOT_ALLOWED: 'This video model is not on the free channel allowlist. Pick another one'
+  }
 };
+
+const jobHints = (): Record<string, string> => JOB_ERROR_HINTS[currentLang() === 'zh' ? 'zh' : 'en'];
 
 export function describeJobError(job: StudioJob): string {
   const code = job.error?.code || '';
-  return JOB_ERROR_HINTS[code] || job.error?.message || '';
+  return jobHints()[code] || job.error?.message || '';
 }
 
 export function describeError(err: any): string {
   const code = err?.code || '';
-  return JOB_ERROR_HINTS[code] || err?.message || '操作失败';
+  return jobHints()[code] || err?.message || (currentLang() === 'zh' ? '操作失败' : 'Something went wrong');
 }
 
 /** 取消任务：排队中立即取消，执行中在下一个检查点停止 */
@@ -440,6 +474,7 @@ export interface KnowledgeSkill {
  *  探明过一次就记住，之后不再重复撞 404 */
 export async function uploadImageAsset(dataUrl: string) {
   const token = requestToken();
+  const zh = currentLang() === 'zh';
   const ENDPOINT_KEY = 'studio-upload-endpoint';
   const preferred = localStorage.getItem(ENDPOINT_KEY);
   // 线上后端还没发 /asset 这一版时，开发环境先去走肯定存在的 /image，控制台不再冒 404
@@ -447,7 +482,7 @@ export async function uploadImageAsset(dataUrl: string) {
     ? ['/api/upload/image', '/api/upload/asset']
     : ['/api/upload/asset', '/api/upload/image'];
   const endpoints = preferred ? [preferred] : fallbackOrder;
-  let message = '图片上传失败';
+  let message = zh ? '图片上传失败' : 'Image upload failed';
 
   for (const endpoint of endpoints) {
     const response = await fetch(`${apiBase()}${endpoint}`, {
@@ -463,7 +498,10 @@ export async function uploadImageAsset(dataUrl: string) {
         return url;
       }
     }
-    message = data?.error?.message || data?.error || `图片上传失败（${response.status}）`;
+    message =
+      data?.error?.message ||
+      data?.error ||
+      (zh ? `图片上传失败（${response.status}）` : `Image upload failed (${response.status})`);
     if (response.status !== 404) break;
   }
   throw new StudioError('UPLOAD_FAILED', message);
@@ -481,7 +519,10 @@ export async function uploadKnowledgeFile(file: File, projectId?: number | null)
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || `上传失败（${response.status}）`);
+    throw new StudioError(
+      data?.error?.code || 'UPLOAD_FAILED',
+      data?.error?.message || (currentLang() === 'zh' ? `上传失败（${response.status}）` : `Upload failed (${response.status})`)
+    );
   }
   return data as { id: number; duplicate: boolean; chunkCount: number | null };
 }
@@ -1491,7 +1532,7 @@ export async function fetchReport(id: number) {
   return request<Report>(`/api/reports/${id}`);
 }
 
-export async function assembleReport(projectId: number, title = '项目汇报') {
+export async function assembleReport(projectId: number, title = currentLang() === 'zh' ? '项目汇报' : 'Project Report') {
   return request<Report>('/api/reports/assemble', { method: 'POST', body: JSON.stringify({ projectId, title }) });
 }
 
@@ -1637,7 +1678,12 @@ export async function uploadProjectMasterPlan(id: number, file: File) {
     body: form
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new StudioError(data?.error?.code || 'UPLOAD_FAILED', data?.error?.message || '现状地形图上传失败');
+  if (!response.ok)
+    throw new StudioError(
+      data?.error?.code || 'UPLOAD_FAILED',
+      data?.error?.message || (currentLang() === 'zh' ? '现状地形图上传失败' : 'Site plan upload failed')
+    );
+
   return data as { url: string; name: string };
 }
 
@@ -1667,7 +1713,12 @@ export async function uploadProjectSketch(id: number, file: File, note = '') {
     body: form
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new StudioError(data?.error?.code || 'SKETCH_UPLOAD_FAILED', data?.error?.message || '草图上传失败');
+  if (!response.ok)
+    throw new StudioError(
+      data?.error?.code || 'SKETCH_UPLOAD_FAILED',
+      data?.error?.message || (currentLang() === 'zh' ? '草图上传失败' : 'Sketch upload failed')
+    );
+
   return data as { sketches: Array<{ url: string; name: string; note?: string | null; visionText?: string | null }> };
 }
 

@@ -73,6 +73,7 @@ const ComposerBar: React.FC<Props> = ({
   onStatus
 }) => {
   const { lang, t, p } = useStudioUi();
+  const zh = lang === 'zh';
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -90,7 +91,7 @@ const ComposerBar: React.FC<Props> = ({
     // 先占位成"上传中"，拿到结果再逐个替换，避免用户等待时看不到反馈
     const placeholders: ComposerAttachment[] = picked.map((file) => ({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name: file.name || '未命名',
+      name: file.name || (zh ? '未命名' : 'Untitled'),
       kind: 'text',
       size: file.size || 0,
       state: 'uploading'
@@ -103,7 +104,7 @@ const ComposerBar: React.FC<Props> = ({
       const result = await prepareAttachment(picked[index], projectId);
       current = current.map((item) => (item.id === target.id ? { ...result, id: target.id } : item));
       onAttachmentsChange(current);
-      if (result.state === 'error') onStatus?.(`${result.name}：${result.error}`);
+      if (result.state === 'error') onStatus?.(`${result.name}${zh ? '：' : ': '}${result.error}`);
     }
   };
 

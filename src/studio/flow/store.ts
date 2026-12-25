@@ -2,6 +2,7 @@
  * 视频流程：流程文档的增删改、连线校验、拓扑排序、运行预演与本地持久化。
  * 语义对齐参考项目 video_workflow.py（端口唯一、类型匹配、下游失效、plan 预演）。
  */
+import { currentLang } from '../ui/theme';
 import { defaultConfig, NODE_TYPES } from './nodeTypes';
 import {
   FlowConfig,
@@ -48,7 +49,7 @@ export function makeNode(type: FlowNodeType, x: number, y: number): FlowNode {
   return {
     id: uid('vwn'),
     type,
-    title: NODE_TYPES[type].title.zh,
+    title: NODE_TYPES[type].title[currentLang() === 'zh' ? 'zh' : 'en'],
     x,
     y,
     config: defaultConfig(type),
@@ -76,7 +77,7 @@ export function defaultDoc(): FlowDoc {
   ];
   return {
     schema: 1,
-    name: '视频创作流程',
+    name: currentLang() === 'zh' ? '视频创作流程' : 'Video workflow',
     mode: 'gated',
     providerKey: '',
     modelId: '',
@@ -178,7 +179,13 @@ export function topoOrder(doc: FlowDoc): string[] {
       if (indegree[child] === 0) queue.push(child);
     });
   }
-  if (ordered.length !== ids.length) throw new Error('流程存在循环连接，请先断开形成环的连线');
+  if (ordered.length !== ids.length) {
+    throw new Error(
+      currentLang() === 'zh'
+        ? '流程存在循环连接，请先断开形成环的连线'
+        : 'The flow has a loop. Remove the link that closes the cycle.'
+    );
+  }
   return ordered;
 }
 
@@ -236,7 +243,13 @@ export function invalidate(doc: FlowDoc, ids: Set<string>) {
 
 export function addNode(doc: FlowDoc, type: FlowNodeType, x: number, y: number): FlowDoc {
   const next = clone(doc);
-  if (next.nodes.length >= MAX_NODES) throw new Error(`一条流程最多 ${MAX_NODES} 个节点`);
+  if (next.nodes.length >= MAX_NODES) {
+    throw new Error(
+      currentLang() === 'zh'
+        ? `一条流程最多 ${MAX_NODES} 个节点`
+        : `A flow can hold up to ${MAX_NODES} nodes`
+    );
+  }
   next.nodes.push(makeNode(type, Math.max(0, x), Math.max(0, y)));
   return next;
 }
@@ -251,13 +264,17 @@ export interface NodePatch {
 export function updateNode(doc: FlowDoc, id: string, patch: NodePatch): FlowDoc {
   const next = clone(doc);
   const node = nodeOf(next, id);
-  if (!node) throw new Error('流程节点不存在，请刷新后重试');
+  if (!node) {
+    throw new Error(
+      currentLang() === 'zh' ? '流程节点不存在，请刷新后重试' : 'Node not found. Refresh and try again.'
+    );
+  }
   const positionOnly = !patch.title && !patch.config;
   if (typeof patch.x === 'number') node.x = Math.max(0, Math.round(patch.x));
   if (typeof patch.y === 'number') node.y = Math.max(0, Math.round(patch.y));
   if (typeof patch.title === 'string') {
     const title = patch.title.trim();
-    if (!title) throw new Error('节点名称不能为空');
+    if (!title) throw new Error(currentLang() === 'zh' ? '节点名称不能为空' : 'Node name cannot be empty');
     node.title = title.slice(0, 60);
   }
   if (patch.config) node.config = applyParams(NODE_TYPES[node.type].params, node.config, patch.config);
@@ -274,24 +291,34 @@ export function deleteNode(doc: FlowDoc, id: string): FlowDoc {
 }
 
 export function connect(doc: FlowDoc, from: string, to: string, role = ''): FlowDoc {
+  const zh = currentLang() === 'zh';
   const next = clone(doc);
-  if (from === to) throw new Error('节点不能连接自己');
+  if (from === to) throw new Error(zh ? '节点不能连接自己' : 'A node cannot link to itself');
   const source = nodeOf(next, from);
   const target = nodeOf(next, to);
-  if (!source || !target) throw new Error('连线两端必须是流程中的节点');
+  if (!source || !target) {
+    throw new Error(zh ? '连线两端必须是流程中的节点' : 'Both ends of a link must be nodes in this flow');
+  }
   const ports = portsOf(target);
   const port = role ? portOf(target, role) : ports.length === 1 ? ports[0] : undefined;
-  if (!port) throw new Error('请先选择目标节点的输入端口');
+  if (!port) throw new Error(zh ? '请先选择目标节点的输入端口' : 'Choose an input port on the target node first');
   const actual = NODE_TYPES[source.type].output;
+  const portLabel = port.label[zh ? 'zh' : 'en'];
   if (port.type !== actual) {
     throw new Error(
-      `端口类型不匹配：${port.label.zh}需要 ${port.type}，实际为 ${actual}`
+      zh
+        ? `端口类型不匹配：${portLabel}需要 ${port.type}，实际为 ${actual}`
+        : `Port type mismatch: ${portLabel} expects ${port.type}, got ${actual}`
     );
   }
   if (next.edges.some((edge) => edge.to === to && edge.role === port.role)) {
-    throw new Error(`${port.label.zh}端口已有连线，请先删除旧连线`);
+    throw new Error(
+      zh ? `${portLabel}端口已有连线，请先删除旧连线` : `${portLabel} is already linked. Remove the old link first`
+    );
   }
-  if (next.edges.length >= MAX_EDGES) throw new Error(`一条流程最多 ${MAX_EDGES} 条连线`);
+  if (next.edges.length >= MAX_EDGES) {
+    throw new Error(zh ? `一条流程最多 ${MAX_EDGES} 条连线` : `A flow can hold up to ${MAX_EDGES} links`);
+  }
   next.edges.push({ id: uid('vwe'), from, to, role: port.role, dataType: actual as FlowDataType });
   topoOrder(next);
   invalidate(next, descendants(next, to));
@@ -301,7 +328,7 @@ export function connect(doc: FlowDoc, from: string, to: string, role = ''): Flow
 export function disconnect(doc: FlowDoc, edgeId: string): FlowDoc {
   const next = clone(doc);
   const edge = next.edges.find((item) => item.id === edgeId);
-  if (!edge) throw new Error('流程连线不存在');
+  if (!edge) throw new Error(currentLang() === 'zh' ? '流程连线不存在' : 'Link not found');
   next.edges = next.edges.filter((item) => item.id !== edgeId);
   invalidate(next, descendants(next, edge.to));
   return next;

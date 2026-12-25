@@ -146,7 +146,7 @@ const StudioShell: React.FC = () => {
       }
     } catch (err: any) {
       if (err?.code === 'UNAUTHORIZED') setNeedLogin(true);
-      else setStatus(err?.message || '加载失败');
+      else setStatus(err?.message || (lang === 'zh' ? '加载失败' : 'Failed to load'));
     } finally {
       setLoading(false);
     }
@@ -383,7 +383,7 @@ const StudioShell: React.FC = () => {
           >
             <FolderKanban size={11} /> {activeProject.name}
             <button
-              aria-label="退出项目"
+              aria-label={lang === 'zh' ? '退出项目' : 'Leave project'}
               onClick={() => { void switchProject(null); }}
               style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}
             >

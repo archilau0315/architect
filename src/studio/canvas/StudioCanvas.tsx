@@ -19,14 +19,16 @@ import ImageLightbox, { LIGHTBOX_EVENT, LightboxRequest, RedrawRequest } from '.
 import CompareOverlay, { COMPARE_EVENT, VARIANT_EVENT, CompareRequest, VariantRequest } from '../cards/CompareOverlay';
 import { ComposerAttachment, ComposerSettings, loadSettings, saveSettings } from './composer';
 
-const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: string }> = [
-  { prefix: '/鸟瞰', operation: 'masterplan-birdseye', title: '总平转鸟瞰' },
-  { prefix: '/上色', operation: 'masterplan-color', title: '总平上色' },
-  { prefix: '/高清', operation: 'upscale', title: '高清增强' },
-  { prefix: '/草图', operation: 'sketch-to-render', title: '草图转效果图' },
-  { prefix: '/线稿', operation: 'line-art-color', title: '线稿上色' },
-  { prefix: '/改造', operation: 'photo-renovation', title: '照片改造' },
-  { prefix: '/生成', operation: 'text-to-image', title: '文生图' }
+type SlashTitle = { zh: string; en: string };
+
+const SLASH_MEDIA: Array<{ prefix: string; operation: string; title: SlashTitle }> = [
+  { prefix: '/鸟瞰', operation: 'masterplan-birdseye', title: { zh: '总平转鸟瞰', en: 'Masterplan bird’s-eye' } },
+  { prefix: '/上色', operation: 'masterplan-color', title: { zh: '总平上色', en: 'Masterplan color' } },
+  { prefix: '/高清', operation: 'upscale', title: { zh: '高清增强', en: 'Upscale' } },
+  { prefix: '/草图', operation: 'sketch-to-render', title: { zh: '草图转效果图', en: 'Sketch to render' } },
+  { prefix: '/线稿', operation: 'line-art-color', title: { zh: '线稿上色', en: 'Line-art color' } },
+  { prefix: '/改造', operation: 'photo-renovation', title: { zh: '照片改造', en: 'Photo renovation' } },
+  { prefix: '/生成', operation: 'text-to-image', title: { zh: '文生图', en: 'Text to image' } }
 ];
 
 const parseMediaSlash = (text: string) => {
@@ -47,6 +49,27 @@ const UI_OVERRIDES = {
       'action.toggle-tooltips': '切换提示显示',
       'action.toggle-tooltips.menu': '显示提示'
     }
+  }
+};
+
+const TEXT = {
+  zh: {
+    cancelFailed: '取消失败',
+    canvasTitle: '画布',
+    unknownError: '未知错误',
+    genFailed: '生成失败',
+    compareFailed: '对比数据加载失败',
+    rerun: '重跑图片',
+    rerunFailed: '重跑失败图片'
+  },
+  en: {
+    cancelFailed: 'Cancel failed',
+    canvasTitle: 'Canvas',
+    unknownError: 'Unknown error',
+    genFailed: 'Generation failed',
+    compareFailed: 'Failed to load comparison',
+    rerun: 'Rerunning image',
+    rerunFailed: 'Rerunning failed image'
   }
 };
 
@@ -93,6 +116,8 @@ const StudioCanvas: React.FC<Props> = ({
   onSelectionChange
 }) => {
   const { lang, t, p, themeMode } = useStudioUi();
+  const zh = lang === 'zh';
+  const s = TEXT[zh ? 'zh' : 'en'];
   const editorRef = useRef<Editor | null>(null);
   const [ready, setReady] = useState(false);
   const [docId, setDocId] = useState<number | null>(initialDoc?.id ?? null);
@@ -122,7 +147,7 @@ const StudioCanvas: React.FC<Props> = ({
       await cancelJob(busyJobId);
       report(t('stop'));
     } catch (err: any) {
-      report(err?.message || '取消失败');
+      report(err?.message || s.cancelFailed);
     }
   };
 
@@ -218,7 +243,7 @@ const StudioCanvas: React.FC<Props> = ({
       const result = await saveDocument({
         id: docId || undefined,
         projectId: projectId || undefined,
-        title: `画布 ${new Date().toLocaleString().replace(/\//g, '-')}`,
+        title: `${s.canvasTitle} ${new Date().toLocaleString().replace(/\//g, '-')}`,
         snapshot: { version: 2, editor: editor.getSnapshot() }
       });
       setDocId(result.id);
@@ -258,13 +283,13 @@ const StudioCanvas: React.FC<Props> = ({
           return true;
         }
       if (!model) {
-        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: '未选择模型' } } as any);
+        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: t('notSelected') } } as any);
         return true;
       }
       try {
         await runCardJob({ editor, shapeId: shape.id, kind, prompt: props.prompt || props.title, providerKey, model, linked, lang, projectId: projectId || undefined });
       } catch (err: any) {
-        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || '执行失败' } } as any);
+        editor.updateShape({ id: shape.id, type: 'studio-card', props: { status: 'failed', error: err?.message || t('taskFailed') } } as any);
       }
       setTimeout(() => saveRef.current?.(), 600);
       return true;
@@ -309,11 +334,7 @@ const StudioCanvas: React.FC<Props> = ({
       let okCount = 0;
       for (let index = 0; index < ids.length; index += 1) {
         if (!editor.getShape(ids[index])) continue;
-        onStatus?.(
-          lang === 'zh'
-            ? `${onlyFailed ? '重跑失败图片' : '重跑图片'} ${index + 1}/${ids.length}`
-            : `${onlyFailed ? 'Rerunning failed' : 'Rerunning'} image ${index + 1}/${ids.length}`
-        );
+        onStatus?.(`${onlyFailed ? s.rerunFailed : s.rerun} ${index + 1}/${ids.length}`);
         if (await rerunImageShape(editor, ids[index], projectId)) okCount += 1;
       }
       if (ids.length > 0) setTimeout(() => saveRef.current?.(), 600);
@@ -356,22 +377,22 @@ const StudioCanvas: React.FC<Props> = ({
         const result = await saveDocument({
           id: docIdRef.current || undefined,
           projectId: projectId || undefined,
-          title: `画布 ${new Date().toLocaleString().replace(/\//g, '-')}`,
+          title: `${s.canvasTitle} ${new Date().toLocaleString().replace(/\//g, '-')}`,
           snapshot: { version: 2, editor: editor.getSnapshot() }
         });
         setDocId(result.id);
         localStorage.setItem(`studio-last-document-${projectId}`, String(result.id));
-        report('画布已保存');
+        report(t('saved'));
       } catch (err: any) {
-        report(`画布保存失败：${err?.message || '未知错误'}`);
+        report(`${zh ? '画布保存失败：' : 'Canvas save failed: '}${err?.message || s.unknownError}`);
       }
     };
     Promise.all([fetchProjectMedia(projectId), fetchProject(projectId).catch(() => null), fetchProjectIgnored(projectId).catch(() => [])]).then(([list, project, ignored]) => {
       if (cancelled) return;
       const ignoredSet = new Set(Array.isArray(ignored) ? ignored : []);
       const nodes = [
-        ...(list || []).filter((item) => item.operation !== 'video' && !ignoredSet.has(item.url)).map((item) => ({ url: item.url, kind: item.operation === 'audio' ? 'audio' : 'image', title: `${item.operation || '图片'} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
-        ...((project?.sketches || []).filter((sketch) => !ignoredSet.has(sketch.url)).map((sketch, index) => ({ url: sketch.url, kind: 'image', title: `草图 ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
+        ...(list || []).filter((item) => item.operation !== 'video' && !ignoredSet.has(item.url)).map((item) => ({ url: item.url, kind: item.operation === 'audio' ? 'audio' : 'image', title: `${item.operation || (zh ? '图片' : 'Image')} · #${item.id}`, prompt: item.prompt || item.operation || '', referenceUrl: item.referenceUrl || '' })),
+        ...((project?.sketches || []).filter((sketch) => !ignoredSet.has(sketch.url)).map((sketch, index) => ({ url: sketch.url, kind: 'image', title: `${zh ? '草图' : 'Sketch'} ${index + 1} · ${sketch.name}`, prompt: sketch.visionText || sketch.note || '', referenceUrl: '' })))
       ];
       if (nodes.length === 0) return;
       const existing = new Set<string>();
@@ -446,12 +467,12 @@ const StudioCanvas: React.FC<Props> = ({
         linkPairs.add(key);
       });
 
-      report(`已同步 ${Math.min(12, pending.length)} 张项目图片到画布`);
+      report(zh ? `已同步 ${Math.min(12, pending.length)} 张项目图片到画布` : `Synced ${Math.min(12, pending.length)} project images to the canvas`);
       setTimeout(() => { if (!cancelled) void persist(); }, 1200);
     }).catch((err: any) => {
       if (cancelled) return;
       console.error('[canvas-sync]', err);
-      report(`画布素材同步失败：${err?.message || '未知错误'}`);
+      report(`${zh ? '画布素材同步失败：' : 'Media sync failed: '}${err?.message || s.unknownError}`);
     });
     return () => {
       cancelled = true;
@@ -469,6 +490,7 @@ const StudioCanvas: React.FC<Props> = ({
 
     const slash = parseMediaSlash(text);
     if (slash) {
+      const mediaTitle = zh ? slash.title.zh : slash.title.en;
       const imageSize = CARD_SIZES.image;
       const center = editor.getViewportPageBounds().center;
       const id = createShapeId();
@@ -477,17 +499,17 @@ const StudioCanvas: React.FC<Props> = ({
         type: 'studio-card',
         x: center.x - imageSize.w / 2,
         y: center.y - imageSize.h / 2,
-        props: createCardProps('image', slash.prompt || slash.title, slash.title)
+        props: createCardProps('image', slash.prompt || mediaTitle, mediaTitle)
       });
       const linked = collectLinkedInput(editor, id);
       editor.select(id);
       setPrompt('');
-      report(`媒体生成：${slash.title}`);
+      report(zh ? `媒体生成：${mediaTitle}` : `Media task: ${mediaTitle}`);
       (async () => {
         try {
           const result = await generateMedia({
             operation: slash.operation,
-            prompt: slash.prompt || slash.title,
+            prompt: slash.prompt || mediaTitle,
             referenceUrl: linked.imageUrl || undefined,
             size: '512x384',
             n: 1,
@@ -502,11 +524,11 @@ const StudioCanvas: React.FC<Props> = ({
               text: result.prompt || ''
             }
           });
-          report(`已生成：${slash.title}`);
+          report(zh ? `已生成：${mediaTitle}` : `Generated: ${mediaTitle}`);
           setTimeout(() => saveRef.current?.(), 800);
         } catch (err: any) {
-          editor.updateShape({ id, type: 'studio-card', props: { status: 'failed', error: err?.message || '生成失败' } });
-          report(err?.message || '生成失败');
+          editor.updateShape({ id, type: 'studio-card', props: { status: 'failed', error: err?.message || s.genFailed } });
+          report(err?.message || s.genFailed);
         }
       })();
       return;
@@ -514,11 +536,7 @@ const StudioCanvas: React.FC<Props> = ({
     if (!model) return report(t('needModel'));
     if (!model.capabilities.includes(capabilityOf(kind) as never)) {
       const caps = (model.capabilities || []).join(' / ');
-      return report(
-        lang === 'en'
-          ? `${model.label} does not support ${label}. Supported: ${caps}`
-          : `${model.label} 不支持「${label}」，它只支持：${caps}。请切换类型或换一个模型`
-      );
+      return report(zh ? `${model.label} 不支持「${label}」，它只支持：${caps}。请切换类型或换一个模型` : `${model.label} does not support ${label}. Supported: ${caps}. Switch the type or pick another model`);
     }
 
     const size = CARD_SIZES[kind];
@@ -614,23 +632,13 @@ const StudioCanvas: React.FC<Props> = ({
       const groupId = job.variantGroupId || '';
       if (!groupId) {
         setCompare(null);
-        report(
-          lang === 'en'
-            ? 'No other versions yet — use "New version" on the card to create one.'
-            : '这张图还没有其他版本，点卡片上的「新版」生成一个'
-        );
+        report(zh ? '这张图还没有其他版本，点卡片上的「新版」生成一个' : 'No other versions yet — use "New version" on the card to create one.');
         return;
       }
       const group = await fetchVariants(groupId, { baseline: jobId });
       setCompare({ groupId, baselineId: jobId, group, loading: false, error: null });
     } catch (err: any) {
-      setCompare({
-        groupId: '',
-        baselineId: jobId,
-        group: null,
-        loading: false,
-        error: { code: err?.code, message: err?.message || (lang === 'en' ? 'Failed to load comparison' : '对比数据加载失败') }
-      });
+      setCompare({ groupId: '', baselineId: jobId, group: null, loading: false, error: { code: err?.code, message: err?.message || s.compareFailed } });
     }
   };
 
@@ -643,13 +651,7 @@ const StudioCanvas: React.FC<Props> = ({
       const group = await fetchVariants(current.groupId, { baseline: jobId });
       setCompare({ groupId: current.groupId, baselineId: jobId, group, loading: false, error: null });
     } catch (err: any) {
-      setCompare({
-        groupId: current.groupId,
-        baselineId: jobId,
-        group: null,
-        loading: false,
-        error: { code: err?.code, message: err?.message || '对比数据加载失败' }
-      });
+      setCompare({ groupId: current.groupId, baselineId: jobId, group: null, loading: false, error: { code: err?.code, message: err?.message || s.compareFailed } });
     }
   };
 
@@ -689,7 +691,7 @@ const StudioCanvas: React.FC<Props> = ({
       parentJobId: detail.jobId,
       onJobStart: (jobId) => setBusyJobId(jobId),
       onJobEnd: () => setBusyJobId(null)
-    }).catch((err) => report(err?.message || '生成失败'));
+    }).catch((err) => report(err?.message || s.genFailed));
   };
 
   const compareRef = useRef<CompareState | null>(null);

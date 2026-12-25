@@ -20,6 +20,8 @@ export interface BiText {
 export interface FlowParamOption {
   value: string;
   label: string;
+  /** 英文界面显示名，缺省回退到 label */
+  labelEn?: string;
 }
 
 export interface FlowParamDef {

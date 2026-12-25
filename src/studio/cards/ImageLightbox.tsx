@@ -35,7 +35,8 @@ const TEXT = {
     submit: '开始重绘',
     reset: '重选区域',
     cancel: '取消',
-    needPrompt: '请先写清楚这一块要怎么改'
+    needPrompt: '请先写清楚这一块要怎么改',
+    failed: '重绘提交失败'
   },
   en: {
     close: 'Close',
@@ -48,7 +49,8 @@ const TEXT = {
     submit: 'Redraw',
     reset: 'Reselect',
     cancel: 'Cancel',
-    needPrompt: 'Please describe the change first'
+    needPrompt: 'Please describe the change first',
+    failed: 'Could not submit the redraw'
   }
 };
 
@@ -150,7 +152,7 @@ const ImageLightbox: React.FC<Props> = ({ items, startIndex, lang, onClose, onRe
       await onRedraw({ url: current.url, region: rect, prompt: text.trim() });
       onClose();
     } catch (err: any) {
-      setError(err?.message || 'submit failed');
+      setError(err?.message || copy.failed);
       setSending(false);
     }
   };

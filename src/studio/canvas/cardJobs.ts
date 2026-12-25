@@ -13,6 +13,7 @@ import {
 import { STUDIO_CARD_TYPE, StudioCardShape } from '../cards/StudioCardShape';
 import { StudioCardKind, StudioCardProps } from '../cards/types';
 import { Lang, translate } from '../ui/i18n';
+import { currentLang } from '../ui/theme';
 import { ComposerAttachment, ComposerSettings, DEFAULT_SETTINGS, attachmentContext, chatContent } from './composer';
 
 export interface LinkedInput {
@@ -22,6 +23,39 @@ export interface LinkedInput {
 
 const SYSTEM_PROMPT =
   '你是 KBITAI 数字工作室的助理，输出直接、可执行，默认使用简体中文。';
+
+const TEXT = {
+  zh: {
+    taskFailed: '任务失败',
+    taskCancelled: '任务已取消',
+    taskTimeout: '任务超时，请稍后在任务列表查看',
+    noOutline: '模型没有返回可用的大纲',
+    emptyOutline: '大纲中没有幻灯片',
+    noVideoUrl: '没有拿到视频地址',
+    pptExportFailed: 'PPT 导出失败',
+    noHtml: '模型没有返回 HTML 内容',
+    htmlPackFailed: 'HTML 打包失败',
+    noRedraw: '没有拿到重绘结果',
+    genFailed: '生成失败',
+    redrawFailed: '局部重绘失败'
+  },
+  en: {
+    taskFailed: 'Task failed',
+    taskCancelled: 'Task cancelled',
+    taskTimeout: 'Task timed out — check it in the task list later',
+    noOutline: 'The model returned no usable outline',
+    emptyOutline: 'The outline contains no slides',
+    noVideoUrl: 'No video URL returned',
+    pptExportFailed: 'PPT export failed',
+    noHtml: 'The model returned no HTML content',
+    htmlPackFailed: 'HTML packaging failed',
+    noRedraw: 'No redraw result returned',
+    genFailed: 'Generation failed',
+    redrawFailed: 'Redraw failed'
+  }
+};
+
+const copyOf = (lang: Lang) => TEXT[lang === 'zh' ? 'zh' : 'en'];
 
 function updateCard(
   editor: Editor,
@@ -66,6 +100,7 @@ export function collectLinkedInput(editor: Editor, shapeId: TLShapeId): LinkedIn
 
 /** 等待任务结束：SSE 为主，轮询兜底 */
 function waitJob(jobId: string): Promise<StudioJob> {
+  const s = copyOf(currentLang());
   return new Promise((resolve, reject) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -81,8 +116,8 @@ function waitJob(jobId: string): Promise<StudioJob> {
       if (settled) return;
       settled = true;
       cleanup();
-      if (job.status === 'failed') reject(new Error(job.error?.message || '任务失败'));
-      else if (job.status === 'cancelled') reject(new Error(job.error?.message || '任务已取消'));
+      if (job.status === 'failed') reject(new Error(job.error?.message || s.taskFailed));
+      else if (job.status === 'cancelled') reject(new Error(job.error?.message || s.taskCancelled));
       else resolve(job);
     };
 
@@ -90,7 +125,7 @@ function waitJob(jobId: string): Promise<StudioJob> {
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error('任务超时，请稍后在任务列表查看'));
+      reject(new Error(s.taskTimeout));
     }, 15 * 60 * 1000);
 
     unsubscribe = openJobStream(jobId, {
@@ -111,12 +146,13 @@ function waitJob(jobId: string): Promise<StudioJob> {
 }
 
 function parseSlides(text: string): Array<{ title: string; bullets: string[] }> {
+  const s = copyOf(currentLang());
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('模型没有返回可用的大纲');
+  if (start < 0 || end <= start) throw new Error(s.noOutline);
   const data = JSON.parse(text.slice(start, end + 1));
   const slides = Array.isArray(data.slides) ? data.slides : [];
-  if (slides.length === 0) throw new Error('大纲中没有幻灯片');
+  if (slides.length === 0) throw new Error(s.emptyOutline);
   return slides.map((slide: any) => ({
     title: String(slide?.title || ''),
     bullets: (Array.isArray(slide?.bullets) ? slide.bullets : []).map((item: unknown) => String(item))
@@ -170,6 +206,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     parentJobId
   } = params;
 
+  const s = copyOf(lang);
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
   const succeed = (patch: Partial<StudioCardProps>) =>
     updateCard(editor, shapeId, { status: 'succeeded', ...patch });
@@ -278,7 +315,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       });
       const job = await waitJob(jobId);
       const videoUrl = job.output?.videos?.[0]?.url || '';
-      if (!videoUrl) throw new Error('没有拿到视频地址');
+      if (!videoUrl) throw new Error(s.noVideoUrl);
       succeed({ videoUrl });
       return;
     }
@@ -316,8 +353,8 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
       });
       const result = await waitJob(ppt.jobId);
       const fileUrl = result.output?.files?.[0]?.url || '';
-      if (!fileUrl) throw new Error('PPT 导出失败');
-      succeed({ fileUrl, text: `共 ${slides.length} 页` });
+      if (!fileUrl) throw new Error(s.pptExportFailed);
+      succeed({ fileUrl, text: lang === 'zh' ? `共 ${slides.length} 页` : `${slides.length} slides` });
       return;
     }
 
@@ -343,7 +380,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     });
     const page = await waitJob(jobId);
     const content = stripCodeFence(page.output?.text || '');
-    if (!content) throw new Error('模型没有返回 HTML 内容');
+    if (!content) throw new Error(s.noHtml);
     updateCard(editor, shapeId, { text: translate(lang, 'pageReady') });
 
     const html = await startJob({
@@ -354,10 +391,10 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
     });
     const result = await waitJob(html.jobId);
     const fileUrl = result.output?.files?.[0]?.url || '';
-    if (!fileUrl) throw new Error('HTML 打包失败');
+    if (!fileUrl) throw new Error(s.htmlPackFailed);
     succeed({ fileUrl });
   } catch (err: any) {
-    fail(err?.message || '生成失败');
+    fail(err?.message || s.genFailed);
   } finally {
     onJobEnd?.();
   }
@@ -384,6 +421,7 @@ export interface RunRedrawParams {
  */
 export async function runRedrawJob(params: RunRedrawParams): Promise<void> {
   const { editor, shapeId, baseImageUrl, region, prompt, providerKey, model, lang, projectId, onJobStart, onJobEnd } = params;
+  const s = copyOf(lang);
   const fail = (message: string) => updateCard(editor, shapeId, { status: 'failed', error: message });
 
   if (!model) return fail(translate(lang, 'needModel'));
@@ -406,10 +444,10 @@ export async function runRedrawJob(params: RunRedrawParams): Promise<void> {
 
     const job = await waitJob(res.jobId);
     const url = job.output?.images?.[0]?.url || '';
-    if (!url) throw new Error('没有拿到重绘结果');
+    if (!url) throw new Error(s.noRedraw);
     updateCard(editor, shapeId, { status: 'succeeded', imagesJson: JSON.stringify([{ url }]), text: prompt });
   } catch (err: any) {
-    fail(err?.message || '局部重绘失败');
+    fail(err?.message || s.redrawFailed);
   } finally {
     onJobEnd?.();
   }

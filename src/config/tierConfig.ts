@@ -12,7 +12,12 @@
  * - plus (高级): 每日 2,000 积分
  */
 
+import { currentLang } from '../studio/ui/theme';
+
 export type UserTier = 'free' | 'beta' | 'basic' | 'pro' | 'plus' | 'dev';
+
+/** 档位文案按当前语言取值（纯配置模块，不在 Provider 树内，故用 currentLang()） */
+const tr = (zh: string, en: string) => (currentLang() === 'en' ? en : zh);
 
 export interface TierConfig {
   dailyPoints: number;
@@ -28,48 +33,48 @@ export const TIER_CONFIG: Record<UserTier, TierConfig> = {
   free: {
     dailyPoints: 200,
     monthlyPoints: 6000,
-    label: '免费用户',
-    description: '基础功能访问权限',
+    get label() { return tr('免费用户', 'Free'); },
+    get description() { return tr('基础功能访问权限', 'Basic access'); },
     imageWatermarkFreeDownloads: 0,
     videoWatermarkFreeDownloads: 0
   },
   beta: {
     dailyPoints: 200,
     monthlyPoints: 6000,
-    label: '内测用户',
-    description: '内测体验权限',
+    get label() { return tr('内测用户', 'Beta'); },
+    get description() { return tr('内测体验权限', 'Early beta access'); },
     imageWatermarkFreeDownloads: -1,
     videoWatermarkFreeDownloads: 0
   },
   basic: {
     dailyPoints: 400,
     monthlyPoints: 12000,
-    label: '基础级',
-    description: '基础付费套餐',
+    get label() { return tr('基础级', 'Basic'); },
+    get description() { return tr('基础付费套餐', 'Entry paid plan'); },
     imageWatermarkFreeDownloads: 10,
     videoWatermarkFreeDownloads: 0
   },
   pro: {
     dailyPoints: 1500,
     monthlyPoints: 45000,
-    label: 'PRO级',
-    description: '专业付费套餐',
+    get label() { return tr('PRO级', 'Pro'); },
+    get description() { return tr('专业付费套餐', 'Professional paid plan'); },
     imageWatermarkFreeDownloads: 50,
     videoWatermarkFreeDownloads: 5
   },
   plus: {
     dailyPoints: 2000,
     monthlyPoints: 60000,
-    label: 'PLUS级',
-    description: '高级付费套餐',
+    get label() { return tr('PLUS级', 'Plus'); },
+    get description() { return tr('高级付费套餐', 'Advanced paid plan'); },
     imageWatermarkFreeDownloads: -1,
     videoWatermarkFreeDownloads: -1
   },
   dev: {
     dailyPoints: 999999999,
     monthlyPoints: 999999999,
-    label: '开发者',
-    description: '内部开发账号',
+    get label() { return tr('开发者', 'Developer'); },
+    get description() { return tr('内部开发账号', 'Internal developer account'); },
     imageWatermarkFreeDownloads: -1,
     videoWatermarkFreeDownloads: -1
   }

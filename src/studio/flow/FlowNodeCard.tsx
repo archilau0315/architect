@@ -29,6 +29,16 @@ const statusColor = (status: FlowNode['status']) =>
     ? 'var(--s-ok)'
     : 'var(--s-text-4)';
 
+/** 运镜值本身写的是中文（会进提示词），这里只把它翻成界面语言显示 */
+function cameraLabel(value: unknown, lang: 'zh' | 'en'): string {
+  const raw = String(value || '');
+  const option = NODE_TYPES.video.params
+    .find((param) => param.key === 'camera')
+    ?.options?.find((item) => item.value === raw);
+  if (!option) return raw;
+  return lang === 'zh' ? option.label : option.labelEn || option.value;
+}
+
 function summaryOf(node: FlowNode, lang: 'zh' | 'en'): string {
   const out = (node.output || {}) as Record<string, any>;
   const cfg = node.config;
@@ -49,7 +59,7 @@ function summaryOf(node: FlowNode, lang: 'zh' | 'en'): string {
     const clips = Array.isArray(out.clips) ? out.clips.length : 0;
     if (clips) return lang === 'zh' ? `已生成 ${clips} 段视频` : `${clips} clips generated`;
     if (clips === 0 && out.videoUrl) return lang === 'zh' ? '已有视频' : 'Existing video';
-    return `${cfg.ratio} · ${cfg.seconds}s · ${cfg.camera}`;
+    return `${cfg.ratio} · ${cfg.seconds}s · ${cameraLabel(cfg.camera, lang)}`;
   }
   const count = Array.isArray(out.clips) ? out.clips.length : 0;
   if (count) {
@@ -129,7 +139,11 @@ const FlowNodeCard: React.FC<Props> = ({
             <button
               data-flow-port={`${node.id}|${port.role}`}
               className="grid h-5 w-5 shrink-0 cursor-crosshair place-items-center"
-              title={`${port.label[lang]} · ${DATA_LABEL[port.type][lang]}${port.required ? ' *' : ''}（拖到这里或点这里）`}
+              title={
+                lang === 'zh'
+                  ? `${port.label.zh} · ${DATA_LABEL[port.type].zh}${port.required ? ' *' : ''}（拖到这里或点这里）`
+                  : `${port.label.en} · ${DATA_LABEL[port.type].en}${port.required ? ' *' : ''} (drop or click here)`
+              }
               onClick={(event) => {
                 event.stopPropagation();
                 onInPort(port.role);

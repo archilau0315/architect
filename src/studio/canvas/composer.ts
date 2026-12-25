@@ -7,6 +7,7 @@
  * - doc  ：PDF / Word / PPT / Excel 交给后端解析入库，提问时自动检索
  */
 import { uploadImageAsset, uploadKnowledgeFile } from '../api/studioClient';
+import { currentLang } from '../ui/theme';
 
 export type AttachmentKind = 'image' | 'text' | 'doc';
 
@@ -73,6 +74,21 @@ const DOC_EXT = /\.(pdf|docx?|pptx?|xlsx?)$/i;
 
 const SETTINGS_KEY = 'studio-composer-settings';
 
+const TEXT = {
+  zh: {
+    readFailed: '读取文件失败',
+    untitled: '未命名',
+    visionIgnored: '（用户附了 {n} 张图片，但当前模型不支持识图，已忽略）'
+  },
+  en: {
+    readFailed: 'Failed to read the file',
+    untitled: 'Untitled',
+    visionIgnored: '(The user attached {n} image(s) but this model does not support vision, so they were ignored)'
+  }
+};
+
+const copy = () => TEXT[currentLang() === 'zh' ? 'zh' : 'en'];
+
 export function attachmentKindOf(file: File): AttachmentKind | null {
   const type = String(file.type || '');
   const name = String(file.name || '');
@@ -86,7 +102,7 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('读取文件失败'));
+    reader.onerror = () => reject(new Error(copy().readFailed));
     reader.readAsDataURL(file);
   });
 }
@@ -95,7 +111,7 @@ function readAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('读取文件失败'));
+    reader.onerror = () => reject(new Error(copy().readFailed));
     reader.readAsText(file);
   });
 }
@@ -104,7 +120,7 @@ function readAsText(file: File): Promise<string> {
 export async function prepareAttachment(file: File, projectId?: number | null): Promise<ComposerAttachment> {
   const base: ComposerAttachment = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: file.name || '未命名',
+    name: file.name || copy().untitled,
     kind: 'text',
     size: file.size || 0,
     state: 'uploading'
@@ -141,11 +157,12 @@ export interface AttachmentContext {
 }
 
 export function attachmentContext(list: ComposerAttachment[]): AttachmentContext {
+  const zh = currentLang() === 'zh';
   const ready = (list || []).filter((item) => item.state === 'ready');
   const imageUrls = ready.filter((item) => item.kind === 'image' && item.url).map((item) => String(item.url));
   const text = ready
     .filter((item) => item.kind === 'text' && item.text)
-    .map((item) => `【附件：${item.name}】\n${item.text}`)
+    .map((item) => (zh ? `【附件：${item.name}】\n${item.text}` : `[Attachment: ${item.name}]\n${item.text}`))
     .join('\n\n');
   const docNames = ready.filter((item) => item.kind === 'doc').map((item) => item.name);
   return { imageUrls, text, docNames };
@@ -155,7 +172,7 @@ export function attachmentContext(list: ComposerAttachment[]): AttachmentContext
 export function chatContent(text: string, imageUrls: string[], vision: boolean) {
   if (!imageUrls || imageUrls.length === 0) return text;
   if (!vision) {
-    return `${text}\n\n（用户附了 ${imageUrls.length} 张图片，但当前模型不支持识图，已忽略）`;
+    return `${text}\n\n${copy().visionIgnored.replace('{n}', String(imageUrls.length))}`;
   }
   return [
     { type: 'text', text },

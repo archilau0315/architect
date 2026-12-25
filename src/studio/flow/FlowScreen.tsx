@@ -112,10 +112,10 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
       try {
         action();
       } catch (err: any) {
-        report(err?.message || '操作失败');
+        report(err?.message || (lang === 'zh' ? '操作失败' : 'Action failed'));
       }
     },
-    [report]
+    [report, lang]
   );
 
   const selected = useMemo(() => (selectedId ? nodeOf(doc, selectedId) : null), [doc, selectedId]);
@@ -205,7 +205,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
         },
         onStatus: report
       });
-      if (record.state === 'failed') report(record.error || '运行失败');
+      if (record.state === 'failed') report(record.error || (lang === 'zh' ? '运行失败' : 'Run failed'));
       else if (record.waitingOn) {
         report(
           lang === 'zh'
@@ -218,7 +218,7 @@ const FlowScreen: React.FC<Props> = ({ projectId, providerKey, model, onNotify }
         report(lang === 'zh' ? `本次运行完成，执行 ${record.executed.length} 个节点` : `Run finished: ${record.executed.length} nodes`);
       }
     } catch (err: any) {
-      report(err?.message || '运行失败');
+      report(err?.message || (lang === 'zh' ? '运行失败' : 'Run failed'));
     } finally {
       setBusy(false);
     }

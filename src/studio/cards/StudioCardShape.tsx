@@ -7,6 +7,7 @@ import { BaseBoxShapeUtil, RecordProps, T, TLBaseShape } from 'tldraw';
 import { HTMLContainer } from '@tldraw/editor';
 import CardBody from './CardBody';
 import { StudioCardProps, toCardData } from './types';
+import { currentLang } from '../ui/theme';
 
 export const STUDIO_CARD_TYPE = 'studio-card' as const;
 
@@ -35,7 +36,7 @@ export class StudioCardShapeUtil extends BaseBoxShapeUtil<StudioCardShape> {
       w: 380,
       h: 320,
       kind: 'chat',
-      title: '对话',
+      title: currentLang() === 'zh' ? '对话' : 'Chat',
       prompt: '',
       status: 'succeeded',
       text: '',

@@ -132,7 +132,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
       <div style={{ flex: 1, minHeight: 0, padding: 12, overflow: 'hidden' }}>
         {data.prompt && kind !== 'chat' && (
           <div className="kb-caption" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            {t('promptLabel')}：{data.prompt}
+            {t('promptLabel')}{lang === 'zh' ? '：' : ': '}{data.prompt}
           </div>
         )}
 
@@ -243,7 +243,7 @@ const CardBody: React.FC<{ data: StudioCardData }> = ({ data }) => {
         }}
       >
         <span>{cardLabel(lang, kind)}</span>
-        <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>{data.prompt ? `${data.prompt.length} 字` : ''}</span>
+        <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>{data.prompt ? `${data.prompt.length} ${lang === 'zh' ? '字' : 'chars'}` : ''}</span>
       </div>
     </div>
   );

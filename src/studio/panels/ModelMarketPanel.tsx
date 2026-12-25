@@ -66,7 +66,7 @@ const ModelMarketPanel: React.FC<Props> = ({
       setMessage({ type: 'ok', text });
       onRefresh();
     } catch (err: any) {
-      setMessage({ type: 'error', text: err?.message || '操作失败' });
+      setMessage({ type: 'error', text: err?.message || (lang === 'en' ? 'Action failed' : '操作失败') });
     } finally {
       setBusy(null);
     }
@@ -81,7 +81,7 @@ const ModelMarketPanel: React.FC<Props> = ({
     runAction('save', async () => {
       const result = await saveKey(current.key, keyInput.trim());
       setKeyInput('');
-      return `${t('keySaved')}（${result.hint}）`;
+      return lang === 'en' ? `${t('keySaved')} (${result.hint})` : `${t('keySaved')}（${result.hint}）`;
     });
   };
 
@@ -97,7 +97,7 @@ const ModelMarketPanel: React.FC<Props> = ({
     if (!current) return;
     runAction('refresh', async () => {
       const result = await refreshProviderModels(current.key);
-      return `${result.count} 个模型已更新`;
+      return lang === 'en' ? `${result.count} models refreshed` : `${result.count} 个模型已更新`;
     });
   };
 
@@ -137,7 +137,7 @@ const ModelMarketPanel: React.FC<Props> = ({
       setMessage({ type: 'ok', text: lang === 'en' ? 'Provider added' : '厂商已添加' });
       onRefresh();
     } catch (err: any) {
-      setMessage({ type: 'error', text: err?.message || '添加失败' });
+      setMessage({ type: 'error', text: err?.message || (lang === 'en' ? 'Could not add the provider' : '添加失败') });
     } finally {
       setBusy(null);
     }
@@ -233,7 +233,11 @@ const ModelMarketPanel: React.FC<Props> = ({
 
       {current && (current.platform ? (
         <div className="notice" style={{ alignItems: 'flex-start' }}>
-          <span>平台试用模型：无需配置 Key，由服务器统一限流，仅用于开发阶段。</span>
+          <span>
+            {lang === 'en'
+              ? 'Trial model hosted by the platform: no key required, rate limited server-side, for development only.'
+              : '平台试用模型：无需配置 Key，由服务器统一限流，仅用于开发阶段。'}
+          </span>
         </div>
       ) : (
         <div className={`shrink-0 rounded-[12px] border p-3 ${p.outline}`}>
@@ -273,7 +277,7 @@ const ModelMarketPanel: React.FC<Props> = ({
             </Button>
             {current.keyStatus?.configured && (
               <Button size="sm" variant="ghost" onClick={handleRefresh} disabled={busy !== null}>
-                {busy === 'refresh' ? t('testing') : '刷新模型'}
+                {busy === 'refresh' ? t('testing') : lang === 'en' ? 'Refresh models' : '刷新模型'}
               </Button>
             )}
             {current.keyStatus?.configured && (

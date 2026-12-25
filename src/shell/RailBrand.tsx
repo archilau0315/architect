@@ -10,6 +10,22 @@ interface Props {
   lang?: 'zh' | 'en';
 }
 
+/** 品牌位文案（中英双语）；语言沿用组件已有的 lang prop */
+const TEXT = {
+  zh: {
+    customize: '点击自定义 Logo',
+    working: '处理中…',
+    upload: '上传图片',
+    reset: '恢复默认'
+  },
+  en: {
+    customize: 'Click to customize logo',
+    working: 'Working…',
+    upload: 'Upload image',
+    reset: 'Reset to K'
+  }
+};
+
 /** 居中裁成正方形并压到 128×128，避免几 MB 的原图把 localStorage 占满 */
 function compress(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -36,7 +52,7 @@ function compress(file: File): Promise<string> {
 }
 
 const RailBrand: React.FC<Props> = ({ lang = 'zh' }) => {
-  const zh = lang === 'zh';
+  const s = TEXT[lang === 'zh' ? 'zh' : 'en'];
   const [logo, setLogo] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,7 +106,7 @@ const RailBrand: React.FC<Props> = ({ lang = 'zh' }) => {
     setOpen(false);
   };
 
-  const title = zh ? '点击自定义 Logo' : 'Click to customize logo';
+  const title = s.customize;
 
   return (
     <div className="app-rail__brand-wrap" ref={wrapRef}>
@@ -116,10 +132,10 @@ const RailBrand: React.FC<Props> = ({ lang = 'zh' }) => {
       {open && (
         <div className="app-rail__brand-menu">
           <button type="button" onClick={pick} disabled={busy}>
-            {busy ? (zh ? '处理中…' : 'Working…') : zh ? '上传图片' : 'Upload image'}
+            {busy ? s.working : s.upload}
           </button>
           <button type="button" onClick={reset} disabled={!logo}>
-            {zh ? '恢复默认' : 'Reset to K'}
+            {s.reset}
           </button>
         </div>
       )}

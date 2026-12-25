@@ -88,6 +88,34 @@ function readLang(): Lang {
   return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'zh';
 }
 
+/** 供非 React 模块（请求层、任务轮转、流程执行）读取当前语言 */
+export function currentLang(): Lang {
+  return readLang();
+}
+
+const langListeners = new Set<() => void>();
+
+function notifyLang() {
+  for (const fn of langListeners) fn();
+}
+
+/**
+ * 语言订阅：Provider 内跟随上下文，Provider 外（外壳、独立页面）订阅全局变更，
+ * 保证切换语言后无需刷新即可更新文案。
+ */
+export function useLang(): Lang {
+  const ctx = useContext(StudioUiContext);
+  const [fallback, setFallback] = useState<Lang>(readLang);
+  useEffect(() => {
+    const fn = () => setFallback(readLang());
+    langListeners.add(fn);
+    return () => {
+      langListeners.delete(fn);
+    };
+  }, []);
+  return ctx ? ctx.lang : fallback;
+}
+
 /** 默认深色：这是一套面向创作的专业工具界面 */
 function readTheme(): ThemeMode {
   const value = localStorage.getItem(THEME_KEY);
@@ -111,6 +139,7 @@ export const StudioUiProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     localStorage.setItem(LANG_KEY, lang);
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    notifyLang();
   }, [lang]);
 
   useEffect(() => {

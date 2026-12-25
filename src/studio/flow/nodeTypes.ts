@@ -2,7 +2,8 @@
  * 视频流程：5 类节点的端口与参数声明
  * 参数只保留后端真正生效的字段（ratio/seconds 直传，运镜与负面词拼入提示词）。
  */
-import { FlowConfig, FlowMode, FlowNodeType, FlowNodeTypeDef, FlowParamDef } from './types';
+import { currentLang } from '../ui/theme';
+import { FlowConfig, FlowMode, FlowNodeType, FlowNodeTypeDef, FlowParamDef, FlowParamOption } from './types';
 
 const ratios = [
   { value: '16:9', label: '16:9' },
@@ -10,7 +11,15 @@ const ratios = [
   { value: '1:1', label: '1:1' }
 ];
 
-const cameras = ['固定机位', '缓慢推进', '缓慢拉远', '左右横移', '环绕主体', '手持跟拍'];
+/** value 会写进提示词，保持中文；labelEn 只用于英文界面显示 */
+const cameras: FlowParamOption[] = [
+  { value: '固定机位', label: '固定机位', labelEn: 'Locked-off shot' },
+  { value: '缓慢推进', label: '缓慢推进', labelEn: 'Slow push in' },
+  { value: '缓慢拉远', label: '缓慢拉远', labelEn: 'Slow pull back' },
+  { value: '左右横移', label: '左右横移', labelEn: 'Lateral tracking' },
+  { value: '环绕主体', label: '环绕主体', labelEn: 'Orbit the subject' },
+  { value: '手持跟拍', label: '手持跟拍', labelEn: 'Handheld follow' }
+];
 
 export const NODE_TYPES: Record<FlowNodeType, FlowNodeTypeDef> = {
   input: {
@@ -147,7 +156,7 @@ export const NODE_TYPES: Record<FlowNodeType, FlowNodeTypeDef> = {
         key: 'camera',
         kind: 'enum',
         label: { zh: '运镜', en: 'Camera' },
-        options: cameras.map((value) => ({ value, label: value })),
+        options: cameras,
         showIf: { key: 'source', eq: 'generate' },
         hint: { zh: '运镜会拼入视频提示词', en: 'Camera is appended to the prompt' }
       },
@@ -183,24 +192,46 @@ export const NODE_TYPES: Record<FlowNodeType, FlowNodeTypeDef> = {
 
 export const NODE_ORDER: FlowNodeType[] = ['input', 'storyboard', 'image', 'video', 'output'];
 
-const DEFAULTS: Record<FlowNodeType, FlowConfig> = {
-  input: { prompt: '镜头缓慢推进，展示建筑入口、材质与光影变化。' },
-  storyboard: { shots: 3, style: '建筑电影感，自然光，平稳运镜' },
-  image: { source: 'prompt', image: '', prompt: '建筑入口，晨光斜射，木格栅细节', ratio: '16:9' },
-  video: {
-    source: 'generate',
-    video: '',
-    shot: 0,
-    ratio: '16:9',
-    seconds: 5,
-    camera: '缓慢推进',
-    negative: '模糊、畸形、水印、文字叠加'
+/** 默认参数：示例提示词跟随界面语言，避免英文界面里出现中文 */
+const DEFAULTS: Record<FlowNodeType, { zh: FlowConfig; en: FlowConfig }> = {
+  input: {
+    zh: { prompt: '镜头缓慢推进，展示建筑入口、材质与光影变化。' },
+    en: { prompt: 'Slow push in on the building entrance, showing materials and shifting light.' }
   },
-  output: { note: '' }
+  storyboard: {
+    zh: { shots: 3, style: '建筑电影感，自然光，平稳运镜' },
+    en: { shots: 3, style: 'Cinematic architecture, natural light, steady camera' }
+  },
+  image: {
+    zh: { source: 'prompt', image: '', prompt: '建筑入口，晨光斜射，木格栅细节', ratio: '16:9' },
+    en: { source: 'prompt', image: '', prompt: 'Building entrance in morning light, wooden louver details', ratio: '16:9' }
+  },
+  video: {
+    zh: {
+      source: 'generate',
+      video: '',
+      shot: 0,
+      ratio: '16:9',
+      seconds: 5,
+      camera: '缓慢推进',
+      negative: '模糊、畸形、水印、文字叠加'
+    },
+    en: {
+      source: 'generate',
+      video: '',
+      shot: 0,
+      ratio: '16:9',
+      seconds: 5,
+      camera: '缓慢推进',
+      negative: 'blurry, distorted, watermark, text overlay'
+    }
+  },
+  output: { zh: { note: '' }, en: { note: '' } }
 };
 
 export function defaultConfig(type: FlowNodeType): FlowConfig {
-  return { ...DEFAULTS[type] };
+  const pack = DEFAULTS[type];
+  return { ...(currentLang() === 'zh' ? pack.zh : pack.en) };
 }
 
 /** 参数是否在当前配置下可见 */
