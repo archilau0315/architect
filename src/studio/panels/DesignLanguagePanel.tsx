@@ -9,6 +9,7 @@ import Select from '../../ui/Select';
 import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
 import { useStudioUi } from '../ui/theme';
+import DesignLanguageColorField from './DesignLanguageColorField';
 import {
   DesignLanguage,
   deleteDesignLanguage,
@@ -42,7 +43,11 @@ const TEXT = {
     scope: '作用域',
     inherit: '继承',
     noInherit: '不继承',
+    inheritCompany: '公司级',
+    inheritProject: '本项目',
+    inheritEmpty: '暂无可继承的语言：先建一套公司级语言，再给项目建继承它的分支。',
     scopeHint: '项目级只填要覆写的字段，空着的自动继承公司语言；必须/禁止清单取并集。',
+    scopeLocked: '项目级要先在左上角选中项目；当前没有打开项目，只能建公司级。',
     materialGroup: '材质与构造',
     materialsLabel: '常用材料',
     materialsPlaceholder: '深色木瓦、石材基座',
@@ -55,10 +60,11 @@ const TEXT = {
     primaryPlaceholder: '#5F7161',
     secondaryLabel: '辅色',
     secondaryPlaceholder: '#C8A96A',
-    neutralLabel: '黑白灰',
-    neutralPlaceholder: '灰 60% / 白 30%',
+    neutralLabel: '黑白灰比例',
+    neutralPlaceholder: '灰 60% / 白 30% / 黑 10%',
     usageLabel: '用色规则',
     usagePlaceholder: '强调色只做细线',
+    paletteHint: '点色板或用取色器即可取色，也可以直接填色号。',
     expressionGroup: '表达习惯',
     compositionLabel: '构图偏好',
     compositionPlaceholder: '低视角、水平延展',
@@ -106,7 +112,11 @@ const TEXT = {
     scope: 'Scope',
     inherit: 'Inherits',
     noInherit: 'None',
+    inheritCompany: 'Company',
+    inheritProject: 'This project',
+    inheritEmpty: 'Nothing to inherit yet: create a company language first, then branch project languages from it.',
     scopeHint: 'Project-level entries only need the fields you override; blanks inherit from the company language. Must/never lists are merged.',
+    scopeLocked: 'Project scope needs an active project. None is open, so only company scope is available.',
     materialGroup: 'Materials & construction',
     materialsLabel: 'Common materials',
     materialsPlaceholder: 'Dark shingles, stone base',
@@ -120,9 +130,10 @@ const TEXT = {
     secondaryLabel: 'Secondary',
     secondaryPlaceholder: '#C8A96A',
     neutralLabel: 'Neutrals',
-    neutralPlaceholder: 'Gray 60% / White 30%',
+    neutralPlaceholder: 'Gray 60% / White 30% / Black 10%',
     usageLabel: 'Color usage',
     usagePlaceholder: 'Accent color only for fine lines',
+    paletteHint: 'Pick a swatch or use the color picker; typing a hex code also works.',
     expressionGroup: 'Visual expression',
     compositionLabel: 'Composition',
     compositionPlaceholder: 'Low viewpoint, horizontal spread',
@@ -246,9 +257,40 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
   const current = items.filter((item) => item.projectId && projectId && item.projectId === projectId);
   const set = (patch: Partial<Form>) => setForm((prev) => ({ ...prev, ...patch }));
 
+  /** 继承候选：排除自己和自己的下级，避免出现循环继承 */
+  const descendantIds = (id?: number) => {
+    const blocked = new Set<number>();
+    if (!id) return blocked;
+    const walk = (parent: number) => {
+      items.forEach((item) => {
+        if (item.parentId === parent && !blocked.has(item.id)) {
+          blocked.add(item.id);
+          walk(item.id);
+        }
+      });
+    };
+    walk(id);
+    return blocked;
+  };
+  const blocked = descendantIds(form.id);
+  const parentPool = items.filter((item) => item.id !== form.id && !blocked.has(item.id));
+  const parentCompanies = parentPool.filter((item) => !item.projectId);
+  const parentProject = form.scope === 'project' ? parentPool.filter((item) => item.projectId === projectId) : [];
+  const parentCount = parentCompanies.length + parentProject.length;
+  /** 当前父级不在候选里（比如老数据）时也保留显示，避免下拉变成空白 */
+  const detachedParent = form.parentId && !(parentCompanies.concat(parentProject)).some((item) => String(item.id) === form.parentId)
+    ? items.find((item) => String(item.id) === form.parentId)
+    : undefined;
+
   const openNew = () => {
     setForm({ ...EMPTY, scope: projectId ? 'project' : 'company', parentId: companies[0] ? String(companies[0].id) : '' });
     setOpen(true);
+  };
+
+  /** 切到公司级时，父级不能还是某个项目级语言 */
+  const changeScope = (scope: 'company' | 'project') => {
+    const picked = items.find((item) => String(item.id) === form.parentId);
+    set({ scope, parentId: scope === 'company' && picked?.projectId ? '' : form.parentId });
   };
 
   const submit = async () => {
@@ -263,7 +305,7 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
         name: form.name.trim(),
         scope: form.scope,
         projectId: form.scope === 'project' ? projectId || null : null,
-        parentId: form.scope === 'project' && form.parentId ? Number(form.parentId) : null,
+        parentId: form.parentId ? Number(form.parentId) : null,
         groups: {
           materials: { materials: form.materials, construction: form.construction, details: form.details },
           palette: { primary: form.primary, secondary: form.secondary, neutral: form.neutral, usage: form.usage },
@@ -407,18 +449,28 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
         <div style={{ display: 'grid', gap: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 140px', gap: 10 }}>
             <TextField label={s.name} placeholder={s.namePlaceholder} value={form.name} onChange={(e) => set({ name: e.target.value })} />
-            <Select label={s.scope} value={form.scope} onChange={(e) => set({ scope: e.target.value as 'company' | 'project' })}>
+            <Select label={s.scope} value={form.scope} onChange={(e) => changeScope(e.target.value as 'company' | 'project')}>
               <option value="company">{s.companyScope}</option>
               <option value="project" disabled={!projectId}>{s.projectScope}</option>
             </Select>
-            <Select label={s.inherit} value={form.parentId} onChange={(e) => set({ parentId: e.target.value })} disabled={form.scope !== 'project'}>
+            <Select label={s.inherit} value={form.parentId} onChange={(e) => set({ parentId: e.target.value })}>
               <option value="">{s.noInherit}</option>
-              {companies.filter((item) => item.id !== form.id).map((item) => (
-                <option key={item.id} value={item.id}>{item.name}</option>
-              ))}
+              {detachedParent && <option value={detachedParent.id}>{detachedParent.name}</option>}
+              {parentCompanies.length > 0 && (
+                <optgroup label={s.inheritCompany}>
+                  {parentCompanies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </optgroup>
+              )}
+              {parentProject.length > 0 && (
+                <optgroup label={s.inheritProject}>
+                  {parentProject.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </optgroup>
+              )}
             </Select>
           </div>
           <p className="kb-caption" style={{ margin: 0 }}>{s.scopeHint}</p>
+          {!projectId && <p className="kb-caption" style={{ margin: 0 }}>{s.scopeLocked}</p>}
+          {parentCount === 0 && <p className="kb-caption" style={{ margin: 0 }}>{s.inheritEmpty}</p>}
 
           <div className="kb-label">{s.materialGroup}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -428,12 +480,13 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
           </div>
 
           <div className="kb-label">{s.paletteGroup}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
-            {field(s.primaryLabel, 'primary', s.primaryPlaceholder)}
-            {field(s.secondaryLabel, 'secondary', s.secondaryPlaceholder)}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <DesignLanguageColorField label={s.primaryLabel} value={form.primary} placeholder={s.primaryPlaceholder} zh={zh} onChange={(value) => set({ primary: value })} />
+            <DesignLanguageColorField label={s.secondaryLabel} value={form.secondary} placeholder={s.secondaryPlaceholder} zh={zh} onChange={(value) => set({ secondary: value })} />
             {field(s.neutralLabel, 'neutral', s.neutralPlaceholder)}
             {field(s.usageLabel, 'usage', s.usagePlaceholder)}
           </div>
+          <p className="kb-caption" style={{ margin: 0 }}>{s.paletteHint}</p>
 
           <div className="kb-label">{s.expressionGroup}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
