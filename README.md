@@ -6,7 +6,7 @@
 
 **一站式 AI 视觉创作工作台 —— 对话、生图、视频，一个工作台全部完成**
 
-简体中文 ｜ [English](README.en.md)
+简体中文 ｜ English　（本文档中英双语，同文件对照 / Bilingual in one file）
 
 <br />
 
@@ -42,6 +42,7 @@
 ## 📑 目录
 
 - [核心特性](#-核心特性)
+- [数字工作室](#-数字工作室--digital-studio)
 - [技术栈](#-技术栈)
 - [快速开始](#-快速开始)
 - [项目结构](#-项目结构)
@@ -71,12 +72,18 @@
 - **浏览器端视频处理**：`FFmpeg.wasm` + Web Worker，视频加水印不占服务器算力
 - 视频结果持久化，刷新 / 切换页面后自动从服务端恢复播放
 
+### 🧭 数字工作室
+- **项目制工作台**：项目 → 画布 → 任务单 → 交付物一条线，素材与知识按项目归档
+- **无限画布**：对话 / 图片 / 视频 / PPT / HTML 五类卡片，框选批量重跑、对比浮层、局部重绘
+- **视频流程**：分镜节点串联、端口连线、先预演再执行，节点留 5 个版本
+- **全站中英双语**：导航、页面、面板、画布、流程一键切换，即时生效无需刷新
+
 ### 🏢 平台能力
 - 邀请码注册、登录鉴权、密码重置
 - 积分 / 套餐计费、用量统计、在线支付
 - Beta 申请审核与独立管理后台
 
-## 🧭 数字工作室（开发中） / Digital Studio (in development)
+## 🧭 数字工作室 / Digital Studio
 
 Studio 是项目制工作台：一个项目包含画布、知识资料、数字员工、任务单与交付物。
 Studio is a project-based workspace: each project holds a canvas, knowledge sources, digital staff, task briefs and deliverables.
@@ -85,7 +92,10 @@ Studio is a project-based workspace: each project holds a canvas, knowledge sour
 
 - 默认进入 Studio；经典版保留在 `#/classic`
 - 项目 → 新建项目 / 打开本地文件夹（系统文件夹选择框）
-- 右上角可切换亮色 / 暗色 / 跟随系统
+- 导航顶部 Logo 可自定义：点 Logo 上传图片（自动裁成 128×128 存浏览器本地）或恢复默认
+- 导航底部：主题按钮在 **亮色 / 暗色** 两态间切换；`EN / 中` 切换界面语言，均即时生效
+- 主题与语言都记在浏览器本地，刷新后保持上次选择
+- 界面语言为全站中英双语，见下文「界面语言 / Interface language」
 
 ### 模块 / Modules
 
@@ -94,15 +104,28 @@ Studio is a project-based workspace: each project holds a canvas, knowledge sour
 | 项目 Projects | `src/studio/screens/ProjectsScreen.tsx` | 现状地形图、设计条件、本地目录、行业模板 |
 | 画布 Canvas | `src/studio/canvas/*` | tldraw 无限画布，对话 / 图片 / 视频 / PPT / HTML 卡片 |
 | 知识库 Knowledge | `KnowledgeScreen.tsx` | 本地目录导入、PDF/DOCX 解析、切分检索、技能开关、关联图片 |
-| 数字员工 Staff | `AgentsScreen.tsx` | 5 个默认角色（策略 / 视觉 / 分镜 / 版式 / 前端）+ 自定义 |
+| 数字员工 Staff | `AgentsScreen.tsx` | 内置岗位（资料研究 / 概念设计 / 视觉设计 / 校核 / 汇报编辑）+ 自定义；停用岗位保留不删 |
 | 任务单 Briefs | `TasksScreen.tsx` | 模板或 AI 拆解、看板、执行、审核 |
+| 素材与生成 Media | `panels/MediaPanel.tsx` | AI 出图 / AI 视频 / AI 配乐三条通道，参考图、尺寸、时长、首帧、本地配乐 |
+| 视频流程 Flow | `flow/*` | 5 类节点（创意输入 / 分镜 / 关键帧 / 视频 / 成片）+ 端口连线 + 确认点 + 版本存档 |
+| 设计语言库 Design language | `panels/DesignLanguagePanel.tsx` | 可命名、可启停的风格预设，出图时自动注入，成果记录所用语言 |
+| 技能治理 Skills | `panels/SkillGovernancePanel.tsx` | AI 提案 + 人工确认的三级转化，版本回滚与 G4 审批 |
+| 同意与授权 Consent | `panels/ConsentDialog.tsx` · `ConsentPanel.tsx` | 按用途授权、设置有效期、随时撤销，敏感动作前弹确认 |
+| 模型市场 Models | `panels/ModelMarketPanel.tsx` | 模型能力矩阵、分辨率与时长档位、Key 绑定 |
 | 交付物 Deliverables | `DeliverablesScreen.tsx` | PPTX / HTML 生成、版本、审核、下载 |
+| 作品 Gallery | `GalleryScreen.tsx` | 生成图片按用户隔离归档，支持对比与删除 |
 | 用量 Usage | `UsageScreen.tsx` | 按 Key 的用量与阈值报警 |
 
 后端核心：`backend/services/` 下 `projectsService`、`knowledgeService`、`agentService`、`briefService`、`deliverableService`、`visionService`、`templateService`。
 AI 执行内核：`backend/services/airun/`（`index` 总调度 / `input` 输入装配 / `lifecycle` 状态机 / `progress` 进度广播 / `usage` 用量记账 / `executors` 下的 text、image、video、local 四类执行器）；`services/jobRunner.js` 只做排队、并发与超时看门狗。
 Backend core lives in `backend/services/` with the same module names.
 AI runtime kernel: `backend/services/airun/` (`index` orchestration / `input` assembly / `lifecycle` state machine / `progress` SSE / `usage` metering / `executors` for text, image, video, local); `services/jobRunner.js` only handles queueing, concurrency and the timeout watchdog.
+
+### 界面语言 / Interface language
+
+- 全站中英双语：页面、面板、画布、视频流程、导航外壳、工具页的文案统一由 `TEXT = { zh, en }` 文案表驱动，英文文案按产品用语撰写而非直译
+- 切换**即时生效，无需刷新**：`StudioUiProvider` 内跟随上下文；Provider 外的外壳与独立页面用 `useLang()` 订阅全局变更；非 React 模块（请求层、流程执行、卡片任务）用 `currentLang()` 读取当前语言
+- 语言偏好存于 `localStorage`；代码注释与日志保持中文；发给模型的提示词模板、写入数据库的审核原因不随语言切换
 
 ### 行业模板 / Industry templates
 
@@ -124,19 +147,22 @@ ALLOW_ANY_PATH=true              # 开发期允许所有本地盘；生产删除
 
 1. 双击 `启动.bat`（后端 3001 + 前端 3000 + 自动开浏览器）
 2. 数据库：MySQL 在 WSL Ubuntu-22.04 内，`启动.bat` 会自动启动并保活 WSL
-2. 双击 `停止.bat` 释放端口
-3. 数据库迁移见 `database/*.sql`（可重复执行）
-4. 冒烟检查：`node tools/studio-smoke.mjs`
-5. 回归测试：`node tools/studio-tests.mjs`（面积/平面/总图/大纲/材料/版式/金额校验）
-5. 验收与部署清单：[DOCS/Studio-P5-验收与部署清单.md](DOCS/Studio-P5-验收与部署清单.md)
+3. 双击 `停止.bat` 释放端口
+4. 数据库迁移见 `database/*.sql`（可重复执行）
+5. 冒烟检查：`node tools/studio-smoke.mjs`
+6. 回归测试：`node tools/studio-tests.mjs`（面积 / 平面 / 总图 / 大纲 / 材料 / 版式 / 金额校验）
+7. 验收与部署清单：[DOCS/Studio-P5-验收与部署清单.md](DOCS/Studio-P5-验收与部署清单.md)
+
+> ⚠️ 发布前务必先删除 `dist/` 再构建：`outDir` 在项目根之外，Vite 不会自动清空，历次产物会层层堆叠，把旧文件一起推到服务器。
 
 ## 🛠 技术栈
 
 | 分层 | 技术 |
 | --- | --- |
 | 前端框架 | React 19、TypeScript 5.8、Vite 6 |
-| 状态与样式 | Redux Toolkit、Tailwind CSS 4、lucide-react |
-| 浏览器能力 | FFmpeg.wasm、Web Worker、piexifjs、Canvas / Blob |
+| 状态与样式 | Redux Toolkit、Tailwind CSS 4、设计令牌（`src/studio/ui/tokens.css`）、lucide-react |
+| 画布与流程 | tldraw 5.7（无限画布）、自研节点流程引擎 |
+| 浏览器能力 | FFmpeg.wasm、Web Worker、piexifjs、Canvas / Blob、pptxgenjs |
 | AI 能力 | Google Gemini（`@google/genai`）、第三方视频生成网关 |
 | 后端 | Node.js (≥18)、Express、MySQL 5.7+、PM2 |
 | 运维 | Nginx 反向代理、Let's Encrypt SSL、宝塔面板 |
@@ -161,7 +187,8 @@ npm run dev
 # 3. 类型检查
 npm run lint
 
-# 4. 生产构建（产物输出至 dist/）
+# 4. 生产构建（先删旧产物，避免历史文件堆叠；产物输出至 dist/）
+rm -rf dist
 npm run build
 
 # 5. 本地预览构建产物
@@ -190,6 +217,16 @@ npm start              # 或使用 PM2：pm2 start ecosystem.config.js
 ├── components/              # UI 组件（图像生成、重绘、视频、对话、魔法学校视频工作室等）
 ├── services/                # 业务服务层（AI、水印、API、用量、视频等）
 ├── src/
+│   ├── shell/               # 应用外壳与导航（Logo 自定义、主题与语言切换）
+│   ├── studio/              # 数字工作室
+│   │   ├── screens/         # 项目 / 知识库 / 员工 / 任务 / 交付 / 用量 / 作品
+│   │   ├── canvas/          # tldraw 无限画布、底栏输入、卡片任务与批量重跑
+│   │   ├── panels/          # 素材、设计语言、技能治理、报告、同意、模型市场等面板
+│   │   ├── flow/            # 视频流程：节点定义、连线校验、执行与存档
+│   │   ├── cards/           # 五类卡片渲染、灯箱、对比浮层、局部重绘
+│   │   ├── api/             # studio 请求层与错误文案映射
+│   │   └── ui/              # 设计令牌 tokens.css、主题与语言 theme.tsx
+│   ├── kit/                 # 组件速查页
 │   ├── store/               # Redux Toolkit 状态（各 slice）
 │   ├── hooks/               # 自定义 Hooks
 │   ├── config/              # 套餐等前端配置
