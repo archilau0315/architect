@@ -14,7 +14,17 @@ const governance = require('../services/skillGovernanceService');
 const flags = require('../services/featureFlags');
 const { allowedRoots } = require('../services/knowledgeImportService');
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+/** multer 的错误不会进路由 try/catch，这里统一转成人话 */
+const uploadSingle = (req, res, next) =>
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, 'CONTENT_TOO_LARGE', '单个文件不能超过 20MB');
+      return fail(res, 400, 'UPLOAD_FAILED', `上传失败：${String(err.message || '').slice(0, 120)}`);
+    }
+    next();
+  });
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
@@ -24,7 +34,8 @@ function handle(res, err, fallbackCode, fallbackMessage) {
     UNSUPPORTED_FILE: [400, '暂不支持该格式'],
     PARSE_FAILED: [422, '文件解析失败'],
     EMPTY_DOCUMENT: [422, '没有解析出文本，可能是扫描件或加密文件'],
-    CONTENT_TOO_LARGE: [413, '单个文件不能超过 2MB'],
+    PDF_PARSER_MISSING: [503, '服务器未安装 PDF 解析组件'],
+    CONTENT_TOO_LARGE: [413, '导入文本不能超过 10MB'],
     SOURCE_NOT_FOUND: [404, '来源不存在或无权访问'],
     QUERY_REQUIRED: [400, '请输入检索词'],
     QUERY_TOO_LONG: [400, '检索词过长'],
@@ -49,7 +60,8 @@ function handle(res, err, fallbackCode, fallbackMessage) {
   if (err.code === 'EGRESS_BLOCKED') {
     return res.status(403).json({ error: { code: 'EGRESS_BLOCKED', message: err.message || '出口策略拒绝', details: err.details || undefined } });
   }
-  if (map[err.code]) return fail(res, map[err.code][0], err.code, map[err.code][1]);
+  // 解析类错误优先用服务端给出的具体原因（页数、字符数、缺依赖），再退回内置文案
+  if (map[err.code]) return fail(res, map[err.code][0], err.code, err.message || map[err.code][1]);
   if (err.code === 'ER_NO_SUCH_TABLE') {
     return fail(res, 503, 'KNOWLEDGE_NOT_READY', '知识表尚未迁移，请先执行 database/knowledge.sql');
   }
@@ -74,7 +86,7 @@ router.post('/sources', requireStudioUser, async (req, res) => {
 });
 
 // 文件上传：pdf / docx / html / 文本，服务端解析后入库
-router.post('/upload', requireStudioUser, upload.single('file'), async (req, res) => {
+router.post('/upload', requireStudioUser, uploadSingle, async (req, res) => {
   if (!req.file) return fail(res, 400, 'FILE_REQUIRED', '请选择要上传的文件');
   try {
     const result = await knowledge.ingestFile({

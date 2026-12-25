@@ -77,6 +77,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [importNote, setImportNote] = useState('');
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<KnowledgeSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -131,7 +132,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setImporting(true);
+    setError('');
     let ok = 0;
+    let chars = 0;
     const failed: string[] = [];
 
     for (const file of Array.from(files)) {
@@ -141,13 +144,13 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
         failed.push(`${file.name}（${s.unsupportedType}）`);
         continue;
       }
+      setImportNote(zh ? `正在解析 ${file.name}…` : `Parsing ${file.name}…`);
       try {
-        if (/\.(pdf|docx)$/.test(name)) {
-          await uploadKnowledgeFile(file, projectId);
-        } else {
-          const content = await file.text();
-          await ingestKnowledge({ name: file.name, content, mime: file.type || undefined, projectId: projectId || undefined });
-        }
+        const result = /\.(pdf|docx)$/.test(name)
+          ? await uploadKnowledgeFile(file, projectId)
+          : await ingestKnowledge({ name: file.name, content: await file.text(), mime: file.type || undefined, projectId: projectId || undefined });
+        if (!result || !result.id) throw new Error(s.importFailed);
+        chars += Number((result as { chars?: number }).chars) || 0;
         ok += 1;
       } catch (err: any) {
         failed.push(`${file.name}（${err?.message || s.importFailed}）`);
@@ -155,10 +158,17 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     }
 
     setImporting(false);
+    setImportNote('');
     if (fileRef.current) fileRef.current.value = '';
-    if (ok > 0) onNotify?.(zh ? `已导入 ${ok} 份资料` : `Imported ${ok} file(s)`);
-    if (failed.length > 0) setError(failed.join(zh ? '；' : '; '));
+    if (ok > 0) {
+      const message = ok === 1 && chars > 0
+        ? (zh ? `已导入 1 份资料（${chars.toLocaleString('zh-CN')} 字）` : `Imported 1 file (${chars.toLocaleString('en-US')} chars)`)
+        : (zh ? `已导入 ${ok} 份资料` : `Imported ${ok} file(s)`);
+      onNotify?.(message);
+    }
+    // 必须先刷新列表再写失败原因：load() 开头会清空 error，顺序反了提示会被吞掉
     await load();
+    if (failed.length > 0) setError(failed.join(zh ? '；' : '; '));
   };
 
   const startDirImport = async () => {
@@ -311,6 +321,12 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
           </>
         }
       />
+
+      {importNote && (
+        <div className="notice" style={{ marginBottom: 12 }}>
+          <span>{importNote}</span>
+        </div>
+      )}
 
       {error && (
         <div className="notice notice--warn" style={{ marginBottom: 12 }}>

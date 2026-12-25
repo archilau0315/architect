@@ -524,7 +524,7 @@ export async function uploadKnowledgeFile(file: File, projectId?: number | null)
       data?.error?.message || (currentLang() === 'zh' ? `上传失败（${response.status}）` : `Upload failed (${response.status})`)
     );
   }
-  return data as { id: number; duplicate: boolean; chunkCount: number | null };
+  return data as { id: number; duplicate: boolean; chunkCount: number | null; chars?: number; pages?: number };
 }
 
 export async function fetchKnowledgeSources(projectId?: number | null) {

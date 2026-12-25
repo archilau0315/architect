@@ -39,3 +39,22 @@
 
 - 面板文件 500 行，取色控件已拆到独立子模块；`npx tsc --noEmit` 通过
 - 仅前端改动，未执行构建与部署
+
+## 2026-12-25｜知识库 PDF 导入失败原因被吞 & 解析加固
+
+- 模块：`src/studio/screens/KnowledgeScreen.tsx`、`src/studio/api/studioClient.ts`、`backend/services/knowledgeService.js`、`backend/routes/knowledge.js`
+
+### 变更
+
+1. 修复失败提示被吞：`handleFiles` 中 `setError(failed)` 之后立刻 `await load()`，而 `load()` 首行 `setError('')`，React 合并更新后错误条永远为空。改为先刷新列表、再写失败原因
+2. 逐文件反馈：导入时显示「正在解析 xxx.pdf…」，单文件成功提示带字数；服务器返回 200 但无资料编号时判为失败，不再假成功
+3. PDF 依赖惰性加载：缺 `pdf-parse` 时返回 `PDF_PARSER_MISSING`「服务器未安装 PDF 解析组件，请执行 npm i pdf-parse」，不再抛 Cannot find module
+4. PDF 诊断信息：返回页数与字符数；解析字符 < 50 且页数 > 0 时提示疑似扫描件需 OCR
+5. 去重改为「用户 + 项目 + 内容」：同一份文件导进另一个项目不再静默复用旧记录
+6. 上传体积上限 10MB → 20MB，与 Nginx 的 client_max_body_size 对齐；multer 超限错误单独处理为 413，不再落到 500
+7. 错误响应优先使用服务端具体原因（`err.message`），修正文案里写错的「2MB」
+
+### 备注
+
+- `npx tsc --noEmit`、`node --check` 均通过
+- 部署需同时更新前端 dist 与后端两个 js，并在服务器执行 `npm i pdf-parse`、`pm2 restart kbitai-api`

@@ -1,6 +1,6 @@
 /**
  * 知识库：文本导入 → 切分 → 关键词检索 → 技能开关
- * 说明：开发阶段先支持纯文本类（txt/md/html/json）；PDF/DOCX 待解析依赖接入。
+ * 说明：支持 txt/md/html/json/csv 纯文本与 pdf/docx 抽文本；扫描件（图片型 PDF）暂不识别。
  */
 const crypto = require('crypto');
 const db = require('../db');
@@ -59,31 +59,45 @@ function chunkText(content) {
   return chunks.slice(0, MAX_CHUNKS).filter((c) => c.length >= 20);
 }
 
+/** pdf-parse 惰性加载：服务器没装依赖时给出可操作提示，而不是一句 Cannot find module */
+let pdfParser = null;
+function loadPdfParser() {
+  if (pdfParser) return pdfParser;
+  try {
+    pdfParser = require('pdf-parse');
+  } catch (err) {
+    throw bad('PDF_PARSER_MISSING', '服务器未安装 PDF 解析组件，请在服务器执行 npm i pdf-parse 后重启服务');
+  }
+  return pdfParser;
+}
+
 async function extractText(buffer, filename) {
   const ext = String(filename || '').toLowerCase().split('.').pop();
 
   if (ext === 'pdf') {
-    const pdfParse = require('pdf-parse');
-    const data = await pdfParse(buffer);
-    return String(data.text || '');
+    const data = await loadPdfParser()(buffer);
+    return { text: String(data.text || ''), pages: Number(data.numpages) || 0 };
   }
 
   if (ext === 'docx') {
     const mammoth = require('mammoth');
     const result = await mammoth.extractRawText({ buffer });
-    return String(result.value || '');
+    return { text: String(result.value || ''), pages: 0 };
   }
 
   const raw = buffer.toString('utf8');
   if (ext === 'html' || ext === 'htm') {
-    return raw
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&');
+    return {
+      text: raw
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&'),
+      pages: 0
+    };
   }
-  return raw;
+  return { text: raw, pages: 0 };
 }
 
 async function ingestFile({ userId, projectId = null, buffer, filename, mime = null, grantId = null }) {
@@ -95,17 +109,26 @@ async function ingestFile({ userId, projectId = null, buffer, filename, mime = n
   if (!buffer || buffer.length === 0) throw bad('CONTENT_REQUIRED', '文件为空');
 
   let text = '';
+  let pages = 0;
   try {
-    text = await extractText(buffer, filename);
+    const parsed = await extractText(buffer, filename);
+    text = parsed.text;
+    pages = parsed.pages;
   } catch (err) {
+    if (err.code === 'PDF_PARSER_MISSING') throw err;
     throw bad('PARSE_FAILED', `解析失败：${String(err.message || '').slice(0, 120)}`);
   }
 
-  if (!String(text).trim()) {
+  const chars = String(text).trim().length;
+  if (!chars) {
     throw bad('EMPTY_DOCUMENT', '没有解析出文本，可能是扫描件或加密文件');
   }
+  if (pages > 0 && chars < 50) {
+    throw bad('EMPTY_DOCUMENT', `只解析出 ${chars} 个字符（共 ${pages} 页），疑似扫描件，需要 OCR 才能识别`);
+  }
 
-  return ingestText({ userId, projectId, name: filename, kind: 'file', mime, content: text, grantId });
+  const result = await ingestText({ userId, projectId, name: filename, kind: 'file', mime, content: text, grantId });
+  return { ...result, pages, chars };
 }
 
 async function ingestText({ userId, projectId = null, name, kind = 'file', mime = null, content, grantId = null }) {
@@ -115,9 +138,10 @@ async function ingestText({ userId, projectId = null, name, kind = 'file', mime 
   if (bytes > MAX_BYTES) throw bad('CONTENT_TOO_LARGE', '单个文件不能超过 10MB');
 
   const hash = crypto.createHash('sha256').update(text).digest('hex');
+  // 去重按「用户 + 项目 + 内容」：同一份文件导进另一个项目时应当新建，而不是静默复用旧记录
   const [dup] = await db.query(
-    'SELECT id FROM kbit_knowledge_sources WHERE user_id = ? AND content_hash = ? LIMIT 1',
-    [userId, hash]
+    'SELECT id FROM kbit_knowledge_sources WHERE user_id = ? AND content_hash = ? AND (project_id <=> ?) LIMIT 1',
+    [userId, hash, projectId || null]
   );
   if (dup.length > 0) {
     if (grantId) {
