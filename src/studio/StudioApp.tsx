@@ -111,9 +111,13 @@ const StudioShell: React.FC = () => {
     setBatchRerun(true);
     try {
       const count = await runner();
-      setStatus(`${onlyFailed ? '失败图片重跑完成' : '批量重跑完成'}：${count} 张图片`);
+      setStatus(
+        lang === 'zh'
+          ? `${onlyFailed ? '失败图片重跑完成' : '批量重跑完成'}：${count} 张图片`
+          : `${onlyFailed ? 'Failed images rerun' : 'Batch rerun finished'}: ${count} image(s)`
+      );
     } catch (err: any) {
-      setStatus(err?.message || '批量重跑失败');
+      setStatus(err?.message || (lang === 'zh' ? '批量重跑失败' : 'Batch rerun failed'));
     } finally {
       setBatchRerun(false);
     }
@@ -393,10 +397,10 @@ const StudioShell: React.FC = () => {
           {view === 'canvas' && (
             <>
               <Button size="sm" variant="ghost" disabled={batchRerun} onClick={() => { void rerunAllImages(); }}>
-                {batchRerun ? '重跑中…' : '重跑全部图片'}
+                {batchRerun ? (lang === 'zh' ? '重跑中…' : 'Rerunning…') : lang === 'zh' ? '重跑全部图片' : 'Rerun all images'}
               </Button>
               <Button size="sm" variant="ghost" disabled={batchRerun} onClick={() => { void rerunAllImages(true); }}>
-                重跑失败图片
+                {lang === 'zh' ? '重跑失败图片' : 'Rerun failed'}
               </Button>
               <Button size="sm" onClick={() => saveRef.current?.()}>
                 {t('saveCanvas')}

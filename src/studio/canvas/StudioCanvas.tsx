@@ -309,7 +309,11 @@ const StudioCanvas: React.FC<Props> = ({
       let okCount = 0;
       for (let index = 0; index < ids.length; index += 1) {
         if (!editor.getShape(ids[index])) continue;
-        onStatus?.(`${onlyFailed ? '重跑失败图片' : '重跑图片'} ${index + 1}/${ids.length}`);
+        onStatus?.(
+          lang === 'zh'
+            ? `${onlyFailed ? '重跑失败图片' : '重跑图片'} ${index + 1}/${ids.length}`
+            : `${onlyFailed ? 'Rerunning failed' : 'Rerunning'} image ${index + 1}/${ids.length}`
+        );
         if (await rerunImageShape(editor, ids[index], projectId)) okCount += 1;
       }
       if (ids.length > 0) setTimeout(() => saveRef.current?.(), 600);
