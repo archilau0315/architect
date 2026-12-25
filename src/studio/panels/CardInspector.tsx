@@ -8,18 +8,77 @@ import Button from '../../ui/Button';
 import Chip from '../../ui/Chip';
 import Select from '../../ui/Select';
 import TextField from '../../ui/TextField';
-import { StudioCardData, StudioCardKind } from '../cards/types';
+import { StudioCardData } from '../cards/types';
 import { cardLabel, statusLabel } from '../ui/i18n';
 import { useStudioUi } from '../ui/theme';
 import { DeliveryVersion, cancelJob, fetchCanvasProjection, saveReferenceAsset } from '../api/studioClient';
 
-const KIND_LABEL: Record<StudioCardKind, string> = {
-  chat: '对话',
-  image: '图片',
-  video: '视频',
-  ppt: 'PPT',
-  html: 'HTML',
-  audio: '音频'
+/** 面板内固定文案，中英各一份 */
+const TEXT = {
+  zh: {
+    type: '类型',
+    status: '状态',
+    rerunNode: '重跑此节点',
+    deleteNode: '删除节点',
+    prompt: '提示词',
+    copy: '复制',
+    refAsset: '参考资产',
+    refHint: '把这张图存成参考资产：指派角色后，后续出图会按角色复用。',
+    roleStructure: '结构',
+    roleComposition: '构图',
+    roleSubject: '主体',
+    roleStyle: '风格',
+    roleMaterial: '材质',
+    roleEnvironment: '环境',
+    namePlaceholder: '名称（可留空）',
+    saving: '保存中…',
+    saveRef: '存为参考资产',
+    answer: '回答',
+    error: '错误',
+    source: '来源',
+    pickTask: '关联任务…',
+    pickVersion: '关联交付版本…',
+    pickRun: '关联运行版本…',
+    link: '关联',
+    clearRef: '清除引用',
+    stopGen: '停止生成',
+    openArtifact: '打开产物',
+    viewSource: '查看来源',
+    emptyTitle: '未选中卡片',
+    emptyHint: '在画布上点选一张卡片，这里会显示它的参数与产物。'
+  },
+  en: {
+    type: 'Type',
+    status: 'Status',
+    rerunNode: 'Rerun this node',
+    deleteNode: 'Delete node',
+    prompt: 'Prompt',
+    copy: 'Copy',
+    refAsset: 'Reference',
+    refHint: 'Save this image as a reference asset. Pick a role and later renders will reuse it.',
+    roleStructure: 'Structure',
+    roleComposition: 'Composition',
+    roleSubject: 'Subject',
+    roleStyle: 'Style',
+    roleMaterial: 'Material',
+    roleEnvironment: 'Environment',
+    namePlaceholder: 'Name (optional)',
+    saving: 'Saving…',
+    saveRef: 'Save as reference',
+    answer: 'Answer',
+    error: 'Error',
+    source: 'Source',
+    pickTask: 'Link a task…',
+    pickVersion: 'Link a deliverable version…',
+    pickRun: 'Link a run version…',
+    link: 'Link',
+    clearRef: 'Clear reference',
+    stopGen: 'Stop generation',
+    openArtifact: 'Open artifact',
+    viewSource: 'View source',
+    emptyTitle: 'No card selected',
+    emptyHint: 'Click a card on the canvas to inspect its settings and artifacts.'
+  }
 };
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -38,6 +97,8 @@ const CardInspector: React.FC<{
   onOpenSource?: (view: 'tasks' | 'deliverables') => void;
 }> = ({ card, onRerun, onDelete, projectId, onAttachRef, onOpenSource }) => {
   const { lang } = useStudioUi();
+  const zh = lang === 'zh';
+  const s = TEXT[zh ? 'zh' : 'en'];
   const [notice, setNotice] = useState('');
   const [tasks, setTasks] = useState<Array<{ id: number; title: string; status: string; seq?: number }>>([]);
   const [versions, setVersions] = useState<DeliveryVersion[]>([]);
@@ -65,22 +126,22 @@ const CardInspector: React.FC<{
 
   const handleCancel = async () => {
     if (!card?.jobId) {
-      setNotice('该卡片没有关联任务');
+      setNotice(zh ? '该卡片没有关联任务' : 'This card has no linked job');
       return;
     }
     try {
       await cancelJob(card.jobId);
-      setNotice('已请求取消，任务会在下一个检查点停止');
+      setNotice(zh ? '已请求取消，任务会在下一个检查点停止' : 'Cancellation requested; the job stops at the next checkpoint');
     } catch (err: any) {
-      setNotice(err?.message || '取消失败');
+      setNotice(err?.message || (zh ? '取消失败' : 'Cancel failed'));
     }
   };
 
   if (!card) {
     return (
       <div style={{ padding: '32px 8px', textAlign: 'center' }}>
-        <p className="kb-body" style={{ margin: 0, color: 'var(--kb-text-2)' }}>未选中卡片</p>
-        <p className="kb-caption" style={{ marginTop: 6 }}>在画布上点选一张卡片，这里会显示它的参数与产物。</p>
+        <p className="kb-body" style={{ margin: 0, color: 'var(--kb-text-2)' }}>{s.emptyTitle}</p>
+        <p className="kb-caption" style={{ marginTop: 6 }}>{s.emptyHint}</p>
       </div>
     );
   }
@@ -102,9 +163,9 @@ const CardInspector: React.FC<{
         sourceJobId: card.jobId || undefined
       });
       setRefLabel('');
-      setNotice('已存为参考资产，之后出图会自动复用');
+      setNotice(zh ? '已存为参考资产，之后出图会自动复用' : 'Saved as reference asset; later renders will reuse it');
     } catch (err: any) {
-      setNotice(err?.message || '保存参考资产失败');
+      setNotice(err?.message || (zh ? '保存参考资产失败' : 'Failed to save reference asset'));
     } finally {
       setRefBusy(false);
     }
@@ -117,21 +178,21 @@ const CardInspector: React.FC<{
         <Chip tone={tone as 'ok' | 'warn' | 'err'} dot>{statusLabel(lang, card.status)}</Chip>
       </div>
 
-      <Row label="类型"><span className="kb-body" style={{ fontSize: 13 }}>{KIND_LABEL[card.kind] || card.kind}</span></Row>
-      <Row label="状态"><span className="kb-body" style={{ fontSize: 13 }}>{statusLabel(lang, card.status)}</span></Row>
+      <Row label={s.type}><span className="kb-body" style={{ fontSize: 13 }}>{cardLabel(lang, card.kind)}</span></Row>
+      <Row label={s.status}><span className="kb-body" style={{ fontSize: 13 }}>{statusLabel(lang, card.status)}</span></Row>
 
       {(onRerun || onDelete) && (
         <div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>
           {onRerun && (
-            <Button variant="tonal" size="sm" onClick={onRerun}>重跑此节点</Button>
+            <Button variant="tonal" size="sm" onClick={onRerun}>{s.rerunNode}</Button>
           )}
           {onDelete && (
-            <Button variant="ghost" size="sm" onClick={onDelete}>删除节点</Button>
+            <Button variant="ghost" size="sm" onClick={onDelete}>{s.deleteNode}</Button>
           )}
         </div>
       )}
 
-      <Row label="提示词">
+      <Row label={s.prompt}>
         <p className="kb-body" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: 'var(--kb-text-2)', wordBreak: 'break-word' }}>
           {card.prompt || '—'}
         </p>
@@ -143,25 +204,25 @@ const CardInspector: React.FC<{
             style={{ marginTop: 6, height: 28, padding: '0 8px' }}
             onClick={() => navigator.clipboard?.writeText(card.prompt)}
           >
-            复制
+            {s.copy}
           </Button>
         )}
       </Row>
 
       {card.kind === 'image' && fileUrl && (
-        <Row label="参考资产">
+        <Row label={s.refAsset}>
           <div style={{ display: 'grid', gap: 6 }}>
-            <span className="kb-caption">把这张图存成参考资产：指派角色后，后续出图会按角色复用。</span>
+            <span className="kb-caption">{s.refHint}</span>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <Select style={{ height: 28, width: 92, flex: 'none' }} value={rolePick} onChange={(e) => setRolePick(e.target.value)}>
-                <option value="structure">结构</option>
-                <option value="composition">构图</option>
-                <option value="subject">主体</option>
-                <option value="style">风格</option>
-                <option value="material">材质</option>
-                <option value="environment">环境</option>
+                <option value="structure">{s.roleStructure}</option>
+                <option value="composition">{s.roleComposition}</option>
+                <option value="subject">{s.roleSubject}</option>
+                <option value="style">{s.roleStyle}</option>
+                <option value="material">{s.roleMaterial}</option>
+                <option value="environment">{s.roleEnvironment}</option>
               </Select>
-              <TextField className="min-w-0 flex-1" placeholder="名称（可留空）" value={refLabel} onChange={(e) => setRefLabel(e.target.value)} />
+              <TextField className="min-w-0 flex-1" placeholder={s.namePlaceholder} value={refLabel} onChange={(e) => setRefLabel(e.target.value)} />
             </div>
             <Button
               variant="tonal"
@@ -170,14 +231,14 @@ const CardInspector: React.FC<{
               style={{ justifySelf: 'start', height: 26, padding: '0 10px' }}
               onClick={handleSaveReference}
             >
-              {refBusy ? '保存中…' : '存为参考资产'}
+              {refBusy ? s.saving : s.saveRef}
             </Button>
           </div>
         </Row>
       )}
 
       {card.text && card.kind === 'chat' && (
-        <Row label="回答">
+        <Row label={s.answer}>
           <p className="kb-caption" style={{ margin: 0, maxHeight: 160, overflow: 'auto', whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
             {card.text}
           </p>
@@ -185,16 +246,17 @@ const CardInspector: React.FC<{
       )}
 
       {card.error && (
-        <Row label="错误">
+        <Row label={s.error}>
           <p className="kb-caption" style={{ margin: 0, color: 'var(--kb-err)' }}>{card.error}</p>
         </Row>
       )}
 
       {projectId && onAttachRef && (
-        <Row label="来源">
+        <Row label={s.source}>
           <div style={{ display: 'grid', gap: 6 }}>
             <span className="kb-caption">
-              当前引用：{card.ref ? `${card.ref.type} / ${card.ref.id}` : '无（卡片由提示词直接生成）'}
+              {zh ? '当前引用：' : 'Current reference: '}
+              {card.ref ? `${card.ref.type} / ${card.ref.id}` : zh ? '无（卡片由提示词直接生成）' : 'none (generated from prompt)'}
             </span>
             {card.ref && (card.ref.type === 'task' || card.ref.type === 'deliverable' || card.ref.type === 'task_run') && onOpenSource && (
               <Button
@@ -204,15 +266,17 @@ const CardInspector: React.FC<{
                 style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
                 onClick={() => onOpenSource(card.ref!.type === 'deliverable' ? 'deliverables' : 'tasks')}
               >
-                查看来源
+                {s.viewSource}
               </Button>
             )}
             {tasks.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <Select className="min-w-0 flex-1" style={{ height: 28 }} value={taskPick} onChange={(e) => setTaskPick(e.target.value)}>
-                  <option value="">关联任务…</option>
+                  <option value="">{s.pickTask}</option>
                   {tasks.map((task) => (
-                    <option key={task.id} value={task.id}>#{task.seq ?? task.id} {task.title}（{task.status}）</option>
+                    <option key={task.id} value={task.id}>
+                      #{task.seq ?? task.id} {task.title}{zh ? '（' : ' ('}{task.status}{zh ? '）' : ')'}
+                    </option>
                   ))}
                 </Select>
                 <Button
@@ -223,21 +287,21 @@ const CardInspector: React.FC<{
                   onClick={() => {
                     if (onAttachRef({ type: 'task', id: taskPick })) {
                       setTaskPick('');
-                      setNotice('已关联任务，保存后生效');
+                      setNotice(zh ? '已关联任务，保存后生效' : 'Task linked, takes effect after save');
                     }
                   }}
                 >
-                  关联
+                  {s.link}
                 </Button>
               </div>
             )}
             {versions.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <Select className="min-w-0 flex-1" style={{ height: 28 }} value={versionPick} onChange={(e) => setVersionPick(e.target.value)}>
-                  <option value="">关联交付版本…</option>
+                  <option value="">{s.pickVersion}</option>
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
-                      {version.title} v{version.version}（{(version.formats || []).join('/')} · {version.status}）
+                      {version.title} v{version.version}{zh ? '（' : ' ('}{(version.formats || []).join('/')} · {version.status}{zh ? '）' : ')'}
                     </option>
                   ))}
                 </Select>
@@ -249,21 +313,21 @@ const CardInspector: React.FC<{
                   onClick={() => {
                     if (onAttachRef({ type: 'deliverable', id: versionPick })) {
                       setVersionPick('');
-                      setNotice('已关联交付版本，保存后生效');
+                      setNotice(zh ? '已关联交付版本，保存后生效' : 'Deliverable version linked, takes effect after save');
                     }
                   }}
                 >
-                  关联
+                  {s.link}
                 </Button>
               </div>
             )}
             {runs.length > 0 && (
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <Select className="min-w-0 flex-1" style={{ height: 28 }} value={runPick} onChange={(e) => setRunPick(e.target.value)}>
-                  <option value="">关联运行版本…</option>
+                  <option value="">{s.pickRun}</option>
                   {runs.map((run) => (
                     <option key={run.id} value={run.id}>
-                      #{run.runNo} {run.taskTitle || `任务 ${run.taskId}`}（{run.status}）
+                      #{run.runNo} {run.taskTitle || `${zh ? '任务' : 'Task'} ${run.taskId}`}{zh ? '（' : ' ('}{run.status}{zh ? '）' : ')'}
                     </option>
                   ))}
                 </Select>
@@ -275,11 +339,11 @@ const CardInspector: React.FC<{
                   onClick={() => {
                     if (onAttachRef({ type: 'task_run', id: runPick })) {
                       setRunPick('');
-                      setNotice('已关联运行版本，保存后生效');
+                      setNotice(zh ? '已关联运行版本，保存后生效' : 'Run version linked, takes effect after save');
                     }
                   }}
                 >
-                  关联
+                  {s.link}
                 </Button>
               </div>
             )}
@@ -289,10 +353,10 @@ const CardInspector: React.FC<{
                 size="sm"
                 style={{ height: 26, padding: '0 8px', justifySelf: 'start' }}
                 onClick={() => {
-                  if (onAttachRef(null)) setNotice('已清除引用');
+                  if (onAttachRef(null)) setNotice(zh ? '已清除引用' : 'Reference cleared');
                 }}
               >
-                清除引用
+                {s.clearRef}
               </Button>
             )}
           </div>
@@ -308,7 +372,7 @@ const CardInspector: React.FC<{
             onClick={handleCancel}
             disabled={!card.jobId}
           >
-            停止生成
+            {s.stopGen}
           </Button>
           {notice && <span className="kb-caption">{notice}</span>}
         </div>
@@ -326,7 +390,7 @@ const CardInspector: React.FC<{
           className="kb-btn kb-btn--tonal kb-btn--sm"
           style={{ marginTop: 12, textDecoration: 'none', display: 'inline-flex' }}
         >
-          <ExternalLink size={13} /> 打开产物
+          <ExternalLink size={13} /> {s.openArtifact}
         </a>
       )}
     </div>
