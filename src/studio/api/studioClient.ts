@@ -527,6 +527,27 @@ export async function uploadKnowledgeFile(file: File, projectId?: number | null)
   return data as { id: number; duplicate: boolean; chunkCount: number | null; chars?: number; pages?: number };
 }
 
+/** 一批图片一次上传，后端建成一个图集，图名取文件名 */
+export async function uploadKnowledgeImages(files: File[], projectId?: number | null) {
+  const token = requestToken();
+  const form = new FormData();
+  files.forEach((file) => form.append('files', file, file.name));
+  if (projectId) form.append('projectId', String(projectId));
+  const response = await fetch(`${apiBase()}/api/knowledge/upload-images`, {
+    method: 'POST',
+    headers: { 'X-Session-Token': token },
+    body: form
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new StudioError(
+      data?.error?.code || 'UPLOAD_FAILED',
+      data?.error?.message || (currentLang() === 'zh' ? `图片上传失败（${response.status}）` : `Image upload failed (${response.status})`)
+    );
+  }
+  return data as { id: number; count: number };
+}
+
 export async function fetchKnowledgeSources(projectId?: number | null) {
   const suffix = projectId ? `?projectId=${projectId}` : '';
   const data = await request<{ sources: KnowledgeSource[] }>(`/api/knowledge/sources${suffix}`);

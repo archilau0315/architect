@@ -13,18 +13,21 @@ const knowledge = require('../services/knowledgeService');
 const governance = require('../services/skillGovernanceService');
 const flags = require('../services/featureFlags');
 const { allowedRoots } = require('../services/knowledgeImportService');
+const imageService = require('../services/knowledgeImageService');
+const { STUDIO_DIR } = require('../services/studioAssets');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 /** multer 的错误不会进路由 try/catch，这里统一转成人话 */
+function multerError(res, err) {
+  if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, 'CONTENT_TOO_LARGE', '单个文件不能超过 20MB');
+  if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, 'UPLOAD_FAILED', '一次最多上传 60 张图片');
+  return fail(res, 400, 'UPLOAD_FAILED', `上传失败：${String(err.message || '').slice(0, 120)}`);
+}
 const uploadSingle = (req, res, next) =>
-  upload.single('file')(req, res, (err) => {
-    if (err) {
-      if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, 'CONTENT_TOO_LARGE', '单个文件不能超过 20MB');
-      return fail(res, 400, 'UPLOAD_FAILED', `上传失败：${String(err.message || '').slice(0, 120)}`);
-    }
-    next();
-  });
+  upload.single('file')(req, res, (err) => (err ? multerError(res, err) : next()));
+const uploadImages = (req, res, next) =>
+  upload.array('files', 60)(req, res, (err) => (err ? multerError(res, err) : next()));
 
 const fail = (res, status, code, message) => res.status(status).json({ error: { code, message } });
 
@@ -102,6 +105,21 @@ router.post('/upload', requireStudioUser, uploadSingle, async (req, res) => {
   }
 });
 
+/** 图片直传：一批图 → 一个图集，图名取文件名 */
+router.post('/upload-images', requireStudioUser, uploadImages, async (req, res) => {
+  try {
+    const result = await imageService.ingestImages({
+      userId: req.studioUser.userId,
+      projectId: req.body?.projectId || null,
+      files: req.files || [],
+      grantId: req.grantId || null
+    });
+    res.json(result);
+  } catch (err) {
+    handle(res, err, 'UPLOAD_FAILED', '图片上传失败');
+  }
+});
+
 router.get('/sources', requireStudioUser, async (req, res) => {
   try {
     const sources = await knowledge.listSources(req.studioUser.userId, req.query.projectId || null);
@@ -125,7 +143,9 @@ router.get('/assets/:id/file', requireStudioUser, async (req, res) => {
   try {
     const asset = await knowledge.getAsset(req.studioUser.userId, Number(req.params.id));
     const resolved = path.resolve(asset.path);
-    const allowed = allowedRoots().some((root) => resolved === root || resolved.startsWith(root + path.sep));
+    // 上传图片存在 uploads/studio 下；自定义 IMPORT_ROOTS 时也要放行
+    const roots = allowedRoots().concat([STUDIO_DIR]);
+    const allowed = roots.some((root) => resolved === root || resolved.startsWith(root + path.sep));
     if (!allowed) return fail(res, 403, 'ASSET_FORBIDDEN', '图片不在允许目录内');
     if (!fs.existsSync(resolved)) return fail(res, 404, 'ASSET_MISSING', '图片文件不存在');
 

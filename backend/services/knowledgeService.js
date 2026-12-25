@@ -3,10 +3,13 @@
  * 说明：支持 txt/md/html/json/csv 纯文本与 pdf/docx 抽文本；扫描件（图片型 PDF）暂不识别。
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const db = require('../db');
 const skillService = require('./skillService');
 const flags = require('./featureFlags');
 const rbac = require('./rbacService');
+const { STUDIO_DIR } = require('./studioAssets');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK_SIZE = 900;
@@ -254,6 +257,16 @@ async function deleteSource(userId, sourceId) {
   );
   if (result.affectedRows === 0) throw bad('SOURCE_NOT_FOUND', '来源不存在或无权访问');
   await db.query('DELETE FROM kbit_knowledge_chunks WHERE source_id = ? AND user_id = ?', [sourceId, userId]);
+  // 连带删除图片资产，否则参考图挑选会捞到已删除来源的孤儿图；
+  // 物理文件只清 uploads/studio 内（上传图），外部目录引用的图不动
+  const [assets] = await db.query('SELECT path FROM kbit_knowledge_assets WHERE source_id = ? AND user_id = ?', [sourceId, userId]);
+  await db.query('DELETE FROM kbit_knowledge_assets WHERE source_id = ? AND user_id = ?', [sourceId, userId]);
+  for (const asset of assets) {
+    const abs = path.resolve(String(asset.path || ''));
+    if (abs.startsWith(STUDIO_DIR + path.sep)) {
+      try { fs.unlinkSync(abs); } catch { /* 文件已不存在 */ }
+    }
+  }
 }
 
 /** 关键词检索：命中次数 + 标题加权，返回片段与出处 */

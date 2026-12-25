@@ -67,3 +67,24 @@
 - 属主：新文件统一 `www:www`
 - 备份：`/tmp/backup-fe-12251546.tgz`、`/tmp/backup-knowledgeService-12251546.js`、`/tmp/backup-knowledge-route-12251546.js`
 - 健康检查：`api.kbitai.com.cn/api/health` 200，站点 200，pm2 online
+
+## 2026-12-26｜知识库方案 A：图片直接入库（效果图 + 图名供 AI 参考）
+
+- 模块：`backend/services/knowledgeImageService.js`（新增）、`backend/services/knowledgeService.js`、`backend/services/referenceService.js`、`backend/routes/knowledge.js`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`
+
+### 变更
+
+1. 新增图片入库服务：一批图片建一个「图集」来源（kind=images），图片落盘 `uploads/studio/<userId>/ki-<sourceId>-<序号>.<ext>`，资产表登记图名（caption = 文件名去扩展名）
+2. 中文文件名 latin1→utf8 还原，避免图名乱码
+3. 新路由 `POST /api/knowledge/upload-images`（multer array，单张 ≤20MB，一次最多 60 张）
+4. 资产文件读取白名单附加 uploads/studio，自定义 IMPORT_ROOTS 时上传图也能访问
+5. 删除来源时连带删除资产记录；物理文件只清 uploads/studio 内，外部引用图不动（修掉「删了资料参考图还能捞到孤儿图」的问题）
+6. 参考图挑选从「最新 6 张」改为按图名匹配：项目名拆词 + 建筑类型词表（住宅/办公/滨水…）+ 可选 query，图名命中权重高于资料名；无命中退回最新；输出注明选图依据
+7. 前端上传入口接受 jpg/jpeg/png/webp/gif，图片自动分拣成一批上传；成功提示「已导入 N 张图片（图名取文件名）」
+8. 图集在列表/详情显示图片图标与「图集」标识，不再显示「0 片段」；图集详情隐藏片段卡片
+
+### 备注
+
+- `npx tsc --noEmit` 与四个后端文件 `node --check` 全部通过
+- 图片资料不参与文本切块检索；选图走图名匹配（参考图搜集条目）
+- 部署：前端重新 build 上传 dist；后端上传 4 个 js 后 `pm2 restart kbitai-api`；无需数据库变更

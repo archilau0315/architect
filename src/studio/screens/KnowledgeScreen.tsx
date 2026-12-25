@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, FolderInput, Search, Trash2, Upload, Plus } from 'lucide-react';
+import { FileText, FolderInput, Search, Trash2, Upload, Plus, Image as ImageIcon } from 'lucide-react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
@@ -33,6 +33,7 @@ import {
   getKnowledgeSource,
   ingestKnowledge,
   uploadKnowledgeFile,
+  uploadKnowledgeImages,
   searchKnowledge,
   knowledgeAssetUrl,
   updateSkill
@@ -133,11 +134,16 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     if (!files || files.length === 0) return;
     setImporting(true);
     setError('');
-    let ok = 0;
+    let docOk = 0;
     let chars = 0;
+    let imageCount = 0;
     const failed: string[] = [];
+    const all = Array.from(files);
+    // 图片单独一批上传（一个图集），图名即文件名；文档仍逐个解析
+    const images = all.filter((f) => /\.(jpe?g|png|webp|gif)$/i.test(f.name));
 
-    for (const file of Array.from(files)) {
+    for (const file of all) {
+      if (images.includes(file)) continue;
       const name = file.name.toLowerCase();
       const supported = /\.(pdf|docx|txt|md|markdown|html|htm|json|csv)$/.test(name);
       if (!supported) {
@@ -151,20 +157,35 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
           : await ingestKnowledge({ name: file.name, content: await file.text(), mime: file.type || undefined, projectId: projectId || undefined });
         if (!result || !result.id) throw new Error(s.importFailed);
         chars += Number((result as { chars?: number }).chars) || 0;
-        ok += 1;
+        docOk += 1;
       } catch (err: any) {
         failed.push(`${file.name}（${err?.message || s.importFailed}）`);
+      }
+    }
+
+    if (images.length > 0) {
+      setImportNote(zh ? `正在上传 ${images.length} 张图片…` : `Uploading ${images.length} image(s)…`);
+      try {
+        const result = await uploadKnowledgeImages(images, projectId);
+        if (!result || !result.id) throw new Error(s.importFailed);
+        imageCount = images.length;
+      } catch (err: any) {
+        failed.push(zh ? `${images.length} 张图片（${err?.message || s.importFailed}）` : `${images.length} image(s) (${err?.message || s.importFailed})`);
       }
     }
 
     setImporting(false);
     setImportNote('');
     if (fileRef.current) fileRef.current.value = '';
-    if (ok > 0) {
-      const message = ok === 1 && chars > 0
-        ? (zh ? `已导入 1 份资料（${chars.toLocaleString('zh-CN')} 字）` : `Imported 1 file (${chars.toLocaleString('en-US')} chars)`)
-        : (zh ? `已导入 ${ok} 份资料` : `Imported ${ok} file(s)`);
-      onNotify?.(message);
+    if (docOk > 0 || imageCount > 0) {
+      const parts: string[] = [];
+      if (docOk > 0) {
+        parts.push(docOk === 1 && chars > 0
+          ? (zh ? `1 份资料（${chars.toLocaleString('zh-CN')} 字）` : `1 file (${chars.toLocaleString('en-US')} chars)`)
+          : (zh ? `${docOk} 份资料` : `${docOk} file(s)`));
+      }
+      if (imageCount > 0) parts.push(zh ? `${imageCount} 张图片（图名取文件名）` : `${imageCount} image(s)`);
+      onNotify?.((zh ? '已导入 ' : 'Imported ') + parts.join(' + '));
     }
     // 必须先刷新列表再写失败原因：load() 开头会清空 error，顺序反了提示会被吞掉
     await load();
@@ -314,7 +335,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
               ref={fileRef}
               type="file"
               multiple
-              accept=".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv"
               style={{ display: 'none' }}
               onChange={(e) => handleFiles(e.target.files)}
             />
@@ -355,12 +376,16 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                 className={`kb-row${source.id === activeId ? ' kb-row--active' : ''}`}
                 style={{ height: 'auto', padding: '10px', alignItems: 'flex-start' }}
               >
-                <FileText size={15} style={{ marginTop: 2, color: 'var(--kb-text-3)' }} />
+                {source.kind === 'images'
+                  ? <ImageIcon size={15} style={{ marginTop: 2, color: 'var(--kb-text-3)' }} />
+                  : <FileText size={15} style={{ marginTop: 2, color: 'var(--kb-text-3)' }} />}
                 <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 4 }}>
                   <span className="kb-body" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {source.name}
                   </span>
-                  <span className="kb-caption">{source.chunkCount} {s.chunksCount} · {fmtSize(source.sizeBytes)}</span>
+                  <span className="kb-caption">
+                    {source.kind === 'images' ? (zh ? '图集' : 'Image set') : `${source.chunkCount} ${s.chunksCount}`} · {fmtSize(source.sizeBytes)}
+                  </span>
                 </span>
               </button>
             ))}
@@ -422,7 +447,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                   <div style={{ minWidth: 0 }}>
                     <h3 className="kb-subtitle" style={{ margin: 0, fontSize: 15 }}>{detail.source.name}</h3>
                     <p className="kb-caption" style={{ marginTop: 4 }}>
-                      {detail.source.chunkCount} {s.chunksCount} · {fmtSize(detail.source.sizeBytes)}
+                      {detail.source.kind === 'images'
+                        ? `${zh ? '图集' : 'Image set'} · ${fmtSize(detail.source.sizeBytes)}`
+                        : `${detail.source.chunkCount} ${s.chunksCount} · ${fmtSize(detail.source.sizeBytes)}`}
                     </p>
                   </div>
                   <Chip tone="ok" dot>{s.ready}</Chip>
@@ -440,7 +467,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <span className="kb-label">{s.linkedImages}</span>
                   <Chip>{detail.assets?.length || 0}</Chip>
-                  <span className="kb-caption">{s.linkedHint}</span>
+                  <span className="kb-caption">
+                    {detail.source.kind === 'images' ? (zh ? '图名取文件名，供参考图挑选' : 'Captions come from file names') : s.linkedHint}
+                  </span>
                 </div>
                 {detail.assets && detail.assets.length > 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
@@ -463,6 +492,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                 )}
               </Card>
 
+              {detail.source.kind !== 'images' && (
               <Card>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <span className="kb-label">{s.chunks}</span>
@@ -480,6 +510,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
                   {detail.chunks.length === 0 && <p className="kb-caption" style={{ margin: 0 }}>{s.noChunks}</p>}
                 </div>
               </Card>
+              )}
             </>
           ) : (
             <Card><p className="kb-caption" style={{ margin: 0 }}>{s.pickSource}</p></Card>
