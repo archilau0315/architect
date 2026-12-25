@@ -8,6 +8,7 @@ import IconButton from '../../ui/IconButton';
 import Select from '../../ui/Select';
 import Textarea from '../../ui/Textarea';
 import TextField from '../../ui/TextField';
+import { useStudioUi } from '../ui/theme';
 import {
   DesignLanguage,
   deleteDesignLanguage,
@@ -15,6 +16,138 @@ import {
   resolveDesignLanguage,
   saveDesignLanguage
 } from '../api/studioClient';
+
+/** 面板内固定文案，中英各一份 */
+const TEXT = {
+  zh: {
+    title: '设计语言',
+    hint: '材质、色彩、表达、规范打包成可继承资产，出图时作为风格约束',
+    newLanguage: '新建语言',
+    loading: '加载中…',
+    loadFailed: '设计语言加载失败',
+    errorSuffix: '（新库需先执行 database/p2_design_language.sql）',
+    empty: '还没有设计语言。先建一套公司级语言，再给项目建继承它的分支。',
+    currentProject: '本项目',
+    companyDefaults: '公司默认',
+    projectScope: '项目级',
+    companyScope: '公司级',
+    previewPrompt: '预览提示词',
+    edit: '编辑',
+    delete: '删除',
+    editTitle: '编辑设计语言',
+    createTitle: '新建设计语言',
+    save: '保存',
+    name: '名称',
+    namePlaceholder: '例如：湖畔木瓦语言',
+    scope: '作用域',
+    inherit: '继承',
+    noInherit: '不继承',
+    scopeHint: '项目级只填要覆写的字段，空着的自动继承公司语言；必须/禁止清单取并集。',
+    materialGroup: '材质与构造',
+    materialsLabel: '常用材料',
+    materialsPlaceholder: '深色木瓦、石材基座',
+    constructionLabel: '构造做法',
+    constructionPlaceholder: '木框架 + 外保温',
+    detailsLabel: '节点习惯',
+    detailsPlaceholder: '檐口不外露挂件',
+    paletteGroup: '色彩体系',
+    primaryLabel: '主色',
+    primaryPlaceholder: '#5F7161',
+    secondaryLabel: '辅色',
+    secondaryPlaceholder: '#C8A96A',
+    neutralLabel: '黑白灰',
+    neutralPlaceholder: '灰 60% / 白 30%',
+    usageLabel: '用色规则',
+    usagePlaceholder: '强调色只做细线',
+    expressionGroup: '表达习惯',
+    compositionLabel: '构图偏好',
+    compositionPlaceholder: '低视角、水平延展',
+    lightingLabel: '光线',
+    lightingPlaceholder: '清晨侧光',
+    lensLabel: '镜头',
+    lensPlaceholder: '35mm，两点透视',
+    densityLabel: '图面密度',
+    densityPlaceholder: '低密度，保留天空留白',
+    mustLabel: '必须出现（一行一条）',
+    mustPlaceholder: '石材基座\n#5F7161',
+    neverLabel: '禁止出现（负向清单，一行一条）',
+    neverPlaceholder: '大面积高饱和渐变\n假欧式线条',
+    rulesLabel: '验收规则（可选，每行：类型: 内容 | 失败提示）',
+    rulesPlaceholder: 'contains: 留白 | 缺少留白要求\nnotContains: 假欧式 | 出现禁止元素',
+    nameRequired: '请先填写名称',
+    saved: '设计语言已保存',
+    saveFailed: '保存失败',
+    updateFailed: '更新失败',
+    emptyPreview: '这套语言还没有填写任何字段，先在「编辑」里补上材质、色彩等要点。',
+    previewFailed: '预览失败',
+    deleted: '已删除',
+    deleteFailed: '删除失败'
+  },
+  en: {
+    title: 'Design language',
+    hint: 'Package materials, color, expression and rules into an inheritable asset that constrains generation',
+    newLanguage: 'New language',
+    loading: 'Loading…',
+    loadFailed: 'Failed to load design languages',
+    errorSuffix: ' (new installs must run database/p2_design_language.sql first)',
+    empty: 'No design languages yet. Start with a company-level language, then create project branches that inherit it.',
+    currentProject: 'This project',
+    companyDefaults: 'Company defaults',
+    projectScope: 'Project',
+    companyScope: 'Company',
+    previewPrompt: 'Preview prompt',
+    edit: 'Edit',
+    delete: 'Delete',
+    editTitle: 'Edit design language',
+    createTitle: 'New design language',
+    save: 'Save',
+    name: 'Name',
+    namePlaceholder: 'e.g. Lakeside shingle language',
+    scope: 'Scope',
+    inherit: 'Inherits',
+    noInherit: 'None',
+    scopeHint: 'Project-level entries only need the fields you override; blanks inherit from the company language. Must/never lists are merged.',
+    materialGroup: 'Materials & construction',
+    materialsLabel: 'Common materials',
+    materialsPlaceholder: 'Dark shingles, stone base',
+    constructionLabel: 'Construction',
+    constructionPlaceholder: 'Timber frame + exterior insulation',
+    detailsLabel: 'Detailing habits',
+    detailsPlaceholder: 'No exposed fasteners at the eaves',
+    paletteGroup: 'Color palette',
+    primaryLabel: 'Primary',
+    primaryPlaceholder: '#5F7161',
+    secondaryLabel: 'Secondary',
+    secondaryPlaceholder: '#C8A96A',
+    neutralLabel: 'Neutrals',
+    neutralPlaceholder: 'Gray 60% / White 30%',
+    usageLabel: 'Color usage',
+    usagePlaceholder: 'Accent color only for fine lines',
+    expressionGroup: 'Visual expression',
+    compositionLabel: 'Composition',
+    compositionPlaceholder: 'Low viewpoint, horizontal spread',
+    lightingLabel: 'Lighting',
+    lightingPlaceholder: 'Early morning side light',
+    lensLabel: 'Lens',
+    lensPlaceholder: '35mm, two-point perspective',
+    densityLabel: 'Image density',
+    densityPlaceholder: 'Low density, keep sky negative space',
+    mustLabel: 'Must appear (one per line)',
+    mustPlaceholder: 'Stone base\n#5F7161',
+    neverLabel: 'Must not appear (negative list, one per line)',
+    neverPlaceholder: 'Large high-saturation gradients\nFake European moldings',
+    rulesLabel: 'Validation rules (optional; per line: type: value | failure message)',
+    rulesPlaceholder: 'contains: negative space | Missing negative space\nnotContains: fake European | Forbidden element present',
+    nameRequired: 'Please enter a name first',
+    saved: 'Design language saved',
+    saveFailed: 'Save failed',
+    updateFailed: 'Update failed',
+    emptyPreview: 'This language has no fields filled in yet. Open Edit to add materials, colors and other essentials.',
+    previewFailed: 'Preview failed',
+    deleted: 'Deleted',
+    deleteFailed: 'Delete failed'
+  }
+};
 
 /** 表单：四类字段拆成单行文本，清单类字段一行一条 */
 interface Form {
@@ -81,6 +214,9 @@ const toForm = (item: DesignLanguage): Form => ({
 
 /** 设计语言库：公司级打底 + 项目级覆写，保存后可在出图时作为风格约束 */
 const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg: string) => void }> = ({ projectId, onNotify }) => {
+  const { lang } = useStudioUi();
+  const zh = lang === 'zh';
+  const s = TEXT[zh ? 'zh' : 'en'];
   const [items, setItems] = useState<DesignLanguage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -95,7 +231,7 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
     try {
       setItems(await fetchDesignLanguages(projectId || null));
     } catch (err: any) {
-      setError(err?.message || '设计语言加载失败');
+      setError(err?.message || s.loadFailed);
     } finally {
       setLoading(false);
     }
@@ -117,7 +253,7 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
 
   const submit = async () => {
     if (!form.name.trim()) {
-      onNotify?.('请先填写名称');
+      onNotify?.(s.nameRequired);
       return;
     }
     setBusy(true);
@@ -137,10 +273,10 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
         rules: parseRules(form.rulesText)
       });
       setOpen(false);
-      onNotify?.('设计语言已保存');
+      onNotify?.(s.saved);
       await load();
     } catch (err: any) {
-      onNotify?.(err?.message || '保存失败');
+      onNotify?.(err?.message || s.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -160,7 +296,7 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
       });
       await load();
     } catch (err: any) {
-      onNotify?.(err?.message || '更新失败');
+      onNotify?.(err?.message || s.updateFailed);
     }
   };
 
@@ -169,35 +305,37 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
       const data = await resolveDesignLanguage({ projectId: projectId || null, languageId: item.id });
       setPreview({
         name: item.name,
-        text: data.promptPrefix || '这套语言还没有填写任何字段，先在「编辑」里补上材质、色彩等要点。',
+        text: data.promptPrefix || s.emptyPreview,
         checks: data.checklist.length
       });
     } catch (err: any) {
-      onNotify?.(err?.message || '预览失败');
+      onNotify?.(err?.message || s.previewFailed);
     }
   };
 
   const remove = async (item: DesignLanguage) => {
-    if (!window.confirm(`删除设计语言「${item.name}」？继承它的项目会退回只用自己的字段。`)) return;
+    if (!window.confirm(zh
+      ? `删除设计语言「${item.name}」？继承它的项目会退回只用自己的字段。`
+      : `Delete design language "${item.name}"? Projects that inherit it will fall back to their own fields only.`)) return;
     try {
       await deleteDesignLanguage(item.id);
-      onNotify?.('已删除');
+      onNotify?.(s.deleted);
       await load();
     } catch (err: any) {
-      onNotify?.(err?.message || '删除失败');
+      onNotify?.(err?.message || s.deleteFailed);
     }
   };
 
   const Row: React.FC<{ item: DesignLanguage }> = ({ item }) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 0', borderTop: '1px solid var(--kb-line)', flexWrap: 'wrap' }}>
-      <Chip tone={item.enabled ? 'ok' : 'neutral'} style={{ fontSize: 11 }}>{item.projectId ? '项目级' : '公司级'}</Chip>
+      <Chip tone={item.enabled ? 'ok' : 'neutral'} style={{ fontSize: 11 }}>{item.projectId ? s.projectScope : s.companyScope}</Chip>
       <span className="kb-body" style={{ fontSize: 13 }}>{item.name}</span>
-      {item.parentId && <span className="kb-caption">继承 #{item.parentId}</span>}
+      {item.parentId && <span className="kb-caption">{zh ? `继承 #${item.parentId}` : `Inherits #${item.parentId}`}</span>}
       <span className="kb-caption">v{item.version}</span>
       <div style={{ display: 'flex', gap: 2, marginLeft: 'auto' }}>
-        <IconButton label="预览提示词" onClick={() => showPreview(item)}><Sparkles size={14} /></IconButton>
-        <IconButton label="编辑" onClick={() => { setForm(toForm(item)); setOpen(true); }}><Pencil size={14} /></IconButton>
-        <IconButton label="删除" onClick={() => remove(item)}><Trash2 size={14} /></IconButton>
+        <IconButton label={s.previewPrompt} onClick={() => showPreview(item)}><Sparkles size={14} /></IconButton>
+        <IconButton label={s.edit} onClick={() => { setForm(toForm(item)); setOpen(true); }}><Pencil size={14} /></IconButton>
+        <IconButton label={s.delete} onClick={() => remove(item)}><Trash2 size={14} /></IconButton>
       </div>
       <button
         role="switch"
@@ -229,100 +367,104 @@ const DesignLanguagePanel: React.FC<{ projectId?: number | null; onNotify?: (msg
   return (
     <Card>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-        <span className="kb-label">设计语言</span>
+        <span className="kb-label">{s.title}</span>
         <Chip>{items.length}</Chip>
-        <span className="kb-caption">材质、色彩、表达、规范打包成可继承资产，出图时作为风格约束</span>
+        <span className="kb-caption">{s.hint}</span>
         <Button size="sm" variant="ghost" icon={<Plus size={14} />} style={{ marginLeft: 'auto', height: 26 }} onClick={openNew}>
-          新建语言
+          {s.newLanguage}
         </Button>
       </div>
 
-      {loading && <p className="kb-caption" style={{ margin: 0 }}>加载中…</p>}
+      {loading && <p className="kb-caption" style={{ margin: 0 }}>{s.loading}</p>}
       {!loading && error && (
         <p className="kb-caption" style={{ margin: 0, color: 'var(--kb-err, #b91c1c)' }}>
-          {error}（新库需先执行 database/p2_design_language.sql）
+          {error}{s.errorSuffix}
         </p>
       )}
       {!loading && !error && items.length === 0 && (
-        <p className="kb-caption" style={{ margin: 0 }}>还没有设计语言。先建一套公司级语言，再给项目建继承它的分支。</p>
+        <p className="kb-caption" style={{ margin: 0 }}>{s.empty}</p>
       )}
 
       {!loading && current.length > 0 && (
         <>
-          <div className="kb-caption" style={{ margin: '6px 0 0' }}>本项目</div>
+          <div className="kb-caption" style={{ margin: '6px 0 0' }}>{s.currentProject}</div>
           {current.map((item) => <Row key={item.id} item={item} />)}
         </>
       )}
       {!loading && companies.length > 0 && (
         <>
-          <div className="kb-caption" style={{ margin: '10px 0 0' }}>公司默认</div>
+          <div className="kb-caption" style={{ margin: '10px 0 0' }}>{s.companyDefaults}</div>
           {companies.map((item) => <Row key={item.id} item={item} />)}
         </>
       )}
 
       <Dialog
         open={open}
-        title={form.id ? '编辑设计语言' : '新建设计语言'}
+        title={form.id ? s.editTitle : s.createTitle}
         onClose={() => { if (!busy) setOpen(false); }}
-        footer={<Button onClick={submit} loading={busy}>保存</Button>}
+        footer={<Button onClick={submit} loading={busy}>{s.save}</Button>}
       >
         <div style={{ display: 'grid', gap: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 140px', gap: 10 }}>
-            <TextField label="名称" placeholder="例如：湖畔木瓦语言" value={form.name} onChange={(e) => set({ name: e.target.value })} />
-            <Select label="作用域" value={form.scope} onChange={(e) => set({ scope: e.target.value as 'company' | 'project' })}>
-              <option value="company">公司级</option>
-              <option value="project" disabled={!projectId}>项目级</option>
+            <TextField label={s.name} placeholder={s.namePlaceholder} value={form.name} onChange={(e) => set({ name: e.target.value })} />
+            <Select label={s.scope} value={form.scope} onChange={(e) => set({ scope: e.target.value as 'company' | 'project' })}>
+              <option value="company">{s.companyScope}</option>
+              <option value="project" disabled={!projectId}>{s.projectScope}</option>
             </Select>
-            <Select label="继承" value={form.parentId} onChange={(e) => set({ parentId: e.target.value })} disabled={form.scope !== 'project'}>
-              <option value="">不继承</option>
+            <Select label={s.inherit} value={form.parentId} onChange={(e) => set({ parentId: e.target.value })} disabled={form.scope !== 'project'}>
+              <option value="">{s.noInherit}</option>
               {companies.filter((item) => item.id !== form.id).map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
             </Select>
           </div>
-          <p className="kb-caption" style={{ margin: 0 }}>项目级只填要覆写的字段，空着的自动继承公司语言；必须/禁止清单取并集。</p>
+          <p className="kb-caption" style={{ margin: 0 }}>{s.scopeHint}</p>
 
-          <div className="kb-label">材质与构造</div>
+          <div className="kb-label">{s.materialGroup}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-            {field('常用材料', 'materials', '深色木瓦、石材基座')}
-            {field('构造做法', 'construction', '木框架 + 外保温')}
-            {field('节点习惯', 'details', '檐口不外露挂件')}
+            {field(s.materialsLabel, 'materials', s.materialsPlaceholder)}
+            {field(s.constructionLabel, 'construction', s.constructionPlaceholder)}
+            {field(s.detailsLabel, 'details', s.detailsPlaceholder)}
           </div>
 
-          <div className="kb-label">色彩体系</div>
+          <div className="kb-label">{s.paletteGroup}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
-            {field('主色', 'primary', '#5F7161')}
-            {field('辅色', 'secondary', '#C8A96A')}
-            {field('黑白灰', 'neutral', '灰 60% / 白 30%')}
-            {field('用色规则', 'usage', '强调色只做细线')}
+            {field(s.primaryLabel, 'primary', s.primaryPlaceholder)}
+            {field(s.secondaryLabel, 'secondary', s.secondaryPlaceholder)}
+            {field(s.neutralLabel, 'neutral', s.neutralPlaceholder)}
+            {field(s.usageLabel, 'usage', s.usagePlaceholder)}
           </div>
 
-          <div className="kb-label">表达习惯</div>
+          <div className="kb-label">{s.expressionGroup}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
-            {field('构图偏好', 'composition', '低视角、水平延展')}
-            {field('光线', 'lighting', '清晨侧光')}
-            {field('镜头', 'lens', '35mm，两点透视')}
-            {field('图面密度', 'density', '低密度，保留天空留白')}
+            {field(s.compositionLabel, 'composition', s.compositionPlaceholder)}
+            {field(s.lightingLabel, 'lighting', s.lightingPlaceholder)}
+            {field(s.lensLabel, 'lens', s.lensPlaceholder)}
+            {field(s.densityLabel, 'density', s.densityPlaceholder)}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <Textarea label="必须出现（一行一条）" style={{ height: 64, padding: 8, lineHeight: 1.5, fontSize: 12.5 }} placeholder={'石材基座\n#5F7161'} value={form.must} onChange={(e) => set({ must: e.target.value })} />
-            <Textarea label="禁止出现（负向清单，一行一条）" style={{ height: 64, padding: 8, lineHeight: 1.5, fontSize: 12.5 }} placeholder={'大面积高饱和渐变\n假欧式线条'} value={form.never} onChange={(e) => set({ never: e.target.value })} />
+            <Textarea label={s.mustLabel} style={{ height: 64, padding: 8, lineHeight: 1.5, fontSize: 12.5 }} placeholder={s.mustPlaceholder} value={form.must} onChange={(e) => set({ must: e.target.value })} />
+            <Textarea label={s.neverLabel} style={{ height: 64, padding: 8, lineHeight: 1.5, fontSize: 12.5 }} placeholder={s.neverPlaceholder} value={form.never} onChange={(e) => set({ never: e.target.value })} />
           </div>
 
           <Textarea
-            label="验收规则（可选，每行：类型: 内容 | 失败提示）"
+            label={s.rulesLabel}
             style={{ height: 62, padding: 8, lineHeight: 1.5, fontSize: 12.5 }}
-            placeholder={'contains: 留白 | 缺少留白要求\nnotContains: 假欧式 | 出现禁止元素'}
+            placeholder={s.rulesPlaceholder}
             value={form.rulesText}
             onChange={(e) => set({ rulesText: e.target.value })}
           />
         </div>
       </Dialog>
 
-      <Dialog open={Boolean(preview)} title={`提示词前缀预览 · ${preview?.name || ''}`} onClose={() => setPreview(null)}>
+      <Dialog open={Boolean(preview)} title={zh ? `提示词前缀预览 · ${preview?.name || ''}` : `Prompt prefix preview · ${preview?.name || ''}`} onClose={() => setPreview(null)}>
         <div style={{ display: 'grid', gap: 8 }}>
-          <p className="kb-caption" style={{ margin: 0 }}>下面这段会作为【风格与设计语言】拼进出图提示词；验收规则 {preview?.checks || 0} 条。</p>
+          <p className="kb-caption" style={{ margin: 0 }}>
+            {zh
+              ? `下面这段会作为【风格与设计语言】拼进出图提示词；验收规则 ${preview?.checks || 0} 条。`
+              : `The block below is appended to the generation prompt as [Style & design language]; ${preview?.checks || 0} validation rule(s).`}
+          </p>
           <pre className="kb-body" style={{ margin: 0, padding: 10, borderRadius: 8, background: 'var(--kb-surface-2)', fontSize: 12.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
             {preview?.text}
           </pre>
