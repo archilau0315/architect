@@ -1,0 +1,22 @@
+appId: cn.kbitai.chief-image-architect
+productName: ChiefImageArchitect
+copyright: 天津匡形无界智能科技有限公司
+
+directories:
+  output: release
+
+files:
+  - dist-desktop/**
+  - electron/**
+  - package.json
+
+win:
+  target:
+    - nsis
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  artifactName: ChiefImageArchitect-Setup-${version}.exe

@@ -3,11 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
+  "description": "首席图像架构师 - 建筑设计方案 AI 工作台",
+  "author": "天津匡形无界智能科技有限公司",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "tsc --noEmit",
     "preview": "vite preview",
+    "dev:electron": "node electron/dev.cjs",
+    "build:desktop": "vite build --mode desktop --outDir dist-desktop --emptyOutDir",
+    "dist:desktop": "npm run build:desktop && electron-builder --config electron-builder.yml",
     "test:studio": "node tools/studio-tests.mjs",
     "test:smoke": "node tools/studio-smoke.mjs"
   },
@@ -31,6 +37,8 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "terser": "^5.46.2",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"

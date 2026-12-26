@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText, FolderInput, Search, Trash2, Upload, Plus, Image as ImageIcon } from 'lucide-react';
+import { FileText, FolderInput, HardDrive, Search, Trash2, Upload, Plus, Image as ImageIcon } from 'lucide-react';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Chip from '../../ui/Chip';
@@ -15,6 +15,8 @@ import DesignLanguagePanel from '../panels/DesignLanguagePanel';
 import { useStudioUi } from '../ui/theme';
 import { TEXT } from './knowledgeText';
 import { FILE_MAX_BYTES, FOLDER_MAX_FILES, importFolder } from './knowledgeFolderImport';
+import { isDesktop } from '../../desktop/bridge';
+import LocalSourceDialog from '../../desktop/LocalSourceDialog';
 import {
   ConsentDetails,
   KnowledgeChunk,
@@ -82,6 +84,7 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [searching, setSearching] = useState(false);
   const [skillOpen, setSkillOpen] = useState(false);
   const [dirOpen, setDirOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
   const [dirBusy, setDirBusy] = useState(false);
   const [dirStats, setDirStats] = useState<{ total: number; name: string } | null>(null);
   const dirFileRef = useRef<HTMLInputElement>(null);
@@ -317,6 +320,11 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
             <Button size="sm" variant="ghost" icon={<FolderInput size={14} />} onClick={() => setDirOpen(true)}>
               {s.importDir}
             </Button>
+            {isDesktop() && (
+              <Button size="sm" variant="ghost" icon={<HardDrive size={14} />} onClick={() => setLocalOpen(true)}>
+                {zh ? '本地素材库' : 'Local libraries'}
+              </Button>
+            )}
             <Button size="sm" icon={<Upload size={14} />} loading={importing} onClick={() => fileRef.current?.click()}>
               {s.importFiles}
             </Button>
@@ -656,6 +664,15 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
           {importNote && <div className="notice"><span>{importNote}</span></div>}
         </div>
       </Dialog>
+
+      <LocalSourceDialog
+        open={localOpen}
+        projectId={projectId ?? null}
+        zh={zh}
+        onClose={() => setLocalOpen(false)}
+        onNotify={onNotify}
+        onDone={() => { load(); }}
+      />
       <ConsentDialog
         open={Boolean(consent)}
         details={consent}

@@ -7,7 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
-      base: '/aitools/architect/',
+      // 桌面客户端从 file:// 加载，必须用相对路径；网页版仍走子目录
+      base: mode === 'desktop' || process.env.KBIT_DESKTOP ? './' : '/aitools/architect/',
       publicDir: '../../public',
       server: {
         port: 3000,

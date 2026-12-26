@@ -68,3 +68,7 @@ backend/uploads/
 # 本地临时脚本与测试产物
 backend/.tmp-*
 /output/
+
+# 桌面客户端打包产物
+release/
+dist-desktop/

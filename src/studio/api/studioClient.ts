@@ -69,7 +69,12 @@ const isDev = () =>
   window.location.hostname === '127.0.0.1' ||
   window.location.port === '3000';
 
-const apiBase = () => (isDev() ? '/aitools/architect' : 'https://api.kbitai.com.cn');
+const apiBase = () => {
+  // 桌面客户端由 preload 注入线上地址；网页版保持原有判断
+  const override = typeof window !== 'undefined' ? window.__KBIT_API_BASE__ : undefined;
+  if (override) return override;
+  return isDev() ? '/aitools/architect' : 'https://api.kbitai.com.cn';
+};
 
 export const getSessionToken = (): string => {
   const raw = localStorage.getItem(SESSION_KEY);

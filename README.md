@@ -193,7 +193,16 @@ npm run build
 
 # 5. 本地预览构建产物
 npm run preview
+
+# 6. 桌面客户端（Electron 薄壳，连线上 api.kbitai.com.cn）
+npm run dev:electron     # 开发模式：起 vite 后自动开桌面窗口
+npm run dist:desktop     # 打安装包，产物在 release/
 ```
+
+> 桌面客户端只提供「本地素材库」能力：指向硬盘目录、不复制文件，勾选后压缩上传；
+> 业务数据仍全部走 `https://api.kbitai.com.cn`，本地不建库。
+> Desktop client only adds a local-library capability (points at a folder, copies nothing);
+> all business data still goes to `https://api.kbitai.com.cn`.
 
 > 开发环境下接口统一经 Vite 代理转发，无需本地启动后端即可联调（详见
 > [`vite.config.ts`](vite.config.ts) 中的 `server.proxy`）。

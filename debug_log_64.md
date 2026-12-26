@@ -1,5 +1,31 @@
 # 调试日志
 
+## 2026-12-26｜桌面客户端（薄壳）第一版
+
+- 模块：`electron/main.cjs`、`electron/preload.cjs`、`electron-builder.yml`、`src/desktop/bridge.ts`、`src/desktop/localSources.ts`、`src/desktop/LocalSourceDialog.tsx`、`vite.config.ts`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`、`package.json`
+
+### 变更
+
+1. 新增 Electron 薄客户端：主进程只做四件事——选目录、扫目录、读文件、资源管理器定位，其余全走线上 `api.kbitai.com.cn`
+2. 本地素材库“只指向不复制”：目录路径登记在 `userData/local-sources.json`，渲染层 `kbit-local-sources-v1` 缓存图片清单（最多 400 条）
+3. 安全约束：`readFile`/`scanDirectory` 仅允许已登记根目录内的路径；读文件上限 100MB
+4. 新增 `kbit-file://` 协议用于本地缩略图预览，避免直接暴露 `file://`
+5. 知识库新增「本地素材库」按钮，仅 `isDesktop()` 为真时显示；勾选图片后压缩上传（复用 `compressImage` + `uploadKnowledgeImages`）
+6. `vite.config.ts` base 按 `KBIT_DESKTOP` 切换：桌面 `./`，网页 `/aitools/architect/`
+7. `studioClient.apiBase()` 支持 preload 注入的 `__KBIT_API_BASE__`，桌面端固定连线上
+8. `package.json` 新增 `main`、`dev:electron`、`build:desktop`、`dist:desktop` 与 electron/electron-builder 依赖
+9. 不引入 concurrently/wait-on/cross-env：改用 `electron/dev.cjs` 自起 vite 并等待就绪，`build:desktop` 用 `vite build --mode desktop`，少三个包
+10. 桌面产物独立到 `dist-desktop/`（`--outDir`），避免覆盖线上部署用的 `dist/`；`main.cjs` 与 electron-builder 同步指向该目录
+
+### 备注
+
+- 网页版行为不变（桌面入口与 IPC 全部由 `isDesktop()` 守住）
+- 后端与数据库零改动
+- 打包产物输出到 `release/`，首版不做代码签名与自动更新
+- `npx tsc --noEmit`、`node --check` 三个 cjs 文件均通过
+- `npm run build:desktop` 通过（17.00s，`dist-desktop/index.html` 引用 `./assets/...`）；`npm run build` 已恢复网页版 `dist`（引用 `/aitools/architect/assets/...`）
+- npm 官方源与镜像均慢，Electron 二进制本机缓存已有 `electron-v33.4.11-win32-x64.zip`
+
 ## 2026-12-26｜知识库文件夹导入 + 图片压缩 + 413 修复
 
 - 模块：`src/studio/screens/KnowledgeScreen.tsx`、`src/studio/screens/knowledgeFolderImport.ts`（新增）、`src/studio/utils/imageCompress.ts`（新增）、`src/studio/screens/knowledgeText.ts`、`backend/routes/knowledge.js`、Nginx 两个 vhost
