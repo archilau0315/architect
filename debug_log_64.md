@@ -1,5 +1,25 @@
 # 调试日志
 
+## 2026-12-26｜桌面快捷方式图标不显示：改用位图帧 + 刷新图标缓存
+
+- 模块：`scripts/make-icon.ps1`
+
+### 排查
+
+1. 解析 `archi01.ico`：6 帧结构正确、PNG 签名正常、`System.Drawing.Icon` 可加载、中心像素有颜色 → 文件本身没坏
+2. 源图 `archi01.png` 为 844×844 带透明背景（四角 A=0），内容区不透明，属于正常 Logo
+3. 判断问题在两点：小尺寸帧全用 PNG 压缩，部分外壳渲染为空白；以及 Windows 图标缓存未刷新
+
+### 修复
+
+1. `make-icon.ps1` 改为：16/32/48/64 用标准 32bpp 位图帧（BITMAPINFOHEADER + 自下而上 BGRA + AND 掩码），128/256 保留 PNG 帧
+2. 就地重生成 `archi01.ico`（241,612 字节：256/128 PNG，64/48/32/16 BMP），32×32 帧中心 A=255，不透明正常
+3. 重建桌面快捷方式（目标 `electron.exe`、参数 `. --no-sandbox`、图标 `archi01.ico,0`），执行 `ie4uinit.exe -show` 刷新图标缓存
+
+### 备注
+
+- 打包 zip 前必须先关闭客户端，否则 `locales/zh-CN.pak`、`Dictionaries/*.bdic` 被占用，`Compress-Archive` 会失败并删掉旧 zip
+
 ## 2026-12-26｜绿色版桌面快捷方式（带应用图标、目标带 --no-sandbox）
 
 - 模块：`scripts/portable.cjs`、`scripts/make-icon.ps1`（新增）、`README.md`
