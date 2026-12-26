@@ -1,5 +1,36 @@
 # 调试日志
 
+## 2026-12-26｜桌面客户端实测与修复（dev:electron）
+
+- 模块：`electron/main.cjs`、`electron/preload.cjs`、`electron/dev.cjs`、`package.json`
+
+### 实测发现与修复
+
+1. Electron 在本机启动即崩（退出码 `0xC0000003`），连 Archi_Ken 原有的 30.5.1 副本也一样 → Chromium 沙箱与本机 Windows 不兼容；`dev.cjs` 启动参数与 `main.cjs` 的 `app.commandLine.appendSwitch('no-sandbox')` 同时关闭沙箱后正常
+2. `require.resolve('vite/bin/vite.js')` 被 vite 的 exports 限制 → 改为直接拼 `node_modules/vite/bin/vite.js`
+3. 手工写入的 `local-sources.json` 带 UTF-8 BOM 导致 `JSON.parse` 失败、白名单为空 → `readRoots` 增加 BOM 兼容
+4. `kbit-file://` 预览两种写法都不可用：Node 可读流不能作为 `Response` body（fetch 失败）、`net.fetch(file://)` 亦失败 → 改为 `fs.promises.readFile` 返回 Buffer，并按扩展名给 MIME，补 `access-control-allow-origin: *`
+5. npm 官方源与 npmmirror 安装 Electron 均超时 → 直接解压本机 `electron-v44.10.2-win32-x64.zip` 到 `node_modules/electron/dist`，补 `index.js`/`path.txt`/`package.json`；`package.json` 依赖版本同步为 `^44.10.2`
+6. 缓存目录写入 `AppData` 报“拒绝访问”，是本机运行环境的限制，不影响功能
+
+### CDP 实测结果（dev 窗口）
+
+| 项 | 结果 |
+|---|---|
+| `window.kbitDesktop` | object |
+| `__KBIT_API_BASE__` | https://api.kbitai.com.cn |
+| 白名单读取 | 正常 |
+| 目录扫描 | 3 个文件 / 3 张图，中文文件名正常（鸟瞰、立面、夜景）|
+| 越权目录扫描 | `not registered` |
+| 图片读取 | 70 字节 |
+| `kbit-file` 预览 | `img` 加载成功 |
+| 越权读文件 | 被拒绝（路径不在已登记目录内）|
+
+### 备注
+
+- 待人工确认唯一一项：登录后在知识库点「本地素材库 → 添加本地目录」，确认弹出 Windows 资源管理器
+- 沙箱关闭（`no-sandbox`）是当前机器的兼容措施，需在发布说明中注明
+
 ## 2026-12-26｜桌面客户端（薄壳）第一版
 
 - 模块：`electron/main.cjs`、`electron/preload.cjs`、`electron-builder.yml`、`src/desktop/bridge.ts`、`src/desktop/localSources.ts`、`src/desktop/LocalSourceDialog.tsx`、`vite.config.ts`、`src/studio/api/studioClient.ts`、`src/studio/screens/KnowledgeScreen.tsx`、`package.json`

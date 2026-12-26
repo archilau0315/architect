@@ -15,6 +15,11 @@ const MAX_SCAN = 2000;
 const MAX_READ = 100 * 1024 * 1024;
 const IMG_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp']);
 
+// 固定应用名，避免 userData 目录带上 package.json 里的中文全名
+app.setName('ChiefImageArchitect');
+// Windows 高版本上 Chromium 沙箱会导致启动即崩（退出码 0xC0000003），打包后双击也走这里
+app.commandLine.appendSwitch('no-sandbox');
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'kbit-file', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: true } }
 ]);
@@ -25,7 +30,9 @@ const storeFile = () => path.join(app.getPath('userData'), 'local-sources.json')
 
 function readRoots() {
   try {
-    const raw = JSON.parse(fs.readFileSync(storeFile(), 'utf8'));
+    // 兼容手动编辑带来的 BOM
+    const text = fs.readFileSync(storeFile(), 'utf8').replace(/^\uFEFF/, '');
+    const raw = JSON.parse(text);
     return Array.isArray(raw.roots) ? raw.roots : [];
   } catch {
     return [];
@@ -113,10 +120,22 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  protocol.handle('kbit-file', (request) => {
-    const target = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ''));
-    if (!withinRoots(target)) return new Response('forbidden', { status: 403 });
-    return new Response(fs.createReadStream(target), { headers: { 'content-type': 'application/octet-stream' } });
+  protocol.handle('kbit-file', async (request) => {
+    try {
+      const target = decodeURIComponent(new URL(request.url).pathname.replace(/^\//, ''));
+      if (!withinRoots(target)) return new Response('forbidden', { status: 403 });
+      const buf = await fs.promises.readFile(target);
+      const ext = path.extname(target).toLowerCase();
+      const mime = ext === '.png' ? 'image/png'
+        : ext === '.webp' ? 'image/webp'
+          : ext === '.gif' ? 'image/gif'
+            : 'image/jpeg';
+      return new Response(buf, {
+        headers: { 'content-type': mime, 'access-control-allow-origin': '*' }
+      });
+    } catch (err) {
+      return new Response(`preview error: ${err.message}`, { status: 500 });
+    }
   });
 
   ipcMain.handle('desktop:apiBase', () => API_BASE);

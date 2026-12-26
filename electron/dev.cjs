@@ -7,8 +7,12 @@ const path = require('node:path');
 
 const URL = 'http://localhost:3000/aitools/architect/';
 
-const vite = spawn(process.execPath, [require.resolve('vite/bin/vite.js')], {
-  cwd: path.join(__dirname, '..'),
+const ROOT = path.join(__dirname, '..');
+// vite 的 exports 不暴露 bin，直接拼路径
+const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+
+const vite = spawn(process.execPath, [viteBin], {
+  cwd: ROOT,
   stdio: 'inherit'
 });
 
@@ -34,7 +38,10 @@ waitForDev().then((ok) => {
     process.exit(1);
   }
   const electronBin = require('electron');
-  const app = spawn(electronBin, ['.'], {
+  // 本机高版本 Windows 上默认沙箱会启动即崩，统一关闭
+  const args = ['.', '--no-sandbox'];
+  if (process.env.KBIT_DEBUG_PORT) args.push(`--remote-debugging-port=${process.env.KBIT_DEBUG_PORT}`);
+  const app = spawn(electronBin, args, {
     cwd: path.join(__dirname, '..'),
     stdio: 'inherit',
     env: { ...process.env, KBIT_DEV: '1' }
