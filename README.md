@@ -203,8 +203,10 @@ npm run dist:desktop     # 打 NSIS 安装包（当前环境受安全软件拦�
 
 > 绿色版解压后双击 `Start-ChiefImageArchitect.bat` 启动；不要直接双击 `electron.exe`，
 > 当前环境必须带 `--no-sandbox` 参数，启动器已内置。
+> 想在桌面放一个带应用图标的快捷方式，运行一次 `Create-Shortcut.bat`（解压到新位置后需重新运行）。
 > Portable build: unzip and run `Start-ChiefImageArchitect.bat`; do not double-click `electron.exe`
 > (this environment requires the `--no-sandbox` flag, already included in the launcher).
+> Run `Create-Shortcut.bat` once to create a desktop shortcut with the app icon (re-run after moving the folder).
 
 > 桌面客户端只提供「本地素材库」能力：指向硬盘目录、不复制文件，勾选后压缩上传；
 > 业务数据仍全部走 `https://api.kbitai.com.cn`，本地不建库。

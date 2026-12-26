@@ -5,6 +5,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const SRC_DIST = path.join(ROOT, 'node_modules', 'electron', 'dist');
@@ -43,6 +44,30 @@ function writeLauncher() {
   fs.writeFileSync(path.join(OUT, 'Start-ChiefImageArchitect.bat'), bat, 'ascii');
 }
 
+function writeIcon() {
+  // 快捷方式图标需要 .ico，从应用 Logo 生成多尺寸图标
+  const png = path.join(OUT, 'dist-desktop', 'archi01.png');
+  if (!fs.existsSync(png)) return;
+  execFileSync(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'make-icon.ps1'), '-Png', png, '-Ico', path.join(OUT, 'archi01.ico')],
+    { stdio: 'inherit' }
+  );
+}
+
+function writeShortcutBat() {
+  // 快捷方式只能存绝对路径，因此由用户在解压后运行一次，按当前所在目录生成
+  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0archi01.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
+  const bat = [
+    '@echo off',
+    'setlocal',
+    'cd /d "%~dp0"',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "${command}"`,
+    ''
+  ].join('\r\n');
+  fs.writeFileSync(path.join(OUT, 'Create-Shortcut.bat'), bat, 'ascii');
+}
+
 function report() {
   const files = [];
   (function walk(dir) {
@@ -72,5 +97,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 copyRuntime();
 copyApp();
+writeIcon();
 writeLauncher();
+writeShortcutBat();
 report();

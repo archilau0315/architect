@@ -1,5 +1,30 @@
 # 调试日志
 
+## 2026-12-26｜绿色版桌面快捷方式（带应用图标、目标带 --no-sandbox）
+
+- 模块：`scripts/portable.cjs`、`scripts/make-icon.ps1`（新增）、`README.md`
+
+### 变更
+
+1. 新增 `scripts/make-icon.ps1`：把 `dist-desktop/archi01.png` 转成多尺寸 `.ico`（256/128/64/48/32/16，PNG 内嵌），供快捷方式取图标
+2. `scripts/portable.cjs` 打包时自动生成 `archi01.ico`，并写出 `Create-Shortcut.bat`：按当前所在目录在桌面创建 `ChiefImageArchitect.lnk`（目标 `electron.exe`、参数 `. --no-sandbox`、图标 `archi01.ico`、工作目录为程序目录）
+3. 快捷方式只能存绝对路径，因此做成「解压后运行一次」的脚本，换目录需重跑
+
+### 踩坑
+
+- `.ps1` 用 UTF-8 无 BOM + LF 时，PowerShell 5.1 解析 `param(...)` 报 `Unexpected token ')'` → 改为 UTF-8 带 BOM + CRLF
+- 图标源图在 `dist-desktop/` 子目录而不是绿色版根目录，路径写错导致 `FromFile` 拿到空值、生成 1KB 空白图标 → 修正路径后图标 232KB
+
+### 实测
+
+| 项 | 结果 |
+|---|---|
+| 生成图标 | `archi01.ico`，232,490 字节，6 个尺寸 |
+| 快捷方式目标 | `...\ChiefImageArchitect\electron.exe` |
+| 快捷方式参数 | `. --no-sandbox` |
+| 快捷方式图标 | `...\archi01.ico,0` |
+| 双击快捷方式 | 启动成功，主进程 + 3 个子进程，窗口标题「首席图像架构师 / Chief Image Architect」 |
+
 ## 2026-12-26｜NSIS 安装包尝试与结论（暂以绿色版交付）
 
 - 模块：`electron-builder.yml`（未改）、`package.json`、`debug_log_64.md`
