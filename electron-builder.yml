@@ -11,6 +11,7 @@ files:
   - package.json
 
 win:
+  icon: dist-desktop/archi01.png
   target:
     - nsis
 

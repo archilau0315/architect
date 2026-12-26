@@ -1,7 +1,7 @@
 {
   "name": "test23商业开发版0217首席图像架构师-(chief-image-architect)",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "main": "electron/main.cjs",
   "description": "首席图像架构师 - 建筑设计方案 AI 工作台",
@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "dev:electron": "node electron/dev.cjs",
     "build:desktop": "vite build --mode desktop --outDir dist-desktop --emptyOutDir",
+    "make:portable": "node scripts/portable.cjs",
     "dist:desktop": "npm run build:desktop && electron-builder --config electron-builder.yml",
     "test:studio": "node tools/studio-tests.mjs",
     "test:smoke": "node tools/studio-smoke.mjs"

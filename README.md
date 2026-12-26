@@ -196,8 +196,15 @@ npm run preview
 
 # 6. 桌面客户端（Electron 薄壳，连线上 api.kbitai.com.cn）
 npm run dev:electron     # 开发模式：起 vite 后自动开桌面窗口
-npm run dist:desktop     # 打安装包，产物在 release/
+npm run build:desktop    # 构建桌面产物 dist-desktop/
+npm run make:portable    # 打绿色版（免安装），产物在 release/portable/，启动 Start-ChiefImageArchitect.bat
+npm run dist:desktop     # 打 NSIS 安装包（需能联网下载打包器），产物在 release/
 ```
+
+> 绿色版解压后双击 `Start-ChiefImageArchitect.bat` 启动；不要直接双击 `electron.exe`，
+> 当前环境必须带 `--no-sandbox` 参数，启动器已内置。
+> Portable build: unzip and run `Start-ChiefImageArchitect.bat`; do not double-click `electron.exe`
+> (this environment requires the `--no-sandbox` flag, already included in the launcher).
 
 > 桌面客户端只提供「本地素材库」能力：指向硬盘目录、不复制文件，勾选后压缩上传；
 > 业务数据仍全部走 `https://api.kbitai.com.cn`，本地不建库。

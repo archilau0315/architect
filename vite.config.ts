@@ -6,9 +6,10 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
+    const isDesktop = mode === 'desktop' || !!process.env.KBIT_DESKTOP;
     return {
       // 桌面客户端从 file:// 加载，必须用相对路径；网页版仍走子目录
-      base: mode === 'desktop' || process.env.KBIT_DESKTOP ? './' : '/aitools/architect/',
+      base: isDesktop ? './' : '/aitools/architect/',
       publicDir: '../../public',
       server: {
         port: 3000,
@@ -281,6 +282,21 @@ export default defineConfig(({ mode }) => {
       plugins: [
         react(),
         tailwindcss(),
+        // 桌面模式从 file:// 加载，/public/xxx 这类绝对路径会指向盘符根目录而 404，构建时改成相对路径
+        ...(isDesktop
+          ? [{
+              name: 'kbit-relative-public',
+              apply: 'build' as const,
+              generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string; source?: string | Uint8Array }>) {
+                // 兼容 payment_${ie}_qrcode.png 这类模板字符串拼接
+                const fix = (text: string) => text.replace(/\/public\/(?=[A-Za-z0-9_$\-{}.]+\.[A-Za-z0-9]{2,5})/g, './');
+                for (const file of Object.values(bundle)) {
+                  if (file.type === 'chunk' && typeof file.code === 'string') file.code = fix(file.code);
+                  else if (file.type === 'asset' && typeof file.source === 'string') file.source = fix(file.source);
+                }
+              }
+            }]
+          : []),
         {
           name: 'serve-public-dir',
           configureServer(server) {

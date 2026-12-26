@@ -1,5 +1,43 @@
 # 调试日志
 
+## 2026-12-26｜桌面客户端绿色版打包与 file:// 资源路径修复
+
+- 模块：`scripts/portable.cjs`（新增）、`vite.config.ts`、`package.json`
+
+### 变更
+
+1. 新增绿色版打包脚本 `scripts/portable.cjs`（`npm run make:portable`）：Electron 运行时 + `electron/` + `dist-desktop/` + `Start-ChiefImageArchitect.bat` 启动器，不依赖 electron-builder、不联网；只保留 `zh-CN.pak` / `en-US.pak` 两个语言包
+2. `vite.config.ts` 新增构建期插件 `kbit-relative-public`（仅桌面模式生效）：把产物里的 `/public/xxx` 引用重写为 `./xxx`
+3. `package.json` 新增 `make:portable` 脚本
+
+### 原因与修复
+
+- 桌面端从 `file://` 加载页面，`/public/archi01.png`、`/public/LOGOkbitwater.png`、`/public/tldraw-zh-cn.json`、`/public/payment_${ie}_qrcode.png` 会被解析到 `C:\public\` 而 ERR_FILE_NOT_FOUND → 构建期统一改成相对路径（正则兼容模板字符串拼接），重建后产物中 `/public/` 引用清零
+
+### CDP 实测（绿色版 release\portable\ChiefImageArchitect）
+
+| 项 | 结果 |
+|---|---|
+| 启动方式 | `electron.exe . --no-sandbox`（启动器已内置参数）|
+| 页面 | `file:///.../dist-desktop/index.html`，标题正确 |
+| 界面就绪 | 约 2 秒，无启动遮罩残留 |
+| `window.kbitDesktop` | object |
+| `__KBIT_API_BASE__` | https://api.kbitai.com.cn |
+| 线上接口直连 | `/api/health` HTTP 200（file:// 下跨域正常）|
+| 资源错误 | 修复前 2 条 ERR_FILE_NOT_FOUND，修复后为 0 |
+| 剩余报错 | `/api/providers` 等 401，未登录的正常响应 |
+
+### 产物
+
+- 目录：`release/portable/ChiefImageArchitect`（53 个文件、339.2 MB）
+- 压缩包：`release/ChiefImageArchitect-portable-0.1.0.zip`（144.7 MB）
+- 分发说明：解压后双击 `Start-ChiefImageArchitect.bat`；不要直接双击 `electron.exe`（无参数会崩，退出码 0xC0000003）
+
+### 备注
+
+- `release/`、`dist-desktop/` 已在 `.gitignore` 中，产物不入库
+- NSIS 安装包仍因缺少 `app-builder-bin`（需联网下载）未生成
+
 ## 2026-12-26｜桌面客户端实测与修复（dev:electron）
 
 - 模块：`electron/main.cjs`、`electron/preload.cjs`、`electron/dev.cjs`、`package.json`
