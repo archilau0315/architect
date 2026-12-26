@@ -1,5 +1,26 @@
 # 调试日志
 
+## 2026-12-26｜改用 Pillow 生成标准 ico（ImageMagick 未安装）
+
+- 模块：`scripts/make-icon.py`（新增）、`scripts/make-icon.ps1`（删除）、`scripts/portable.cjs`
+
+### 背景
+
+清缓存 + 重启资源管理器后图标仍空白，手写的 ico（PNG 帧版、位图帧版）都不被外壳渲染。
+
+### 环境结论
+
+- 本机无 ImageMagick：`magick` 不在 PATH，`C:\Program Files` 无相关目录，也没有 winget/scoop 可装
+- 本机有 Python 3.14.3 + Pillow 12.2.0，Pillow 的 ICO 输出即标准格式
+
+### 处理
+
+1. 新增 `scripts/make-icon.py`：Pillow 生成 16/24/32/48/64/128/256 七尺寸 `app-icon.ico`（213,905 字节）
+2. `portable.cjs` 改为调用 `python scripts/make-icon.py`，图标名 `app-icon.ico`，`Create-Shortcut.bat` 同步
+3. 删除手写 ico 的 `make-icon.ps1`
+4. 用 `[System.Drawing.Icon]::ExtractAssociatedIcon` 验证外壳可读取：识别为 32×32，像素 A=255 rgb=67,54,33
+5. 重建快捷方式指向 `app-icon.ico`，重打 zip（145 MB，包内仅 `app-icon.ico`）
+
 ## 2026-12-26｜快捷方式图标仍空白：确认是图标缓存，改名 + 清缓存
 
 - 模块：`scripts/portable.cjs`、`scripts/make-icon.ps1`

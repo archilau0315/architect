@@ -45,19 +45,15 @@ function writeLauncher() {
 }
 
 function writeIcon() {
-  // 快捷方式图标需要 .ico，从应用 Logo 生成多尺寸图标
+  // 快捷方式图标需要 .ico，用 Pillow 生成标准多尺寸图标
   const png = path.join(OUT, 'dist-desktop', 'archi01.png');
   if (!fs.existsSync(png)) return;
-  execFileSync(
-    'powershell',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'make-icon.ps1'), '-Png', png, '-Ico', path.join(OUT, 'app-logo.ico')],
-    { stdio: 'inherit' }
-  );
+  execFileSync('python', [path.join(__dirname, 'make-icon.py'), png, path.join(OUT, 'app-icon.ico')], { stdio: 'inherit' });
 }
 
 function writeShortcutBat() {
   // 快捷方式只能存绝对路径，因此由用户在解压后运行一次，按当前所在目录生成
-  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0app-logo.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
+  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0app-icon.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
   const bat = [
     '@echo off',
     'setlocal',
