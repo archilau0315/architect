@@ -1,5 +1,26 @@
 # 调试日志
 
+## 2026-12-26｜知识库文件夹导入 + 图片压缩 + 413 修复
+
+- 模块：`src/studio/screens/KnowledgeScreen.tsx`、`src/studio/screens/knowledgeFolderImport.ts`（新增）、`src/studio/utils/imageCompress.ts`（新增）、`src/studio/screens/knowledgeText.ts`、`backend/routes/knowledge.js`、Nginx 两个 vhost
+
+### 变更
+
+1. 「导入目录」原先填服务器路径，云端无效；改为点按钮弹出资源管理器选**本机文件夹**（`webkitdirectory`），选完自动分拣
+2. 新增图片压缩：长边 1600、WebP 质量 0.8，小于 300KB 或压缩后更大则原样上传，失败回退原图
+3. 文件夹导入编排独立成模块：文档逐个解析，图片每 20 张一批上传；单次最多 300 个文件、单文件 100MB，超限列出跳过原因
+4. 后端单文件上限 20MB → 100MB，414/413 文案同步改 100MB
+5. 单文件上传前先查体积，超 100MB 直接提示，不再等服务器返回 413
+6. Nginx `client_max_body_size` 50M → 200M（api 站、www 站各一处），`nginx -t` 通过并 reload
+7. 删除服务器路径输入框、`startDirImport`、作业轮询相关代码与文案
+
+### 备注
+
+- `npx tsc --noEmit`、`node --check` 通过
+- 部署完成：前端 `index-DLJagPYG.js` 已上线；后端 4 个 js 覆盖并 `pm2 restart`；`api health 200`、上传接口未登录返回 401、Nginx 两处均 200M
+- 备份：`/tmp/bak-fe-12260946.tgz`、`/tmp/bak-api-conf-12260946.conf`、`/tmp/bak-www-conf-12260946.conf`
+- 压缩在浏览器端完成，服务器只存压缩图；PDF 仍不存原文
+
 ## 2026-12-25｜README 同步本轮功能
 
 - 模块：`README.md`（15.8 KB，一文件内中英对照）

@@ -14,15 +14,13 @@ import SkillGovernancePanel from '../panels/SkillGovernancePanel';
 import DesignLanguagePanel from '../panels/DesignLanguagePanel';
 import { useStudioUi } from '../ui/theme';
 import { TEXT } from './knowledgeText';
+import { FILE_MAX_BYTES, FOLDER_MAX_FILES, importFolder } from './knowledgeFolderImport';
 import {
   ConsentDetails,
   KnowledgeChunk,
   KnowledgeSearchHit,
   KnowledgeSkill,
   KnowledgeSource,
-  createJob,
-  getJob,
-  StudioJob,
   createSkill,
   extractSkill,
   deleteKnowledgeSource,
@@ -84,9 +82,9 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
   const [searching, setSearching] = useState(false);
   const [skillOpen, setSkillOpen] = useState(false);
   const [dirOpen, setDirOpen] = useState(false);
-  const [dirPath, setDirPath] = useState('E:\\\\media\\\\redbook');
-  const [dirJob, setDirJob] = useState<StudioJob | null>(null);
   const [dirBusy, setDirBusy] = useState(false);
+  const [dirStats, setDirStats] = useState<{ total: number; name: string } | null>(null);
+  const dirFileRef = useRef<HTMLInputElement>(null);
   const [skillForm, setSkillForm] = useState({ name: '', content: '', kind: 'style', triggerKind: '', roleKey: '', rulesText: '' });
   const [skillBusy, setSkillBusy] = useState(false);
   const [consent, setConsent] = useState<ConsentDetails | null>(null);
@@ -140,9 +138,12 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     const failed: string[] = [];
     const all = Array.from(files);
     // 图片单独一批上传（一个图集），图名即文件名；文档仍逐个解析
-    const images = all.filter((f) => /\.(jpe?g|png|webp|gif)$/i.test(f.name));
+    const oversized = all.filter((f) => f.size > FILE_MAX_BYTES);
+    oversized.forEach((f) => failed.push(`${f.name}（${zh ? '超过 100MB' : 'over 100MB'}）`));
+    const usable = all.filter((f) => f.size <= FILE_MAX_BYTES);
+    const images = usable.filter((f) => /\.(jpe?g|png|webp|gif)$/i.test(f.name));
 
-    for (const file of all) {
+    for (const file of usable) {
       if (images.includes(file)) continue;
       const name = file.name.toLowerCase();
       const supported = /\.(pdf|docx|txt|md|markdown|html|htm|json|csv)$/.test(name);
@@ -192,43 +193,31 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
     if (failed.length > 0) setError(failed.join(zh ? '；' : '; '));
   };
 
-  const startDirImport = async () => {
-    if (!dirPath.trim()) return;
+  const handleFolderPick = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const all = Array.from(fileList);
+    const firstPath = (all[0] as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+    setDirStats({ total: all.length, name: firstPath.split('/')[0] || all[0].name });
     setDirBusy(true);
-    setDirJob(null);
+    setError('');
+    setImportNote(zh ? `正在整理 ${all.length} 个文件…` : `Preparing ${all.length} file(s)…`);
     try {
-      const { jobId } = await createJob({
-        type: 'knowledge_import',
-        providerKey: 'local',
-        model: 'local',
-        input: { path: dirPath.trim(), limit: 300, projectId: projectId || undefined }
-      });
-      const poll = async () => {
-        try {
-          const job = await getJob(jobId);
-          setDirJob(job);
-          if (job.status === 'succeeded') {
-            setDirBusy(false);
-            await load();
-            onNotify?.(s.dirImportDone);
-            return;
-          }
-          if (job.status === 'failed' || job.status === 'cancelled') {
-            setDirBusy(false);
-            onNotify?.(job.error?.message || s.importFailed);
-            return;
-          }
-          setTimeout(poll, 2000);
-        } catch (err: any) {
-          setDirBusy(false);
-          onNotify?.(err?.message || s.importFailed);
-        }
-      };
-      poll();
+      const result = await importFolder({ files: all, projectId, zh, onNote: setImportNote });
+      setDirBusy(false);
+      setImportNote('');
+      const parts: string[] = [];
+      if (result.docs > 0) parts.push(zh ? `${result.docs} 份资料` : `${result.docs} file(s)`);
+      if (result.images > 0) parts.push(zh ? `${result.images} 张图片` : `${result.images} image(s)`);
+      if (parts.length > 0) onNotify?.((zh ? '已导入 ' : 'Imported ') + parts.join(' + '));
+      await load();
+      if (result.failed.length > 0) setError(result.failed.slice(0, 12).join(zh ? '；' : '; '));
+      else if (parts.length === 0) setError(zh ? '这个文件夹里没有可导入的文件' : 'No importable files in this folder');
     } catch (err: any) {
       setDirBusy(false);
-      onNotify?.(err?.message || s.importFailed);
+      setImportNote('');
+      setError(err?.message || s.importFailed);
     }
+    if (dirFileRef.current) dirFileRef.current.value = '';
   };
 
   const runSearch = async () => {
@@ -639,26 +628,32 @@ const KnowledgeScreen: React.FC<{ onNotify?: (msg: string) => void; projectId?: 
         open={dirOpen}
         title={s.importDirTitle}
         onClose={() => { if (!dirBusy) setDirOpen(false); }}
-        footer={<Button onClick={startDirImport} loading={dirBusy}>{s.startImport}</Button>}
       >
         <div style={{ display: 'grid', gap: 12 }}>
-          <TextField
-            label={s.dirPathLabel}
-            value={dirPath}
-            onChange={(e) => setDirPath(e.target.value)}
-            hint={s.dirPathHint}
+          <p className="kb-caption" style={{ margin: 0 }}>
+            {zh
+              ? `选择本机文件夹，图片自动压缩后上传（长边 1600、WebP），文档直接解析。支持 jpg/png/webp 与 pdf/docx/txt/md/csv；单次最多 ${FOLDER_MAX_FILES} 个文件，单个不超过 100MB。`
+              : `Pick a local folder. Images are compressed before upload (max edge 1600, WebP); documents are parsed directly. Supports jpg/png/webp and pdf/docx/txt/md/csv; up to ${FOLDER_MAX_FILES} files, 100MB each.`}
+          </p>
+          <Button icon={<FolderInput size={14} />} loading={dirBusy} onClick={() => dirFileRef.current?.click()}>
+            {zh ? '选择文件夹' : 'Choose folder'}
+          </Button>
+          <input
+            ref={dirFileRef}
+            type="file"
+            multiple
+            style={{ display: 'none' }}
+            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            onChange={(e) => handleFolderPick(e.target.files)}
           />
-          {dirJob && (
-            <div className="notice" style={{ display: 'grid', gap: 6 }}>
-              <span>{s.jobStatus}{zh ? '：' : ': '}{dirJob.status} · {s.jobProgress} {dirJob.progress}%</span>
-              {dirJob.output && (
-                <span className="kb-caption">
-                  {s.jobImported} {String((dirJob.output as any).imported ?? 0)} · {s.jobSkipped} {String((dirJob.output as any).skipped ?? 0)} ·
-                  {' '}{s.jobFailed} {String((dirJob.output as any).failed ?? 0)} · {s.jobImages} {String((dirJob.output as any).imagesLinked ?? 0)}
-                </span>
-              )}
-            </div>
+          {dirStats && (
+            <p className="kb-caption" style={{ margin: 0 }}>
+              {zh
+                ? `已选择「${dirStats.name}」，共 ${dirStats.total} 个文件`
+                : `Selected "${dirStats.name}", ${dirStats.total} file(s)`}
+            </p>
           )}
+          {importNote && <div className="notice"><span>{importNote}</span></div>}
         </div>
       </Dialog>
       <ConsentDialog

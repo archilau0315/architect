@@ -16,11 +16,11 @@ const { allowedRoots } = require('../services/knowledgeImportService');
 const imageService = require('../services/knowledgeImageService');
 const { STUDIO_DIR } = require('../services/studioAssets');
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 /** multer 的错误不会进路由 try/catch，这里统一转成人话 */
 function multerError(res, err) {
-  if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, 'CONTENT_TOO_LARGE', '单个文件不能超过 20MB');
+  if (err.code === 'LIMIT_FILE_SIZE') return fail(res, 413, 'CONTENT_TOO_LARGE', '单个文件不能超过 100MB');
   if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') return fail(res, 400, 'UPLOAD_FAILED', '一次最多上传 60 张图片');
   return fail(res, 400, 'UPLOAD_FAILED', `上传失败：${String(err.message || '').slice(0, 120)}`);
 }
