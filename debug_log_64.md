@@ -1,5 +1,19 @@
 # 调试日志
 
+## 2026-12-26｜图标最终方案：复制到 %LOCALAPPDATA% 再引用（已验证显示正常）
+
+- 模块：`scripts/portable.cjs`
+
+### 结论
+
+用户实测：同一份 `app-icon.ico` 放在桌面能正常显示，放在 `release\portable\ChiefImageArchitect\` 下就读取失败 → 文件没问题，是该目录路径被外壳拒绝（安全软件对新下载目录的限制）。
+
+### 处理
+
+1. `Create-Shortcut.bat` 改为：先把 `app-icon.ico` 复制到 `%LOCALAPPDATA%\ChiefImageArchitect\app-icon.ico`，快捷方式引用该副本
+2. 就地把桌面快捷方式指向该副本并刷新缓存 → **图标显示正常**
+3. 重建绿色版（55 文件 / 339.4 MB）并重打 zip（145 MB，14:08）
+
 ## 2026-12-26｜改用 Pillow 生成标准 ico（ImageMagick 未安装）
 
 - 模块：`scripts/make-icon.py`（新增）、`scripts/make-icon.ps1`（删除）、`scripts/portable.cjs`

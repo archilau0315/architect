@@ -53,7 +53,8 @@ function writeIcon() {
 
 function writeShortcutBat() {
   // 快捷方式只能存绝对路径，因此由用户在解压后运行一次，按当前所在目录生成
-  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0app-icon.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
+  // 图标先复制到 %LOCALAPPDATA%\ChiefImageArchitect：直接引用程序目录里的 ico 时外壳读不到
+  const command = `$d=[Environment]::GetFolderPath('Desktop'); $i=Join-Path $env:LOCALAPPDATA 'ChiefImageArchitect'; New-Item -ItemType Directory -Force -Path $i | Out-Null; Copy-Item '%~dp0app-icon.ico' (Join-Path $i 'app-icon.ico') -Force; $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation=(Join-Path $i 'app-icon.ico')+',0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
   const bat = [
     '@echo off',
     'setlocal',
