@@ -50,14 +50,14 @@ function writeIcon() {
   if (!fs.existsSync(png)) return;
   execFileSync(
     'powershell',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'make-icon.ps1'), '-Png', png, '-Ico', path.join(OUT, 'archi01.ico')],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'make-icon.ps1'), '-Png', png, '-Ico', path.join(OUT, 'app-logo.ico')],
     { stdio: 'inherit' }
   );
 }
 
 function writeShortcutBat() {
   // 快捷方式只能存绝对路径，因此由用户在解压后运行一次，按当前所在目录生成
-  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0archi01.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
+  const command = `$d=[Environment]::GetFolderPath('Desktop'); $p=Join-Path $d 'ChiefImageArchitect.lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); $s.TargetPath='%~dp0electron.exe'; $s.Arguments='. --no-sandbox'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0app-logo.ico,0'; $s.Description='Chief Image Architect'; $s.Save(); Write-Output ('Shortcut: ' + $p)`;
   const bat = [
     '@echo off',
     'setlocal',

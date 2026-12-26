@@ -1,5 +1,21 @@
 # 调试日志
 
+## 2026-12-26｜快捷方式图标仍空白：确认是图标缓存，改名 + 清缓存
+
+- 模块：`scripts/portable.cjs`、`scripts/make-icon.ps1`
+
+### 排查
+
+1. 用 WPF `BitmapDecoder` 解析 `archi01.ico`：6 帧全部解码成功（64/32/48/128/16/256，Bgra32）→ 图标文件完全正常
+2. 在快捷方式属性里手动选同一个 `archi01.ico`，图标仍不变 → 与文件内容无关
+3. 结论：Windows 按「文件路径」缓存图标，同名覆盖不会失效
+
+### 处理
+
+1. 图标文件改名 `archi01.ico` → `app-logo.ico`（新路径绕开旧缓存），`portable.cjs` 生成与 `Create-Shortcut.bat` 引用同步改名
+2. 停掉 explorer → 删除 `%LOCALAPPDATA%\IconCache.db` 与 `Microsoft\Windows\Explorer\iconcache_*.db`（清理后剩余 0）→ `ie4uinit.exe -ClearIconCache` → 重启 explorer → `ie4uinit.exe -show`
+3. 重打 zip：含 `app-logo.ico`（241,612 字节）、`Create-Shortcut.bat`、`Start-ChiefImageArchitect.bat`，145 MB
+
 ## 2026-12-26｜桌面快捷方式图标不显示：改用位图帧 + 刷新图标缓存
 
 - 模块：`scripts/make-icon.ps1`
