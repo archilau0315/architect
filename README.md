@@ -198,7 +198,7 @@ npm run preview
 npm run dev:electron     # 开发模式：起 vite 后自动开桌面窗口
 npm run build:desktop    # 构建桌面产物 dist-desktop/
 npm run make:portable    # 打绿色版（免安装），产物在 release/portable/，启动 Start-ChiefImageArchitect.bat
-npm run dist:desktop     # 打 NSIS 安装包（需能联网下载打包器），产物在 release/
+npm run dist:desktop     # 打 NSIS 安装包（当前环境受安全软件拦截，暂未跑通）
 ```
 
 > 绿色版解压后双击 `Start-ChiefImageArchitect.bat` 启动；不要直接双击 `electron.exe`，

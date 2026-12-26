@@ -1,5 +1,22 @@
 # 调试日志
 
+## 2026-12-26｜NSIS 安装包尝试与结论（暂以绿色版交付）
+
+- 模块：`electron-builder.yml`（未改）、`package.json`、`debug_log_64.md`
+
+### 过程
+
+1. 根目录 `node_modules` 混用了新版依赖，electron-builder 起不来：`proper-lockfile` 需要 signal-exit 3.x 但被提升成 4.1.0（报 `onExit is not a function`）、`chalk` 是 5.x（报 `chalk.underline is not a function`）
+2. 在 `%TEMP%\kbit-builder` 装了一套独立打包环境（electron-builder 26.18.0，走 npmmirror，需清空 HTTP_PROXY），并用 `--projectDir` 指向暂存目录规避项目 package.json 名称含中文（`Invalid name`）
+3. 预置 Electron 缓存后成功产出 `release/win-unpacked`（含 `ChiefImageArchitect.exe`），但生成卸载程序时 NSIS 桩程序返回退出码 2
+4. 定位：把同一个桩程序复制到 `%TEMP%` 再运行可正常写出卸载程序，说明是安全软件对“刚生成的可执行文件首次执行”的拦截；重试时又出现进程被杀（exit=null）
+
+### 结论
+
+- 打包后的 `ChiefImageArchitect.exe` 不带参数启动仍会崩（实测进程直接退出），必须带 `--no-sandbox`；而 NSIS 安装包生成的桌面快捷方式不带该参数，装完双击会崩
+- 因此安装包方案暂缓，交付形态定为绿色版 + 带参数的启动器 `Start-ChiefImageArchitect.bat`
+- 已清理未完成的 `release/win-unpacked`、`.nsis.7z`、残缺 Setup exe，避免误分发
+
 ## 2026-12-26｜桌面客户端绿色版打包与 file:// 资源路径修复
 
 - 模块：`scripts/portable.cjs`（新增）、`vite.config.ts`、`package.json`
