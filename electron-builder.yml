@@ -18,6 +18,18 @@ win:
 nsis:
   oneClick: false
   perMachine: false
+  allowElevation: true
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  artifactName: ChiefImageArchitect-Setup-${version}.exe
+  createStartMenuShortcut: true
+  shortcutName: ChiefImageArchitect
+  # 本机不带 --no-sandbox 会直接崩，装完立即运行没有参数，故关闭
+  runAfterFinish: false
+  # 快捷方式补 --no-sandbox（见 build/nsis-shortcuts.nsh）
+  include: build/nsis-shortcuts.nsh
+  installerLanguages:
+    - zh_CN
+    - en_US
+  language: 2052
+  deleteAppDataOnUninstall: false
+  artifactName: ChiefImageArchitect-Setup-${version}.${ext}

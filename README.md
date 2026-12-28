@@ -198,8 +198,13 @@ npm run preview
 npm run dev:electron     # 开发模式：起 vite 后自动开桌面窗口
 npm run build:desktop    # 构建桌面产物 dist-desktop/
 npm run make:portable    # 打绿色版（免安装），产物在 release/portable/，启动 Start-ChiefImageArchitect.bat
-npm run dist:desktop     # 打 NSIS 安装包（当前环境受安全软件拦截，暂未跑通）
+npm run dist:desktop     # 打 NSIS 安装包，产物在 release/ChiefImageArchitect-Setup-<version>.exe
 ```
+
+> 安装包打包借用 ArchiKen 的 electron-builder（根目录依赖与其不兼容），可用环境变量
+> `ELECTRON_BUILDER_CLI` 指定其它 builder；安装后桌面/开始菜单快捷方式自动带 `--no-sandbox`。
+> Installer build reuses ArchiKen's electron-builder (override with `ELECTRON_BUILDER_CLI`);
+> installed shortcuts are created with `--no-sandbox`.
 
 > 绿色版解压后双击 `Start-ChiefImageArchitect.bat` 启动；不要直接双击 `electron.exe`，
 > 当前环境必须带 `--no-sandbox` 参数，启动器已内置。

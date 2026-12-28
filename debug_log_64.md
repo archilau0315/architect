@@ -1,5 +1,32 @@
 # 调试日志
 
+## 2026-12-28｜NSIS 安装包打包成功（对齐 ArchiKen 方式）
+
+- 模块：`electron-builder.yml`、`build/nsis-shortcuts.nsh`（新增）、`scripts/build-installer.cjs`（新增）、`package.json`
+
+### 改动
+
+1. `electron-builder.yml`：NSIS 可选安装目录、桌面 + 开始菜单快捷方式、中英安装界面、`runAfterFinish: false`
+2. `build/nsis-shortcuts.nsh`：`customInstall` 宏把桌面/开始菜单快捷方式重建为带 `--no-sandbox`（不带参数本机启动即崩）
+3. `scripts/build-installer.cjs`：临时英文目录输出（避免 NSIS 在中文路径写卸载器失败），产物拷回 `release/`
+4. `package.json`：`name` 含中文与括号被 electron-builder 26 拒绝（Invalid name），改为 `chief-image-architect`；`dist:desktop` 改走新脚本
+
+### 踩坑
+
+1. 根目录 `node_modules` 与 electron-builder 依赖冲突 → 借用 ArchiKen 的 builder（`ELECTRON_BUILDER_CLI` 可覆盖）
+2. 打包阶段联网下载 Electron 运行包被掐断：`Client network socket disconnected before secure TLS connection was established`
+   → 加 `--config.electronDist=<项目>/node_modules/electron/dist`，直接用本地 Electron，全程不联网
+
+### 产物
+
+- `release/ChiefImageArchitect-Setup-0.1.0.exe`（149.1 MB）+ `.blockmap` + `latest.yml`（sha512 校验值齐全）
+- 发布到 GitHub Release：`archilau0315/architect` 的 `v0.1.0`（Release 附件方式，超过 Git 单文件 100MB 上限，不入库）
+
+### 备注
+
+- 用户 Edge 打开 github.com 报 `NET::ERR_CERTIFICATE_TRANSPARENCY_REQUIRED`（本机 HTTPS 被拦截），内置浏览器可正常访问
+- 安装实机验证未执行（用户取消了静默安装），快捷方式参数由 `.nsh` 保证，待用户安装后确认
+
 ## 2026-12-28｜PPT / HTML 生成不再限定页数
 
 - 模块：画布 PPT 提示词、提案大纲/版式模板、交付物与方案册导出
