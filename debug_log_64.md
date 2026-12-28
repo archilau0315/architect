@@ -1,5 +1,20 @@
 # 调试日志
 
+## 2026-12-28｜后台用户列表去掉积分列（批 3）
+
+- 模块：`backend/admin/users.html`
+
+### 改动
+
+- 表头去掉「积分」「消耗积分」两列，剩余：ID、邮箱、昵称、等级、等级到期、状态、最后登录、操作
+- 行模板同步删除 `total_earned / total_points`、`consumed_points` 两个单元格
+- 空状态/加载中/加载失败四行的 `colspan` 从 10 改为 8，避免表格错位
+
+### 备注
+
+- 用户详情弹窗里的「总积分」「每日额度」输入框本次未动，仍可编辑；等第 4 批重构时一起处理
+- `users.html` 内联脚本语法检查通过
+
 ## 2026-12-28｜转型纯 BYOK：开放注册 + 下线平台代付通道（批 1+2）
 
 - 模块：`backend/server.js`、`backend/controllers/authController.js`、`src/services/quotaService.ts`（删除）
