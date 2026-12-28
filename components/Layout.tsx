@@ -3,12 +3,9 @@ import { AppTab, CreativeDomain, UserTier, ConversationNode, ConversationMode, U
 import { getTranslation } from '../i18n/locales.ts';
 import {
   Home, MessageCircle, Image as ImageIcon, Video,
-  ChevronRight, ChevronDown, Plus, X, Settings, Moon, Sun,
-  Sparkles
+  ChevronRight, ChevronDown, Plus, X, Settings, Moon, Sun
 } from 'lucide-react';
 import { AVATAR_KEY } from '../constants.ts';
-import { useMagicSchoolEnabled, setMagicSchoolEnabled } from '../services/magicSchoolChannel.ts';
-import MagicSchoolPolicy from './MagicSchoolPolicy.tsx';
 import AppShell from '../src/shell/AppShell.tsx';
 import Button from '../src/ui/Button';
 
@@ -184,7 +181,6 @@ const Layout: React.FC<LayoutProps> = ({
   preferences, onPreferencesChange,
 }) => {
   const t = getTranslation(preferences?.language || 'zh-CN');
-  const magicSchoolEnabled = useMagicSchoolEnabled();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
   const [logoLoadError, setLogoLoadError] = useState(false);
@@ -419,32 +415,10 @@ const Layout: React.FC<LayoutProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px 8px' }}>
-            <Sparkles size={14} style={{ color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-3)' }} />
-            <span style={{ fontSize: 12, color: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-text-2)' }}>
-              {preferences?.language === 'en-US' ? 'Magic School' : '魔法学校'}
+            <span style={{ fontSize: 11, color: 'var(--kb-text-3)' }}>
+              {preferences?.language === 'en-US' ? 'Model fees are billed by the provider you configure' : '模型费用由你自备的 Key 承担'}
             </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={magicSchoolEnabled}
-              aria-label={preferences?.language === 'en-US' ? 'Magic School' : '魔法学校'}
-              onClick={() => setMagicSchoolEnabled(!magicSchoolEnabled)}
-              style={{
-                marginLeft: 'auto', width: 34, height: 18, borderRadius: 999, border: 0, cursor: 'pointer',
-                background: magicSchoolEnabled ? 'var(--kb-accent)' : 'var(--kb-surface-3)', position: 'relative'
-              }}
-            >
-              <span style={{
-                position: 'absolute', top: 2, left: magicSchoolEnabled ? 18 : 2, width: 14, height: 14,
-                borderRadius: '50%', background: '#fff', transition: 'left 160ms'
-              }} />
-            </button>
           </div>
-          {magicSchoolEnabled && (
-            <div style={{ padding: '0 12px 8px' }}>
-              <MagicSchoolPolicy language={preferences?.language} />
-            </div>
-          )}
 
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '2px 8px 8px' }}>
             {tree.map((node) => (

@@ -257,16 +257,8 @@ const JOB_ERROR_HINTS: Record<'zh' | 'en', Record<string, string>> = {
     PATH_NOT_FOUND: '目录不存在，请重新选择',
     PATH_NOT_ALLOWED: '目录不在允许范围内',
     LOCAL_FS_DISABLED: '本地目录功能仅限本机使用',
-    // 免费视频通道：排队/限流是常态，给出能照做的动作，而不是一句“失败”
-    AGNES_VIDEO_QUEUE_FULL: '免费视频排队已满，已自动等待重试仍未排上，请过几分钟再试一次',
-    AGNES_RATE_LIMITED: '免费通道请求太频繁，等一会儿再试',
-    AGNES_BUSY: '免费通道繁忙，稍后重试',
-    AGNES_TIMEOUT: '免费通道响应超时，稍后重试',
-    AGNES_AUTH_FAILED: '免费通道鉴权失败，请联系管理员',
-    AGNES_UPSTREAM_ERROR: '免费通道调用失败，稍后重试',
-    AGNES_EMPTY_RESULT: '免费通道没有返回视频任务，稍后重试',
     VIDEO_FRAME_REQUIRED: '首尾帧模式至少要接一张首帧或尾帧图片',
-    MODEL_NOT_ALLOWED: '该视频模型不在免费通道白名单内，请换一个'
+    MODEL_NOT_ALLOWED: '该视频模型不在可用白名单内，请换一个'
   },
   en: {
     EMPTY_OUTPUT: 'The model returned nothing. Retry or pick another model',
@@ -279,15 +271,8 @@ const JOB_ERROR_HINTS: Record<'zh' | 'en', Record<string, string>> = {
     PATH_NOT_FOUND: 'Folder not found. Select another one',
     PATH_NOT_ALLOWED: 'That folder is outside the allowed scope',
     LOCAL_FS_DISABLED: 'Local folders are available on this machine only',
-    AGNES_VIDEO_QUEUE_FULL: 'The free video queue is full and the automatic retries gave up. Try again in a few minutes',
-    AGNES_RATE_LIMITED: 'Too many requests on the free channel. Wait a moment and retry',
-    AGNES_BUSY: 'The free channel is busy. Try again shortly',
-    AGNES_TIMEOUT: 'The free channel timed out. Try again shortly',
-    AGNES_AUTH_FAILED: 'Free channel authentication failed. Contact your administrator',
-    AGNES_UPSTREAM_ERROR: 'The free channel call failed. Try again shortly',
-    AGNES_EMPTY_RESULT: 'The free channel returned no video job. Try again shortly',
     VIDEO_FRAME_REQUIRED: 'First/frame mode needs at least one first or last frame image',
-    MODEL_NOT_ALLOWED: 'This video model is not on the free channel allowlist. Pick another one'
+    MODEL_NOT_ALLOWED: 'This video model is not on the allowlist. Pick another one'
   }
 };
 

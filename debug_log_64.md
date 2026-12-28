@@ -1,5 +1,33 @@
 # 调试日志
 
+## 2026-12-28｜魔法学校（Agnes 试用通道）彻底下线
+
+- 模块：`backend/server.js`、`backend/providers/index.js`、`backend/providers/catalog.js`、`services/magicSchoolChannel.ts`、`components/Layout.tsx`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`、`components/SettingsPanel.tsx`、`src/studio/api/studioClient.ts`、`src/studio/panels/MediaPanel.tsx`
+
+### 决策
+
+产品已改纯 BYOK，平台不再承担任何模型费用。魔法学校是最后一个用服务端 Key 的免费通道（`AGNES_API_KEY`），一并淘汰。
+
+### 后端断供
+
+- `POST /api/agnes/*` 统一返回 `410 { error: 'MAGIC_SCHOOL_RETIRED' }`
+- 从 `providers/index.js` 注销 `agnes` 适配器，从 `providers/catalog.js` 删除「Agnes 试用」厂商与 3 个模型，工作室厂商列表不再出现它
+- 适配器与路由文件保留在磁盘（`providers/agnes.js`、`routes/agnes.js`、`services/agnesService.js`），不挂载
+
+### 前端收敛
+
+- `services/magicSchoolChannel.ts` 改成「死开关」：`isMagicSchoolEnabled()` 恒 false 并清掉历史 localStorage，`setMagicSchoolEnabled()` 不再生效。这样经典版里十几处 `magicSchoolEnabled` 分支自动走不到，不用逐个改
+- `components/Layout.tsx` 删除侧栏「魔法学校」开关与政策弹窗，换成一行说明「模型费用由你自备的 Key 承担」
+- 登录/注册/找回密码三处误导文案改掉（原文「注册即送 1000 积分，可试用魔法学校模型」已与现状不符）
+- `src/studio/api/studioClient.ts` 删除 7 个 `AGNES_*` 错误码（中英各 7 条）
+- `src/studio/panels/MediaPanel.tsx` 媒体面板文案去掉 Agnes 字样
+
+### 备注
+
+- `npx tsc --noEmit` 全量通过；三个后端文件 `node --check` 通过
+- 服务器 `.env` 里的 `AGNES_API_KEY` / `AGNES_API_KEYS` 已无用，可删（下次改配置时顺手清）
+- 免费图像通道 Pollinations 未在本轮范围内，保持原样
+
 ## 2026-12-28｜后台用户列表去掉积分列（批 3）
 
 - 模块：`backend/admin/users.html`

@@ -306,7 +306,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </div>
 
           <p className="text-center kb-fs-10 text-white/20">
-            注册即可免费试用魔法学校模型，充值后升级为正式用户
+            注册后到工作室内配置自己的 API Key 即可开始使用
           </p>
         </div>
       );

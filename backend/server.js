@@ -138,9 +138,13 @@ app.use(['/api/ph8', '/api/ph8-openai', '/api/gateway'], (req, res) => res.statu
 
 app.use('/api/upload', uploadRoutes);
 
-// 魔法学校 Agnes 试用通道
-const agnesRoutes = require('./routes/agnes');
-app.use('/api/agnes', agnesRoutes);
+// 魔法学校（Agnes 试用通道）已于 2026-12-28 彻底下线
+// 产品改为纯 BYOK，平台不再提供任何免费/代付模型通道
+app.use('/api/agnes', (req, res) => res.status(410).json({
+  success: false,
+  error: 'MAGIC_SCHOOL_RETIRED',
+  message: '魔法学校试用通道已下线，请在数字工作室配置自己的 API Key'
+}));
 
 // 搜索路由
 const searchRoutes = require('./routes/search');

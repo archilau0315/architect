@@ -1,7 +1,8 @@
 /**
- * 魔法学校全局开关（P3）
- * 开关打开后，对话 / 生图 / 视频三条链路在下一次请求时静默改走 Agnes；
- * 界面组件不重挂载、不感知切换。状态存 localStorage，跨标签页同步。
+ * 魔法学校全局开关（已于 2026-12-28 彻底下线）
+ *
+ * 保留本模块只为兼容仍引用它的旧界面代码：开关恒为关闭，
+ * 并清掉历史写入的 localStorage 状态，避免老用户仍尝试走已下线的 Agnes 通道。
  */
 import { useEffect, useState } from 'react';
 
@@ -10,23 +11,25 @@ const CHANGE_EVENT = 'magic-school-channel-change';
 
 export function isMagicSchoolEnabled(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
-    return false;
+    /* 存储不可用时忽略 */
   }
+  return false;
 }
 
-export function setMagicSchoolEnabled(enabled: boolean): void {
+export function setMagicSchoolEnabled(_enabled: boolean): void {
+  // 通道已下线，任何开启请求都不再生效
   try {
-    localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
-    /* 存储不可用时仅本次会话生效 */
+    /* 存储不可用时忽略 */
   }
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: enabled }));
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: false }));
 }
 
 export function subscribeMagicSchool(listener: (enabled: boolean) => void): () => void {
-  const handler = () => listener(isMagicSchoolEnabled());
+  const handler = () => listener(false);
   window.addEventListener(CHANGE_EVENT, handler);
   window.addEventListener('storage', handler);
   return () => {
@@ -36,7 +39,7 @@ export function subscribeMagicSchool(listener: (enabled: boolean) => void): () =
 }
 
 export function useMagicSchoolEnabled(): boolean {
-  const [enabled, setEnabled] = useState(isMagicSchoolEnabled);
-  useEffect(() => subscribeMagicSchool(setEnabled), []);
+  const [enabled] = useState(false);
+  useEffect(() => () => undefined, []);
   return enabled;
 }

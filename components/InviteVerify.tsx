@@ -436,7 +436,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified, initialMode = '
                   </div>
                   <div>
                     <p className="text-green-400 text-sm font-bold">新用户福利</p>
-                    <p className="text-white/60 text-xs">注册即送 <span className="text-green-400 font-bold">1000 积分</span> 体验金，可先试用魔法学校模型</p>
+                    <p className="text-white/60 text-xs">自备 API Key 即可使用，模型费用由你自己承担</p>
                   </div>
                 </div>
               </div>
@@ -462,7 +462,7 @@ const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified, initialMode = '
         </div>
 
         <p className="text-center text-slate-600 text-xs mt-6">
-          注册即可免费试用魔法学校模型，充值后升级为正式用户
+          注册后到工作室内配置自己的 API Key 即可开始使用
         </p>
       </div>
 

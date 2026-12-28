@@ -4,7 +4,6 @@
 const openaiCompatible = require('./openaiCompatible');
 const google = require('./google');
 const anthropic = require('./anthropic');
-const agnes = require('./agnes');
 const ctyun = require('./ctyun');
 const { ProviderError } = require('./http');
 
@@ -12,7 +11,6 @@ const ADAPTERS = {
   openai: openaiCompatible,
   google,
   anthropic,
-  agnes,
   ctyun
 };
 
