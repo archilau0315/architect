@@ -1,5 +1,34 @@
 # 调试日志
 
+## 2026-12-28｜接入天翼云息壤（MaaS）模型
+
+- 模块：`backend/providers/ctyun.js`（新增）、`backend/providers/index.js`、`backend/providers/catalog.js`
+
+### 改动
+
+1. 新增 `ctyun` 协议适配器：复用 OpenAI 的对话结构，但自测与报错两处按天翼云的特例处理
+2. `providers/index.js`：注册 `ctyun` → `./ctyun`
+3. `providers/catalog.js`：新增内置厂商「天翼云息壤」，Base URL `https://wishub-x6.ctyun.cn/v1`，挂 11 个对话模型
+
+### 踩坑
+
+1. 用户给的 `https://ctxirang.ctyun.cn/maas/service/serviceGroup` 是控制台网页，不是接口地址，POST 一律 405
+2. 真实网关是 `https://wishub-x6.ctyun.cn/v1`（OpenAI 兼容）。逐个探测 `wishub-x1..x10` 只有 x6 有响应
+3. 该网关 `/models` 恒返回 `AppKey不存在，请使用正确的AppKey`，与密钥是否正确无关 → 自测改为「用目录里的模型做一次 1 token 对话」
+4. 报错体把真实原因放在 `detail` 里（嵌套 JSON 字符串），通用适配器只能显示 `INVOKE_MODEL_ERROR` → 新增 `unwrapMessage()` 展开成中文原因
+
+### 验证
+
+- 两个 AppKey 均能通过鉴权，但**没有任何模型被开通/授权**：
+  - `模型未开通`：DeepSeek-V3 / V3.1 / V3.2 / R1 / R1-0528 / Qwen3-32B / Qwen2.5-72B / GLM-5.1 / Kimi-K2 / Doubao-Seed-2.0-pro
+  - `模型不存在`：GLM-4.5、GLM-4.6、MiniMax-M2、ERNIE-4.5、Qwen3-VL-235B-A22B 等
+- 适配器实测：自测返回 `MODEL_NOT_ACTIVATED`，文案为「密钥可以通过鉴权，但目录里的模型在当前账号下未开通…（上游返回：模型未开通，请联系管理员）」
+- 三个文件 `node --check` 通过
+
+### 待办
+
+- 用户需在息壤控制台「服务组」里开通至少一个模型（建议 `DeepSeek-V3`），开通后把 AppKey 填进项目密钥设置即可使用
+
 ## 2026-12-28｜NSIS 安装包打包成功（对齐 ArchiKen 方式）
 
 - 模块：`electron-builder.yml`、`build/nsis-shortcuts.nsh`（新增）、`scripts/build-installer.cjs`（新增）、`package.json`

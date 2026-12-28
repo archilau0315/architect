@@ -111,6 +111,26 @@ const BUILTIN_PROVIDERS = [
     ]
   },
   {
+    key: 'ctyun',
+    name: '天翼云息壤',
+    protocol: 'ctyun',
+    baseUrl: 'https://wishub-x6.ctyun.cn/v1',
+    docsUrl: 'https://ctxirang.ctyun.cn/maas/service/serviceGroup',
+    models: [
+      { id: 'DeepSeek-V3', label: 'DeepSeek V3（推荐）', capabilities: ['chat'] },
+      { id: 'DeepSeek-V3.1', label: 'DeepSeek V3.1', capabilities: ['chat'] },
+      { id: 'DeepSeek-V3.2', label: 'DeepSeek V3.2', capabilities: ['chat'] },
+      { id: 'DeepSeek-R1', label: 'DeepSeek R1（推理）', capabilities: ['chat'] },
+      { id: 'DeepSeek-R1-0528', label: 'DeepSeek R1 0528（推理）', capabilities: ['chat'] },
+      { id: 'Qwen3-32B', label: 'Qwen3 32B', capabilities: ['chat'] },
+      { id: 'Qwen3-235B-A22B', label: 'Qwen3 235B A22B', capabilities: ['chat'] },
+      { id: 'Qwen2.5-72B-Instruct', label: 'Qwen2.5 72B', capabilities: ['chat'] },
+      { id: 'GLM-5.1', label: 'GLM-5.1', capabilities: ['chat'] },
+      { id: 'Kimi-K2', label: 'Kimi K2', capabilities: ['chat'] },
+      { id: 'Doubao-Seed-2.0-pro', label: '豆包 Seed 2.0 Pro', capabilities: ['chat'] }
+    ]
+  },
+  {
     key: 'siliconflow',
     name: '硅基流动',
     protocol: 'openai',
