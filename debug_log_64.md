@@ -1,5 +1,37 @@
 # 调试日志
 
+## 2026-12-28｜转型纯 BYOK：开放注册 + 下线平台代付通道（批 1+2）
+
+- 模块：`backend/server.js`、`backend/controllers/authController.js`、`src/services/quotaService.ts`（删除）
+
+### 决策
+
+产品改为「用户自备 API Key」单轨，老版本客户端不再维护。积分、等级、充值、订单审核随之失去意义。
+
+### 批 1：开放邮箱注册
+
+- `server.js` 补挂 `POST /api/auth/register`（接口 `authController.register` 早已写好，但一直没挂路由，前端无推广码注册实际是 404）
+- 注册逻辑改为纯 BYOK：
+  - 不再赠送 1000 积分，不再写 `point_logs`
+  - 不再设 10 天试用期（`tier_expires_at` 留空）
+  - 等级从 `beta` 改为 `free`
+  - 补签 `sessionToken`（与登录同构），注册后可直接进数字工作室，不用再登录一次
+
+### 批 2：下线平台代付通道
+
+- `/api/ph8`、`/api/ph8-openai`（含原视频任务/项目/资产）、`/api/gateway` 统一返回：
+  `410 { error: 'BYOK_ONLY', message: '平台代付通道已下线，请在数字工作室配置自己的 API Key' }`
+- 删除三个不再使用的 require：`routes/ph8`、`routes/ph8Balance`、`routes/gateway`
+- 删除 `middleware/videoPaidOnly` 的挂载（文件保留，避免误伤）
+- 删除死代码 `src/services/quotaService.ts`（全仓唯一引用是它自己，前端已经不再调积分接口）
+
+### 备注
+
+- `ph8TokenService` 的 require 保留：后台订单审核代码还在用它，等第 4 批下线支付订单时一起清
+- 路由文件 `routes/ph8.js`、`routes/gateway.js` 保留在磁盘上，未挂载，日后需要可恢复
+- `node --check` 两个后端文件通过
+- 影响：0.1.0 / 0.1.2 老客户端若还调用旧通道会收到 410，用户已确认淘汰老版本
+
 ## 2026-12-28｜后台管理角色校验（批 2：页面按钮与提示文案）
 
 - 模块：`backend/admin/users.html`、`models.html`、`beta.html`、`payments.html`、`backend/controllers/adminController.js`

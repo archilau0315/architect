@@ -93,34 +93,30 @@ exports.register = async (req, res) => {
     const bcrypt = require('bcrypt');
     const passwordHash = await bcrypt.hash(password, 10);
     const displayName = nickname || email.split('@')[0];
-    // 与内测注册权益一致：beta 等级、每日 200 积分、注册赠送 1000 积分、10 天有效期
-    const bonusPoints = 1000;
 
+    // 2026-12-28 起改为纯 BYOK：注册只建账号，不再赠送积分、不再设试用期
     const [result] = await db.query(
       `INSERT INTO kbit_users
-        (email, password_hash, nickname, user_tier, total_earned, total_points, daily_quota, daily_used, daily_reset_at, tier_expires_at, status, created_at, updated_at)
-       VALUES (?, ?, ?, 'beta', ?, ?, 200, 0, CURDATE(), DATE_ADD(NOW(), INTERVAL 10 DAY), 1, NOW(), NOW())`,
-      [email, passwordHash, displayName, bonusPoints, bonusPoints]
+        (email, password_hash, nickname, user_tier, total_earned, total_points, daily_quota, daily_used, daily_reset_at, status, created_at, updated_at)
+       VALUES (?, ?, ?, 'free', 0, 0, 0, 0, CURDATE(), 1, NOW(), NOW())`,
+      [email, passwordHash, displayName]
     );
 
     const userId = result.insertId;
 
-    await db.query(
-      'INSERT INTO point_logs (user_id, amount, type, description) VALUES (?, ?, ?, ?)',
-      [userId, bonusPoints, 'bonus', '注册赠送']
-    );
+    console.log(`[注册] 新用户 ${userId}(${email}) 注册成功（BYOK 模式，不赠送积分）`);
 
-    console.log(`[注册] 新用户 ${userId}(${email}) 注册成功，赠送 ${bonusPoints} 积分`);
-
+    // 与登录返回同构，注册后可直接进入数字工作室
     res.json({
       success: true,
       message: '注册成功',
+      sessionToken: signSession({ user_id: userId, email, tier: 'free' }),
       user: {
         userId,
         email,
         nickname: displayName,
-        tier: 'beta',
-        totalPoints: bonusPoints
+        tier: 'free',
+        totalPoints: 0
       }
     });
   } catch (err) {

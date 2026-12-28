@@ -8,10 +8,7 @@ const inviteRoutes = require('./routes/invite');
 const watermarkRoutes = require('./routes/watermark');
 const usageRoutes = require('./routes/usage');
 const betaRoutes = require('./routes/beta');
-const ph8Routes = require('./routes/ph8');
 const planRoutes = require('./routes/plan');
-const ph8BalanceRoutes = require('./routes/ph8Balance');
-const gatewayRoutes = require('./routes/gateway');
 const uploadRoutes = require('./routes/upload');
 const ph8TokenService = require('./services/ph8TokenService');
 const mailService = require('./services/mailService');
@@ -129,41 +126,16 @@ app.use('/api/video-merge', (req, res) => res.status(410).json({
 app.use('/api/usage', usageRoutes);
 app.use('/api/beta', betaRoutes);
 app.use('/api/plan', planRoutes);
-// PH8 余额路由必须在 ph8Routes 之前加载，避免被通配符路由捕获
-app.use('/api/ph8', ph8BalanceRoutes);
-// 收费视频模型付费门槛：非充值用户一律拒绝（魔法学校试用视频不受影响）
-const videoPaidOnly = require('./middleware/videoPaidOnly');
-app.use('/api/ph8/openai/v1', videoPaidOnly);
-app.use('/api/ph8', videoPaidOnly);
-app.use('/api/ph8-openai', videoPaidOnly);
-
-// [修复] /api/ph8/openai/v1 专用挂载必须在通用 /api/ph8 之前，
-// 确保 images/generations 等专用路由优先命中，而不是被通配符 /* 拦截
-// [下线] 经典版视频工作台已于 2026-12-24 下线：任务/项目/资产路由统一返回 410
-// 保留此拦截是为了让老请求拿到明确答复，而不是落到 /api/ph8 通配路由上产生歧义
-app.use([
-  '/api/ph8/video-tasks',
-  '/api/ph8-openai/video-tasks',
-  '/api/ph8/video-projects',
-  '/api/ph8-openai/video-projects',
-  '/api/ph8/video-assets',
-  '/api/ph8-openai/video-assets'
-], (req, res) => res.status(410).json({
+// ==================== 平台代付通道已下线（2026-12-28 全面 BYOK）====================
+// 产品改为「用户自备 API Key」，平台不再代付模型费用：
+// 旧的 /api/ph8、/api/ph8-openai（含视频任务）、/api/gateway 一律返回 410，
+// 由前端引导用户到「数字工作室」配置自己的密钥。
+app.use(['/api/ph8', '/api/ph8-openai', '/api/gateway'], (req, res) => res.status(410).json({
   success: false,
-  error: 'VIDEO_RETIRED',
-  message: '经典版视频工作台已下线，请使用数字工作室'
+  error: 'BYOK_ONLY',
+  message: '平台代付通道已下线，请在数字工作室配置自己的 API Key'
 }));
 
-app.use('/api/ph8/openai/v1', ph8Routes);
-app.use('/api/ph8', ph8Routes);
-// [修复] 前端视频轮询请求可能使用以下路径格式：
-// 格式: /api/ph8-openai/* (旧版前端代码或 vite.config.ts 代理配置)
-app.use('/api/ph8-openai', ph8Routes);
-
-// 通用网关路由（支持多网关）
-// 新格式: /api/gateway/:gatewayKey/*
-// 示例: /api/gateway/ph8/chat/completions
-app.use('/api/gateway', gatewayRoutes);
 app.use('/api/upload', uploadRoutes);
 
 // 魔法学校 Agnes 试用通道
@@ -219,6 +191,9 @@ require('./services/jobRunner').recoverInterruptedJobs();
 // 后续可以逐步迁移到 /api/gateway/ph8/*
 
 // ==================== 用户认证 API ====================
+
+// 用户注册（开放注册：不再需要邀请码）
+app.post('/api/auth/register', authController.register);
 
 // 用户登录
 app.post('/api/auth/login', validateLoginRequest, authController.login);
