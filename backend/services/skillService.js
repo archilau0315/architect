@@ -84,7 +84,7 @@ async function ensureDefaults(userId) {
     {
       name: '汇报版式规范',
       kind: 'style',
-      content: '提案大纲按 P1–P12 编号，每页一个主题；包含设计任务、场地、平面、材料与待确认事项。',
+      content: '提案大纲按 P1、P2… 顺序编号，页数不限，每页一个主题；包含设计任务、场地、平面、材料与待确认事项。',
       triggerKind: 'outline',
       roleKey: 'layout',
       rules: [

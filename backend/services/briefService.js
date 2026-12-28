@@ -30,7 +30,7 @@ const TEMPLATE = [
   { key: 'strategist', kind: 'research', title: '研究资料与约束', instruction: '梳理品牌、竞品与甲方资料，提炼 5 条可用结论。' },
   { key: 'strategist', kind: 'strategy', title: '策略主张', instruction: '给出定位、目标受众与三条品牌主张，每条不超过 20 字。' },
   { key: 'visual', kind: 'visual', title: '主视觉方向', instruction: '描述 3 张主视觉的画面方向：构图、材质、光线、色彩。' },
-  { key: 'layout', kind: 'outline', title: '提案大纲', instruction: '给出 12 页提案的页序与每页一句话要点。' },
+  { key: 'layout', kind: 'outline', title: '提案大纲', instruction: '给出提案的页序与每页一句话要点，页数不限，按内容需要组织。' },
   { key: 'layout', kind: 'slides', title: '版式细化', instruction: '每页标题不超过 28 字，列出图表与配图建议。' },
   { key: 'frontend', kind: 'page', title: '落地页结构', instruction: '输出单文件 HTML 落地页的区块结构（首屏/卖点/案例/表单）。' },
   { key: 'strategist', kind: 'review', title: '审核与验收', instruction: '按验收标准逐项核对：品牌色、页数、字数、链接。' }

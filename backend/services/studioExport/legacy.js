@@ -5,8 +5,6 @@
 const fs = require('fs');
 const { saveBuffer, saveText } = require('../studioAssets');
 
-const MAX_SLIDES = 30;
-
 function normalizeSlides(input) {
   const slides = Array.isArray(input) ? input : [];
   return slides
@@ -17,8 +15,7 @@ function normalizeSlides(input) {
         .filter(Boolean)
         .slice(0, 8)
     }))
-    .filter((slide) => slide.title || slide.bullets.length > 0)
-    .slice(0, MAX_SLIDES);
+    .filter((slide) => slide.title || slide.bullets.length > 0);
 }
 
 /**

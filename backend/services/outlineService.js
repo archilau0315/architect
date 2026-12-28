@@ -49,7 +49,7 @@ function buildOutline({ total = 350, site = '', params = {} } = {}) {
   ];
 
   return [
-    '## 提案大纲（12 页）',
+    `## 提案大纲（${pages.length} 页，可按需增删）`,
     '',
     `总建筑面积 ${total}㎡；一层 ${ground.toFixed(1)}㎡、二层 ${upper.toFixed(1)}㎡。`,
     '',

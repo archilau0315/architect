@@ -122,7 +122,7 @@ async function aiSlides(userId, text, title, projectId = null) {
       temperature: 0.4,
       maxTokens: 2000,
       messages: [
-        { role: 'system', content: '你是提案版式设计师，擅长把段落整理成 8–12 页幻灯片。只输出 JSON。' },
+        { role: 'system', content: '你是提案版式设计师，擅长把段落整理成幻灯片，页数不限，按内容需要组织。只输出 JSON。' },
         {
           role: 'user',
           content: [

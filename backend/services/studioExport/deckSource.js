@@ -9,9 +9,7 @@ const db = require('../../db');
 const { toLocalFile } = require('../variantService');
 const { getTheme, DEFAULT_TEMPLATE } = require('./theme');
 
-const MAX_DIRECTIONS = 8;
 const MAX_COMPARE = 4;
-const MAX_PAGES = 30;
 
 function parseJson(value, fallback) {
   if (!value) return fallback;
@@ -92,13 +90,13 @@ function normalizeDirection(item, index) {
 }
 
 /** 从项目任务里收图（只取当前用户自己的） */
-async function loadProjectDirections(userId, projectId, limit) {
+async function loadProjectDirections(userId, projectId) {
   const [rows] = await db.query(
     `SELECT * FROM kbit_jobs
       WHERE user_id = ? AND status = 'succeeded' AND type IN ('image','video')
         AND CAST(JSON_UNQUOTE(JSON_EXTRACT(input_json, '$.projectId')) AS UNSIGNED) = ?
-      ORDER BY created_at DESC LIMIT ?`,
-    [userId, Number(projectId), limit]
+      ORDER BY created_at DESC`,
+    [userId, Number(projectId)]
   );
   const list = [];
   for (const row of rows) {
@@ -189,9 +187,8 @@ async function buildSpec(deckInput, options = {}) {
     .filter(Boolean);
 
   if (directions.length === 0 && input.projectId && options.userId) {
-    directions = await loadProjectDirections(options.userId, input.projectId, MAX_DIRECTIONS);
+    directions = await loadProjectDirections(options.userId, input.projectId);
   }
-  directions = directions.slice(0, MAX_DIRECTIONS);
 
   const brief = normalizeBrief(input.brief);
   const metrics = normalizeMetrics(input.metrics);
@@ -213,9 +210,9 @@ async function buildSpec(deckInput, options = {}) {
     compare,
     directions,
     tracePages,
-    pageCount: Math.min(pageCount, MAX_PAGES),
+    pageCount,
     note: '视觉差异度为方案方向参考值，非几何精度，不可用于工程校核'
   };
 }
 
-module.exports = { buildSpec, traceFromRow, MAX_DIRECTIONS };
+module.exports = { buildSpec, traceFromRow };

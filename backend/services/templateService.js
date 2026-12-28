@@ -22,7 +22,7 @@ const TEMPLATES = [
       { title: '平面功能关系', kind: 'plan', agentKey: 'layout', instruction: '按 350㎡ 两层、5 卧 5 卫、双主卧套间、大厨房连餐厅、双车位车库，给出一层与二层的房间邻接关系与流线（入户—客厅—餐厨—车库；二层主卧/次卧/家庭厅），说明动静分区与采光朝向；不需要精确尺寸，给出面积建议值与关系即可。' },
       { title: '图纸生成', kind: 'drawings', agentKey: 'layout', instruction: '按几何雏形生成一层/二层平面、剖面、立面 SVG，并说明图面内容与比例。' },
       { title: '总平上色与鸟瞰', kind: 'mediaplan', agentKey: 'visual', instruction: '以项目现状图为参考，生成总平上色与鸟瞰效果图并入库。' },
-      { title: '提案大纲', kind: 'outline', agentKey: 'layout', instruction: '给出 12 页提案页序与每页一句话要点。' },
+      { title: '提案大纲', kind: 'outline', agentKey: 'layout', instruction: '给出提案页序与每页一句话要点，页数不限，按内容需要组织。' },
       { title: '版式细化', kind: 'slides', agentKey: 'layout', instruction: '每页标题不超过 28 字，列出图表与配图建议。' },
       { title: '项目落地页', kind: 'page', agentKey: 'frontend', instruction: '输出单文件 HTML 落地页结构：首屏、策略、案例、联系。' },
       { title: '审核与验收', kind: 'review', agentKey: 'strategist', instruction: '按验收标准核对：品牌色、页数、字数、链接、错别字。' },

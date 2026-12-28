@@ -333,7 +333,7 @@ export async function runCardJob(params: RunCardParams): Promise<void> {
             { role: 'system', content: SYSTEM_PROMPT },
             {
               role: 'user',
-              content: `请为主题「${prompt}」编写演示大纲${contextText}${attachText}\n只返回 JSON，不要解释：{"slides":[{"title":"页标题","bullets":["要点1","要点2"]}]}，共 6-10 页。`
+              content: `请为主题「${prompt}」编写演示大纲${contextText}${attachText}\n只返回 JSON，不要解释：{"slides":[{"title":"页标题","bullets":["要点1","要点2"]}]}，页数不限，按内容需要组织。`
             }
           ],
           temperature: settings.temperature,

@@ -1,5 +1,36 @@
 # 调试日志
 
+## 2026-12-28｜PPT / HTML 生成不再限定页数
+
+- 模块：画布 PPT 提示词、提案大纲/版式模板、交付物与方案册导出
+- 背景：用户要求「生成的 PPT 或 html，不要限定页数」，经确认为全部放开（提示词 + 模板 + 导出截断 + 方案册上限）
+
+### 改动清单
+
+1. 提示词去页数（6 处）
+   - `src/studio/canvas/cardJobs.ts`：画布 PPT 大纲「共 6-10 页」→「页数不限，按内容需要组织」
+   - `backend/services/deliverableService.js`：「8–12 页幻灯片」→ 不限页数
+   - `backend/services/briefService.js`、`templateService.js`：「给出 12 页提案页序」→ 不限页数
+   - `backend/services/agentSeeds.js`、`skillService.js`：「按 P1–P12 编号」→「按 P1、P2… 顺序编号，页数不限」
+2. 固定模板（2 处）
+   - `backend/services/outlineService.js`：标题「提案大纲（12 页）」→ 按实际条目数动态显示，并注明可按需增删
+   - `backend/services/slidesService.js`：标题「版式细化（12 页）」→「版式细化（页数不限）」，末尾补充页序仅为建议、可增删
+3. 导出硬截断（2 处）
+   - `backend/services/studioExport/legacy.js`：删除 `MAX_SLIDES = 30` 与 `.slice(0, MAX_SLIDES)`，模型给多少页就导出多少页
+   - `backend/services/studioExport/deckSource.js`：删除 `MAX_PAGES = 30`、`MAX_DIRECTIONS = 8`；`loadProjectDirections` 去掉 SQL `LIMIT ?`，`pageCount` 不再 `Math.min` 截断；导出项同步去掉 `MAX_DIRECTIONS`
+   - 保留 `MAX_COMPARE = 4`：它只是单页对比图的排版数量，不限制总页数
+
+### 验证
+
+- `node --check` 9 个后端改动文件全部通过
+- `npx tsc --noEmit` 通过
+- `backend/scripts/check-deck.js` 的页数断言（3 个方向 = 8 页）与本次改动兼容，无需调整
+
+### 备注
+
+- 后端需上传服务器并 `pm2 restart kbitai-api` 才生效；前端需重新 build 上传。部署等用户指令
+- 桌面客户端若要用新提示词，需重跑 `npm run make:portable` 并重打 zip
+
 ## 2026-12-26｜图标最终方案：复制到 %LOCALAPPDATA% 再引用（已验证显示正常）
 
 - 模块：`scripts/portable.cjs`
