@@ -79,6 +79,7 @@ function verifyAdminToken(req, res, next) {
  */
 const ROLE_ALIAS = {
   super_admin: 'super',
+  dev: 'super',
   admin: 'admin',
   operator: 'operator',
   viewer: 'viewer'

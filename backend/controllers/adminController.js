@@ -1,6 +1,7 @@
 const db = require('../db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { normalizeRole } = require('../middleware/adminAuth');
 
 // [安全修复] 强制从环境变量加载，不允许弱默认值
 // 如果未设置 JWT_SECRET，服务启动时应直接退出（见 server.js 启动校验）
@@ -403,10 +404,10 @@ exports.createConfig = async (req, res) => {
     const { config_key, config_value, description, category } = req.body;
     if (!config_key) return res.status(400).json({ error: '配置键名不能为空' });
 
-    // 仅允许敏感配置操作的角色
-    const allowedRoles = ['dev', 'super', 'admin'];
-    if (!allowedRoles.includes(req.admin?.role)) {
-      return res.status(403).json({ error: '无权执行此操作，请联系 Dev 管理员' });
+    // 仅允许敏感配置操作的角色（super 规范名；兼容 dev）
+    const allowedRoles = ['dev', 'super'];
+    if (!allowedRoles.includes(normalizeRole(req.admin?.role))) {
+      return res.status(403).json({ error: '无权执行此操作，请联系超级管理员' });
     }
 
     await db.query(
@@ -426,7 +427,7 @@ exports.deleteConfig = async (req, res) => {
     const key = req.params.key;
 
     const allowedRoles = ['dev', 'super'];
-    if (!allowedRoles.includes(req.admin?.role)) {
+    if (!allowedRoles.includes(normalizeRole(req.admin?.role))) {
       return res.status(403).json({ error: '无权删除配置，请联系超级管理员' });
     }
 
@@ -450,9 +451,9 @@ exports.updateConfig = async (req, res) => {
     const isSensitive = sensitivePatterns.some(p => key.toLowerCase().includes(p));
 
     if (isSensitive) {
-      const allowedRoles = ['dev', 'super', 'admin'];
-      if (!allowedRoles.includes(req.admin?.role)) {
-        return res.status(403).json({ error: '无权修改此敏感配置，请联系 Dev 管理员' });
+      const allowedRoles = ['dev', 'super'];
+      if (!allowedRoles.includes(normalizeRole(req.admin?.role))) {
+        return res.status(403).json({ error: '无权修改此敏感配置，请联系超级管理员' });
       }
     }
 

@@ -1,5 +1,25 @@
 # 调试日志
 
+## 2026-12-28｜后台管理角色校验（批 2：页面按钮与提示文案）
+
+- 模块：`backend/admin/users.html`、`models.html`、`beta.html`、`payments.html`、`backend/controllers/adminController.js`
+
+### 改动
+
+- 四个后台页面读出 `admin_user.role`，按角色决定写操作入口是否出现：
+  - `users.html`：非 super/admin 隐藏「编辑」「删除」，只剩「查看」；详情窗隐藏「保存修改」
+  - `models.html`：系统配置页只给 super 显示「查看密钥 / 保存 / 删除 / 添加新密钥」，普通配置的输入框和开关对其它角色置灰（disabled）；提示文案「仅Dev可操作」改为「仅超级管理员可操作」
+  - `beta.html`：内测审核按钮只给 super/admin，其它角色显示「无审核权限」
+  - `payments.html`：订单「通过 / 拒绝」同上
+- `models.html` 失败弹窗改为优先读 `data.message`（403 时显示中文而不是「FORBIDDEN」）
+- `adminController.js` 里原有的三处角色判断改用同一个 `normalizeRole()`，避免 `super_admin` 被误判；配置写操作统一为 super（兼容 dev），提示文案改为「请联系超级管理员」
+- `normalizeRole()` 增加 `dev → super` 映射：历史上页面把 dev 当最高权限，避免老账号被新校验误锁
+
+### 备注
+
+- 页面只是"看不见入口"，真正的拦截仍在接口层，改前端改不掉权限
+- 用 `vm.Script` 抽检 7 个后台页面的内联脚本语法，全部通过；三个后端文件 `node --check` 通过
+
 ## 2026-12-28｜后台管理写接口加角色校验（批 1：仅接口层）
 
 - 模块：`backend/middleware/adminAuth.js`、`backend/server.js`
@@ -11,8 +31,8 @@
 ### 改动
 
 - `adminAuth.js` 新增 `requireRole(...roles)` 中间件与 `normalizeRole()`：
-  - `super` 永远放行；兼容 `kbit_admins` 表的 `super_admin` 写法
-  - 未识别角色一律按 `viewer`（只读）处理，避免脏数据提权
+  - `super` 永远放行；`super_admin`、`dev` 统一归为 super
+  - 角色为空按 `viewer` 处理；其它未识别角色不会被任何 `requireRole` 列表接受（等同只读）
   - 拒绝时返回 `403 { error: 'FORBIDDEN', message: '当前账号权限不足，请联系超级管理员' }`
 - `server.js` 按角色给写接口挂闸：
 

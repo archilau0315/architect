@@ -144,6 +144,13 @@
         const API = window.location.hostname === 'localhost' ? 'http://localhost:3001' : 'https://api.kbitai.com.cn';
         let currentOrderId = null;
         let token = localStorage.getItem('admin_token');
+        // 只有 super / admin 能审核订单，operator / viewer 只能看
+        let canAudit = (function () {
+            try {
+                const admin = JSON.parse(localStorage.getItem('admin_user') || '{}');
+                return admin.role === 'super' || admin.role === 'super_admin' || admin.role === 'dev' || admin.role === 'admin';
+            } catch (e) { return false; }
+        })();
 
         function getAuthHeaders() {
             return {
@@ -224,8 +231,12 @@
                         <td class="px-6 py-4 text-sm">`;
 
                     if (order.status === 'pending') {
-                        html += `<button onclick="openVerifyModal(${order.id}, '${order.order_no}', '${order.user_email || order.user_id}', ${order.amount_cny}, ${order.points})" class="px-3 py-1 bg-success text-white rounded text-xs hover:bg-success/90 mr-1">通过</button>`;
-                        html += `<button onclick="openRejectModal(${order.id}, '${order.order_no}')" class="px-3 py-1 bg-danger text-white rounded text-xs hover:bg-danger/90">拒绝</button>`;
+                        if (canAudit) {
+                            html += `<button onclick="openVerifyModal(${order.id}, '${order.order_no}', '${order.user_email || order.user_id}', ${order.amount_cny}, ${order.points})" class="px-3 py-1 bg-success text-white rounded text-xs hover:bg-success/90 mr-1">通过</button>`;
+                            html += `<button onclick="openRejectModal(${order.id}, '${order.order_no}')" class="px-3 py-1 bg-danger text-white rounded text-xs hover:bg-danger/90">拒绝</button>`;
+                        } else {
+                            html += `<span class="text-xs text-gray-400">无审核权限</span>`;
+                        }
                     } else {
                         html += `<span class="text-xs text-gray-400">${order.admin_note || '-'}</span>`;
                     }

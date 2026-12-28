@@ -357,8 +357,15 @@
             if (adminUser) {
                 const admin = JSON.parse(adminUser);
                 document.getElementById('adminName').textContent = admin.username || '管理员';
+                // 只有 super / admin 能改用户，operator / viewer 只能查看
+                canManageUsers = (admin.role === 'super' || admin.role === 'super_admin' || admin.role === 'dev' || admin.role === 'admin');
             }
             
+            // 只读角色隐藏「保存修改」，详情窗只做查看
+            if (!canManageUsers) {
+                document.getElementById('saveUser').classList.add('hidden');
+            }
+
             // 退出登录
             document.getElementById('logoutButton').addEventListener('click', function() {
                 localStorage.removeItem('admin_token');
@@ -389,6 +396,7 @@
         
         let currentPage = 1;
         let currentUserId = null;
+        let canManageUsers = false; // 全局：当前账号是否有改/删用户的权限
         let userUsageChart = null;  // 图表实例管理
         
         function loadUsers() {
@@ -487,12 +495,13 @@
                             <button onclick="viewUser(${user.id})" class="text-primary hover:text-secondary mr-3">
                                 <i class="fa fa-eye"></i> 查看
                             </button>
+                            ${canManageUsers ? `
                             <button onclick="editUser(${user.id})" class="text-info hover:text-blue-700 mr-3">
                                 <i class="fa fa-edit"></i> 编辑
                             </button>
                             <button onclick="deleteUser(${user.id})" class="text-danger hover:text-red-700">
                                 <i class="fa fa-trash"></i> 删除
-                            </button>
+                            </button>` : ''}
                         </td>
                     `;
                     

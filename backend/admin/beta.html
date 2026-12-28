@@ -156,6 +156,8 @@
     </div>
     
     <script>
+        let canAudit = false; // 全局：当前账号是否有审核权限
+
         document.addEventListener('DOMContentLoaded', function() {
             // 检查登录状态
             const adminToken = localStorage.getItem('admin_token');
@@ -169,6 +171,8 @@
             if (adminUser) {
                 const admin = JSON.parse(adminUser);
                 document.getElementById('adminName').textContent = admin.username || '管理员';
+                // 只有 super / admin 能审核，operator / viewer 只能看
+                canAudit = (admin.role === 'super' || admin.role === 'super_admin' || admin.role === 'dev' || admin.role === 'admin');
             }
             
             // 退出登录
@@ -220,14 +224,14 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            ${request.status === 'pending' ? `
+                            ${request.status === 'pending' ? (canAudit ? `
                                 <button onclick="approveBeta(${request.id})" class="text-success hover:text-green-700 mr-3">
                                     <i class="fa fa-check"></i> 批准
                                 </button>
                                 <button onclick="rejectBeta(${request.id})" class="text-danger hover:text-red-700">
                                     <i class="fa fa-times"></i> 拒绝
                                 </button>
-                            ` : `
+                            ` : `<span class="text-gray-400">无审核权限</span>`) : `
                                 <span class="text-gray-500">已处理</span>
                             `}
                         </td>
