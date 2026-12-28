@@ -180,14 +180,32 @@ exports.getUser = async (req, res) => {
 // 更新用户
 exports.updateUser = async (req, res) => {
   try {
-    const { user_tier, status, tier_expires_at, total_points, daily_quota } = req.body;
+    const { user_tier, status, tier_expires_at } = req.body;
     await db.query(
-      'UPDATE kbit_users SET user_tier=?, status=?, tier_expires_at=?, total_points=?, daily_quota=? WHERE id=?',
-      [user_tier, status, tier_expires_at || null, total_points, daily_quota, req.params.id]
+      'UPDATE kbit_users SET user_tier=?, status=?, tier_expires_at=? WHERE id=?',
+      [user_tier, status, tier_expires_at || null, req.params.id]
     );
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: '服务器错误' });
+  }
+};
+
+// 查询用户自备的 API Key（BYOK 模式下管理员真正需要看的信息）
+exports.getUserKeys = async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+    if (!userId) return res.status(400).json({ success: false, message: '用户 ID 无效' });
+
+    const [rows] = await db.query(
+      `SELECT provider_key, label, key_hint, status, last_checked_at, last_error, updated_at
+       FROM kbit_user_api_keys WHERE user_id = ? ORDER BY updated_at DESC`,
+      [userId]
+    );
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    console.error('[Admin] 查询用户密钥失败:', err.message);
+    res.status(500).json({ success: false, message: '查询密钥失败' });
   }
 };
 

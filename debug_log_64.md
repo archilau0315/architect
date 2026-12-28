@@ -1,5 +1,41 @@
 # 调试日志
 
+## 2026-12-28｜第 4 批：后台重构 + 最后一条免费通道（Pollinations）下线
+
+- 模块：`backend/server.js`、`backend/controllers/adminController.js`、`backend/services/mediaService.js`、`backend/services/employeeService.js`、`backend/admin/*.html`
+
+### 后台瘦身
+
+- 侧栏去掉「支付订单」「内测申请」两项，导航只剩：仪表盘、用户管理、系统配置、使用日志
+- 删除 `admin/payments.html`、`admin/beta.html` 两个页面文件
+- `server.js` 删除 6 条后台路由：`/beta-requests`（查/批/拒）、`/payment-orders`（查/通过/拒），以及配套的定时积分重置任务
+- 删掉不再使用的 require：`routes/beta`、`routes/payment`、`services/ph8TokenService`
+
+### 用户详情换掉积分，改成密钥审计
+
+- 新增接口 `GET /api/admin/users/:id/keys`（`adminController.getUserKeys`），读 `kbit_user_api_keys`
+- 用户详情弹窗「积分信息」区块换成「自备 API Key」：显示厂商、Key 掩码、校验状态（已通过/失败/未校验）、最后校验时间、失败原因
+- 编辑用户不再写入 `total_points` / `daily_quota`（前后端同步去掉）
+
+### 用户端接口关闭
+
+- `/api/payment`（充值下单）→ `410`
+- `/api/beta`（内测申请）→ `410`
+
+### Pollinations 免费出图通道下线
+
+- 删除 `mediaService.js` 的 `generateViaPollinations()` 与 `generateViaAgnes()` 两个函数
+- 出图调度从「agnes → pollinations → 用户 Key」简化为「只用用户 Key」
+- 清掉 `employeeService.js` 里 `agnes`、`pollinations` 两个厂商白名单项
+- 注释与厂商列表同步更新
+
+### 备注
+
+- 四个后端文件 `node --check` 通过；`mediaService` 可正常加载
+- 5 个后台页面内联脚本语法检查通过
+- 现在平台侧已无任何免费/代付模型通道，用户不配 Key 就无法生成——这是纯 BYOK 的预期行为
+- 服务器 `.env` 里的 `AGNES_*`、`MEDIA_POLLINATIONS*`、`PH8_*` 均已无用，可删
+
 ## 2026-12-28｜魔法学校（Agnes 试用通道）彻底下线
 
 - 模块：`backend/server.js`、`backend/providers/index.js`、`backend/providers/catalog.js`、`services/magicSchoolChannel.ts`、`components/Layout.tsx`、`components/InviteVerify.tsx`、`components/PasswordReset.tsx`、`components/SettingsPanel.tsx`、`src/studio/api/studioClient.ts`、`src/studio/panels/MediaPanel.tsx`

@@ -5,8 +5,8 @@
  * - 员工之间不允许直接调用（不存在 employee.call 工具）
  */
 const TOOL_CATALOG = ['chat', 'image', 'video', 'knowledge.search', 'skill.apply', 'ppt', 'html'];
-const CHAT_PROVIDERS = ['agnes', 'openai', 'openrouter', 'google', 'anthropic', 'deepseek', 'moonshot', 'zhipu', 'siliconflow', 'local'];
-const MEDIA_PROVIDERS = [...CHAT_PROVIDERS, 'pollinations'];
+const CHAT_PROVIDERS = ['openai', 'openrouter', 'google', 'anthropic', 'deepseek', 'moonshot', 'zhipu', 'siliconflow', 'local'];
+const MEDIA_PROVIDERS = [...CHAT_PROVIDERS];
 
 const EMPLOYEES = [
   {

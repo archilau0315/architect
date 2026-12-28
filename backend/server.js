@@ -7,10 +7,8 @@ const { getPoolStatus, healthCheck } = require('./db');
 const inviteRoutes = require('./routes/invite');
 const watermarkRoutes = require('./routes/watermark');
 const usageRoutes = require('./routes/usage');
-const betaRoutes = require('./routes/beta');
 const planRoutes = require('./routes/plan');
 const uploadRoutes = require('./routes/upload');
-const ph8TokenService = require('./services/ph8TokenService');
 const mailService = require('./services/mailService');
 const cacheService = require('./services/cacheService');
 const { logger, requestLogger, errorLogger, getLogFiles, readLogFile } = require('./services/loggerService');
@@ -113,8 +111,12 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.get('/admin/favicon.ico', (req, res) => res.status(204).end());
 
 app.use('/api/invite', inviteRoutes);
-const paymentRoutes = require('./routes/payment');
-app.use('/api/payment', paymentRoutes);
+// [下线] 平台代付已取消，充值下单通道关闭（2026-12-28 纯 BYOK）
+app.use('/api/payment', (req, res) => res.status(410).json({
+  success: false,
+  error: 'BYOK_ONLY',
+  message: '平台已改为自备 API Key，充值下单通道已关闭'
+}));
 app.use('/api/watermark', watermarkRoutes);
 // [下线] 经典版视频工作台已于 2026-12-24 整体下线，合并导出路由不再挂载
 // 表已归档（database/legacy/video_tables_backup_20261224.sql），老请求统一回 410
@@ -124,7 +126,13 @@ app.use('/api/video-merge', (req, res) => res.status(410).json({
   message: '经典版视频合并已下线，请使用数字工作室'
 }));
 app.use('/api/usage', usageRoutes);
-app.use('/api/beta', betaRoutes);
+// [下线] 内测申请随邀请码审核一起移除（2026-12-28 开放注册）
+app.use('/api/beta', (req, res) => res.status(410).json({
+  success: false,
+  error: 'BETA_RETIRED',
+  message: '内测申请已取消，现在可以直接注册使用',
+  message_en: 'Beta applications are closed. You can sign up directly now'
+}));
 app.use('/api/plan', planRoutes);
 // ==================== 平台代付通道已下线（2026-12-28 全面 BYOK）====================
 // 产品改为「用户自备 API Key」，平台不再代付模型费用：
@@ -251,6 +259,8 @@ adminRoutes.use(verifyAdminToken); // 全局中间件：验证每个请求的 Be
 
 adminRoutes.get('/users', adminController.getUsers);
 adminRoutes.get('/users/:id', adminController.getUser);
+// 用户自备密钥概览（BYOK 后后台最常看的信息）
+adminRoutes.get('/users/:id/keys', adminController.getUserKeys);
 // 写接口按角色放行：super 全权；admin 可管用户与审核；operator / viewer 只读
 adminRoutes.put('/users/:id', requireRole('super', 'admin'), adminController.updateUser);
 adminRoutes.delete('/users/:id', requireRole('super', 'admin'), adminController.deleteUser);
@@ -262,147 +272,13 @@ adminRoutes.get('/configs', adminController.getConfigs);
 adminRoutes.post('/configs', requireRole('super'), adminController.createConfig);
 adminRoutes.put('/configs/:key', requireRole('super'), adminController.updateConfig);
 adminRoutes.delete('/configs/:key', requireRole('super'), adminController.deleteConfig);
-adminRoutes.get('/beta-requests', adminController.getBetaRequests);
-adminRoutes.post('/beta-requests/:id/approve', requireRole('super', 'admin'), adminController.approveBetaRequest);
-adminRoutes.post('/beta-requests/:id/reject', requireRole('super', 'admin'), adminController.rejectBetaRequest);
 adminRoutes.post('/change-password', adminController.changePassword);
 adminRoutes.post('/manual-send-invite', requireRole('super', 'admin'), adminController.manualSendInvite);
 
-adminRoutes.get('/payment-orders', async (req, res) => {
-  try {
-    const status = req.query.status || 'pending';
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
-    const offset = (page - 1) * limit;
-
-    let whereClause = '1=1';
-    const params = [];
-    if (status !== 'all') {
-      whereClause += ' AND status = ?';
-      params.push(status);
-    }
-
-    const [orders] = await db.query(
-      `SELECT * FROM kbit_payment_orders WHERE ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
-    );
-    const [countResult] = await db.query(
-      `SELECT COUNT(*) AS total FROM kbit_payment_orders WHERE ${whereClause}`,
-      params
-    );
-
-    res.json({ success: true, data: { orders, total: countResult[0].total, page, limit } });
-  } catch (err) {
-    console.error('[Admin] 查询支付订单失败:', err.message);
-    res.status(500).json({ success: false, error: '查询失败' });
-  }
-});
-
-adminRoutes.post('/payment-orders/:id/verify', requireRole('super', 'admin'), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { adminNote } = req.body;
-    const adminId = req.admin.id;
-
-    const [orders] = await db.query(
-      `SELECT * FROM kbit_payment_orders WHERE id = ? AND status = 'pending'`,
-      [id]
-    );
-    if (orders.length === 0) {
-      return res.status(404).json({ success: false, error: '订单不存在或已处理' });
-    }
-
-    const order = orders[0];
-
-    await db.query(
-      `UPDATE kbit_payment_orders SET status = 'verified', verified_by = ?, verified_at = NOW(), admin_note = ? WHERE id = ?`,
-      [adminId, adminNote || null, id]
-    );
-
-    const rechargeResult = await ph8TokenService.rechargeBalance(order.user_id, order.points);
-
-    if (!rechargeResult) {
-      await db.query(
-        `UPDATE kbit_payment_orders SET admin_note = ? WHERE id = ?`,
-        [`[警告] 积分充值失败，需手动处理。原备注: ${adminNote || ''}`, id]
-      );
-      return res.json({ success: false, error: '订单已审核但积分充值失败，请手动处理' });
-    }
-
-    res.json({ success: true, message: `已审核通过，${order.points} 积分已到账` });
-  } catch (err) {
-    console.error('[Admin] 审核支付订单失败:', err.message);
-    res.status(500).json({ success: false, error: '审核失败' });
-  }
-});
-
-adminRoutes.post('/payment-orders/:id/reject', requireRole('super', 'admin'), async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { adminNote } = req.body;
-    const adminId = req.admin.id;
-
-    const [orders] = await db.query(
-      `SELECT * FROM kbit_payment_orders WHERE id = ? AND status = 'pending'`,
-      [id]
-    );
-    if (orders.length === 0) {
-      return res.status(404).json({ success: false, error: '订单不存在或已处理' });
-    }
-
-    await db.query(
-      `UPDATE kbit_payment_orders SET status = 'rejected', verified_by = ?, verified_at = NOW(), admin_note = ? WHERE id = ?`,
-      [adminId, adminNote || '审核未通过', id]
-    );
-
-    res.json({ success: true, message: '已拒绝该订单' });
-  } catch (err) {
-    console.error('[Admin] 拒绝支付订单失败:', err.message);
-    res.status(500).json({ success: false, error: '操作失败' });
-  }
-});
-
 app.use('/api/admin', adminRoutes);
 
-// ==================== 定时任务：每日重置 ====================
-// 每天凌晨 0:00 重置每日使用计数
-function scheduleDailyReset() {
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(0, 0, 0, 0);
-  
-  const msUntilMidnight = tomorrow - now;
-  
-  console.log(`[定时任务] 下次每日重置将在 ${Math.round(msUntilMidnight / 1000 / 60)} 分钟后执行`);
-  
-  setTimeout(async () => {
-    try {
-      console.log('[定时任务] 执行每日重置...');
-      await ph8TokenService.resetDailyUsage();
-
-      // 检查是否需要重置每月计数（每月1号）
-      const today = new Date();
-      if (today.getDate() === 1) {
-        console.log('[定时任务] 执行每月重置...');
-        await ph8TokenService.resetMonthlyUsage();
-      }
-
-      // 递归设置下一次重置
-      scheduleDailyReset();
-    } catch (err) {
-      console.error('[定时任务] 执行失败:', err.message || err);
-      console.error('[定时任务] 将在下一周期重试');
-      // 即使出错也继续调度下一次，避免定时任务中断
-      try { scheduleDailyReset(); } catch(schedErr) {
-        console.error('[定时任务] 重调度也失败:', schedErr.message);
-      }
-    }
-  }, msUntilMidnight);
-}
-
-// 启动定时任务
-scheduleDailyReset();
+// ==================== 定时任务 ====================
+// [下线] 每日积分重置任务随积分体系一起移除（2026-12-28 纯 BYOK，无平台额度可重置）
 
 // 启动监控任务
 setupMonitoringTasks();
