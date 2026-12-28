@@ -10,6 +10,15 @@ export type LocalFile = {
   isImage: boolean;
 };
 
+type UpdateInfo = {
+  hasUpdate: boolean;
+  current: string;
+  latest: string;
+  notes?: string;
+  downloadUrl?: string;
+  error?: string;
+};
+
 type DesktopBridge = {
   isDesktop: true;
   pickDirectory(): Promise<string | null>;
@@ -18,6 +27,8 @@ type DesktopBridge = {
   reveal(path: string): Promise<void>;
   listRoots(): Promise<string[]>;
   forgetRoot(root: string): Promise<boolean>;
+  checkUpdate(): Promise<UpdateInfo>;
+  openExternal(url: string): Promise<void>;
 };
 
 declare global {

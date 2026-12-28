@@ -32,6 +32,7 @@ import { STUDIO_FONT, StudioUiProvider, useStudioUi } from './ui/theme';
 import RailBrand from '../shell/RailBrand';
 // 未登录时在工作室内部直接弹出登录窗，避免跳 #/classic 后页面无反应（桌面版尤其明显）
 import InviteVerify from '../../components/InviteVerify';
+import UpdateNotice from '../desktop/UpdateNotice';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
 
@@ -549,6 +550,7 @@ const StudioShell: React.FC = () => {
       )}
       <ConsentGate />
     </AppShell>
+    <UpdateNotice />
     {loginOpen && (
       <InviteVerify
         initialMode="login"

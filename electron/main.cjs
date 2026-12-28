@@ -26,6 +26,19 @@ protocol.registerSchemesAsPrivileged([
 
 let win = null;
 
+/** 比较版本号：a>b 返回 1，相等 0，小于 -1；只比数字段 */
+function compareVersion(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
 const storeFile = () => path.join(app.getPath('userData'), 'local-sources.json');
 
 function readRoots() {
@@ -171,6 +184,40 @@ app.whenReady().then(() => {
   ipcMain.handle('desktop:forgetRoot', (_event, root) => {
     writeRoots(readRoots().filter((item) => item !== root));
     return true;
+  });
+
+  // 版本检测：优先问 Gitee（国内可达），失败再问 GitHub；都由主进程发起，不受页面跨域限制
+  ipcMain.handle('desktop:checkUpdate', async () => {
+    const current = app.getVersion();
+    const sources = [
+      'https://gitee.com/api/v5/repos/archilau/architect/releases/latest',
+      'https://api.github.com/repos/archilau0315/architect/releases/latest'
+    ];
+    for (const url of sources) {
+      try {
+        const res = await fetch(url, { headers: { 'user-agent': 'ChiefImageArchitect' } });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const tag = String(data.tag_name || data.name || '').replace(/^v/i, '');
+        if (!tag) continue;
+        if (compareVersion(tag, current) <= 0) return { hasUpdate: false, current, latest: current };
+        const asset = (data.assets || []).find((item) => /\.exe$/i.test(item.name || ''));
+        return {
+          hasUpdate: true,
+          current,
+          latest: tag,
+          notes: String(data.body || '').slice(0, 500),
+          downloadUrl: asset?.browser_download_url || data.html_url || ''
+        };
+      } catch {
+        /* 换下一个源 */
+      }
+    }
+    return { hasUpdate: false, current, latest: current, error: 'check_failed' };
+  });
+
+  ipcMain.handle('desktop:openExternal', (_event, url) => {
+    if (/^https?:\/\//i.test(url || '')) shell.openExternal(url);
   });
 
   createWindow();

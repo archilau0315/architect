@@ -1,5 +1,26 @@
 # 调试日志
 
+## 2026-12-28｜客户端启动自动检测新版本
+
+- 模块：`electron/main.cjs`、`electron/preload.cjs`、`src/desktop/bridge.ts`、`src/desktop/UpdateNotice.tsx`、`src/studio/StudioApp.tsx`
+
+### 方案（用户选 A：只提示，不静默自动安装）
+
+- 主进程向 Release 接口问最新版本：先问 Gitee（国内可达），失败再问 GitHub，都由主进程发起，不受页面跨域限制
+- 与 `app.getVersion()` 比较（`compareVersion` 只比数字段），有更新则取 Release 里的 `.exe` 直链
+- 前端 `UpdateNotice` 弹窗提示当前版本与最新版本，按钮调用 `shell.openExternal` 打开下载
+- 用户点「以后再说」记入 `kbit-update-skipped`，同一版本不再打扰
+
+### 新增 IPC
+
+- `desktop:checkUpdate` → `{ hasUpdate, current, latest, notes, downloadUrl }`
+- `desktop:openExternal`（只放行 http/https）
+
+### 备注
+
+- 版本升到 0.1.2（含上一版登录窗修复），避免与 0.1.0 / 0.1.1 混淆
+- `node --check` 与 `tsc --noEmit` 通过
+
 ## 2026-12-28｜修复桌面客户端无登录窗口（登录入口点了没反应）
 
 - 模块：`src/studio/StudioApp.tsx`、`components/InviteVerify.tsx`
