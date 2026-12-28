@@ -114,7 +114,7 @@ const BUILTIN_PROVIDERS = [
     key: 'ctyun',
     name: '天翼云息壤',
     protocol: 'ctyun',
-    baseUrl: 'https://wishub-x6.ctyun.cn/v1',
+    baseUrl: 'https://ai.ctaigw.cn/v1',
     docsUrl: 'https://ctxirang.ctyun.cn/maas/service/serviceGroup',
     models: [
       { id: 'DeepSeek-V3', label: 'DeepSeek V3（推荐）', capabilities: ['chat'] },

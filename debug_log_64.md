@@ -1,5 +1,28 @@
 # 调试日志
 
+## 2026-12-28｜天翼云息壤接入地址改为用户确认的 ai.ctaigw.cn
+
+- 模块：`backend/providers/catalog.js`
+
+### 改动
+
+- 内置厂商「天翼云息壤」的 Base URL 由 `https://wishub-x6.ctyun.cn/v1` 改为用户确认的 `https://ai.ctaigw.cn/v1`
+
+### 实测（同一个 AppKey，四个地址结果一致）
+
+| 地址 | 裸模型名 | 组名前缀 `ForArchitect/模型名` |
+|---|---|---|
+| `wishub-x6.ctyun.cn/v1` | 模型未开通 | 该区域暂时不支持 |
+| `ai.ctaigw.cn/v1` | 模型未开通 | 该区域暂时不支持 |
+| `ai.ctaigw.cn/coding/v1` | 模型未开通 | 该区域暂时不支持 |
+| `ai.ctaigw.cn/coding` | 模型未开通 | 该区域暂时不支持 |
+
+### 结论
+
+- 密钥与地址都没问题，是账号侧模型未开通（`model_not_activated`）；需在息壤控制台开通模型后才可调用
+- 组名前缀写法能被平台识别（错误码由 `model_not_found` 变为 `model_unavailable_in_region`），说明服务组存在
+- `wishub-x1/x2/x4/x7` 从本机 TLS 连不上（exit 35），`wishub-x5` 报 AppKey 不存在，均与本账号无关
+
 ## 2026-12-28｜接入天翼云息壤（MaaS）模型
 
 - 模块：`backend/providers/ctyun.js`（新增）、`backend/providers/index.js`、`backend/providers/catalog.js`
