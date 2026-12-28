@@ -1,5 +1,38 @@
 # 调试日志
 
+## 2026-12-28｜后台管理写接口加角色校验（批 1：仅接口层）
+
+- 模块：`backend/middleware/adminAuth.js`、`backend/server.js`
+
+### 背景
+
+后台管理员表 `admins` 早有 `role` 字段，登录时也签进了 JWT，但所有 `/api/admin/*` 接口只验「是否登录」，没验「能干什么」——任何管理员账号都能改系统配置、删用户、审核订单。
+
+### 改动
+
+- `adminAuth.js` 新增 `requireRole(...roles)` 中间件与 `normalizeRole()`：
+  - `super` 永远放行；兼容 `kbit_admins` 表的 `super_admin` 写法
+  - 未识别角色一律按 `viewer`（只读）处理，避免脏数据提权
+  - 拒绝时返回 `403 { error: 'FORBIDDEN', message: '当前账号权限不足，请联系超级管理员' }`
+- `server.js` 按角色给写接口挂闸：
+
+| 接口 | 放行角色 |
+|------|----------|
+| `PUT/DELETE /users/:id` | super、admin |
+| `POST/PUT/DELETE /configs` | 仅 super（含厂商密钥、模型开关） |
+| `POST /beta-requests/:id/approve|reject` | super、admin |
+| `POST /manual-send-invite` | super、admin |
+| `POST /payment-orders/:id/verify|reject` | super、admin |
+
+- 读接口（列表、仪表盘、日志、配置查询）本轮不动，operator / viewer 仍可查看
+- `POST /change-password` 不放闸（改自己的密码，人人可用）
+
+### 备注
+
+- 后台页面写失败原本就读 `data.message` / `data.error`，403 时用户能看到中文提示；`models.html` 用 `data.error` 优先，会显示「FORBIDDEN」，如需更友好可在下一批改页面
+- `node --check backend/server.js`、`node --check backend/middleware/adminAuth.js` 均通过
+- 页面按钮显隐（operator/viewer 隐藏写操作入口）留待下一批
+
 ## 2026-12-28｜客户端启动自动检测新版本
 
 - 模块：`electron/main.cjs`、`electron/preload.cjs`、`src/desktop/bridge.ts`、`src/desktop/UpdateNotice.tsx`、`src/studio/StudioApp.tsx`

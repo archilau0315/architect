@@ -72,4 +72,33 @@ function verifyAdminToken(req, res, next) {
   }
 }
 
-module.exports = { verifyAdminToken };
+/**
+ * 角色校验：只放行指定角色，super 永远放行
+ * 角色来源是 admins.role（现有数据为 super / admin；兼容 kbit_admins 的 super_admin 写法）
+ * 用法：adminRoutes.put('/users/:id', requireRole('super', 'admin'), handler)
+ */
+const ROLE_ALIAS = {
+  super_admin: 'super',
+  admin: 'admin',
+  operator: 'operator',
+  viewer: 'viewer'
+};
+
+function normalizeRole(role) {
+  const raw = String(role || '').trim().toLowerCase();
+  return ROLE_ALIAS[raw] || raw || 'viewer';
+}
+
+function requireRole(...allowed) {
+  const list = allowed.map(normalizeRole);
+  return (req, res, next) => {
+    const role = normalizeRole(req.admin?.role);
+    if (role === 'super' || list.includes(role)) return next();
+    return res.status(403).json({
+      error: 'FORBIDDEN',
+      message: '当前账号权限不足，请联系超级管理员'
+    });
+  };
+}
+
+module.exports = { verifyAdminToken, requireRole, normalizeRole };

@@ -40,7 +40,7 @@ const {
 } = require('./middleware/validation');
 
 // [安全修复] 导入管理员认证中间件
-const { verifyAdminToken } = require('./middleware/adminAuth');
+const { verifyAdminToken, requireRole } = require('./middleware/adminAuth');
 
 const app = express();
 
@@ -272,20 +272,22 @@ adminRoutes.use(verifyAdminToken); // 全局中间件：验证每个请求的 Be
 
 adminRoutes.get('/users', adminController.getUsers);
 adminRoutes.get('/users/:id', adminController.getUser);
-adminRoutes.put('/users/:id', adminController.updateUser);
-adminRoutes.delete('/users/:id', adminController.deleteUser);
+// 写接口按角色放行：super 全权；admin 可管用户与审核；operator / viewer 只读
+adminRoutes.put('/users/:id', requireRole('super', 'admin'), adminController.updateUser);
+adminRoutes.delete('/users/:id', requireRole('super', 'admin'), adminController.deleteUser);
 adminRoutes.get('/dashboard', adminController.getDashboard);
 adminRoutes.get('/logs', adminController.getLogs);
 adminRoutes.get('/logs/users', adminController.getLogUsers);
 adminRoutes.get('/configs', adminController.getConfigs);
-adminRoutes.post('/configs', adminController.createConfig);
-adminRoutes.put('/configs/:key', adminController.updateConfig);
-adminRoutes.delete('/configs/:key', adminController.deleteConfig);
+// 系统配置（含厂商密钥、模型开关）只允许超级管理员改动
+adminRoutes.post('/configs', requireRole('super'), adminController.createConfig);
+adminRoutes.put('/configs/:key', requireRole('super'), adminController.updateConfig);
+adminRoutes.delete('/configs/:key', requireRole('super'), adminController.deleteConfig);
 adminRoutes.get('/beta-requests', adminController.getBetaRequests);
-adminRoutes.post('/beta-requests/:id/approve', adminController.approveBetaRequest);
-adminRoutes.post('/beta-requests/:id/reject', adminController.rejectBetaRequest);
+adminRoutes.post('/beta-requests/:id/approve', requireRole('super', 'admin'), adminController.approveBetaRequest);
+adminRoutes.post('/beta-requests/:id/reject', requireRole('super', 'admin'), adminController.rejectBetaRequest);
 adminRoutes.post('/change-password', adminController.changePassword);
-adminRoutes.post('/manual-send-invite', adminController.manualSendInvite);
+adminRoutes.post('/manual-send-invite', requireRole('super', 'admin'), adminController.manualSendInvite);
 
 adminRoutes.get('/payment-orders', async (req, res) => {
   try {
@@ -317,7 +319,7 @@ adminRoutes.get('/payment-orders', async (req, res) => {
   }
 });
 
-adminRoutes.post('/payment-orders/:id/verify', async (req, res) => {
+adminRoutes.post('/payment-orders/:id/verify', requireRole('super', 'admin'), async (req, res) => {
   try {
     const { id } = req.params;
     const { adminNote } = req.body;
@@ -355,7 +357,7 @@ adminRoutes.post('/payment-orders/:id/verify', async (req, res) => {
   }
 });
 
-adminRoutes.post('/payment-orders/:id/reject', async (req, res) => {
+adminRoutes.post('/payment-orders/:id/reject', requireRole('super', 'admin'), async (req, res) => {
   try {
     const { id } = req.params;
     const { adminNote } = req.body;
