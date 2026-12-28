@@ -5,14 +5,16 @@ import { apiErrorMessage } from '../services/errorService.ts';
 
 interface InviteVerifyProps {
   onVerified: (data: { email: string; tier: string; points: number }) => void;
+  /** 默认显示哪个页签；工作室内部弹出登录窗时传 login */
+  initialMode?: 'register' | 'login';
 }
 
 const SESSION_KEY = 'architect-invite-session';
 const TIER_KEY = 'architect-user-tier-v150';
 const POINTS_KEY = 'architect-user-points-v160';
 
-const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified }) => {
-  const [mode, setMode] = useState<'register' | 'login'>('register');
+const InviteVerify: React.FC<InviteVerifyProps> = ({ onVerified, initialMode = 'register' }) => {
+  const [mode, setMode] = useState<'register' | 'login'>(initialMode);
   const [form, setForm] = useState({ email: '', password: '', nickname: '' });
   const [promoCode, setPromoCode] = useState('');
   const [error, setError] = useState('');

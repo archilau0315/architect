@@ -30,6 +30,8 @@ import UsageScreen from './screens/UsageScreen';
 import FlowScreen from './flow/FlowScreen';
 import { STUDIO_FONT, StudioUiProvider, useStudioUi } from './ui/theme';
 import RailBrand from '../shell/RailBrand';
+// 未登录时在工作室内部直接弹出登录窗，避免跳 #/classic 后页面无反应（桌面版尤其明显）
+import InviteVerify from '../../components/InviteVerify';
 
 const LAST_DOC_KEY = 'studio-last-document-id';
 
@@ -43,6 +45,12 @@ const StudioShell: React.FC = () => {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [needLogin, setNeedLogin] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+
+  // 检测到未登录就直接弹登录窗，用户不用再找入口
+  useEffect(() => {
+    if (needLogin) setLoginOpen(true);
+  }, [needLogin]);
   const [showMarket, setShowMarket] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'market'>('market');
   const [selectedCard, setSelectedCard] = useState<StudioCardData | null>(null);
@@ -350,6 +358,7 @@ const StudioShell: React.FC = () => {
       : (lang === 'zh' ? 'API 用量' : 'API usage');
 
   return (
+    <>
     <AppShell
       theme={isDark ? 'dark' : 'light'}
       className="studio-root"
@@ -476,9 +485,16 @@ const StudioShell: React.FC = () => {
               }}
             >
               <span>{t('loginBanner')}</span>
-              <a href="#/classic" style={{ color: 'var(--kb-accent)', marginLeft: 4 }}>
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                style={{
+                  border: 0, background: 'transparent', padding: 0,
+                  color: 'var(--kb-accent)', marginLeft: 4, cursor: 'pointer', font: 'inherit'
+                }}
+              >
                 {t('goLogin')}
-              </a>
+              </button>
             </div>
           )}
           <div className="min-h-0 flex-1">
@@ -533,6 +549,17 @@ const StudioShell: React.FC = () => {
       )}
       <ConsentGate />
     </AppShell>
+    {loginOpen && (
+      <InviteVerify
+        initialMode="login"
+        onVerified={() => {
+          // 会话已写入 localStorage，刷新一次让各页面带上身份重新加载
+          setLoginOpen(false);
+          window.location.reload();
+        }}
+      />
+    )}
+    </>
   );
 };
 

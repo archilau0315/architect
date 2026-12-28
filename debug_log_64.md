@@ -1,5 +1,29 @@
 # 调试日志
 
+## 2026-12-28｜修复桌面客户端无登录窗口（登录入口点了没反应）
+
+- 模块：`src/studio/StudioApp.tsx`、`components/InviteVerify.tsx`
+
+### 现象
+
+客户端打开提示「请先登录」，但点「去登录」没有任何反应，看不到登录/注册窗口。
+
+### 根因
+
+- 工作室顶部提示里的链接是 `#/classic`，而路由只在启动时判断一次（`index.tsx`），改 hash 不会重新渲染 → 点击无效
+- 桌面版从 `file://` 启动，用户没有其它入口进入登录页
+
+### 改动
+
+- 工作室内置登录浮层：检测到 `UNAUTHORIZED` 时自动弹出，横幅「去登录」改为按钮再次打开
+- 复用现有 `InviteVerify`，新增 `initialMode` 属性，工作室弹出时默认停在「登录」页签
+- 登录成功后写入会话并刷新页面，各页面带身份重新加载
+
+### 验证（Electron + CDP 实测）
+
+- 清空会话后启动：登录浮层自动出现，页面含「用户登录」「登录账号」及密码输入框
+- `npx tsc --noEmit` 通过，`npm run build:desktop` 通过
+
 ## 2026-12-28｜天翼云息壤接入地址改为用户确认的 ai.ctaigw.cn
 
 - 模块：`backend/providers/catalog.js`
